@@ -37,6 +37,48 @@ const supabase = createClient(
   process.env.SUPABASE_SERVICE_ROLE_KEY
 );
 
+function logServerError(scope, err, extra = {}) {
+  const details = {
+    scope,
+    message: err?.message || String(err),
+    code: err?.code || "",
+    status: err?.status || err?.statusCode || "",
+    details: err?.details || "",
+    hint: err?.hint || "",
+    name: err?.name || "",
+    ...extra
+  };
+  console.error(`[${scope}]`, details);
+}
+
+function isOperationalAuthError(err) {
+  const message = String(err?.message || "");
+  return (
+    message === "Invalid email or password" ||
+    message === "JWT_SECRET missing" ||
+    message === "SUPABASE_URL missing" ||
+    message === "SUPABASE_SERVICE_ROLE_KEY missing"
+  );
+}
+
+function assertAuthDependencies() {
+  if (!process.env.SUPABASE_URL) {
+    throw new Error("SUPABASE_URL missing");
+  }
+  if (!process.env.SUPABASE_SERVICE_ROLE_KEY) {
+    throw new Error("SUPABASE_SERVICE_ROLE_KEY missing");
+  }
+  getJwtSecret();
+}
+
+function getMissingRequiredEnvVars() {
+  return [
+    process.env.SUPABASE_URL ? "" : "SUPABASE_URL",
+    process.env.SUPABASE_SERVICE_ROLE_KEY ? "" : "SUPABASE_SERVICE_ROLE_KEY",
+    process.env.JWT_SECRET ? "" : "JWT_SECRET"
+  ].filter(Boolean);
+}
+
 function isAllowedOrigin(origin) {
   if (!origin) return true;
   if (ALLOWED_ORIGINS.has(origin)) return true;
@@ -50,20 +92,39 @@ function usesCrossOriginCookies() {
   return Boolean(FRONTEND_URL);
 }
 
-const corsOptions = {
-  origin(origin, callback) {
-    if (!origin || isAllowedOrigin(origin)) {
-      return callback(null, true);
-    }
-    console.warn("Blocked origin:", origin);
-    return callback(new Error("Origin not allowed"));
-  },
-  credentials: true,
-  methods: ["GET", "POST", "PATCH", "DELETE", "OPTIONS"],
-  allowedHeaders: ["Content-Type", "Authorization"]
-};
+function createCorsOptions(req, callback) {
+  const requestOrigin = req.header("Origin");
 
-app.use(cors(corsOptions));
+  // Same-service Render deployment does not need tight cross-origin allowlists.
+  // Echo the request origin when present so login and cookie flows work on the
+  // current Render hostname without hardcoded URL churn.
+  if (!usesCrossOriginCookies()) {
+    return callback(null, {
+      origin: requestOrigin || false,
+      credentials: true,
+      methods: ["GET", "POST", "PATCH", "DELETE", "OPTIONS"],
+      allowedHeaders: ["Content-Type", "Authorization"]
+    });
+  }
+
+  if (!requestOrigin || isAllowedOrigin(requestOrigin)) {
+    return callback(null, {
+      origin: requestOrigin || false,
+      credentials: true,
+      methods: ["GET", "POST", "PATCH", "DELETE", "OPTIONS"],
+      allowedHeaders: ["Content-Type", "Authorization"]
+    });
+  }
+
+  console.warn("[cors] Blocked origin", {
+    origin: requestOrigin,
+    frontendUrl: FRONTEND_URL,
+    path: req.originalUrl
+  });
+  return callback(new Error("Origin not allowed"));
+}
+
+app.use(cors(createCorsOptions));
 app.use((req, res, next) => {
   if (req.method === "OPTIONS") {
     return res.sendStatus(204);
@@ -316,28 +377,39 @@ function runNodeScript(scriptPath, args = []) {
 }
 
 async function handleLogin(req, res) {
+  let stage = "start";
   try {
+    stage = "validate_dependencies";
+    assertAuthDependencies();
     const email = normalizeEmail(req.body.email);
     const password = String(req.body.password || "");
 
+    stage = "load_employee";
     const { data: employee, error } = await supabase
       .from("employee_users")
       .select("*")
       .eq("email", email)
       .maybeSingle();
 
-    if (error || !employee || employee.is_active !== true) {
+    if (error) {
+      throw error;
+    }
+
+    if (!employee || employee.is_active !== true) {
       throw new Error("Invalid email or password");
     }
 
+    stage = "verify_password";
     const validPassword = await bcrypt.compare(password, employee.password_hash || "");
     if (!validPassword) {
       throw new Error("Invalid email or password");
     }
 
+    stage = "sign_jwt";
     const token = jwt.sign({ id: employee.id }, getJwtSecret(), { expiresIn: "12h" });
     setAuthCookie(res, token);
 
+    stage = "update_last_login";
     const { data: updatedEmployee, error: updateError } = await supabase
       .from("employee_users")
       .update({ last_login_at: new Date().toISOString(), updated_at: new Date().toISOString() })
@@ -347,10 +419,26 @@ async function handleLogin(req, res) {
 
     if (updateError) throw updateError;
 
+    stage = "success";
     res.json({ success: true, user: safeUser(updatedEmployee) });
   } catch (err) {
     clearAuthCookie(res);
-    res.status(401).json({ success: false, error: "Invalid email or password" });
+    logServerError("login", err, {
+      stage,
+      email: normalizeEmail(req.body?.email),
+      frontendDir: FRONTEND_DIR,
+      frontendDirExists: fs.existsSync(FRONTEND_DIR)
+    });
+
+    if (String(err?.message || "") === "Invalid email or password") {
+      return res.status(401).json({ success: false, error: "Invalid email or password" });
+    }
+
+    if (isOperationalAuthError(err)) {
+      return res.status(500).json({ success: false, error: err.message });
+    }
+
+    return res.status(500).json({ success: false, error: "Login failed due to a server error" });
   }
 }
 
@@ -1951,7 +2039,19 @@ app.get("/api/reports/ndr-work-export", requireAuth, requireReportFull, async (r
 
 if (require.main === module) {
   app.listen(PORT, () => {
+    const missingEnvVars = getMissingRequiredEnvVars();
     console.log(`Portal running at http://localhost:${PORT}`);
+    if (missingEnvVars.length) {
+      console.error("[startup] Missing required environment variables:", missingEnvVars.join(", "));
+    }
+    console.log("[startup]", {
+      frontendDir: FRONTEND_DIR,
+      frontendDirExists: fs.existsSync(FRONTEND_DIR),
+      nodeEnv: process.env.NODE_ENV || "",
+      hasSupabaseUrl: Boolean(process.env.SUPABASE_URL),
+      hasSupabaseServiceRoleKey: Boolean(process.env.SUPABASE_SERVICE_ROLE_KEY),
+      hasJwtSecret: Boolean(process.env.JWT_SECRET)
+    });
   });
 }
 
