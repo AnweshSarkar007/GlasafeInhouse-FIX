@@ -1,0 +1,511 @@
+const path = require("path");
+require("dotenv").config({
+  path: require("fs").existsSync(path.join(__dirname, "..", ".env"))
+    ? path.join(__dirname, "..", ".env")
+    : path.join(__dirname, "..", "..", ".env")
+});
+
+const axios = require("axios");
+const { createClient } = require("@supabase/supabase-js");
+
+const { updateMasterOrders } = require("../services/updateMasterOrders");
+
+const SHOPIFY_URL = `https://${process.env.SHOPIFY_STORE}/admin/api/2026-01/graphql.json`;
+
+const supabase = createClient(
+  process.env.SUPABASE_URL,
+  process.env.SUPABASE_SERVICE_ROLE_KEY
+);
+
+const SHOPIFY_BATCH_SIZE = 75;
+const SUPABASE_CHUNK_SIZE = 500;
+
+function sleep(ms) {
+  return new Promise(resolve => setTimeout(resolve, ms));
+}
+
+function money(obj) {
+  return obj?.shopMoney?.amount || null;
+}
+
+function addressText(a) {
+  if (!a) return null;
+  return [a.address1, a.city, a.province, a.zip, a.country]
+    .filter(Boolean)
+    .join(", ");
+}
+
+function getLast15DaysRange() {
+  const start = new Date();
+  start.setDate(start.getDate() - 15);
+
+  const end = new Date();
+  end.setDate(end.getDate() + 1);
+
+  return {
+    startDate: start.toISOString().split("T")[0],
+    endDate: end.toISOString().split("T")[0],
+  };
+}
+
+function cleanOrderId(orderName) {
+  if (!orderName) return null;
+
+  return String(orderName)
+    .replace("#", "")
+    .replace(/\s+/g, "")
+    .trim();
+}
+
+function getPaidAt(transactions) {
+  if (!transactions || transactions.length === 0) return null;
+
+  const paidTxn = transactions.find(t => {
+    const kind = String(t.kind || "").toUpperCase();
+    const status = String(t.status || "").toUpperCase();
+    return ["SALE", "CAPTURE"].includes(kind) && status === "SUCCESS";
+  });
+
+  return paidTxn?.processedAt || paidTxn?.createdAt || null;
+}
+
+function getFulfilledAt(fulfillments) {
+  if (!fulfillments || fulfillments.length === 0) return null;
+
+  const fulfilled = fulfillments.find(f => {
+    const status = String(f.status || "").toUpperCase();
+    const displayStatus = String(f.displayStatus || "").toUpperCase();
+
+    return (
+      ["SUCCESS", "FULFILLED"].includes(status) ||
+      ["FULFILLED", "DELIVERED"].includes(displayStatus)
+    );
+  });
+
+  return (
+    fulfilled?.deliveredAt ||
+    fulfilled?.updatedAt ||
+    fulfilled?.createdAt ||
+    fulfillments[0]?.createdAt ||
+    null
+  );
+}
+
+function getTrackingDetails(fulfillments) {
+  if (!fulfillments || fulfillments.length === 0) {
+    return {
+      delivery_partner: null,
+      tracking_number: null,
+      current_status: null,
+      tracking_link: null,
+    };
+  }
+
+  const fulfillment =
+    fulfillments.find(f => f.displayStatus === "DELIVERED") ||
+    fulfillments.find(f => f.displayStatus) ||
+    fulfillments[0];
+
+  const tracking =
+    Array.isArray(fulfillment.trackingInfo) && fulfillment.trackingInfo.length > 0
+      ? fulfillment.trackingInfo[0]
+      : {};
+
+  return {
+    delivery_partner: tracking.company || null,
+    tracking_number: tracking.number || null,
+    current_status: fulfillment.displayStatus || fulfillment.status || null,
+    tracking_link: tracking.url || null,
+  };
+}
+
+function getOriginalPaymentMethod(order) {
+  const tags = order.tags || [];
+  const gateways = order.paymentGatewayNames || [];
+
+  const tokens = [...tags, ...gateways]
+    .map(x => String(x || "").trim().toLowerCase())
+    .filter(Boolean);
+
+  const isPartiallyPaid = tokens.some(t =>
+    t.includes("ppcod-upi") ||
+    t.includes("gokwik ppcod")
+  );
+
+  if (isPartiallyPaid) return "PARTIALLY PAID";
+
+  const isCOD = tokens.some(t =>
+    t === "cod" ||
+    t === "cash_on_delivery" ||
+    t.includes("cash on delivery") ||
+    t.startsWith("cod_") ||
+    t === "cod_confirmed" ||
+    t === "cod_cancelled" ||
+    t.includes("converted from cod") ||
+    t.includes("converted to prepaid - codfirm") ||
+    t.includes("confirmed-codfirm") ||
+    t.includes("unconfirmed-codfirm") ||
+    t.includes("cancelled-codfirm")
+  );
+
+  if (isCOD) return "COD";
+
+  const isPrepaid = tokens.some(t =>
+    t.includes("razorpay") ||
+    t === "upi" ||
+    t === "gokwik upi" ||
+    t === "cards" ||
+    t === "gokwik cards" ||
+    t === "wallets" ||
+    t === "gokwik wallets" ||
+    t === "netbanking" ||
+    t === "gokwik netbanking" ||
+    t === "emi" ||
+    t === "gokwik emi" ||
+    t === "bnpl" ||
+    t === "gokwik bnpl" ||
+    t.includes("bnpl-lazypay") ||
+    t.includes("shopify_store_credit") ||
+    t.includes("c2p-prepaid-order")
+  );
+
+  if (isPrepaid) return "PREPAID";
+
+  return "UNKNOWN";
+}
+
+async function shopifyPostWithRetry(payload, maxRetries = 6) {
+  for (let attempt = 1; attempt <= maxRetries; attempt++) {
+    try {
+      const res = await axios.post(SHOPIFY_URL, payload, {
+        headers: {
+          "X-Shopify-Access-Token": process.env.SHOPIFY_ACCESS_TOKEN,
+          "Content-Type": "application/json",
+        },
+        timeout: 60000,
+      });
+
+      if (res.data.errors) {
+        console.log("Shopify GraphQL Errors:");
+        console.log(JSON.stringify(res.data.errors, null, 2));
+        throw new Error("Shopify GraphQL error");
+      }
+
+      return res.data.data;
+
+    } catch (err) {
+      const status = err.response?.status;
+      const retryAfter = err.response?.headers?.["retry-after"] || 60;
+
+      const retryable =
+        [429, 500, 502, 503, 504].includes(status) ||
+        String(err.message || "").includes("timeout") ||
+        String(err.message || "").includes("ECONNRESET");
+
+      if (retryable && attempt < maxRetries) {
+        console.log(`Shopify error ${status || err.message}. Waiting ${retryAfter}s before retry ${attempt}/${maxRetries}...`);
+        await sleep(Number(retryAfter) * 1000);
+        continue;
+      }
+
+      throw err;
+    }
+  }
+}
+
+async function fetchOrdersPage(startDate, endDate, afterCursor = null) {
+  const query = `
+  query {
+    orders(
+      first: ${SHOPIFY_BATCH_SIZE},
+      after: ${afterCursor ? `"${afterCursor}"` : null},
+      query: "created_at:>=${startDate} created_at:<${endDate}"
+    ) {
+      pageInfo {
+        hasNextPage
+        endCursor
+      }
+      edges {
+        node {
+          id
+          legacyResourceId
+          name
+
+          createdAt
+          updatedAt
+          processedAt
+          cancelledAt
+          cancelReason
+
+          tags
+          note
+          email
+          phone
+
+          displayFinancialStatus
+          displayFulfillmentStatus
+          paymentGatewayNames
+
+          customer {
+            displayName
+            email
+            phone
+          }
+
+          billingAddress {
+            name
+            phone
+            address1
+            city
+            province
+            zip
+            country
+          }
+
+          shippingAddress {
+            name
+            phone
+            address1
+            city
+            province
+            zip
+            country
+          }
+
+          totalPriceSet {
+            shopMoney { amount currencyCode }
+          }
+
+          subtotalPriceSet {
+            shopMoney { amount currencyCode }
+          }
+
+          totalShippingPriceSet {
+            shopMoney { amount currencyCode }
+          }
+
+          totalTaxSet {
+            shopMoney { amount currencyCode }
+          }
+
+          totalDiscountsSet {
+            shopMoney { amount currencyCode }
+          }
+
+          lineItems(first: 100) {
+            edges {
+              node {
+                id
+                title
+                name
+                sku
+                vendor
+                quantity
+                currentQuantity
+                refundableQuantity
+                fulfillableQuantity
+                fulfillmentStatus
+              }
+            }
+          }
+
+          fulfillments(first: 20) {
+            id
+            status
+            createdAt
+            updatedAt
+            deliveredAt
+            displayStatus
+            trackingInfo {
+              company
+              number
+              url
+            }
+          }
+
+          transactions(first: 20) {
+            id
+            kind
+            status
+            gateway
+            createdAt
+            processedAt
+            amountSet {
+              shopMoney { amount currencyCode }
+            }
+          }
+        }
+      }
+    }
+  }`;
+
+  const data = await shopifyPostWithRetry({ query });
+
+  return {
+    orders: data.orders.edges.map(e => e.node),
+    hasNextPage: data.orders.pageInfo.hasNextPage,
+    endCursor: data.orders.pageInfo.endCursor,
+  };
+}
+
+function mapRows(orders) {
+  const rows = [];
+
+  for (const order of orders) {
+    const billing = order.billingAddress || {};
+    const shipping = order.shippingAddress || {};
+    const customer = order.customer || {};
+
+    const lineItems = order.lineItems?.edges?.map(e => e.node) || [];
+    const fulfillments = order.fulfillments || [];
+    const transactions = order.transactions || [];
+    const trackingDetails = getTrackingDetails(fulfillments);
+
+    const baseRow = {
+      name: order.name || null,
+      order_id_clean: cleanOrderId(order.name),
+      email: order.email || customer.email || null,
+      financial_status: order.displayFinancialStatus || null,
+      paid_at: getPaidAt(transactions),
+      fulfillment_status: order.displayFulfillmentStatus || null,
+      fulfilled_at: getFulfilledAt(fulfillments),
+
+      delivery_partner: trackingDetails.delivery_partner,
+      tracking_number: trackingDetails.tracking_number,
+      current_status: trackingDetails.current_status,
+      tracking_link: trackingDetails.tracking_link,
+
+      currency: order.totalPriceSet?.shopMoney?.currencyCode || null,
+      subtotal: money(order.subtotalPriceSet),
+      shipping: money(order.totalShippingPriceSet),
+      taxes: money(order.totalTaxSet),
+      total: money(order.totalPriceSet),
+      discount_amount: money(order.totalDiscountsSet),
+      created_at: order.createdAt || null,
+
+      billing_name: billing.name || customer.displayName || null,
+      billing_address1: billing.address1 || null,
+      billing_city: billing.city || null,
+      billing_zip: billing.zip || null,
+      billing_province: billing.province || null,
+      billing_country: billing.country || null,
+      billing_phone: billing.phone || order.phone || customer.phone || null,
+
+      shipping_name: shipping.name || null,
+      shipping_address1: shipping.address1 || null,
+      shipping_city: shipping.city || null,
+      shipping_zip: shipping.zip || null,
+      shipping_province: shipping.province || null,
+      shipping_country: shipping.country || null,
+      shipping_phone: shipping.phone || null,
+
+      payment_method: getOriginalPaymentMethod(order),
+      tags: (order.tags || []).join(", "),
+      phone: order.phone || customer.phone || billing.phone || shipping.phone || null,
+      customer_name: billing.name || shipping.name || customer.displayName || null,
+      customer_address: addressText(billing) || addressText(shipping) || null,
+
+      mrp_total: money(order.subtotalPriceSet),
+      payment_tags: (order.paymentGatewayNames || []).join(", "),
+
+      raw_data: order,
+      synced_at: new Date().toISOString(),
+
+      line_items: lineItems,
+      fulfillments: fulfillments,
+      transactions: transactions,
+
+      legacy_order_id: order.legacyResourceId || null,
+      updated_at: order.updatedAt || null,
+      processed_at: order.processedAt || null,
+      cancelled_at: order.cancelledAt || null,
+      cancel_reason: order.cancelReason || null,
+    };
+
+    if (lineItems.length === 0) {
+      rows.push({
+        ...baseRow,
+        id: `${order.id}_noitem`,
+        lineitem_sku_details: null,
+      });
+    } else {
+      for (const item of lineItems) {
+        rows.push({
+          ...baseRow,
+          id: `${order.id}_${item.id}`,
+          lineitem_sku_details: `${item.sku || "NO SKU"} x ${item.quantity || 0}`,
+        });
+      }
+    }
+  }
+
+  return rows;
+}
+
+async function uploadRowsInChunks(rows) {
+  if (!rows || rows.length === 0) return;
+
+  for (let i = 0; i < rows.length; i += SUPABASE_CHUNK_SIZE) {
+    const chunk = rows.slice(i, i + SUPABASE_CHUNK_SIZE);
+
+    const { error } = await supabase
+      .from("shopify")
+      .upsert(chunk, { onConflict: "id" });
+
+    if (error) {
+      console.error("Supabase error:", error);
+      throw new Error("Supabase upsert failed");
+    }
+  }
+}
+
+async function main() {
+  const { startDate, endDate } = getLast15DaysRange();
+
+  console.log("Shopify Supabase sync started...");
+  console.log(`Fetching orders from ${startDate} to ${endDate}`);
+
+  let afterCursor = null;
+  let hasNextPage = true;
+  let batchNo = 0;
+  let totalOrders = 0;
+  let totalRows = 0;
+
+  while (hasNextPage) {
+    batchNo++;
+
+    console.log(`Fetching batch ${batchNo}...`);
+
+    const result = await fetchOrdersPage(startDate, endDate, afterCursor);
+    const rows = mapRows(result.orders);
+
+    if (rows.length > 0) {
+      await uploadRowsInChunks(rows);
+    }
+
+    totalOrders += result.orders.length;
+    totalRows += rows.length;
+
+    console.log(
+      `Batch ${batchNo} synced | Orders: ${result.orders.length} | Rows: ${rows.length} | Total orders: ${totalOrders} | Total rows: ${totalRows}`
+    );
+
+    hasNextPage = result.hasNextPage;
+    afterCursor = result.endCursor;
+
+    if (hasNextPage) {
+      await sleep(1500);
+    }
+  }
+
+  await updateMasterOrders();
+
+console.log("Done. Shopify last 15 days data synced to Supabase.");
+console.log(`Final total orders: ${totalOrders}`);
+console.log(`Final total rows: ${totalRows}`);
+}
+
+main().catch(err => {
+  console.error("Failed:", err.response?.data || err.message || err);
+  process.exit(1);
+});

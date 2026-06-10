@@ -1,0 +1,3271 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>Glasafe Workspace</title>
+  <link rel="stylesheet" href="./css/premium-ux.css">
+
+  <style>
+    * { box-sizing: border-box; margin: 0; padding: 0; }
+
+    :root {
+      --sky: #38bdf8;
+      --green: #4ade80;
+      --orange: #fb923c;
+      --dark: #0f172a;
+      --bg: #f3f4f6;
+      --text: #111827;
+      --muted: #64748b;
+      --border: #e5e7eb;
+      --card: #ffffff;
+      --shadow: 0 10px 26px rgba(15, 23, 42, 0.08);
+    }
+
+    body {
+      font-family: Arial, sans-serif;
+      background:
+        radial-gradient(circle at top left, rgba(56,189,248,.15), transparent 35%),
+        radial-gradient(circle at top right, rgba(74,222,128,.16), transparent 35%),
+        var(--bg);
+      color: var(--text);
+      padding: 24px;
+    }
+
+    .container {
+      max-width: 1500px;
+      margin: auto;
+    }
+
+    .topbar {
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+      gap: 16px;
+      background: white;
+      padding: 20px 22px;
+      border-radius: 20px;
+      box-shadow: var(--shadow);
+      margin-bottom: 20px;
+    }
+
+    .topbar h1 {
+      font-size: 28px;
+      margin-bottom: 5px;
+    }
+
+    .topbar p {
+      color: var(--muted);
+      font-size: 14px;
+    }
+
+    .nav-actions {
+      display: flex;
+      align-items: center;
+      gap: 10px;
+      flex-wrap: wrap;
+    }
+
+    .app-menu {
+      position: relative;
+    }
+
+    .menu-trigger {
+      width: 42px;
+      height: 42px;
+      border: none;
+      border-radius: 12px;
+      background: var(--dark);
+      color: white;
+      cursor: pointer;
+      font-size: 22px;
+      font-weight: 900;
+      line-height: 1;
+    }
+
+    .menu-panel {
+      display: none;
+      position: absolute;
+      top: calc(100% + 8px);
+      right: 0;
+      width: 190px;
+      padding: 8px;
+      border: 1px solid var(--border);
+      border-radius: 12px;
+      background: white;
+      box-shadow: var(--shadow);
+      z-index: 20;
+    }
+
+    .app-menu.open .menu-panel {
+      display: block;
+    }
+
+    .menu-panel a {
+      display: block;
+      text-decoration: none;
+      padding: 10px 12px;
+      border-radius: 8px;
+      color: var(--text);
+      font-weight: 800;
+      white-space: nowrap;
+    }
+
+    .menu-panel a:hover {
+      background: #f1f5f9;
+    }
+
+    .nav-link {
+      text-decoration: none;
+      background: var(--dark);
+      color: white;
+      padding: 12px 18px;
+      border-radius: 999px;
+      font-weight: 800;
+      font-size: 14px;
+    }
+
+    .nav-link.orange {
+      background: linear-gradient(135deg, var(--sky), var(--green));
+    }
+
+    .stats {
+      display: grid;
+      grid-template-columns: repeat(auto-fit, minmax(180px, 1fr));
+      gap: 14px;
+      margin-bottom: 20px;
+    }
+
+    .stat-card {
+      background: white;
+      padding: 18px;
+      border-radius: 18px;
+      box-shadow: var(--shadow);
+      border: 1px solid var(--border);
+    }
+
+    .stat-card span {
+      display: block;
+      color: var(--muted);
+      font-size: 13px;
+      margin-bottom: 7px;
+      font-weight: 700;
+    }
+
+    .stat-card strong {
+      font-size: 28px;
+    }
+
+    .workspace {
+      display: grid;
+      grid-template-columns: 420px 1fr;
+      gap: 18px;
+    }
+
+    .panel {
+      background: white;
+      border-radius: 20px;
+      box-shadow: var(--shadow);
+      border: 1px solid var(--border);
+      overflow: hidden;
+    }
+
+    .panel-header {
+      padding: 16px;
+      border-bottom: 1px solid var(--border);
+    }
+
+    .tabs {
+      display: grid;
+      grid-template-columns: repeat(4, 1fr);
+      gap: 8px;
+      margin-bottom: 12px;
+    }
+
+    .tab-btn {
+      border: none;
+      padding: 11px;
+      border-radius: 12px;
+      background: #e5e7eb;
+      color: #111827;
+      cursor: pointer;
+      font-weight: 800;
+    }
+
+    .tab-btn.active {
+      background: linear-gradient(135deg, var(--sky), var(--green));
+      color: white;
+    }
+
+    .search-row {
+      display: flex;
+      gap: 8px;
+    }
+
+    .filter-row {
+      display: flex;
+      flex-wrap: wrap;
+      gap: 8px;
+      margin-top: 10px;
+      align-items: center;
+    }
+
+    .filter-break {
+      flex: 0 0 100%;
+      height: 0;
+    }
+
+    .filter-row.hide-transit {
+      display: flex;
+    }
+
+    .filter-row.hide-transit .transit-control {
+      display: none;
+    }
+
+    .filter-row.hide-transition .transition-control {
+      display: none;
+    }
+
+    .search-row input {
+      flex: 1;
+    }
+
+    input, select, textarea {
+      border: 1px solid #d1d5db;
+      border-radius: 12px;
+      padding: 12px;
+      font-size: 14px;
+      outline: none;
+      background: white;
+      width: 100%;
+      font-family: Arial, sans-serif;
+    }
+
+    input:focus, select:focus, textarea:focus {
+      border-color: var(--sky);
+      box-shadow: 0 0 0 4px rgba(56,189,248,.14);
+    }
+
+    button {
+      border: none;
+      border-radius: 12px;
+      cursor: pointer;
+      font-weight: 800;
+    }
+
+    .search-row button,
+    .primary-btn {
+      background: var(--dark);
+      color: white;
+      padding: 12px 16px;
+    }
+
+    .filter-row select {
+      flex: 0 0 92px;
+      height: 38px;
+      padding: 8px 9px;
+      font-size: 12px;
+      font-weight: 700;
+      background: white;
+      min-width: 0;
+      white-space: normal;
+      text-overflow: ellipsis;
+    }
+
+    .toolbar-search {
+      flex: 1 1 280px;
+      min-width: 220px;
+    }
+
+    .toolbar-payment,
+    .toolbar-transit,
+    .toolbar-conditional {
+      flex: 0 0 160px;
+    }
+
+    .filter-action {
+      min-width: 120px;
+      height: 38px;
+    }
+
+    .segmented {
+      display: flex;
+      gap: 3px;
+      min-width: 0;
+      padding: 3px;
+      border: 1px solid #d1d5db;
+      border-radius: 12px;
+      background: #f8fafc;
+    }
+
+    .seg-btn {
+      flex: 1 1 0;
+      min-width: 0;
+      height: 30px;
+      padding: 0 4px;
+      border: none;
+      border-radius: 9px;
+      background: transparent;
+      color: #475569;
+      cursor: pointer;
+      font-size: 10px;
+      font-weight: 900;
+      white-space: nowrap;
+      line-height: 30px;
+      text-align: center;
+    }
+
+    .seg-btn.active {
+      background: var(--dark);
+      color: white;
+    }
+
+    .ghost-btn {
+      background: #e5e7eb;
+      color: #111827;
+      padding: 12px 16px;
+    }
+
+    .order-list {
+      max-height: calc(100vh - 350px);
+      min-height: 360px;
+      overflow: auto;
+      padding: 10px;
+    }
+
+    .order-card {
+      border: 1px solid var(--border);
+      border-radius: 16px;
+      padding: 14px;
+      margin-bottom: 10px;
+      cursor: pointer;
+      background: #fff;
+      transition: .18s ease;
+    }
+
+    .order-card:hover,
+    .order-card.active {
+      border-color: var(--sky);
+      box-shadow: 0 6px 18px rgba(56,189,248,0.18);
+      transform: translateY(-1px);
+    }
+
+    .transit-line {
+      display: flex;
+      align-items: center;
+      gap: 8px;
+      flex-wrap: wrap;
+      margin-top: 8px;
+      color: #475569;
+      font-size: 12px;
+      font-weight: 800;
+    }
+
+    .warning-chip {
+      display: inline-block;
+      padding: 4px 7px;
+      border-radius: 999px;
+      background: #fef3c7;
+      color: #92400e;
+      font-size: 11px;
+      font-weight: 900;
+    }
+
+    .warning-chip.high {
+      background: #fee2e2;
+      color: #991b1b;
+    }
+
+    .done-chip {
+      display: inline-block;
+      padding: 4px 7px;
+      border-radius: 999px;
+      background: #dcfce7;
+      color: #166534;
+      font-size: 11px;
+      font-weight: 900;
+    }
+
+    .previous-ndr-chip {
+      display: inline-block;
+      padding: 4px 7px;
+      border-radius: 999px;
+      background: #dbeafe;
+      color: #1d4ed8;
+      font-size: 11px;
+      font-weight: 900;
+    }
+
+    .ndr-rto-chip {
+      display: inline-block;
+      padding: 4px 7px;
+      border-radius: 999px;
+      background: #fee2e2;
+      color: #991b1b;
+      font-size: 11px;
+      font-weight: 900;
+    }
+
+    .transition-badge {
+      display: inline-block;
+      padding: 4px 7px;
+      border-radius: 999px;
+      background: #eef2ff;
+      color: #3730a3;
+      font-size: 11px;
+      font-weight: 900;
+    }
+
+    .pagination-footer {
+      display: flex;
+      flex-wrap: wrap;
+      gap: 8px;
+      align-items: center;
+      justify-content: space-between;
+      padding: 10px;
+      border-top: 1px solid var(--border);
+      background: #fbfdff;
+      color: var(--muted);
+      font-size: 12px;
+      font-weight: 800;
+    }
+
+    .pagination-controls,
+    .page-size-controls {
+      display: flex;
+      gap: 6px;
+      align-items: center;
+      flex-wrap: wrap;
+    }
+
+    .pagination-footer button {
+      padding: 7px 9px;
+      border: 1px solid #d5dee9;
+      background: white;
+      color: #0f172a;
+      font-size: 12px;
+    }
+
+    .pagination-footer button.active {
+      background: #0f172a;
+      color: white;
+      border-color: #0f172a;
+    }
+
+    .pagination-footer button:disabled {
+      opacity: 0.5;
+      cursor: not-allowed;
+    }
+
+    .order-top {
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+      gap: 8px;
+      margin-bottom: 8px;
+    }
+
+    .order-top-actions {
+      display: flex;
+      align-items: center;
+      gap: 6px;
+      flex-wrap: wrap;
+      justify-content: flex-end;
+    }
+
+    .order-top strong {
+      font-size: 15px;
+    }
+
+    .badge {
+      display: inline-block;
+      padding: 5px 9px;
+      border-radius: 999px;
+      font-size: 12px;
+      font-weight: 800;
+      background: #fef3c7;
+      color: #92400e;
+      white-space: nowrap;
+    }
+
+    .badge.ofd {
+      background: #dbeafe;
+      color: #1d4ed8;
+    }
+
+    .badge.assigned {
+      background: #dcfce7;
+      color: #166534;
+    }
+
+    .assign-ticket-btn {
+      padding: 6px 10px;
+      border-radius: 999px;
+      background: #0f172a;
+      color: white;
+      font-size: 11px;
+      font-weight: 800;
+    }
+
+    .assign-ticket-btn:disabled {
+      opacity: 0.6;
+      cursor: not-allowed;
+    }
+
+    .unassign-ticket-btn {
+      padding: 6px 10px;
+      border-radius: 999px;
+      border: 1px solid #cbd5e1;
+      background: #fff;
+      color: #334155;
+      font-size: 11px;
+      font-weight: 800;
+    }
+
+    .unassign-ticket-btn:disabled {
+      opacity: 0.6;
+      cursor: not-allowed;
+    }
+
+    .badge.rto {
+      background: #fee2e2;
+      color: #991b1b;
+    }
+
+    .badge.cod {
+      background: #ffedd5;
+      color: #9a3412;
+    }
+
+    .badge.prepaid {
+      background: #dcfce7;
+      color: #166534;
+    }
+
+    .muted {
+      color: var(--muted);
+      font-size: 13px;
+      line-height: 1.5;
+    }
+
+    .details {
+      padding: 20px;
+    }
+
+    .details-grid {
+      display: grid;
+      grid-template-columns: repeat(auto-fit, minmax(190px, 1fr));
+      gap: 12px;
+      margin: 16px 0;
+    }
+
+    .info-box {
+      background: #f9fafb;
+      border: 1px solid var(--border);
+      padding: 12px;
+      border-radius: 14px;
+    }
+
+    .info-box span {
+      display: block;
+      font-size: 12px;
+      color: var(--muted);
+      margin-bottom: 5px;
+      font-weight: 700;
+    }
+
+    .info-box strong {
+      font-size: 15px;
+      word-break: break-word;
+    }
+
+    .info-box a {
+      color: #0369a1;
+      font-weight: 800;
+      text-decoration: none;
+      word-break: break-all;
+    }
+
+    .info-box a:hover {
+      text-decoration: underline;
+    }
+
+    .form-grid {
+      display: grid;
+      grid-template-columns: repeat(2, 1fr);
+      gap: 14px;
+      margin-top: 16px;
+    }
+
+    .agent-section {
+      border: 1px solid var(--border);
+      border-radius: 12px;
+      padding: 16px;
+      background: #f9fafb;
+    }
+
+    .section-head {
+      display: flex;
+      align-items: baseline;
+      justify-content: space-between;
+      gap: 10px;
+      flex-wrap: wrap;
+      margin-bottom: 12px;
+    }
+
+    .agent-section h3 {
+      font-size: 15px;
+      margin: 0;
+      color: #111827;
+    }
+
+    .section-updated {
+      color: var(--muted);
+      font-size: 12px;
+      font-weight: 700;
+      white-space: nowrap;
+    }
+
+    .identity-block {
+      display: flex;
+      align-items: center;
+      gap: 10px;
+      padding: 8px 10px;
+      margin-bottom: 14px;
+      border: 1px solid var(--border);
+      border-radius: 10px;
+      background: #fff;
+    }
+
+    .identity-avatar {
+      flex: 0 0 auto;
+      width: 32px;
+      height: 32px;
+      border-radius: 50%;
+      display: grid;
+      place-items: center;
+      background: var(--sky);
+      color: #fff;
+      font-size: 12px;
+      font-weight: 800;
+      letter-spacing: .02em;
+    }
+
+    .identity-meta {
+      display: flex;
+      flex-direction: column;
+      line-height: 1.25;
+      min-width: 0;
+    }
+
+    .identity-eyebrow {
+      font-size: 10px;
+      font-weight: 800;
+      text-transform: uppercase;
+      letter-spacing: .04em;
+      color: var(--muted);
+    }
+
+    .identity-name {
+      font-size: 13px;
+      font-weight: 800;
+      color: #111827;
+      white-space: nowrap;
+      overflow: hidden;
+      text-overflow: ellipsis;
+    }
+
+    .identity-role {
+      font-size: 11px;
+      font-weight: 700;
+      color: var(--muted);
+    }
+
+    .identity-badge {
+      margin-left: auto;
+      flex: 0 0 auto;
+      padding: 3px 9px;
+      border-radius: 999px;
+      font-size: 10px;
+      font-weight: 800;
+      text-transform: uppercase;
+      letter-spacing: .03em;
+      background: #fef3c7;
+      color: #92400e;
+      border: 1px solid #fde68a;
+    }
+
+    .identity-block.view-only .identity-avatar {
+      background: #94a3b8;
+    }
+
+    .agent-section label {
+      margin-top: 4px;
+    }
+
+    .agent-section textarea {
+      min-height: 96px;
+    }
+
+    label {
+      display: block;
+      font-size: 13px;
+      font-weight: 800;
+      margin-bottom: 6px;
+      color: #374151;
+    }
+
+    textarea {
+      min-height: 110px;
+      resize: vertical;
+    }
+
+    .full {
+      grid-column: 1 / -1;
+    }
+
+    .rto-fields {
+      display: none;
+      grid-column: 1 / -1;
+      grid-template-columns: repeat(2, 1fr);
+      gap: 14px;
+      padding: 14px;
+      border-radius: 16px;
+      background: #f0fdf4;
+      border: 1px solid #bbf7d0;
+    }
+
+    .rto-fields.show {
+      display: grid;
+    }
+
+    .actions {
+      display: flex;
+      justify-content: flex-end;
+      gap: 10px;
+      margin-top: 16px;
+      flex-wrap: wrap;
+    }
+
+    .history {
+      margin-top: 20px;
+      border-top: 1px solid var(--border);
+      padding-top: 16px;
+    }
+
+    .log-row {
+      display: flex;
+      flex-wrap: nowrap;
+      align-items: center;
+      gap: 8px;
+      padding: 7px 10px;
+      margin-top: 6px;
+      border: 1px solid #eef2f7;
+      border-radius: 8px;
+      background: #fff;
+      font-size: 12px;
+      line-height: 1.35;
+    }
+
+    .log-time {
+      flex: 0 0 auto;
+      color: #64748b;
+      font-weight: 600;
+      white-space: nowrap;
+      font-variant-numeric: tabular-nums;
+    }
+
+    .log-tag {
+      flex: 0 0 auto;
+      padding: 2px 6px;
+      border-radius: 5px;
+      background: #eef2f7;
+      color: #475569;
+      font-size: 10px;
+      font-weight: 800;
+      letter-spacing: .02em;
+      text-transform: uppercase;
+      white-space: nowrap;
+    }
+
+    .log-changes {
+      flex: 1 1 auto;
+      min-width: 0;
+      overflow: hidden;
+      text-overflow: ellipsis;
+      white-space: nowrap;
+      color: #475569;
+    }
+
+    .log-cat {
+      padding: 1px 5px;
+      margin-right: 4px;
+      border-radius: 4px;
+      background: #eef2f7;
+      color: #475569;
+      font-size: 10px;
+      font-weight: 800;
+      text-transform: uppercase;
+    }
+
+    .log-cat.cat-cs { background: #e0f2fe; color: #0369a1; }
+    .log-cat.cat-ops { background: #dcfce7; color: #15803d; }
+    .log-cat.cat-rto { background: #fee2e2; color: #b91c1c; }
+
+    .log-field { font-weight: 700; color: #1f2937; }
+    .log-changes .old { color: #94a3b8; text-decoration: line-through; }
+    .log-changes .arrow { margin: 0 4px; color: #cbd5e1; }
+    .log-changes .new { color: #0f172a; font-weight: 700; }
+    .log-sep { margin: 0 7px; color: #d1d5db; }
+
+    .log-agent {
+      flex: 0 0 auto;
+      color: #64748b;
+      white-space: nowrap;
+    }
+
+    .log-agent::before { content: "by "; color: #94a3b8; }
+
+    .history-empty {
+      background: #f9fafb;
+      border: 1px dashed #d1d5db;
+      padding: 14px;
+      border-radius: 12px;
+      color: var(--muted);
+      margin-top: 10px;
+      font-size: 13px;
+    }
+
+    #emptyState {
+      padding: 90px 20px;
+      text-align: center;
+      color: var(--muted);
+    }
+
+    .toast {
+      display: none;
+      position: fixed;
+      right: 24px;
+      bottom: 24px;
+      background: var(--dark);
+      color: white;
+      padding: 14px 18px;
+      border-radius: 14px;
+      font-weight: 800;
+      z-index: 100;
+      box-shadow: var(--shadow);
+    }
+
+    .toast.show {
+      display: block;
+    }
+
+    @media (max-width: 1000px) {
+      .workspace { grid-template-columns: 1fr; }
+      .order-list { max-height: 420px; }
+    }
+
+    @media (max-width: 650px) {
+      body { padding: 14px; }
+      .topbar { flex-direction: column; align-items: stretch; }
+      .tabs, .form-grid, .rto-fields, .filter-row { grid-template-columns: 1fr; }
+      .nav-actions, .actions, .app-menu, .menu-trigger { width: 100%; }
+      .nav-link, .primary-btn, .ghost-btn { width: 100%; text-align: center; }
+    }
+
+    /* CRM polish layer */
+    :root {
+      --sky: #0ea5e9;
+      --green: #16a34a;
+      --orange: #f97316;
+      --dark: #111827;
+      --bg: #eef2f7;
+      --text: #0f172a;
+      --muted: #64748b;
+      --border: #dbe3ee;
+      --card: #ffffff;
+      --shadow: 0 16px 40px rgba(15, 23, 42, 0.08);
+      --shadow-soft: 0 8px 22px rgba(15, 23, 42, 0.06);
+      --focus: 0 0 0 3px rgba(14, 165, 233, 0.14);
+    }
+
+    body {
+      font-family: Inter, "Segoe UI", Arial, sans-serif;
+      background: linear-gradient(180deg, #f8fafc 0%, #eef2f7 48%, #e9eef6 100%);
+      padding: 18px;
+    }
+
+    .container {
+      max-width: 1560px;
+    }
+
+    .topbar {
+      position: sticky;
+      top: 12px;
+      z-index: 30;
+      margin-bottom: 14px;
+      padding: 16px 18px;
+      border: 1px solid rgba(219, 227, 238, 0.9);
+      border-radius: 16px;
+      background: rgba(255, 255, 255, 0.88);
+      box-shadow: var(--shadow-soft);
+      backdrop-filter: blur(12px);
+    }
+
+    .topbar h1 {
+      font-size: 24px;
+      letter-spacing: 0;
+      margin-bottom: 3px;
+    }
+
+    .topbar p {
+      font-size: 13px;
+    }
+
+    .menu-trigger,
+    .menu-panel,
+    .menu-panel a,
+    input,
+    select,
+    textarea,
+    button,
+    .panel,
+    .stat-card,
+    .order-card,
+    .info-box {
+      border-radius: 10px;
+    }
+
+    .menu-trigger,
+    .search-row button,
+    .primary-btn,
+    .seg-btn.active {
+      background: #0f172a;
+    }
+
+    .stats {
+      grid-template-columns: repeat(4, minmax(0, 1fr));
+      gap: 10px;
+      margin-bottom: 14px;
+    }
+
+    .stat-card {
+      padding: 14px 16px;
+      border: 1px solid var(--border);
+      background: rgba(255, 255, 255, 0.92);
+      box-shadow: var(--shadow-soft);
+    }
+
+    .stat-card span {
+      margin-bottom: 6px;
+      font-size: 11px;
+      text-transform: uppercase;
+      letter-spacing: 0;
+    }
+
+    .stat-card strong {
+      font-size: 25px;
+      letter-spacing: 0;
+    }
+
+    .workspace {
+      grid-template-columns: minmax(360px, 410px) minmax(0, 1fr);
+      gap: 14px;
+      align-items: start;
+    }
+
+    .panel {
+      border: 1px solid var(--border);
+      background: rgba(255, 255, 255, 0.94);
+      box-shadow: var(--shadow);
+      overflow: hidden;
+    }
+
+    .workspace > .panel:first-child {
+      position: sticky;
+      top: 112px;
+    }
+
+    .panel-header {
+      padding: 12px;
+      background: #fbfdff;
+      border-bottom-color: #e5edf6;
+    }
+
+    .tabs {
+      gap: 5px;
+      padding: 4px;
+      margin-bottom: 10px;
+      border: 1px solid #e5edf6;
+      border-radius: 12px;
+      background: #f1f5f9;
+    }
+
+    .tab-btn {
+      padding: 9px 6px;
+      border-radius: 9px;
+      background: transparent;
+      color: #475569;
+      font-size: 12px;
+    }
+
+    .tab-btn.active {
+      background: #0f172a;
+      color: white;
+    }
+
+    input,
+    select,
+    textarea {
+      border-color: #d5dee9;
+      padding: 10px 11px;
+      background: white;
+    }
+
+    input:focus,
+    select:focus,
+    textarea:focus {
+      outline: none;
+      border-color: #0ea5e9;
+      box-shadow: var(--focus);
+    }
+
+    .segmented {
+      border-radius: 10px;
+      background: #f8fafc;
+    }
+
+    .seg-btn {
+      height: 30px;
+      padding: 0 4px;
+      border-radius: 8px;
+      font-size: 10px;
+      line-height: 30px;
+    }
+
+    .order-list {
+      max-height: calc(100vh - 300px);
+      padding: 8px;
+      background: #f8fafc;
+    }
+
+    .order-card {
+      padding: 12px;
+      margin-bottom: 8px;
+      border-radius: 12px;
+      background: #fff;
+    }
+
+    .order-card:hover,
+    .order-card.active {
+      border-color: #0ea5e9;
+      box-shadow: var(--focus), 0 8px 22px rgba(14, 165, 233, 0.12);
+      transform: translateY(-1px);
+    }
+
+    .badge {
+      padding: 5px 8px;
+      border-radius: 999px;
+      font-size: 11px;
+    }
+
+    .transit-line {
+      margin-top: 7px;
+      gap: 7px;
+    }
+
+    .details {
+      padding: 16px;
+    }
+
+    .details > .order-top {
+      padding: 14px;
+      border: 1px solid #e5edf6;
+      border-radius: 14px;
+      background: linear-gradient(180deg, #ffffff, #f8fafc);
+    }
+
+    .details-grid {
+      grid-template-columns: repeat(auto-fit, minmax(170px, 1fr));
+      gap: 9px;
+      margin: 14px 0;
+    }
+
+    .info-box {
+      padding: 12px;
+      border-color: #dbe3ee;
+      background: #f8fafc;
+    }
+
+    .info-box span {
+      margin-bottom: 4px;
+      font-size: 11px;
+      text-transform: uppercase;
+      letter-spacing: 0;
+    }
+
+    .info-box strong {
+      font-size: 14px;
+    }
+
+    .form-grid {
+      gap: 10px;
+    }
+
+    .agent-section {
+      padding: 13px;
+      border-color: #dbe3ee;
+      border-radius: 12px;
+      background: #fbfdff;
+    }
+
+    .agent-section h3 {
+      font-size: 14px;
+    }
+
+    .history-item,
+    .history-empty {
+      border-radius: 10px;
+    }
+
+    #emptyState {
+      padding: 120px 20px;
+    }
+
+    .toast {
+      border-radius: 12px;
+      box-shadow: var(--shadow);
+    }
+
+    .delete-action-btn {
+      border: 1px solid rgba(185, 28, 28, 0.25);
+      color: #b91c1c;
+      background: #fff5f5;
+      border-radius: 999px;
+      padding: 5px 10px;
+      font-size: 11px;
+      font-weight: 800;
+      cursor: pointer;
+    }
+
+    .modal-backdrop {
+      position: fixed;
+      inset: 0;
+      background: rgba(15, 23, 42, 0.48);
+      display: none;
+      align-items: center;
+      justify-content: center;
+      padding: 18px;
+      z-index: 60;
+    }
+
+    .modal-backdrop.show {
+      display: flex;
+    }
+
+    .delete-modal {
+      width: min(760px, 100%);
+      max-height: 85vh;
+      display: flex;
+      flex-direction: column;
+      background: #fff;
+      border-radius: 14px;
+      box-shadow: 0 22px 60px rgba(15, 23, 42, 0.25);
+      overflow: hidden;
+    }
+
+    .delete-modal-head {
+      padding: 20px 22px 14px;
+      border-bottom: 1px solid var(--border);
+    }
+
+    .delete-modal-head h2 {
+      margin: 0 0 6px;
+      font-size: 19px;
+    }
+
+    .delete-modal-head .muted {
+      margin: 0;
+      font-size: 12.5px;
+    }
+
+    .delete-modal-body {
+      padding: 16px 22px;
+      overflow-y: auto;
+      flex: 1 1 auto;
+    }
+
+    .delete-block { margin-bottom: 18px; }
+    .delete-block:last-child { margin-bottom: 0; }
+
+    .delete-block-title {
+      font-size: 12px;
+      font-weight: 800;
+      text-transform: uppercase;
+      letter-spacing: .04em;
+      color: var(--muted);
+      margin-bottom: 8px;
+    }
+    .delete-block-title .req { color: #dc2626; }
+
+    .delete-modal .summary {
+      background: #f8fafc;
+      border: 1px solid #e2e8f0;
+      border-radius: 10px;
+      padding: 12px 14px;
+      display: grid;
+      grid-template-columns: minmax(0, 1fr) minmax(0, 1fr);
+      gap: 8px 16px;
+      font-size: 13px;
+    }
+
+    .summary-item { display: flex; flex-direction: column; gap: 2px; min-width: 0; }
+    .summary-item.full { grid-column: 1 / -1; }
+    .summary-label {
+      font-size: 10.5px;
+      font-weight: 800;
+      text-transform: uppercase;
+      letter-spacing: .03em;
+      color: var(--muted);
+    }
+    .summary-value { font-size: 13px; color: #111827; font-weight: 600; word-break: break-word; }
+
+    .summary-fields { display: flex; flex-direction: column; gap: 4px; }
+    .summary-field-row { display: flex; gap: 8px; align-items: baseline; flex-wrap: wrap; }
+    .summary-field-name { font-weight: 800; color: #334155; min-width: 92px; }
+    .summary-field-change { color: #0f172a; }
+    .summary-field-change .arrow { color: var(--muted); margin: 0 4px; }
+
+    .journey-head {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 10px;
+      flex-wrap: wrap;
+      margin-bottom: 8px;
+    }
+    .journey-head .delete-block-title { margin-bottom: 0; }
+    .journey-controls { display: flex; align-items: center; gap: 12px; flex-wrap: wrap; }
+    .journey-count { font-size: 12px; color: var(--muted); }
+    .journey-count strong { color: #111827; }
+
+    .link-btn {
+      background: none;
+      border: none;
+      padding: 0;
+      font-size: 12px;
+      font-weight: 700;
+      color: var(--sky);
+      cursor: pointer;
+    }
+    .link-btn:hover { text-decoration: underline; }
+    .link-btn:disabled { color: #cbd5e1; cursor: default; text-decoration: none; }
+
+    .journey-list {
+      max-height: 300px;
+      overflow-y: auto;
+      display: flex;
+      flex-direction: column;
+      gap: 8px;
+      padding: 2px;
+    }
+
+    .journey-card {
+      display: grid;
+      grid-template-columns: auto 1fr;
+      gap: 12px;
+      align-items: start;
+      border: 1px solid #e2e8f0;
+      border-radius: 10px;
+      padding: 11px 12px;
+      background: #fff;
+      cursor: pointer;
+      transition: border-color .12s, background .12s;
+    }
+    .journey-card:hover { border-color: #cbd5e1; background: #f8fafc; }
+    .journey-card.selected { border-color: var(--sky); background: #f0f9ff; }
+    .journey-card input[type="checkbox"] {
+      width: 17px;
+      height: 17px;
+      margin: 2px 0 0;
+      cursor: pointer;
+      accent-color: var(--sky);
+    }
+
+    .journey-info { min-width: 0; }
+    .journey-info-top { display: flex; align-items: center; gap: 8px; flex-wrap: wrap; }
+    .journey-event-label { font-size: 13px; font-weight: 800; color: #0f172a; }
+    .journey-date { font-size: 12px; color: var(--muted); margin-top: 3px; }
+    .journey-meta-row { display: flex; align-items: center; gap: 6px; flex-wrap: wrap; margin-top: 5px; }
+
+    .j-badge {
+      font-size: 10px;
+      font-weight: 800;
+      text-transform: uppercase;
+      letter-spacing: .03em;
+      padding: 2px 7px;
+      border-radius: 999px;
+      white-space: nowrap;
+    }
+    .j-badge.event { background: #eef2f7; color: #475569; }
+    .j-badge.transition { background: #e0f2fe; color: #0369a1; }
+    .j-badge.rto { background: #fee2e2; color: #b91c1c; }
+    .j-badge.delivered { background: #dcfce7; color: #15803d; }
+    .j-badge.source { background: #f1f5f9; color: #64748b; }
+    .j-badge.linked { background: #fef3c7; color: #92400e; border: 1px solid #fde68a; }
+
+    .delete-modal textarea {
+      width: 100%;
+      min-height: 78px;
+      border: 1px solid #cbd5e1;
+      border-radius: 10px;
+      padding: 10px;
+      resize: vertical;
+      font: inherit;
+    }
+    .delete-modal textarea.invalid { border-color: #dc2626; box-shadow: 0 0 0 3px rgba(220,38,38,.12); }
+    .reason-meta { display: flex; justify-content: space-between; gap: 10px; margin-top: 6px; font-size: 11.5px; }
+
+    .delete-modal-foot {
+      display: flex;
+      justify-content: flex-end;
+      gap: 10px;
+      padding: 14px 22px;
+      border-top: 1px solid var(--border);
+      background: #fff;
+    }
+
+    .danger-btn {
+      border: none;
+      border-radius: 10px;
+      padding: 10px 16px;
+      font-size: 13px;
+      font-weight: 800;
+      color: #fff;
+      background: #dc2626;
+      cursor: pointer;
+    }
+    .danger-btn:hover { background: #b91c1c; }
+    .danger-btn:disabled { background: #f1a5a5; cursor: default; }
+
+    @media (max-width: 560px) {
+      .delete-modal { max-height: 92vh; }
+      .delete-modal .summary { grid-template-columns: 1fr; }
+      .delete-modal-foot { flex-direction: column-reverse; }
+      .delete-modal-foot .ghost-btn,
+      .delete-modal-foot .danger-btn { width: 100%; text-align: center; }
+    }
+
+    .filter-row {
+      margin-top: 10px;
+    }
+
+    .filter-toolbar {
+      display: grid;
+      grid-template-columns: minmax(0, 1fr) auto;
+      gap: 8px;
+      padding: 8px;
+      border: 1px solid #e5e7eb;
+      border-radius: 10px;
+      background: #fff;
+      box-shadow: 0 8px 24px rgba(15, 23, 42, 0.06);
+    }
+
+    .filter-search-line {
+      grid-column: 1 / 2;
+      grid-row: 1 / 2;
+      min-width: 0;
+    }
+
+    .filter-toolbar-main {
+      grid-column: 1 / -1;
+      grid-row: 2 / 3;
+      display: flex;
+      align-items: center;
+      flex-wrap: nowrap;
+      gap: 8px;
+      min-width: 0;
+      overflow-x: auto;
+      scrollbar-width: thin;
+    }
+
+    .filter-toolbar .toolbar-search {
+      width: 100%;
+      min-width: 0;
+      height: 36px;
+      padding: 0 12px;
+      font-size: 13px;
+      font-weight: 600;
+      border-color: #d6e0ea;
+      background: #fbfdff;
+      border-radius: 8px;
+    }
+
+    .filter-toolbar .toolbar-select {
+      flex: 0 0 auto;
+      height: 34px;
+      padding: 0 26px 0 10px;
+      font-size: 12px;
+      font-weight: 700;
+      color: #334155;
+      border: 1px solid #d6e0ea;
+      border-radius: 8px;
+      background-color: #f8fafc;
+      cursor: pointer;
+      white-space: nowrap;
+    }
+
+    .toolbar-payment {
+      width: 80px;
+    }
+
+    .toolbar-transit {
+      width: 90px;
+    }
+
+    .toolbar-remarks {
+      width: 100px;
+    }
+
+    .toolbar-transition,
+    .toolbar-conditional {
+      width: 80px;
+    }
+
+    .filter-toolbar-actions {
+      grid-column: 2 / 3;
+      grid-row: 1 / 2;
+      display: flex;
+      align-items: center;
+      justify-content: flex-end;
+      gap: 8px;
+      flex: 0 0 auto;
+    }
+
+    .toolbar-reset,
+    #exportCsvBtn {
+      height: 34px;
+      border-radius: 8px;
+      font-size: 12px;
+      font-weight: 700;
+    }
+
+    .toolbar-reset {
+      min-width: 58px;
+      padding: 0 10px;
+      color: #334155;
+      border: 1px solid #d6e0ea;
+      background: #fff;
+    }
+
+    #exportCsvBtn {
+      color: #fff;
+      background: linear-gradient(135deg, #0ea5e9, #16a34a);
+      border: none;
+      box-shadow: 0 8px 18px rgba(14, 165, 233, 0.16);
+      width: 34px;
+      min-width: 34px;
+      padding: 0;
+      display: inline-flex;
+      align-items: center;
+      justify-content: center;
+      font-size: 16px;
+      line-height: 1;
+    }
+
+    .filter-toolbar .toolbar-search:hover,
+    .filter-toolbar .toolbar-select:hover,
+    .toolbar-reset:hover {
+      border-color: #c7d2e0;
+    }
+
+    .filter-toolbar .toolbar-search:focus,
+    .filter-toolbar .toolbar-select:focus,
+    .toolbar-reset:focus-visible,
+    #exportCsvBtn:focus-visible {
+      border-color: #0ea5e9;
+      box-shadow: 0 0 0 3px rgba(14, 165, 233, 0.14);
+    }
+
+    .filter-row.hide-transit .transit-control {
+      display: none;
+    }
+
+    .filter-row.hide-transition .transition-control {
+      display: none;
+    }
+
+    @media (max-width: 900px) {
+      .filter-toolbar {
+        grid-template-columns: 1fr;
+      }
+
+      .filter-search-line {
+        grid-column: 1 / -1;
+      }
+
+      .filter-toolbar-actions {
+        grid-column: 1 / 2;
+        grid-row: 2 / 3;
+        width: 100%;
+        justify-content: flex-end;
+      }
+
+      .filter-toolbar-main {
+        grid-row: 3 / 4;
+      }
+    }
+
+    @media (max-width: 650px) {
+      .filter-toolbar {
+        padding: 10px;
+      }
+
+      .filter-toolbar-main {
+        flex-wrap: wrap;
+      }
+
+      .filter-toolbar .toolbar-select,
+      .toolbar-payment,
+      .toolbar-transit,
+      .toolbar-remarks,
+      .toolbar-transition,
+      .toolbar-conditional {
+        flex: 1 1 calc(33.333% - 6px);
+        width: auto;
+        min-width: 0;
+      }
+
+      .filter-toolbar-actions {
+        width: 100%;
+        justify-content: stretch;
+      }
+
+      .toolbar-reset {
+        flex: 1 1 auto;
+      }
+
+      #exportCsvBtn {
+        flex: 0 0 34px;
+      }
+    }
+
+    @media (max-width: 1000px) {
+      .workspace,
+      .stats {
+        grid-template-columns: 1fr;
+      }
+
+      .workspace > .panel:first-child,
+      .topbar {
+        position: static;
+      }
+    }
+
+    @media (max-width: 650px) {
+      .nav-actions, .actions, .app-menu, .menu-trigger { width: 100%; }
+      .nav-link, .primary-btn, .ghost-btn { width: 100%; text-align: center; }
+    }
+  </style>
+</head>
+
+<body>
+<div class="container">
+
+  <div class="topbar">
+    <div>
+      <h1>Operations Workspace</h1>
+      <p>NDR, OFD, RTO calling and remark update panel.</p>
+    </div>
+
+    <div class="nav-actions">
+      <div class="app-menu" id="appMenu">
+        <button type="button" class="menu-trigger" id="menuTrigger" aria-label="Open menu">...</button>
+        <div class="menu-panel" id="menuPanel">
+          <a href="/index.html">Upload Portal</a>
+          <a href="/work.html">Workspace</a>
+          <a href="/report.html">Report</a>
+          <a href="/users.html" class="users-link">User Management</a>
+          <a href="#" class="logout-link">Logout</a>
+        </div>
+      </div>
+    </div>
+  </div>
+
+  <div class="stats">
+    <div class="stat-card"><span>Visible Cases</span><strong id="visibleCount">0</strong></div>
+    <div class="stat-card"><span>COD Cases</span><strong id="codCount">0</strong></div>
+    <div class="stat-card"><span>Prepaid Cases</span><strong id="prepaidCount">0</strong></div>
+    <div class="stat-card"><span>Completed / Visible</span><strong id="workedCount">0/0</strong></div>
+  </div>
+
+  <div class="workspace">
+
+    <div class="panel">
+      <div class="panel-header">
+        <div class="history-empty" id="accessNotice" style="display:none; margin-bottom:10px;"></div>
+        <div class="tabs">
+          <button class="tab-btn active" data-type="NDR">NDR</button>
+          <button class="tab-btn" data-type="OFD">OFD</button>
+          <button class="tab-btn" data-type="RTO">RTO</button>
+          <button class="tab-btn" data-type="SEARCH">Search</button>
+        </div>
+
+        <div class="filter-row filter-toolbar">
+          <div class="filter-search-line">
+            <input id="searchInput" type="text" class="toolbar-search" placeholder="Search order / awb / phone">
+          </div>
+
+          <div class="filter-toolbar-actions">
+            <button type="button" id="resetFilters" class="toolbar-reset filter-action">Reset</button>
+            <button type="button" id="exportCsvBtn" class="toolbar-reset filter-action" title="Download CSV" aria-label="Download CSV">&#8595;</button>
+          </div>
+
+          <div class="filter-toolbar-main">
+            <select id="paymentFilter" class="toolbar-select toolbar-payment" aria-label="Payment filter">
+              <option value="ALL">Pay</option>
+              <option value="COD">COD</option>
+              <option value="PREPAID">Paid</option>
+              <option value="UNDEFINED">Undefined</option>
+            </select>
+
+            <select id="transitFilter" class="toolbar-select toolbar-transit transit-control" aria-label="In transit days filter">
+              <option value="ALL">Transit</option>
+              <option value="5">5+ Days</option>
+              <option value="7">7+ Days</option>
+              <option value="10">10+ Days</option>
+            </select>
+
+            <select id="remarkFilter" class="toolbar-select toolbar-remarks" aria-label="Remark filter">
+              <option value="ALL">Remarks</option>
+            </select>
+
+            <select id="transitionFilter" class="toolbar-select toolbar-conditional toolbar-transition transition-control" aria-label="Transition filter">
+              <option value="ALL">Status</option>
+              <option value="NDR_TO_DELIVERED">NDR->Del</option>
+              <option value="NDR_TO_RTO">NDR->RTO</option>
+              <option value="OFD_TO_DELIVERED">OFD->Del</option>
+              <option value="OFD_TO_RTO">OFD->RTO</option>
+              <option value="RTO_TO_MANUAL_DISPATCH">Manual</option>
+              <option value="RTO_TO_NEW_ORDER_CREATED">New Order</option>
+            </select>
+          </div>
+        </div>
+      </div>
+
+      <div class="order-list loading-shell stable-results" id="orderList"></div>
+      <div class="pagination-footer">
+        <span id="pageRange">Showing 0 of 0</span>
+        <div class="pagination-controls">
+          <button type="button" id="previousPageBtn">Previous</button>
+          <span id="pageStatus">Page 1 of 1</span>
+          <button type="button" id="nextPageBtn">Next</button>
+        </div>
+        <div class="page-size-controls">
+          <button type="button" id="pageSize50Btn">50 per page</button>
+          <button type="button" id="pageSize100Btn">100 per page</button>
+        </div>
+      </div>
+    </div>
+
+    <div class="panel">
+      <div id="emptyState">
+        <h2>Select one shipment</h2>
+        <p>Order details and remark form will open here.</p>
+      </div>
+
+      <div class="details" id="detailsPanel" style="display:none;">
+        <div class="order-top">
+          <div>
+            <h2 id="detailOrderId">-</h2>
+            <p class="muted" id="detailSubText">-</p>
+          </div>
+          <span class="badge" id="detailStatus">-</span>
+        </div>
+
+        <div class="details-grid">
+          <div class="info-box"><span>Waybill</span><strong id="detailWaybill">-</strong></div>
+          <div class="info-box"><span>Courier</span><strong id="detailCourier">-</strong></div>
+          <div class="info-box"><span>City</span><strong id="detailCity">-</strong></div>
+          <div class="info-box"><span>State</span><strong id="detailState">-</strong></div>
+          <div class="info-box"><span>PIN</span><strong id="detailPin">-</strong></div>
+          <div class="info-box"><span>Amount</span><strong id="detailAmount">-</strong></div>
+          <div class="info-box"><span>Payment</span><strong id="detailPayment">-</strong></div>
+          <div class="info-box"><span>Pickup Date</span><strong id="detailPickupDate">-</strong></div>
+          <div class="info-box"><span>In Transit For</span><strong id="detailTransitDays">-</strong></div>
+          <div class="info-box"><span>Current Status</span><strong id="detailCurrentStatus">-</strong></div>
+          <div class="info-box"><span>Tracking Link</span><strong id="detailTrackingLink">-</strong></div>
+          <div class="info-box"><span>Last Action</span><strong id="detailLastAction">-</strong></div>
+          <div class="info-box"><span>Last Remark</span><strong id="detailLastRemark">-</strong></div>
+          <div class="info-box"><span>Journey</span><strong id="detailJourney">-</strong></div>
+        </div>
+
+        <div class="form-grid">
+          <div class="agent-section" id="csSection">
+            <div class="section-head">
+              <h3>CS Update</h3>
+              <div class="section-updated">Last updated: <span id="csUpdatedAt">-</span></div>
+            </div>
+            <div class="identity-block" id="csIdentity"></div>
+
+            <label for="csRemarks">CS Remarks</label>
+            <select id="csRemarks"></select>
+
+            <label for="csNotes">CS Notes</label>
+            <textarea id="csNotes" placeholder="Customer conversation notes."></textarea>
+          </div>
+
+          <div class="agent-section" id="opsSection">
+            <div class="section-head">
+              <h3>OPS Update</h3>
+              <div class="section-updated">Last updated: <span id="opsUpdatedAt">-</span></div>
+            </div>
+            <div class="identity-block" id="opsIdentity"></div>
+
+            <label for="opsRemarks">OPS Remarks</label>
+            <select id="opsRemarks"></select>
+
+            <label for="opsNotes">OPS Notes</label>
+            <textarea id="opsNotes" placeholder="Operations action notes."></textarea>
+          </div>
+
+          <div class="full">
+            <label for="followupDate">Follow-up / Reschedule Date</label>
+            <input id="followupDate" type="date">
+          </div>
+
+          <div id="redispatchControl">
+            <label for="redispatchFlag">Redispatch?</label>
+            <select id="redispatchFlag">
+              <option value="">Select</option>
+              <option>YES</option>
+              <option>NO</option>
+            </select>
+          </div>
+
+          <div id="rtoFields" class="rto-fields">
+            <div>
+              <label for="mdDate">Manual Dispatch Date</label>
+              <input id="mdDate" type="date">
+            </div>
+
+            <div>
+              <label for="rtoCourier">Redispatch Courier</label>
+              <select id="rtoCourier">
+                <option value="">Select Courier</option>
+                <option>Delhivery</option>
+                <option>Shiprocket</option>
+                <option>Bluedart</option>
+                <option>DTDC</option>
+                <option>Maruti Courier</option>
+                <option>India Post</option>
+                <option>Manual</option>
+              </select>
+            </div>
+
+            <div class="full">
+              <label for="rtoAwb">Redispatch AWB</label>
+              <input id="rtoAwb" type="text" placeholder="Enter new AWB">
+            </div>
+          </div>
+
+        </div>
+
+        <div class="actions">
+          <button class="ghost-btn" id="clearBtn">Clear</button>
+          <button class="primary-btn" id="saveBtn">Save</button>
+        </div>
+
+        <div class="history">
+          <h3>Remark History</h3>
+          <div id="historyList"></div>
+        </div>
+      </div>
+    </div>
+
+  </div>
+</div>
+
+<div id="toast" class="toast">Saved</div>
+
+<div id="deleteModalBackdrop" class="modal-backdrop">
+  <div class="delete-modal" role="dialog" aria-modal="true" aria-labelledby="deleteModalTitle">
+    <div class="delete-modal-head">
+      <h2 id="deleteModalTitle">Delete Workspace Action</h2>
+      <p class="muted">The saved remark action will be deleted. Only checked journey records will also be deleted and suppressed.</p>
+    </div>
+
+    <div class="delete-modal-body">
+      <section class="delete-block">
+        <div class="delete-block-title">Action summary</div>
+        <div id="deleteActionSummary" class="summary"></div>
+      </section>
+
+      <section class="delete-block">
+        <div class="journey-head">
+          <div class="delete-block-title">Journey records</div>
+          <div class="journey-controls">
+            <span class="journey-count">Selected: <strong id="journeySelectedCount">0</strong></span>
+            <button type="button" class="link-btn" id="journeySelectLinkedBtn">Select linked records</button>
+            <button type="button" class="link-btn" id="journeyClearBtn">Clear selection</button>
+          </div>
+        </div>
+        <div id="deleteJourneyOptions" class="journey-list"></div>
+      </section>
+
+      <section class="delete-block">
+        <label for="deleteReason" class="delete-block-title">Deletion reason <span class="req">*</span></label>
+        <textarea id="deleteReason" placeholder="Explain why this action is incorrect" aria-describedby="deleteReasonHint"></textarea>
+        <div class="reason-meta">
+          <span id="deleteReasonHint" class="muted">Minimum 8 characters. This is recorded in the audit log.</span>
+          <span id="deleteReasonCount" class="muted">0</span>
+        </div>
+      </section>
+    </div>
+
+    <div class="delete-modal-foot">
+      <button class="ghost-btn" id="cancelDeleteBtn" type="button">Cancel</button>
+      <button class="danger-btn" id="confirmDeleteBtn" type="button">Delete Saved Action</button>
+    </div>
+  </div>
+</div>
+
+<script src="./js/config.js?v=20260610"></script>
+<script src="./js/premium-ux.js?v=20260610"></script>
+<script>
+  const commonRemarks = [
+    "CONFIRMED",
+    "RESCHEDULED",
+    "REJECTED",
+    "NOT PICKED UP",
+    "DELIVERED",
+    "CALL AGAIN",
+    "CUSTOMER DENIED",
+    "REFUND",
+    "REATTEMPT",
+    "ADDRESS ISSUE",
+    "WRONG NUMBER",
+    "NEW ORDER CREATED",
+    "MANUALLY DISPATCHED",
+    "DO NOT REDISPATCH",
+    "HOLD"
+  ];
+
+  const TRANSITION_LABELS = {
+    NDR_TO_DELIVERED: "NDR &rarr; Delivered",
+    NDR_TO_RTO: "NDR &rarr; RTO",
+    OFD_TO_DELIVERED: "OFD &rarr; Delivered",
+    OFD_TO_RTO: "OFD &rarr; RTO",
+    RTO_TO_MANUAL_DISPATCH: "RTO &rarr; Manual Dispatch",
+    RTO_TO_NEW_ORDER_CREATED: "RTO &rarr; New Order"
+  };
+
+  // Friendly, human-readable labels for journey records in the delete modal.
+  const JOURNEY_EVENT_LABELS = {
+    NDR: "NDR",
+    OFD: "Out for Delivery",
+    IN_TRANSIT: "In Transit",
+    DELIVERED: "Delivered",
+    FULFILLED: "Fulfilled",
+    RTO: "RTO",
+    NEW_ORDER: "New Order",
+    RTO_MANUAL_DISPATCH: "RTO &rarr; Manual Dispatch",
+    RTO_NEW_ORDER_CREATED: "RTO &rarr; New Order"
+  };
+
+  const JOURNEY_TRANSITION_LABELS = {
+    NDR_TO_DELIVERED: "NDR &rarr; Delivered",
+    NDR_TO_RTO: "NDR &rarr; RTO",
+    OFD_TO_DELIVERED: "OFD &rarr; Delivered",
+    OFD_TO_NDR: "OFD &rarr; NDR",
+    OFD_TO_RTO: "OFD &rarr; RTO",
+    RTO_TO_MANUAL_DISPATCH: "RTO &rarr; Manual Dispatch",
+    RTO_TO_NEW_ORDER_CREATED: "RTO &rarr; New Order"
+  };
+
+  const WORKSPACE_VIEW_STORAGE_KEY = "glasafe.workspace.currentView";
+  const WORKSPACE_VIEWS = ["NDR", "OFD", "RTO", "SEARCH"];
+  function getInitialWorkspaceView() {
+    try {
+      const savedView = localStorage.getItem(WORKSPACE_VIEW_STORAGE_KEY);
+      if (WORKSPACE_VIEWS.includes(savedView)) return savedView;
+    } catch (err) {
+      // Ignore storage failures and fall back to the default tab.
+    }
+    return "NDR";
+  }
+
+  let currentView = getInitialWorkspaceView();
+  let allRows = [];
+  let currentRows = [];
+  let currentRow = null;
+  let oldCaseData = null;
+  let currentPage = 1;
+  let pageSize = 50;
+  let totalPages = 1;
+  let totalCount = 0;
+  let isLoadingRows = false;
+  let currentUser = null;
+  let currentJourneyRows = [];
+  let pendingDeleteGroup = null;
+  const paymentFilterState = { NDR: "ALL", OFD: "ALL", RTO: "ALL", SEARCH: "ALL" };
+
+  const orderList = document.getElementById("orderList");
+  const searchInput = document.getElementById("searchInput");
+  const filterRow = document.querySelector(".filter-row");
+  const paymentFilter = document.getElementById("paymentFilter");
+  const transitFilter = document.getElementById("transitFilter");
+  const remarkFilter = document.getElementById("remarkFilter");
+  const transitionFilter = document.getElementById("transitionFilter");
+  const resetFilters = document.getElementById("resetFilters");
+  const exportCsvBtn = document.getElementById("exportCsvBtn");
+  const pageRange = document.getElementById("pageRange");
+  const pageStatus = document.getElementById("pageStatus");
+  const previousPageBtn = document.getElementById("previousPageBtn");
+  const nextPageBtn = document.getElementById("nextPageBtn");
+  const pageSize50Btn = document.getElementById("pageSize50Btn");
+  const pageSize100Btn = document.getElementById("pageSize100Btn");
+  const emptyState = document.getElementById("emptyState");
+  const detailsPanel = document.getElementById("detailsPanel");
+  const toast = document.getElementById("toast");
+  const appMenu = document.getElementById("appMenu");
+  const menuTrigger = document.getElementById("menuTrigger");
+
+  const csRemarks = document.getElementById("csRemarks");
+  const csNotes = document.getElementById("csNotes");
+  const csIdentity = document.getElementById("csIdentity");
+  const opsIdentity = document.getElementById("opsIdentity");
+  const opsRemarks = document.getElementById("opsRemarks");
+  const opsNotes = document.getElementById("opsNotes");
+  const followupDate = document.getElementById("followupDate");
+  const redispatchControl = document.getElementById("redispatchControl");
+  const redispatchFlag = document.getElementById("redispatchFlag");
+  const rtoFields = document.getElementById("rtoFields");
+  const csSection = document.getElementById("csSection");
+  const opsSection = document.getElementById("opsSection");
+  const accessNotice = document.getElementById("accessNotice");
+  const mdDate = document.getElementById("mdDate");
+  const rtoCourier = document.getElementById("rtoCourier");
+  const rtoAwb = document.getElementById("rtoAwb");
+  const clearBtn = document.getElementById("clearBtn");
+  const saveBtn = document.getElementById("saveBtn");
+  const deleteModalBackdrop = document.getElementById("deleteModalBackdrop");
+  const deleteActionSummary = document.getElementById("deleteActionSummary");
+  const deleteJourneyOptions = document.getElementById("deleteJourneyOptions");
+  const deleteReason = document.getElementById("deleteReason");
+  const cancelDeleteBtn = document.getElementById("cancelDeleteBtn");
+  const confirmDeleteBtn = document.getElementById("confirmDeleteBtn");
+  const deleteModal = deleteModalBackdrop.querySelector(".delete-modal");
+  const journeySelectedCount = document.getElementById("journeySelectedCount");
+  const journeySelectLinkedBtn = document.getElementById("journeySelectLinkedBtn");
+  const journeyClearBtn = document.getElementById("journeyClearBtn");
+  const deleteReasonCount = document.getElementById("deleteReasonCount");
+  let deleteSubmitting = false;
+  let lastDeleteTrigger = null;
+
+  function escapeHtml(value) {
+    return String(value ?? "")
+      .replaceAll("&", "&amp;")
+      .replaceAll("<", "&lt;")
+      .replaceAll(">", "&gt;")
+      .replaceAll('"', "&quot;")
+      .replaceAll("'", "&#039;");
+  }
+
+  function renderTransitionBadges(tags) {
+    if (!Array.isArray(tags)) return "";
+
+    return tags
+      .filter(tag => Object.prototype.hasOwnProperty.call(TRANSITION_LABELS, tag))
+      .map(tag => `<span class="transition-badge">${TRANSITION_LABELS[tag]}</span>`)
+      .join(" ");
+  }
+
+  function toTitleCase(value) {
+    return String(value || "")
+      .toLowerCase()
+      .replace(/\b\w/g, ch => ch.toUpperCase());
+  }
+
+  function showToast(message) {
+    PremiumUX.toast(message);
+  }
+
+  function debounce(fn, delay = 350) {
+    let timer;
+    return (...args) => {
+      clearTimeout(timer);
+      timer = setTimeout(() => fn(...args), delay);
+    };
+  }
+
+  function statusClass(status) {
+    const s = String(status || "").toUpperCase();
+    if (s.includes("RTO") || s.includes("RETURN")) return "rto";
+    if (s.includes("OUT")) return "ofd";
+    return "";
+  }
+
+  function paymentBadge(payment) {
+    const p = String(payment || "").trim().toUpperCase();
+    if (p === "COD") return `<span class="badge cod">COD</span>`;
+    if (p === "PREPAID") return `<span class="badge prepaid">PREPAID</span>`;
+    if (!p) return `<span class="badge">Undefined</span>`;
+    return `<span class="badge">${escapeHtml(payment)}</span>`;
+  }
+
+  function normalizedPayment(payment) {
+    const p = String(payment || "").trim().toUpperCase();
+    return p || "UNDEFINED";
+  }
+
+  function parseTimestamp(value) {
+    if (!value) return null;
+    let raw = value;
+    if (typeof raw === "string") {
+      raw = raw.trim();
+      // Postgres "timestamp without time zone" comes back with no zone (e.g.
+      // "2026-06-06T11:54:11"). new Date() would treat that as local time, so
+      // pin it to UTC before converting to IST below.
+      if (raw && /\d{2}:\d{2}/.test(raw) && !/[zZ]$/.test(raw) && !/[+-]\d{2}:?\d{2}$/.test(raw)) {
+        raw = raw.replace(" ", "T") + "Z";
+      }
+    }
+    const date = new Date(raw);
+    return Number.isNaN(date.getTime()) ? null : date;
+  }
+
+  function getIndiaDateKey(date) {
+    const parts = new Intl.DateTimeFormat("en-CA", {
+      timeZone: "Asia/Kolkata",
+      year: "numeric",
+      month: "2-digit",
+      day: "2-digit"
+    }).formatToParts(date);
+    const getPart = type => parts.find(part => part.type === type)?.value || "";
+    return `${getPart("year")}-${getPart("month")}-${getPart("day")}`;
+  }
+
+  function isWorked(row) {
+    const lastActionDate = parseTimestamp(row?.lastActionAt);
+    if (!lastActionDate) return false;
+    return getIndiaDateKey(lastActionDate) === getIndiaDateKey(new Date());
+  }
+
+  function formatDateTime(value) {
+    if (!value) return "-";
+    const date = parseTimestamp(value);
+    if (!date) return typeof value === "string" ? value : "-";
+    const parts = new Intl.DateTimeFormat("en-GB", {
+      timeZone: "Asia/Kolkata",
+      day: "2-digit",
+      month: "2-digit",
+      year: "2-digit",
+      hour: "2-digit",
+      minute: "2-digit",
+      second: "2-digit",
+      hour12: false
+    }).formatToParts(date);
+    const getPart = type => parts.find(part => part.type === type)?.value || "";
+    return `${getPart("day")}/${getPart("month")}/${getPart("year")} ${getPart("hour")}:${getPart("minute")}:${getPart("second")}`;
+  }
+
+  function formatLogTime(value) {
+    if (!value) return "-";
+    const date = parseTimestamp(value);
+    if (!date) return typeof value === "string" ? value : "-";
+    const parts = new Intl.DateTimeFormat("en-GB", {
+      timeZone: "Asia/Kolkata",
+      day: "2-digit",
+      month: "2-digit",
+      year: "2-digit",
+      hour: "2-digit",
+      minute: "2-digit",
+      hour12: false
+    }).formatToParts(date);
+    const getPart = type => parts.find(part => part.type === type)?.value || "";
+    return `${getPart("day")}/${getPart("month")}/${getPart("year")} ${getPart("hour")}:${getPart("minute")}`;
+  }
+
+  function parseDateOnly(value) {
+    if (!value) return null;
+    if (value instanceof Date && !Number.isNaN(value.getTime())) return value;
+
+    const raw = String(value).trim();
+    if (!raw) return null;
+
+    const match = raw.match(/^(\d{1,2})[-/](\d{1,2})[-/](\d{2,4})(?:\s+.*)?$/);
+    if (match) {
+      const day = Number(match[1]);
+      const month = Number(match[2]) - 1;
+      const yearText = match[3];
+      const year = yearText.length === 2 ? Number(`20${yearText}`) : Number(yearText);
+      const parsed = new Date(year, month, day);
+
+      return Number.isNaN(parsed.getTime()) ? null : parsed;
+    }
+
+    const isoDate = new Date(raw);
+    if (!Number.isNaN(isoDate.getTime())) {
+      return new Date(isoDate.getFullYear(), isoDate.getMonth(), isoDate.getDate());
+    }
+
+    return null;
+  }
+
+  function formatDateOnly(value) {
+    const date = parseDateOnly(value);
+    if (!date) return value || "-";
+    const pad = number => String(number).padStart(2, "0");
+    return `${pad(date.getDate())}/${pad(date.getMonth() + 1)}/${String(date.getFullYear()).slice(-2)}`;
+  }
+
+  function isDeliveredStatus(status) {
+    const normalized = String(status || "").trim().toUpperCase().replaceAll("_", " ");
+    if (!normalized || normalized.includes("UNDELIVERED")) return false;
+    return normalized === "DELIVERED" || normalized === "RETURN DELIVERED" || normalized === "RTO DELIVERED";
+  }
+
+  function getTransitDays(row) {
+    if (isDeliveredStatus(row?.status)) return null;
+
+    const storedTransitDays = row?.transitDays;
+    if (storedTransitDays !== null && storedTransitDays !== undefined && storedTransitDays !== "") {
+      const numericTransitDays = Number(storedTransitDays);
+      if (!Number.isNaN(numericTransitDays)) {
+        return numericTransitDays;
+      }
+    }
+
+    const pickupDate = parseDateOnly(row?.pickupDate);
+    if (!pickupDate) return null;
+
+    const now = new Date();
+    const today = new Date(now.getFullYear(), now.getMonth(), now.getDate());
+    const diffMs = today.getTime() - pickupDate.getTime();
+    if (diffMs < 0) return 0;
+
+    return Math.floor(diffMs / 86400000);
+  }
+
+  function shouldShowTransitControls() {
+    return currentView === "NDR" || currentView === "OFD" || currentView === "RTO" || currentView === "SEARCH";
+  }
+
+  function setupFilterToolbar() {
+    if (!filterRow || !searchInput || !paymentFilter || !transitFilter || !remarkFilter || !transitionFilter || !resetFilters || !exportCsvBtn) {
+      return;
+    }
+
+    searchInput.placeholder = "Search order / awb / phone";
+    exportCsvBtn.innerHTML = "&#8595;";
+    exportCsvBtn.title = "Download CSV";
+    exportCsvBtn.setAttribute("aria-label", "Download CSV");
+
+    const setOptionText = (selectEl, labels) => {
+      labels.forEach((label, index) => {
+        if (selectEl.options[index]) {
+          selectEl.options[index].textContent = label;
+        }
+      });
+    };
+
+    setOptionText(paymentFilter, ["Pay", "COD", "Paid", "Undefined"]);
+    setOptionText(transitFilter, ["Transit", "5+ Days", "7+ Days", "10+ Days"]);
+    setOptionText(transitionFilter, [
+      "Status",
+      "NDR->Del",
+      "NDR->RTO",
+      "OFD->Del",
+      "OFD->RTO",
+      "Manual",
+      "New Order"
+    ]);
+
+  }
+
+  function updateFilterVisibility() {
+    const showTransit = shouldShowTransitControls();
+    const showTransition = currentView === "SEARCH";
+    filterRow.classList.toggle("hide-transit", !showTransit);
+    filterRow.classList.toggle("hide-transition", !showTransition);
+
+    if (!showTransit) {
+      transitFilter.value = "ALL";
+    }
+
+    if (!showTransition) {
+      transitionFilter.value = "ALL";
+    }
+
+  }
+
+  function syncActiveWorkspaceTab() {
+    document.querySelectorAll(".tab-btn").forEach(btn => {
+      btn.classList.toggle("active", btn.dataset.type === currentView);
+    });
+  }
+
+  function persistWorkspaceTab() {
+    try {
+      localStorage.setItem(WORKSPACE_VIEW_STORAGE_KEY, currentView);
+    } catch (err) {
+      // Storage can be unavailable in private/restricted browser contexts.
+    }
+  }
+
+  function transitWarning(days) {
+    if (days === null || days === undefined) return "";
+    if (days > 10) return `<span class="warning-chip high">Warning: 10+ days</span>`;
+    if (days > 7) return `<span class="warning-chip high">Warning: 7+ days</span>`;
+    if (days > 5) return `<span class="warning-chip">Warning: 5+ days</span>`;
+    return "";
+  }
+
+  function displayStatusLabel(row) {
+    if (currentView === "NDR" && row?.ndrDisplayLabel) return row.ndrDisplayLabel;
+    return row?.status || "-";
+  }
+
+  const ROLE_LABELS = { ADMIN: "Administrator", CS: "Customer Support", OPS: "Operations" };
+
+  function userInitials(name) {
+    const parts = String(name || "").trim().split(/\s+/).filter(Boolean);
+    if (!parts.length) return "?";
+    if (parts.length === 1) return parts[0].slice(0, 2).toUpperCase();
+    return (parts[0][0] + parts[parts.length - 1][0]).toUpperCase();
+  }
+
+  // Compact, read-only identity badge shown in each visible section. The agent
+  // is never selectable; the backend sets the agent name from req.user.
+  function renderIdentityBlock(targetEl) {
+    if (!targetEl) return;
+    const name = currentUser?.employeeName || "Unknown";
+    const role = currentUser?.userRole || "-";
+    const roleLabel = ROLE_LABELS[role] || role;
+    const viewOnly = currentUser?.workspacePermission !== "EDIT";
+    targetEl.classList.toggle("view-only", viewOnly);
+    targetEl.innerHTML = `
+      <span class="identity-avatar" aria-hidden="true">${escapeHtml(userInitials(name))}</span>
+      <span class="identity-meta">
+        <span class="identity-eyebrow">Editing as</span>
+        <span class="identity-name" title="${escapeHtml(name)}">${escapeHtml(name)}</span>
+        <span class="identity-role">${escapeHtml(roleLabel)} &middot; ${escapeHtml(role)}</span>
+      </span>
+      ${viewOnly ? `<span class="identity-badge">View Only</span>` : ""}
+    `;
+  }
+
+  function renderRemarksOptions(selectEl) {
+    selectEl.innerHTML = `<option value="">Select remarks</option>`;
+    commonRemarks.forEach(item => {
+      const opt = document.createElement("option");
+      opt.value = item;
+      opt.textContent = toTitleCase(item);
+      selectEl.appendChild(opt);
+    });
+  }
+
+  function renderRemarkFilterOptions() {
+    remarkFilter.innerHTML = `<option value="ALL">Remarks</option>`;
+    commonRemarks.forEach(item => {
+      const opt = document.createElement("option");
+      opt.value = item;
+      opt.textContent = toTitleCase(item);
+      remarkFilter.appendChild(opt);
+    });
+  }
+
+  function renderFormOptions() {
+    renderRemarksOptions(csRemarks);
+    renderRemarksOptions(opsRemarks);
+    renderRemarkFilterOptions();
+  }
+
+  async function loadCurrentUser() {
+    const res = await apiFetch("/api/auth/me");
+    const result = await res.json();
+    if (!res.ok || !result.success) {
+      location.href = "/login.html";
+      return;
+    }
+    currentUser = result.user;
+    applyUserAccess();
+    document.querySelectorAll('a[href="/index.html"]').forEach(el => el.style.display = currentUser.uploadPortalAccess ? "block" : "none");
+    document.querySelectorAll('a[href="/report.html"]').forEach(el => el.style.display = ["VIEW", "FULL"].includes(currentUser.reportPermission) ? "block" : "none");
+    document.querySelectorAll(".users-link").forEach(el => el.style.display = currentUser.userManagementAccess ? "block" : "none");
+  }
+
+  function applyUserAccess() {
+    const isAdmin = currentUser?.userRole === "ADMIN";
+    const isCs = currentUser?.userRole === "CS";
+    const isOps = currentUser?.userRole === "OPS";
+    const canEdit = currentUser?.workspacePermission === "EDIT";
+
+    csSection.style.display = isAdmin || isCs ? "block" : "none";
+    opsSection.style.display = isAdmin || isOps ? "block" : "none";
+    const canUseRto = (isAdmin || isOps) && currentView === "RTO";
+    redispatchControl.style.display = canUseRto ? "" : "none";
+    rtoFields.style.display = canUseRto ? "" : "none";
+    saveBtn.disabled = !canEdit;
+    clearBtn.disabled = !canEdit;
+    clearBtn.style.display = canEdit ? "" : "none";
+    saveBtn.style.display = canEdit ? "" : "none";
+    renderIdentityBlock(csIdentity);
+    renderIdentityBlock(opsIdentity);
+
+    accessNotice.style.display = canEdit ? "none" : "block";
+    accessNotice.textContent = canEdit
+      ? ""
+      : `View Only | ${currentUser?.employeeName || ""} | ${currentUser?.designation || ""} | ${currentUser?.userRole || ""}`;
+
+    csRemarks.disabled = !canEdit || !(isAdmin || isCs);
+    csNotes.disabled = !canEdit || !(isAdmin || isCs);
+    opsRemarks.disabled = !canEdit || !(isAdmin || isOps);
+    opsNotes.disabled = !canEdit || !(isAdmin || isOps);
+    followupDate.disabled = !canEdit || !(isAdmin || isCs);
+    redispatchFlag.disabled = !canEdit || !canUseRto;
+    mdDate.disabled = !canEdit || !canUseRto;
+    rtoCourier.disabled = !canEdit || !canUseRto;
+    rtoAwb.disabled = !canEdit || !canUseRto;
+  }
+
+  async function loadRows() {
+    if (isLoadingRows) return;
+
+    const previousScrollTop = orderList.scrollTop;
+    const hadRows = currentRows.length > 0;
+    isLoadingRows = true;
+    PremiumUX.setSectionLoading(orderList, true, `Loading ${currentView} cases...`);
+    if (!hadRows) {
+      orderList.innerHTML = `<div class="history-empty skeleton">Loading ${escapeHtml(currentView)} cases...</div>`;
+      currentRow = null;
+      emptyState.style.display = "block";
+      detailsPanel.style.display = "none";
+    }
+    updatePaginationControls();
+
+    try {
+      updateFilterVisibility();
+      const params = buildWorkspaceQueryParams({ includePaging: true });
+
+      const res = await apiFetch(`/api/workspace/orders?${params.toString()}`);
+      const result = await res.json();
+
+      if (!res.ok || !result.success) {
+        throw new Error(result.error || "Failed to load data");
+      }
+
+      allRows = result.data || [];
+      currentRows = allRows;
+      currentPage = result.page || currentPage;
+      pageSize = result.pageSize || pageSize;
+      totalPages = result.totalPages || 0;
+      totalCount = result.totalCount || 0;
+
+      if (!currentRows.length && currentPage > 1) {
+        currentPage--;
+        isLoadingRows = false;
+        await loadRows();
+        return;
+      }
+
+      renderOrderList();
+      updateStats(result.stats);
+      updatePaginationControls();
+      isLoadingRows = false;
+      PremiumUX.setSectionLoading(orderList, false);
+      orderList.scrollTop = previousScrollTop;
+      updatePaginationControls();
+    } catch (err) {
+      allRows = [];
+      currentRows = [];
+      renderOrderList();
+      updateStats();
+      totalPages = 0;
+      totalCount = 0;
+      updatePaginationControls();
+      isLoadingRows = false;
+      PremiumUX.setSectionLoading(orderList, false);
+      updatePaginationControls();
+      orderList.innerHTML = `<div class="error-state-card">${escapeHtml(err.message)}</div>`;
+      orderList.innerHTML = `<div class="history-empty">❌ ${escapeHtml(err.message)}</div>`;
+    }
+  }
+
+  function applyListFilters() {
+    currentPage = 1;
+    loadRows();
+  }
+
+  async function exportWorkspaceCsv() {
+    if (exportCsvBtn.disabled) return;
+
+    try {
+      PremiumUX.setButtonLoading(exportCsvBtn, true, "Exporting...");
+      const params = buildWorkspaceQueryParams();
+      const res = await apiFetch(`/api/workspace/export?${params.toString()}`);
+
+      if (!res.ok) {
+        const result = await res.json().catch(() => ({}));
+        throw new Error(result.error || "Export failed");
+      }
+
+      const blob = await res.blob();
+      const url = URL.createObjectURL(blob);
+      const a = document.createElement("a");
+      const disposition = res.headers.get("Content-Disposition") || "";
+      const match = disposition.match(/filename="?([^"]+)"?/i);
+      a.href = url;
+      a.download = match ? match[1] : `workspace_${currentView.toLowerCase()}.csv`;
+      document.body.appendChild(a);
+      a.click();
+      a.remove();
+      URL.revokeObjectURL(url);
+      showToast("CSV export downloaded.");
+    } catch (err) {
+      showToast(err.message);
+    } finally {
+      PremiumUX.setButtonLoading(exportCsvBtn, false);
+    }
+  }
+
+  function buildWorkspaceQueryParams({ includePaging = false } = {}) {
+    const params = new URLSearchParams();
+    params.set("type", currentView);
+    params.set("payment", paymentFilterState[currentView] || "ALL");
+    if (remarkFilter && remarkFilter.value && remarkFilter.value !== "ALL") {
+      params.set("remark", remarkFilter.value);
+    }
+
+    if (includePaging) {
+      params.set("page", String(currentPage));
+      params.set("pageSize", String(pageSize));
+    }
+
+    if (shouldShowTransitControls()) {
+      if (["5", "7", "10"].includes(transitFilter.value)) {
+        params.set("transitDays", transitFilter.value);
+      }
+    }
+
+    if (currentView === "SEARCH" && transitionFilter.value !== "ALL") {
+      params.set("transitionTag", transitionFilter.value);
+    }
+
+    const search = searchInput.value.trim();
+    if (search) params.set("search", search);
+
+    return params;
+  }
+
+  function updateStats(stats = {}) {
+    const visibleCount = Number(stats.visibleCount ?? stats.visible_count ?? totalCount ?? 0);
+    const completedCount = Number(stats.completedCount ?? stats.completed_count ?? 0);
+    document.getElementById("visibleCount").textContent = visibleCount;
+    document.getElementById("codCount").textContent = Number(stats.codCount ?? stats.cod_count ?? 0);
+    document.getElementById("prepaidCount").textContent = Number(stats.prepaidCount ?? stats.prepaid_count ?? 0);
+    document.getElementById("workedCount").textContent = `${completedCount}/${visibleCount}`;
+  }
+
+  function updatePaginationControls() {
+    const currentStart = totalCount === 0 ? 0 : ((currentPage - 1) * pageSize) + 1;
+    const currentEnd = totalCount === 0 ? 0 : Math.min(currentPage * pageSize, totalCount);
+
+    pageRange.textContent = totalCount === 0
+      ? "No cases found"
+      : `Showing ${currentStart}-${currentEnd} of ${totalCount}`;
+    pageStatus.textContent = totalPages === 0
+      ? "Page 1 of 1"
+      : `Page ${currentPage} of ${totalPages}`;
+
+    previousPageBtn.disabled = isLoadingRows || currentPage <= 1 || totalPages === 0;
+    nextPageBtn.disabled = isLoadingRows || totalPages === 0 || currentPage >= totalPages;
+    pageSize50Btn.disabled = isLoadingRows;
+    pageSize100Btn.disabled = isLoadingRows;
+    pageSize50Btn.classList.toggle("active", pageSize === 50);
+    pageSize100Btn.classList.toggle("active", pageSize === 100);
+  }
+
+  async function assignTicket(orderId) {
+    const res = await apiFetch("/api/workspace/assign-ticket", {
+      method: "POST",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify({ order_id_clean: orderId })
+    });
+    const result = await res.json().catch(() => ({}));
+    if (!res.ok || !result.success) {
+      throw new Error(result.error || "Assign failed");
+    }
+  }
+
+  async function unassignTicket(orderId) {
+    const res = await apiFetch("/api/workspace/unassign-ticket", {
+      method: "POST",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify({ order_id_clean: orderId })
+    });
+    const result = await res.json().catch(() => ({}));
+    if (!res.ok || !result.success) {
+      throw new Error(result.error || "Unassign failed");
+    }
+  }
+
+  function renderOrderList() {
+    if (!currentRows.length) {
+      orderList.innerHTML = `<div class="history-empty">No cases found.</div>`;
+      return;
+    }
+
+    orderList.innerHTML = currentRows.map((row, index) => {
+      const transitDays = getTransitDays(row);
+      const transitText = transitDays === null ? "Transit days missing" : `In transit for ${transitDays} day${transitDays === 1 ? "" : "s"}`;
+      const workedChip = isWorked(row) ? `<span class="done-chip">Done</span>` : "";
+      const actionTakenChip = currentView === "NDR" && row.isActionTakenNdr === true
+        ? `<span class="previous-ndr-chip">Action Taken</span>`
+        : "";
+      const ofdChip = row.showOfdTag === true
+        ? `<span class="badge ofd">OFD</span>`
+        : "";
+      const previousNdrChip = ((currentView === "OFD") || (currentView === "NDR" && row.showOfdTag === true)) && row.hadPreviousNdr === true
+        ? `<span class="previous-ndr-chip">Previous NDR</span>`
+        : "";
+      const assignedBadge = row.assignedToMe === true
+        ? `<span class="badge assigned">Assigned to me</span>`
+        : "";
+      const assignButton = !row.assignedToMe && currentUser?.workspacePermission === "EDIT"
+        ? `<button type="button" class="assign-ticket-btn" data-order-id="${escapeHtml(row.order_id_clean || row.order || "")}">Assign</button>`
+        : "";
+      const unassignButton = row.assignedToMe === true && currentUser?.workspacePermission === "EDIT"
+        ? `<button type="button" class="unassign-ticket-btn" data-order-id="${escapeHtml(row.order_id_clean || row.order || "")}">Unassign</button>`
+        : "";
+      const ndrToRtoChip = (currentView === "RTO" || currentView === "SEARCH") && row.ndrToRto === true
+        ? `<span class="ndr-rto-chip">NDR → RTO</span>`
+        : "";
+      const transitionBadges = renderTransitionBadges(row.transitionTags);
+      const transitLine = shouldShowTransitControls()
+        ? `<div class="transit-line">
+            <span>${escapeHtml(transitText)}</span>
+            ${transitWarning(transitDays)}
+            ${actionTakenChip}
+            ${ofdChip}
+            ${previousNdrChip}
+            ${transitionBadges}
+            ${workedChip}
+          </div>`
+        : (transitionBadges || workedChip) ? `<div class="transit-line">${transitionBadges} ${workedChip}</div>` : "";
+      return `
+        <div class="order-card" data-index="${index}">
+          <div class="order-top">
+            <strong>#${escapeHtml(row.order || row.order_id_clean || "-")}</strong>
+            <div class="order-top-actions">
+              ${assignedBadge}
+              ${assignButton}
+              ${unassignButton}
+              <span class="badge ${statusClass(row.status)}">${escapeHtml(displayStatusLabel(row))}</span>
+            </div>
+          </div>
+          <div class="muted">
+            ${escapeHtml(row.name || "-")} | ${escapeHtml(row.phone || "-")}<br>
+            ${paymentBadge(row.payment)} &nbsp; AWB: ${escapeHtml(row.awb || "-")}<br>
+            Courier: ${escapeHtml(row.courier || "-")}
+          </div>
+          ${row.lastRemark ? `<div class="muted last-remark-line">Last remark: ${escapeHtml(row.lastRemark)}${row.lastRemarkBy ? ` <span class="last-remark-source">(${escapeHtml(row.lastRemarkBy)})</span>` : ""}</div>` : ""}
+          ${transitLine}
+        </div>
+      `;
+    }).join("");
+
+    document.querySelectorAll(".order-card").forEach(card => {
+      card.addEventListener("click", () => {
+        selectCaseByIndex(Number(card.dataset.index));
+      });
+    });
+
+    document.querySelectorAll(".assign-ticket-btn").forEach(btn => {
+      btn.addEventListener("click", async event => {
+        event.stopPropagation();
+        const orderId = btn.dataset.orderId;
+        if (!orderId || btn.disabled) return;
+
+        try {
+          PremiumUX.setButtonLoading(btn, true, "Assigning...");
+          await assignTicket(orderId);
+          await PremiumUX.animateRemoval(btn.closest(".order-card"));
+          showToast("Ticket assigned.");
+          await loadRows();
+          const nextIndex = currentRows.findIndex(row => String(row.order_id_clean || row.order) === String(orderId));
+          if (nextIndex >= 0) {
+            await selectCaseByIndex(nextIndex);
+          }
+        } catch (err) {
+          PremiumUX.setButtonLoading(btn, false);
+          showToast(err.message);
+        }
+      });
+    });
+
+    document.querySelectorAll(".unassign-ticket-btn").forEach(btn => {
+      btn.addEventListener("click", async event => {
+        event.stopPropagation();
+        const orderId = btn.dataset.orderId;
+        if (!orderId || btn.disabled) return;
+
+        try {
+          PremiumUX.setButtonLoading(btn, true, "Unassigning...");
+          await unassignTicket(orderId);
+          await PremiumUX.animateRemoval(btn.closest(".order-card"));
+          showToast("Ticket unassigned.");
+          await loadRows();
+          const nextIndex = currentRows.findIndex(row => String(row.order_id_clean || row.order) === String(orderId));
+          if (nextIndex >= 0) {
+            await selectCaseByIndex(nextIndex);
+          }
+        } catch (err) {
+          PremiumUX.setButtonLoading(btn, false);
+          showToast(err.message);
+        }
+      });
+    });
+  }
+
+  async function selectCaseByIndex(index) {
+    const cards = document.querySelectorAll(".order-card");
+    cards.forEach(c => c.classList.remove("active"));
+    const card = [...cards].find(item => Number(item.dataset.index) === index);
+    if (card) {
+      card.classList.add("active");
+      card.scrollIntoView({ block: "nearest" });
+    }
+    await openCase(index);
+  }
+
+  async function selectNextPendingCase() {
+    if (!currentRows.length) {
+      currentRow = null;
+      emptyState.style.display = "block";
+      detailsPanel.style.display = "none";
+      return;
+    }
+
+    const nextIndex = currentRows.findIndex(row => !isWorked(row));
+    await selectCaseByIndex(nextIndex >= 0 ? nextIndex : 0);
+  }
+
+  async function openCase(index) {
+    currentRow = currentRows[index];
+    if (!currentRow) return;
+
+    emptyState.style.display = "none";
+    detailsPanel.style.display = "block";
+
+    document.getElementById("detailOrderId").textContent = `#${currentRow.order || "-"}`;
+    document.getElementById("detailSubText").textContent = `${currentRow.name || "-"} | ${currentRow.phone || "-"}`;
+    document.getElementById("detailStatus").textContent = displayStatusLabel(currentRow);
+    document.getElementById("detailStatus").className = `badge ${statusClass(currentRow.status)}`;
+
+    document.getElementById("detailWaybill").textContent = currentRow.awb || "-";
+    document.getElementById("detailCourier").textContent = currentRow.courier || "-";
+    document.getElementById("detailCity").textContent = currentRow.city || "-";
+    document.getElementById("detailState").textContent = currentRow.state || "-";
+    document.getElementById("detailPin").textContent = currentRow.pincode || "-";
+    document.getElementById("detailAmount").textContent = currentRow.order_total || "-";
+    document.getElementById("detailPayment").textContent = normalizedPayment(currentRow.payment) === "UNDEFINED" ? "Undefined" : currentRow.payment;
+    const transitDays = getTransitDays(currentRow);
+    const isDelivered = isDeliveredStatus(currentRow.status);
+    const transitText = isDelivered ? "Delivered" : transitDays === null ? "-" : `${transitDays} day${transitDays === 1 ? "" : "s"}`;
+    document.getElementById("detailPickupDate").textContent = formatDateOnly(currentRow.pickupDate);
+    document.getElementById("detailTransitDays").innerHTML = `${escapeHtml(transitText)} ${isDelivered ? "" : transitWarning(transitDays)}`;
+    document.getElementById("detailCurrentStatus").textContent = displayStatusLabel(currentRow);
+    document.getElementById("detailTrackingLink").innerHTML = currentRow.tracking_link
+      ? `<a href="${escapeHtml(currentRow.tracking_link)}" target="_blank" rel="noopener noreferrer">Open tracking</a>`
+      : "-";
+    document.getElementById("detailLastAction").textContent = formatDateTime(currentRow.lastActionAt);
+    document.getElementById("detailLastRemark").textContent = currentRow.lastRemark
+      ? `${currentRow.lastRemark}${currentRow.lastRemarkBy ? ` (${currentRow.lastRemarkBy})` : ""}`
+      : "-";
+    document.getElementById("detailJourney").innerHTML = Array.isArray(currentRow.transitionTags) && currentRow.transitionTags.length > 0
+      ? `<span class="ndr-rto-chip">Journey: NDR → RTO</span>`
+      : "-";
+
+    document.getElementById("detailJourney").innerHTML =
+      renderTransitionBadges(currentRow.transitionTags) || "-";
+
+    renderFormOptions();
+
+    csRemarks.value = currentRow.csRemarks || "";
+    csNotes.value = currentRow.csNote || "";
+    opsRemarks.value = currentRow.opsRemarks || "";
+    opsNotes.value = currentRow.opsNote || "";
+    document.getElementById("csUpdatedAt").textContent = formatDateTime(currentRow.csUpdatedAt);
+    document.getElementById("opsUpdatedAt").textContent = formatDateTime(currentRow.opsUpdatedAt);
+    followupDate.value = "";
+
+    redispatchFlag.value = currentRow.rtoAwb ? "YES" : "";
+    mdDate.value = currentRow.rtoManualDispatchDate || "";
+    rtoCourier.value = currentRow.rtoCourierPartner || "";
+    rtoAwb.value = currentRow.rtoAwb || "";
+
+    toggleRtoFields();
+
+    oldCaseData = {
+      cs_remarks: currentRow.csRemarks || "",
+      cs_notes: currentRow.csNote || "",
+      ops_remarks: currentRow.opsRemarks || "",
+      ops_notes: currentRow.opsNote || "",
+      followup_date: "",
+      rto_manual_dispatch_date: currentRow.rtoManualDispatchDate || "",
+      rto_courier_partner: currentRow.rtoCourierPartner || "",
+      rto_awb: currentRow.rtoAwb || ""
+    };
+
+    await loadHistory();
+  }
+
+  function toggleRtoFields() {
+    const roleCanUseRto = currentUser?.userRole === "ADMIN" || currentUser?.userRole === "OPS";
+    const shouldShow = roleCanUseRto && currentView === "RTO";
+    redispatchControl.style.display = shouldShow ? "" : "none";
+    rtoFields.classList.toggle("show", shouldShow);
+  }
+
+  async function loadHistory() {
+    const orderId = currentRow?.order_id_clean || currentRow?.order || "";
+    const historyList = document.getElementById("historyList");
+
+    if (!orderId) {
+      historyList.innerHTML = `<div class="history-empty">Order ID missing. Cannot load history.</div>`;
+      return;
+    }
+
+    historyList.innerHTML = `<div class="history-empty">Loading history...</div>`;
+
+    try {
+      const res = await apiFetch(`/api/workspace/logs/${encodeURIComponent(orderId)}`);
+      const result = await res.json();
+
+      if (!res.ok || !result.success) {
+        throw new Error(result.error || "Failed to load history");
+      }
+
+      currentJourneyRows = result.journey || [];
+      renderHistory(result.data || []);
+    } catch (err) {
+      historyList.innerHTML = `<div class="history-empty">❌ ${escapeHtml(err.message)}</div>`;
+    }
+  }
+
+  const FIELD_META = {
+    cs_agent: { cat: "CS", label: "Agent" },
+    cs_remarks: { cat: "CS", label: "Remarks" },
+    cs_notes: { cat: "CS", label: "Notes" },
+    ops_agent: { cat: "OPS", label: "Agent" },
+    ops_remarks: { cat: "OPS", label: "Remarks" },
+    ops_notes: { cat: "OPS", label: "Notes" },
+    followup_date: { cat: "", label: "Follow-up" },
+    redispatch_flag: { cat: "RTO", label: "Redispatch" },
+    rto_redispatch_date: { cat: "RTO", label: "Redispatch Date" },
+    rto_manual_dispatch_date: { cat: "RTO", label: "Dispatch Date" },
+    rto_courier_partner: { cat: "RTO", label: "Courier" },
+    rto_awb: { cat: "RTO", label: "AWB" }
+  };
+
+  function fieldMeta(fieldName) {
+    if (FIELD_META[fieldName]) return FIELD_META[fieldName];
+    const name = String(fieldName || "");
+    let cat = "";
+    if (name.startsWith("cs_")) cat = "CS";
+    else if (name.startsWith("ops_")) cat = "OPS";
+    else if (name.startsWith("rto_")) cat = "RTO";
+    const label = name.replace(/^(cs|ops|rto)_/, "").replace(/_/g, " ")
+      .replace(/\b\w/g, c => c.toUpperCase()) || "-";
+    return { cat, label };
+  }
+
+  function renderHistory(history) {
+    const historyList = document.getElementById("historyList");
+
+    if (!history.length) {
+      historyList.innerHTML = `<div class="history-empty">No previous work history found for this case.</div>`;
+      return;
+    }
+
+    const groups = [];
+    const byKey = new Map();
+    history.forEach(h => {
+      const key = h.action_id || `${h.created_at}|${h.action_section}|${h.agent_name}`;
+      let group = byKey.get(key);
+      if (!group) {
+        group = {
+          action_id: h.action_id || "",
+          order_id_clean: h.order_id_clean || currentRow?.order_id_clean || currentRow?.order || "",
+          created_at: h.created_at,
+          section: h.action_section,
+          agent: h.agent_name,
+          changes: []
+        };
+        byKey.set(key, group);
+        groups.push(group);
+      }
+      group.changes.push(h);
+    });
+    window.workspaceHistoryGroups = groups;
+
+    historyList.innerHTML = groups.map((group, index) => {
+      // Agent changes are conveyed by the "by AGENT" suffix, so drop them here.
+      const visibleChanges = group.changes.filter(h => !String(h.field_name || "").endsWith("_agent"));
+      if (!visibleChanges.length) return "";
+
+      const segments = visibleChanges.map(h => {
+        const meta = fieldMeta(h.field_name);
+        const newVal = String(h.new_value ?? "").trim() || "—";
+        return `<span class="log-seg-item"><span class="log-field">${escapeHtml(meta.label)}</span>` +
+          `<span class="arrow">→</span><span class="new">${escapeHtml(newVal)}</span></span>`;
+      }).join(`<span class="log-sep">·</span>`);
+
+      const tooltip = visibleChanges.map(h => {
+        const meta = fieldMeta(h.field_name);
+        const newVal = String(h.new_value ?? "").trim() || "—";
+        return `${meta.label} → ${newVal}`;
+      }).join("   ·   ");
+
+      const canDelete = Boolean(group.action_id && currentUser?.userRole === "ADMIN" && currentUser?.remarkDeleteAccess === true);
+      const deleteButton = canDelete
+        ? `<button class="delete-action-btn" type="button" data-history-index="${index}">Delete</button>`
+        : "";
+
+      return `
+      <div class="log-row">
+        <span class="log-time">${escapeHtml(formatLogTime(group.created_at))}</span>
+        <span class="log-tag">${escapeHtml(group.section || "-")}</span>
+        <span class="log-changes" title="${escapeHtml(tooltip)}">${segments}</span>
+        <span class="log-agent">${escapeHtml(group.agent || "-")}</span>
+        ${deleteButton}
+      </div>`;
+    }).join("");
+  }
+
+  function formatJourneyDate(value) {
+    const date = parseTimestamp(value);
+    if (!date) return String(value || "");
+    return new Intl.DateTimeFormat("en-GB", {
+      timeZone: "Asia/Kolkata",
+      day: "2-digit",
+      month: "short",
+      year: "numeric"
+    }).format(date);
+  }
+
+  function journeyDateText(row) {
+    if (row.event_date) return formatJourneyDate(row.event_date);
+    const stamp = row.transition_at || row.created_at;
+    return stamp ? formatLogTime(stamp) : "";
+  }
+
+  // Trusted constant labels may contain the &rarr; entity; raw DB values are escaped.
+  function journeyLabelHtml(row) {
+    const code = row.transition_code;
+    if (code && JOURNEY_TRANSITION_LABELS[code]) return JOURNEY_TRANSITION_LABELS[code];
+    const ev = row.event_type;
+    if (ev && JOURNEY_EVENT_LABELS[ev]) return JOURNEY_EVENT_LABELS[ev];
+    return escapeHtml(String(ev || code || "Journey event").replace(/_/g, " "));
+  }
+
+  function journeyLabelPlain(row) {
+    const code = row.transition_code;
+    if (code && JOURNEY_TRANSITION_LABELS[code]) return JOURNEY_TRANSITION_LABELS[code].replace(/&rarr;/g, "to");
+    const ev = row.event_type;
+    if (ev && JOURNEY_EVENT_LABELS[ev]) return JOURNEY_EVENT_LABELS[ev].replace(/&rarr;/g, "to");
+    return String(ev || code || "Journey event").replace(/_/g, " ");
+  }
+
+  function journeyBadge(row) {
+    if (row.transition_code) return { cls: "transition", text: "Transition" };
+    const ev = String(row.event_type || "").toUpperCase();
+    if (ev === "RTO") return { cls: "rto", text: "RTO" };
+    if (ev === "DELIVERED") return { cls: "delivered", text: "Delivered" };
+    return { cls: "event", text: escapeHtml((ev || "EVENT").replace(/_/g, " ")) };
+  }
+
+  function journeySourceLabel(row) {
+    const src = String(row.transition_source || "").toUpperCase();
+    if (src === "MANUAL_WORKSPACE") return "Manual";
+    if (src) return src.replace(/_/g, " ");
+    return "System";
+  }
+
+  function isLinkedJourneyRow(row, group) {
+    return !!(row.source_action_id && group?.action_id && String(row.source_action_id) === String(group.action_id));
+  }
+
+  // Updates the selected count, card highlighting, control buttons and the
+  // destructive footer label. Never auto-selects automatic courier history.
+  function refreshJourneySelectionUI() {
+    const boxes = Array.from(deleteJourneyOptions.querySelectorAll("input[type='checkbox']"));
+    const selected = boxes.filter(b => b.checked);
+    journeySelectedCount.textContent = String(selected.length);
+    boxes.forEach(b => {
+      const card = b.closest(".journey-card");
+      if (card) card.classList.toggle("selected", b.checked);
+    });
+    journeyClearBtn.disabled = selected.length === 0;
+    journeySelectLinkedBtn.disabled = !boxes.some(b => b.dataset.linked === "1");
+    if (!deleteSubmitting) {
+      const n = selected.length;
+      confirmDeleteBtn.textContent = n > 0
+        ? `Delete Action + ${n} Journey Record${n > 1 ? "s" : ""}`
+        : "Delete Saved Action";
+    }
+  }
+
+  function openDeleteModal(group, trigger) {
+    pendingDeleteGroup = group;
+    lastDeleteTrigger = trigger || document.activeElement;
+    deleteSubmitting = false;
+    deleteReason.value = "";
+    deleteReason.classList.remove("invalid");
+    deleteReasonCount.textContent = "0";
+
+    const visibleChanges = group.changes.filter(h => !String(h.field_name || "").endsWith("_agent"));
+    const fieldsHtml = visibleChanges.length
+      ? `<div class="summary-fields">` + visibleChanges.map(h => {
+          const label = fieldMeta(h.field_name).label;
+          const oldV = String(h.old_value ?? "").trim() || "—";
+          const newV = String(h.new_value ?? "").trim() || "—";
+          return `<div class="summary-field-row"><span class="summary-field-name">${escapeHtml(label)}</span>` +
+            `<span class="summary-field-change">${escapeHtml(oldV)}<span class="arrow">→</span>${escapeHtml(newV)}</span></div>`;
+        }).join("") + `</div>`
+      : `<span class="summary-value">—</span>`;
+
+    deleteActionSummary.innerHTML = `
+      <div class="summary-item"><span class="summary-label">Order ID</span><span class="summary-value">${escapeHtml(group.order_id_clean || "-")}</span></div>
+      <div class="summary-item"><span class="summary-label">Action date/time</span><span class="summary-value">${escapeHtml(formatLogTime(group.created_at))}</span></div>
+      <div class="summary-item"><span class="summary-label">Section</span><span class="summary-value">${escapeHtml(group.section || "-")}</span></div>
+      <div class="summary-item"><span class="summary-label">Original agent</span><span class="summary-value">${escapeHtml(group.agent || "-")}</span></div>
+      <div class="summary-item full"><span class="summary-label">Fields changed</span>${fieldsHtml}</div>
+    `;
+
+    const journeyRows = currentJourneyRows || [];
+    if (!journeyRows.length) {
+      deleteJourneyOptions.innerHTML = `<div class="history-empty">No journey records found for this order.</div>`;
+    } else {
+      deleteJourneyOptions.innerHTML = journeyRows.map(row => {
+        const linked = isLinkedJourneyRow(row, group);
+        const badge = journeyBadge(row);
+        const label = journeyLabelHtml(row);
+        const date = journeyDateText(row);
+        const source = journeySourceLabel(row);
+        const cbId = `journey-cb-${escapeHtml(row.id)}`;
+        const aria = `${journeyLabelPlain(row)}${date ? ` on ${date}` : ""}${linked ? ", linked to this action" : ""}`;
+        // Only genuinely linked manual records are checked by default.
+        return `
+          <label class="journey-card${linked ? " selected" : ""}" data-id="${escapeHtml(row.id)}">
+            <input type="checkbox" id="${cbId}" value="${escapeHtml(row.id)}" data-linked="${linked ? "1" : "0"}" ${linked ? "checked" : ""} aria-label="${escapeHtml(aria)}">
+            <span class="journey-info">
+              <span class="journey-info-top">
+                <span class="j-badge ${badge.cls}">${badge.text}</span>
+                <span class="journey-event-label">${label}</span>
+              </span>
+              ${date ? `<span class="journey-date">${escapeHtml(date)}</span>` : ""}
+              <span class="journey-meta-row">
+                <span class="j-badge source">${escapeHtml(source)}</span>
+                ${linked ? `<span class="j-badge linked">Linked to this action</span>` : ""}
+              </span>
+            </span>
+          </label>`;
+      }).join("");
+    }
+
+    refreshJourneySelectionUI();
+    deleteModalBackdrop.classList.add("show");
+    PremiumUX.setModalOpenState(true);
+    requestAnimationFrame(() => deleteReason.focus());
+  }
+
+  function closeDeleteModal() {
+    deleteModalBackdrop.classList.remove("show");
+    PremiumUX.setModalOpenState(false);
+    pendingDeleteGroup = null;
+    const trigger = lastDeleteTrigger;
+    lastDeleteTrigger = null;
+    if (trigger && typeof trigger.focus === "function") trigger.focus();
+  }
+
+  async function deletePendingAction() {
+    if (!pendingDeleteGroup || deleteSubmitting) return;
+    const reason = deleteReason.value.trim();
+    if (reason.length < 8) {
+      deleteReason.classList.add("invalid");
+      deleteReason.focus();
+      showToast("Deletion reason must be at least 8 characters");
+      return;
+    }
+
+    const selectedJourneyIds = Array.from(deleteJourneyOptions.querySelectorAll("input[type='checkbox']:checked"))
+      .map(input => Number(input.value))
+      .filter(Number.isInteger);
+
+    deleteSubmitting = true;
+    confirmDeleteBtn.disabled = true;
+    cancelDeleteBtn.disabled = true;
+    PremiumUX.setButtonLoading(confirmDeleteBtn, true, "Deleting...");
+
+    try {
+      const orderId = pendingDeleteGroup.order_id_clean;
+      const res = await apiFetch(`/api/workspace/actions/${encodeURIComponent(pendingDeleteGroup.action_id)}`, {
+        method: "DELETE",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({
+          order_id_clean: orderId,
+          reason,
+          journey_log_ids: selectedJourneyIds
+        })
+      });
+      const result = await res.json();
+      if (!res.ok || !result.success) {
+        throw new Error(result.error || "Delete failed");
+      }
+
+      const counts = result.result || {};
+      deleteSubmitting = false;
+      closeDeleteModal();
+      const journeyDeleted = counts.deleted_journey_log_rows || 0;
+      showToast(journeyDeleted > 0
+        ? `Saved action deleted with ${journeyDeleted} journey record${journeyDeleted > 1 ? "s" : ""}.`
+        : "Saved action deleted.");
+      await PremiumUX.animateRemoval(document.querySelector(".order-card.active"));
+      await loadRows();
+      const reloaded = currentRows.find(row => String(row.order_id_clean || row.order) === String(orderId));
+      if (reloaded) {
+        await selectOrder(reloaded);
+      } else {
+        await selectNextPendingCase();
+      }
+    } catch (err) {
+      showToast(err.message);
+    } finally {
+      deleteSubmitting = false;
+      PremiumUX.setButtonLoading(confirmDeleteBtn, false);
+      cancelDeleteBtn.disabled = false;
+      refreshJourneySelectionUI();
+    }
+  }
+
+  async function saveCase() {
+    if (!currentRow) return;
+    if (currentUser?.workspacePermission !== "EDIT") {
+      showToast("View Only users cannot save");
+      return;
+    }
+
+    try {
+      PremiumUX.setButtonLoading(saveBtn, true, "Saving...");
+
+      const orderId = currentRow.order_id_clean || currentRow.order;
+
+      const shouldSaveRedispatch = currentView === "RTO";
+      const newCaseData = {};
+      const isAdmin = currentUser?.userRole === "ADMIN";
+      const isCs = currentUser?.userRole === "CS";
+      const isOps = currentUser?.userRole === "OPS";
+
+      if (isAdmin || isCs) {
+        newCaseData.cs_remarks = csRemarks.value;
+        newCaseData.cs_notes = csNotes.value.trim();
+      }
+
+      if (isAdmin || isOps) {
+        newCaseData.ops_remarks = opsRemarks.value;
+        newCaseData.ops_notes = opsNotes.value.trim();
+      }
+
+      if ((isAdmin || isOps) && shouldSaveRedispatch) {
+        newCaseData.rto_manual_dispatch_date = mdDate.value;
+        newCaseData.rto_courier_partner = rtoCourier.value;
+        newCaseData.rto_awb = rtoAwb.value.trim();
+      }
+
+      const res = await apiFetch("/api/workspace/save", {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({
+          order_id_clean: orderId,
+          action_section: currentUser?.userRole || "",
+          queue_type: currentView,
+          status_at_action: currentRow.status || "",
+          awb_at_action: currentRow.awb || "",
+          oldData: oldCaseData || {},
+          newData: newCaseData
+        })
+      });
+
+      const result = await res.json();
+
+      if (!res.ok || !result.success) {
+        throw new Error(result.error || "Save failed");
+      }
+
+      if (!result.logs_inserted) {
+        // Real edits were submitted, so zero logs means something went wrong.
+        throw new Error("Save did not record any history. Please retry.");
+      }
+
+      const sections = Array.isArray(result.sections_updated) && result.sections_updated.length
+        ? ` (${result.sections_updated.join(", ")})`
+        : "";
+      showToast(`Saved. ${result.logs_inserted} change(s) logged${sections}.`);
+      await PremiumUX.animateRemoval(document.querySelector(".order-card.active"));
+      clearForm();
+      await loadRows();
+      await selectNextPendingCase();
+    } catch (err) {
+      showToast(err.message);
+    } finally {
+      PremiumUX.setButtonLoading(saveBtn, false);
+    }
+  }
+
+  function clearForm() {
+    if (currentUser?.workspacePermission !== "EDIT") {
+      showToast("View Only users cannot clear editable fields");
+      return;
+    }
+    csRemarks.value = "";
+    csNotes.value = "";
+    opsRemarks.value = "";
+    opsNotes.value = "";
+    followupDate.value = "";
+    redispatchFlag.value = "";
+    mdDate.value = "";
+    rtoCourier.value = "";
+    rtoAwb.value = "";
+    toggleRtoFields();
+  }
+
+  setupFilterToolbar();
+  syncActiveWorkspaceTab();
+  paymentFilter.value = paymentFilterState[currentView] || "ALL";
+
+  document.querySelectorAll(".tab-btn").forEach(btn => {
+    btn.addEventListener("click", async () => {
+      currentView = btn.dataset.type;
+      persistWorkspaceTab();
+      syncActiveWorkspaceTab();
+      currentPage = 1;
+      paymentFilter.value = paymentFilterState[currentView] || "ALL";
+      updateFilterVisibility();
+      applyUserAccess();
+      await loadRows();
+    });
+  });
+
+  searchInput.addEventListener("input", debounce(applyListFilters, 450));
+  paymentFilter.addEventListener("change", () => {
+    paymentFilterState[currentView] = paymentFilter.value;
+    applyListFilters();
+  });
+  remarkFilter.addEventListener("change", () => {
+    applyListFilters();
+  });
+  transitFilter.addEventListener("change", () => {
+    applyListFilters();
+  });
+  transitionFilter.addEventListener("change", () => {
+    applyListFilters();
+  });
+  resetFilters.addEventListener("click", () => {
+    searchInput.value = "";
+    paymentFilterState[currentView] = "ALL";
+    paymentFilter.value = "ALL";
+    remarkFilter.value = "ALL";
+    transitFilter.value = "ALL";
+    transitionFilter.value = "ALL";
+    currentPage = 1;
+    loadRows();
+  });
+  exportCsvBtn.addEventListener("click", exportWorkspaceCsv);
+  previousPageBtn.addEventListener("click", () => {
+    if (isLoadingRows || currentPage <= 1) return;
+    currentPage--;
+    loadRows();
+  });
+  nextPageBtn.addEventListener("click", () => {
+    if (isLoadingRows || currentPage >= totalPages) return;
+    currentPage++;
+    loadRows();
+  });
+  pageSize50Btn.addEventListener("click", () => {
+    if (pageSize === 50) return;
+    pageSize = 50;
+    currentPage = 1;
+    loadRows();
+  });
+  pageSize100Btn.addEventListener("click", () => {
+    if (pageSize === 100) return;
+    pageSize = 100;
+    currentPage = 1;
+    loadRows();
+  });
+  redispatchFlag.addEventListener("change", toggleRtoFields);
+  saveBtn.addEventListener("click", saveCase);
+  clearBtn.addEventListener("click", clearForm);
+  document.getElementById("historyList").addEventListener("click", e => {
+    const btn = e.target.closest(".delete-action-btn");
+    if (!btn) return;
+    const group = (window.workspaceHistoryGroups || [])[Number(btn.dataset.historyIndex)];
+    if (group) openDeleteModal(group, btn);
+  });
+  cancelDeleteBtn.addEventListener("click", () => { if (!deleteSubmitting) closeDeleteModal(); });
+  deleteModalBackdrop.addEventListener("click", e => {
+    if (e.target === deleteModalBackdrop && !deleteSubmitting) closeDeleteModal();
+  });
+  confirmDeleteBtn.addEventListener("click", deletePendingAction);
+  document.addEventListener("keydown", e => {
+    if (e.key === "Escape" && deleteModalBackdrop.classList.contains("show") && !deleteSubmitting) {
+      closeDeleteModal();
+      return;
+    }
+
+  });
+  deleteJourneyOptions.addEventListener("change", e => {
+    if (e.target.matches("input[type='checkbox']")) refreshJourneySelectionUI();
+  });
+  journeyClearBtn.addEventListener("click", () => {
+    deleteJourneyOptions.querySelectorAll("input[type='checkbox']").forEach(b => { b.checked = false; });
+    refreshJourneySelectionUI();
+  });
+  journeySelectLinkedBtn.addEventListener("click", () => {
+    deleteJourneyOptions.querySelectorAll("input[type='checkbox']").forEach(b => { b.checked = b.dataset.linked === "1"; });
+    refreshJourneySelectionUI();
+  });
+  deleteReason.addEventListener("input", () => {
+    deleteReasonCount.textContent = String(deleteReason.value.length);
+    if (deleteReason.value.trim().length >= 8) deleteReason.classList.remove("invalid");
+  });
+  menuTrigger.addEventListener("click", () => {
+    appMenu.classList.toggle("open");
+  });
+  document.addEventListener("click", e => {
+    if (!appMenu.contains(e.target)) {
+      appMenu.classList.remove("open");
+    }
+  });
+  document.querySelectorAll(".logout-link").forEach(link => {
+    link.addEventListener("click", async e => {
+      e.preventDefault();
+      await apiFetch("/api/auth/logout", { method: "POST" });
+      location.href = "/login.html";
+    });
+  });
+  renderRemarkFilterOptions();
+  updateFilterVisibility();
+  loadCurrentUser().then(loadRows);
+</script>
+</body>
+</html>
+
+
+
+
+

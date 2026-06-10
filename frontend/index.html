@@ -1,0 +1,529 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>Glasafe Data Portal</title>
+  <link rel="stylesheet" href="./css/premium-ux.css">
+
+  <style>
+    * {
+      box-sizing: border-box;
+      margin: 0;
+      padding: 0;
+    }
+
+    :root {
+      --sky: #38bdf8;
+      --sky-dark: #0ea5e9;
+      --green: #4ade80;
+      --green-dark: #22c55e;
+      --orange-soft: #fdba74;
+      --bg: #f8fafc;
+      --card: #ffffff;
+      --text: #0f172a;
+      --muted: #64748b;
+      --border: #e2e8f0;
+      --shadow: 0 10px 28px rgba(15, 23, 42, 0.08);
+    }
+
+    body {
+      font-family: Arial, sans-serif;
+      background:
+        radial-gradient(circle at top left, rgba(56, 189, 248, 0.16), transparent 35%),
+        radial-gradient(circle at top right, rgba(74, 222, 128, 0.18), transparent 35%),
+        var(--bg);
+      min-height: 100vh;
+      padding: 30px;
+      color: var(--text);
+    }
+
+    .container {
+      max-width: 1100px;
+      margin: auto;
+    }
+
+    .topbar {
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+      gap: 15px;
+      margin-bottom: 30px;
+      padding: 18px 22px;
+      background: rgba(255, 255, 255, 0.82);
+      border: 1px solid var(--border);
+      border-radius: 18px;
+      box-shadow: var(--shadow);
+      backdrop-filter: blur(10px);
+    }
+
+    .title h1 {
+      font-size: 28px;
+      margin-bottom: 5px;
+    }
+
+    .title p {
+      color: var(--muted);
+      font-size: 14px;
+    }
+
+    .top-actions {
+      display: flex;
+      align-items: center;
+      gap: 10px;
+      flex-wrap: wrap;
+      justify-content: flex-end;
+    }
+
+    .app-menu {
+      position: relative;
+    }
+
+    .menu-trigger {
+      width: 42px;
+      height: 42px;
+      padding: 0;
+      border-radius: 12px;
+      background: #0f172a;
+      color: white;
+      box-shadow: none;
+      font-size: 22px;
+      line-height: 1;
+    }
+
+    .menu-panel {
+      display: none;
+      position: absolute;
+      top: calc(100% + 8px);
+      right: 0;
+      width: 190px;
+      padding: 8px;
+      border: 1px solid var(--border);
+      border-radius: 12px;
+      background: white;
+      box-shadow: var(--shadow);
+      z-index: 10;
+    }
+
+    .app-menu.open .menu-panel {
+      display: block;
+    }
+
+    .menu-panel a {
+      display: block;
+      text-decoration: none;
+      padding: 10px 12px;
+      border-radius: 8px;
+      color: var(--text);
+      font-weight: 700;
+      white-space: nowrap;
+    }
+
+    .menu-panel a:hover {
+      background: #f1f5f9;
+    }
+
+    .grid {
+      display: grid;
+      grid-template-columns: repeat(auto-fit, minmax(350px, 1fr));
+      gap: 20px;
+    }
+
+    .card {
+      background: rgba(255, 255, 255, 0.9);
+      padding: 24px;
+      border-radius: 18px;
+      border: 1px solid var(--border);
+      box-shadow: var(--shadow);
+      transition: 0.2s ease;
+    }
+
+    .card:hover {
+      transform: translateY(-3px);
+      box-shadow: 0 14px 34px rgba(15, 23, 42, 0.12);
+    }
+
+    .card h2 {
+      margin-bottom: 8px;
+      color: var(--text);
+      font-size: 20px;
+    }
+
+    .card p {
+      color: var(--muted);
+      margin-bottom: 14px;
+      font-size: 14px;
+    }
+
+    .tag {
+      display: inline-block;
+      margin-bottom: 14px;
+      padding: 6px 10px;
+      border-radius: 999px;
+      font-size: 12px;
+      font-weight: 700;
+      background: #e0f2fe;
+      color: #0369a1;
+    }
+
+    .tag.green {
+      background: #dcfce7;
+      color: #166534;
+    }
+
+    .tag.orange {
+      background: #ffedd5;
+      color: #9a3412;
+    }
+
+    input[type="file"] {
+      width: 100%;
+      margin-top: 10px;
+      margin-bottom: 14px;
+      padding: 11px;
+      border: 1px dashed #94a3b8;
+      border-radius: 12px;
+      background: #f8fafc;
+      color: var(--muted);
+    }
+
+    button {
+      width: 100%;
+      padding: 13px;
+      border: none;
+      border-radius: 12px;
+      cursor: pointer;
+      font-size: 15px;
+      font-weight: 700;
+      color: white;
+      background: linear-gradient(135deg, var(--sky), var(--green));
+      box-shadow: 0 8px 18px rgba(34, 197, 94, 0.18);
+      transition: 0.2s ease;
+    }
+
+    button:hover {
+      opacity: 0.94;
+      transform: translateY(-1px);
+    }
+
+    button:disabled {
+      background: #94a3b8;
+      cursor: not-allowed;
+      transform: none;
+      box-shadow: none;
+    }
+
+    .shopify button {
+      background: linear-gradient(135deg, var(--green), var(--sky));
+    }
+
+    #result {
+      margin-top: 30px;
+      background: #0f172a;
+      color: #d1fae5;
+      padding: 22px;
+      border-radius: 16px;
+      min-height: 180px;
+      white-space: pre-wrap;
+      overflow-wrap: break-word;
+      border: 1px solid rgba(56, 189, 248, 0.25);
+      box-shadow: var(--shadow);
+    }
+
+    @media (max-width: 700px) {
+      body {
+        padding: 18px;
+      }
+
+      .topbar {
+        flex-direction: column;
+        align-items: stretch;
+      }
+
+      .top-actions {
+        justify-content: stretch;
+      }
+
+      .app-menu {
+        width: 100%;
+      }
+
+      .menu-trigger {
+        width: 100%;
+      }
+
+      .grid {
+        grid-template-columns: 1fr;
+      }
+    }
+  </style>
+</head>
+
+<body>
+
+<div class="container">
+
+  <div class="topbar">
+    <div class="title">
+      <h1>Glasafe Data Portal</h1>
+      <p>Upload courier data, sync Shopify orders, and manage operations from one place.</p>
+    </div>
+
+    <div class="top-actions">
+      <div class="app-menu" id="appMenu">
+        <button type="button" class="menu-trigger" id="menuTrigger" aria-label="Open menu">...</button>
+        <div class="menu-panel" id="menuPanel">
+          <a href="/index.html">Upload Portal</a>
+          <a href="/work.html">Workspace</a>
+          <a href="/report.html">Report</a>
+          <a href="/users.html" class="users-link">User Management</a>
+          <a href="#" class="logout-link">Logout</a>
+        </div>
+      </div>
+    </div>
+  </div>
+
+  <div class="grid">
+
+    <div class="card">
+      <span class="tag">Delhivery</span>
+      <h2>Delhivery Shipment Upload</h2>
+      <p>Upload latest Delhivery shipment CSV.</p>
+
+      <form class="uploadForm" data-type="DELHIVERY_SHIPMENT">
+        <input type="file" name="csvFile" accept=".csv" required>
+        <button type="submit">Upload Delhivery Shipment CSV</button>
+      </form>
+    </div>
+
+    <div class="card">
+      <span class="tag">Shiprocket</span>
+      <h2>Shiprocket Shipment Upload</h2>
+      <p>Upload latest Shiprocket shipment CSV.</p>
+
+      <form class="uploadForm" data-type="SHIPROCKET_SHIPMENT">
+        <input type="file" name="csvFile" accept=".csv" required>
+        <button type="submit">Upload Shiprocket Shipment CSV</button>
+      </form>
+    </div>
+
+    <div class="card shopify">
+      <span class="tag green">Shopify</span>
+      <h2>Shopify Sync</h2>
+      <p>Sync latest Shopify orders directly from API.</p>
+
+      <button id="shopifySyncBtn">
+        Sync Shopify Orders
+      </button>
+    </div>
+
+  </div>
+
+  <pre id="result" class="stable-results loading-fade-target">Ready...</pre>
+
+</div>
+
+<script src="./js/config.js?v=20260610"></script>
+<script src="./js/premium-ux.js?v=20260610"></script>
+<script>
+  const resultBox = document.getElementById("result");
+  const shopifyBtn = document.getElementById("shopifySyncBtn");
+  const appMenu = document.getElementById("appMenu");
+  const menuTrigger = document.getElementById("menuTrigger");
+  const container = document.querySelector(".container");
+  let currentUser = null;
+
+  async function loadCurrentUser() {
+    try {
+      const res = await apiFetch("/api/auth/me");
+      const result = await res.json();
+      if (!res.ok || !result.success) throw new Error("Login required");
+      currentUser = result.user;
+      if (!currentUser.uploadPortalAccess) {
+        if (currentUser.workspacePermission) location.href = "/work.html";
+        else if (["VIEW", "FULL"].includes(currentUser.reportPermission)) location.href = "/report.html";
+        else location.href = "/login.html";
+        return;
+      }
+      document.querySelectorAll('a[href="/index.html"]').forEach(el => el.style.display = currentUser.uploadPortalAccess ? "block" : "none");
+      document.querySelectorAll('a[href="/report.html"]').forEach(el => el.style.display = ["VIEW", "FULL"].includes(currentUser.reportPermission) ? "block" : "none");
+      document.querySelectorAll(".users-link").forEach(el => el.style.display = currentUser.userManagementAccess ? "block" : "none");
+    } catch {
+      location.href = "/login.html";
+    }
+  }
+
+  menuTrigger.addEventListener("click", () => {
+    appMenu.classList.toggle("open");
+  });
+
+  document.addEventListener("click", e => {
+    if (!appMenu.contains(e.target)) {
+      appMenu.classList.remove("open");
+    }
+  });
+  document.querySelectorAll(".logout-link").forEach(link => {
+    link.addEventListener("click", async e => {
+      e.preventDefault();
+      await apiFetch("/api/auth/logout", { method: "POST" });
+      location.href = "/login.html";
+    });
+  });
+
+  function formatTime(seconds) {
+    const min = Math.floor(seconds / 60);
+    const sec = seconds % 60;
+    return min > 0 ? `${min} min ${sec} sec` : `${sec} sec`;
+  }
+
+  function safeText(data) {
+    return typeof data === "string"
+      ? data
+      : JSON.stringify(data, null, 2);
+  }
+
+  document.querySelectorAll(".uploadForm").forEach(form => {
+
+    form.addEventListener("submit", async e => {
+
+      e.preventDefault();
+
+      const uploadType = form.dataset.type;
+      const submitBtn = form.querySelector("button");
+
+      const formData = new FormData(form);
+      formData.append("uploadType", uploadType);
+
+      let seconds = 0;
+
+      submitBtn.disabled = true;
+      PremiumUX.setButtonLoading(submitBtn, true, "Uploading...");
+      PremiumUX.setSectionLoading(resultBox, true, `${uploadType} upload running...`);
+
+      resultBox.textContent =
+        `${uploadType} upload started...\nRunning time: 0 sec`;
+
+      const timer = setInterval(() => {
+        seconds++;
+
+        resultBox.textContent =
+          `${uploadType} upload running...\nRunning time: ${formatTime(seconds)}`;
+      }, 1000);
+
+      try {
+
+        const res = await apiFetch("/api/upload", {
+          method: "POST",
+          body: formData
+        });
+
+        const text = await res.text();
+
+        let data;
+
+        try {
+          data = JSON.parse(text);
+        } catch {
+          data = text;
+        }
+
+        clearInterval(timer);
+
+        if (res.ok) {
+          resultBox.textContent =
+            `✅ ${uploadType} upload finished.\nTotal time: ${formatTime(seconds)}\n\n` +
+            safeText(data);
+
+          form.reset();
+          PremiumUX.toast(`${uploadType} upload finished.`, "success");
+        } else {
+          resultBox.textContent =
+            `❌ ${uploadType} upload failed.\nTotal time: ${formatTime(seconds)}\n\n` +
+            safeText(data);
+          PremiumUX.toast(`${uploadType} upload failed.`, "error");
+        }
+
+      } catch (err) {
+
+        clearInterval(timer);
+
+        resultBox.textContent =
+          `❌ ${uploadType} upload failed after ${formatTime(seconds)}\n\n${err.message}`;
+        PremiumUX.toast(err.message, "error");
+
+      } finally {
+        PremiumUX.setButtonLoading(submitBtn, false);
+        PremiumUX.setSectionLoading(resultBox, false);
+      }
+    });
+  });
+
+  shopifyBtn.addEventListener("click", async () => {
+
+    let seconds = 0;
+
+    PremiumUX.setButtonLoading(shopifyBtn, true, "Syncing...");
+    PremiumUX.setSectionLoading(resultBox, true, "Syncing Shopify...");
+
+    resultBox.textContent =
+      "Shopify sync started...\nRunning time: 0 sec";
+
+    const timer = setInterval(() => {
+
+      seconds++;
+
+      resultBox.textContent =
+        `Shopify sync running...\nRunning time: ${formatTime(seconds)}`;
+
+    }, 1000);
+
+    try {
+
+      const res = await apiFetch("/api/sync-shopify", {
+        method: "POST"
+      });
+
+      const text = await res.text();
+
+      let data;
+
+      try {
+        data = JSON.parse(text);
+      } catch {
+        data = text;
+      }
+
+      clearInterval(timer);
+
+      if (res.ok) {
+        resultBox.textContent =
+          `✅ Shopify sync finished.\nTotal time: ${formatTime(seconds)}\n\n` +
+          safeText(data);
+        PremiumUX.toast("Shopify sync finished.", "success");
+      } else {
+        resultBox.textContent =
+          `❌ Shopify sync failed.\nTotal time: ${formatTime(seconds)}\n\n` +
+          safeText(data);
+        PremiumUX.toast("Shopify sync failed.", "error");
+      }
+
+    } catch (err) {
+
+      clearInterval(timer);
+
+      resultBox.textContent =
+        `❌ Shopify sync failed after ${formatTime(seconds)}\n\n${err.message}`;
+      PremiumUX.toast(err.message, "error");
+
+    } finally {
+      PremiumUX.setButtonLoading(shopifyBtn, false);
+      PremiumUX.setSectionLoading(resultBox, false);
+    }
+  });
+
+  loadCurrentUser();
+
+</script>
+
+</body>
+</html>

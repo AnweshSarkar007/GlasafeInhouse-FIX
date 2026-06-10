@@ -1,0 +1,1958 @@
+const fs = require("fs");
+const path = require("path");
+require("dotenv").config({
+  path: fs.existsSync(path.join(__dirname, ".env"))
+    ? path.join(__dirname, ".env")
+    : path.join(__dirname, "..", ".env")
+});
+
+const express = require("express");
+const multer = require("multer");
+const { spawn } = require("child_process");
+const crypto = require("crypto");
+const bcrypt = require("bcryptjs");
+const jwt = require("jsonwebtoken");
+const cookieParser = require("cookie-parser");
+const cors = require("cors");
+const { createClient } = require("@supabase/supabase-js");
+const reportEngine = require("./services/reportEngine");
+
+const app = express();
+const PORT = process.env.PORT || 5000;
+const FRONTEND_DIR = path.join(__dirname, "..", "frontend");
+const DEV_FRONTEND_ORIGINS = new Set([
+  "http://localhost:3000",
+  "http://localhost:5500",
+  "http://127.0.0.1:5500"
+]);
+const FRONTEND_URL = String(process.env.FRONTEND_URL || "").trim();
+const ALLOWED_ORIGINS = new Set([
+  ...DEV_FRONTEND_ORIGINS,
+  "https://glasafe-ops-2.onrender.com",
+  ...(FRONTEND_URL ? [FRONTEND_URL] : [])
+]);
+
+const supabase = createClient(
+  process.env.SUPABASE_URL,
+  process.env.SUPABASE_SERVICE_ROLE_KEY
+);
+
+function isAllowedOrigin(origin) {
+  if (!origin) return true;
+  if (ALLOWED_ORIGINS.has(origin)) return true;
+  if (process.env.NODE_ENV !== "production" && /^https?:\/\/(localhost|127\.0\.0\.1)(:\d+)?$/.test(origin)) {
+    return true;
+  }
+  return false;
+}
+
+function usesCrossOriginCookies() {
+  return Boolean(FRONTEND_URL);
+}
+
+const corsOptions = {
+  origin(origin, callback) {
+    if (!origin || isAllowedOrigin(origin)) {
+      return callback(null, true);
+    }
+    console.warn("Blocked origin:", origin);
+    return callback(new Error("Origin not allowed"));
+  },
+  credentials: true,
+  methods: ["GET", "POST", "PATCH", "DELETE", "OPTIONS"],
+  allowedHeaders: ["Content-Type", "Authorization"]
+};
+
+app.use(cors(corsOptions));
+app.use((req, res, next) => {
+  if (req.method === "OPTIONS") {
+    return res.sendStatus(204);
+  }
+  next();
+});
+
+app.use(cookieParser());
+app.use(express.json());
+
+function sendFrontendFile(fileName) {
+  return (_req, res) => {
+    res.setHeader("Cache-Control", "no-store, no-cache, must-revalidate, proxy-revalidate");
+    res.setHeader("Pragma", "no-cache");
+    res.setHeader("Expires", "0");
+    res.sendFile(path.join(FRONTEND_DIR, fileName));
+  };
+}
+
+app.get("/", sendFrontendFile("login.html"));
+
+async function requirePageAuth(req, res, next) {
+  try {
+    const token = req.cookies?.[AUTH_COOKIE_NAME];
+    if (!token) return res.redirect("/login.html");
+
+    const decoded = jwt.verify(token, getJwtSecret());
+    const employee = await loadEmployeeById(decoded.id);
+    if (!employee) return res.redirect("/login.html");
+
+    req.employeeRow = employee;
+    req.user = safeUser(employee);
+    return next();
+  } catch {
+    return res.redirect("/login.html");
+  }
+}
+
+app.get("/login.html", sendFrontendFile("login.html"));
+
+app.get("/index.html", requirePageAuth, sendFrontendFile("index.html"));
+
+app.get("/work.html", requirePageAuth, sendFrontendFile("work.html"));
+
+app.get("/report.html", requirePageAuth, sendFrontendFile("report.html"));
+
+app.get("/users.html", requirePageAuth, sendFrontendFile("users.html"));
+
+app.use(express.static(FRONTEND_DIR, {
+  index: false,
+  etag: false,
+  maxAge: 0,
+  setHeaders(res, filePath) {
+    const ext = path.extname(filePath).toLowerCase();
+    if (ext === ".html" || ext === ".js" || ext === ".css") {
+      res.setHeader("Cache-Control", "no-cache");
+    }
+  }
+}));
+
+const AUTH_COOKIE_NAME = "glasafe_auth";
+const SESSION_MAX_AGE = 12 * 60 * 60 * 1000;
+const VALID_ROLES = ["ADMIN", "CS", "OPS"];
+const VALID_WORKSPACE_PERMISSIONS = ["VIEW", "EDIT"];
+const VALID_REPORT_PERMISSIONS = ["VIEW", "FULL"];
+
+function getJwtSecret() {
+  if (!process.env.JWT_SECRET) {
+    throw new Error("JWT_SECRET missing");
+  }
+  return process.env.JWT_SECRET;
+}
+
+function normalizeEmail(email) {
+  return String(email || "").trim().toLowerCase();
+}
+
+function normalizeBoolean(value) {
+  return value === true || value === "true" || value === "YES" || value === "1";
+}
+
+function safeUser(row) {
+  return {
+    id: row.id,
+    employeeName: row.employee_name || "",
+    email: row.email || "",
+    designation: row.designation || "",
+    userRole: row.user_role || "",
+    uploadPortalAccess: row.upload_portal_access === true,
+    workspacePermission: row.workspace_permission || "VIEW",
+    reportPermission: row.report_permission || "VIEW",
+    userManagementAccess: row.user_management_access === true,
+    remarkDeleteAccess: row.remark_delete_access === true,
+    isActive: row.is_active === true,
+    lastLoginAt: row.last_login_at || "",
+    createdAt: row.created_at || "",
+    updatedAt: row.updated_at || ""
+  };
+}
+
+function employeeListRow(row) {
+  return {
+    id: row.id,
+    employee_name: row.employee_name || "",
+    email: row.email || "",
+    designation: row.designation || "",
+    user_role: row.user_role || "",
+    upload_portal_access: row.upload_portal_access === true,
+    workspace_permission: row.workspace_permission || "VIEW",
+    report_permission: row.report_permission || "VIEW",
+    user_management_access: row.user_management_access === true,
+    remark_delete_access: row.remark_delete_access === true,
+    is_active: row.is_active === true,
+    last_login_at: row.last_login_at || "",
+    created_at: row.created_at || "",
+    updated_at: row.updated_at || ""
+  };
+}
+
+async function loadEmployeeById(id) {
+  const { data, error } = await supabase
+    .from("employee_users")
+    .select("*")
+    .eq("id", id)
+    .single();
+
+  if (error || !data || data.is_active !== true) return null;
+  return data;
+}
+
+async function requireAuth(req, res, next) {
+  try {
+    const token = req.cookies?.[AUTH_COOKIE_NAME];
+    if (!token) return res.status(401).json({ success: false, error: "Authentication required" });
+
+    const decoded = jwt.verify(token, getJwtSecret());
+    const employee = await loadEmployeeById(decoded.id);
+    if (!employee) return res.status(401).json({ success: false, error: "Authentication required" });
+
+    req.employeeRow = employee;
+    req.user = safeUser(employee);
+    next();
+  } catch {
+    res.status(401).json({ success: false, error: "Authentication required" });
+  }
+}
+
+function requireUploadAccess(req, res, next) {
+  if (!req.user?.uploadPortalAccess) return res.status(403).json({ success: false, error: "Upload access required" });
+  next();
+}
+
+function requireWorkspaceEdit(req, res, next) {
+  if (req.user?.workspacePermission !== "EDIT") {
+    return res.status(403).json({ success: false, error: "Workspace edit access required" });
+  }
+  next();
+}
+
+function requireUserManagementAccess(req, res, next) {
+  if (!req.user?.userManagementAccess) return res.status(403).json({ success: false, error: "User management access required" });
+  next();
+}
+
+function requireRemarkDeleteAccess(req, res, next) {
+  if (!req.user?.remarkDeleteAccess) return res.status(403).json({ success: false, error: "Remark delete access required" });
+  next();
+}
+
+function requireAdminRemarkDeleteAccess(req, res, next) {
+  if (req.user?.userRole !== "ADMIN" || req.user?.remarkDeleteAccess !== true) {
+    return res.status(403).json({ success: false, error: "Admin remark delete access required" });
+  }
+  next();
+}
+
+function requireReportView(req, res, next) {
+  if (!["VIEW", "FULL"].includes(req.user?.reportPermission)) {
+    return res.status(403).json({ success: false, error: "Report access required" });
+  }
+  next();
+}
+
+function requireReportFull(req, res, next) {
+  if (req.user?.reportPermission !== "FULL") {
+    return res.status(403).json({ success: false, error: "Full report access required to export" });
+  }
+  next();
+}
+
+function setAuthCookie(res, token) {
+  res.cookie(AUTH_COOKIE_NAME, token, {
+    httpOnly: true,
+    sameSite: usesCrossOriginCookies() ? "none" : "lax",
+    secure: process.env.NODE_ENV === "production",
+    maxAge: SESSION_MAX_AGE
+  });
+}
+
+function clearAuthCookie(res) {
+  res.clearCookie(AUTH_COOKIE_NAME, {
+    httpOnly: true,
+    sameSite: usesCrossOriginCookies() ? "none" : "lax",
+    secure: process.env.NODE_ENV === "production"
+  });
+}
+
+// Ensure the upload directory exists before multer tries to write to it.
+const uploadDir = path.join(__dirname, "csv", "uploads");
+fs.mkdirSync(uploadDir, { recursive: true });
+
+const upload = multer({
+  dest: uploadDir
+});
+
+app.get("/health", (_req, res) => {
+  res.json({ success: true, status: "ok" });
+});
+
+function runNodeScript(scriptPath, args = []) {
+  return new Promise((resolve, reject) => {
+    const child = spawn(process.execPath, [scriptPath, ...args], {
+      shell: false,
+      cwd: __dirname
+    });
+
+    let output = "";
+    let error = "";
+
+    child.stdout.on("data", data => {
+      const text = data.toString();
+      output += text;
+      console.log(text);
+    });
+
+    child.stderr.on("data", data => {
+      const text = data.toString();
+      error += text;
+      console.error(text);
+    });
+
+    child.on("close", code => {
+      if (code === 0) {
+        resolve(output);
+      } else {
+        reject(new Error(error || `Script failed with code ${code}`));
+      }
+    });
+  });
+}
+
+async function handleLogin(req, res) {
+  try {
+    const email = normalizeEmail(req.body.email);
+    const password = String(req.body.password || "");
+
+    const { data: employee, error } = await supabase
+      .from("employee_users")
+      .select("*")
+      .eq("email", email)
+      .maybeSingle();
+
+    if (error || !employee || employee.is_active !== true) {
+      throw new Error("Invalid email or password");
+    }
+
+    const validPassword = await bcrypt.compare(password, employee.password_hash || "");
+    if (!validPassword) {
+      throw new Error("Invalid email or password");
+    }
+
+    const token = jwt.sign({ id: employee.id }, getJwtSecret(), { expiresIn: "12h" });
+    setAuthCookie(res, token);
+
+    const { data: updatedEmployee, error: updateError } = await supabase
+      .from("employee_users")
+      .update({ last_login_at: new Date().toISOString(), updated_at: new Date().toISOString() })
+      .eq("id", employee.id)
+      .select("*")
+      .single();
+
+    if (updateError) throw updateError;
+
+    res.json({ success: true, user: safeUser(updatedEmployee) });
+  } catch (err) {
+    clearAuthCookie(res);
+    res.status(401).json({ success: false, error: "Invalid email or password" });
+  }
+}
+
+app.post("/api/login", handleLogin);
+app.post("/api/auth/login", handleLogin);
+
+app.get("/api/auth/me", requireAuth, (req, res) => {
+  res.json({ success: true, user: req.user });
+});
+
+app.post("/api/auth/logout", (req, res) => {
+  clearAuthCookie(res);
+  res.json({ success: true });
+});
+
+app.get("/api/admin/employees", requireAuth, requireUserManagementAccess, async (req, res) => {
+  try {
+    const { data, error } = await supabase
+      .from("employee_users")
+      .select("id, employee_name, email, designation, user_role, upload_portal_access, workspace_permission, report_permission, user_management_access, remark_delete_access, is_active, last_login_at, created_at, updated_at")
+      .order("created_at", { ascending: false });
+
+    if (error) throw error;
+    res.json({ success: true, data: (data || []).map(employeeListRow) });
+  } catch (err) {
+    res.status(500).json({ success: false, error: err.message });
+  }
+});
+
+function validateEmployeePayload(body, { requirePassword = false } = {}) {
+  const employee_name = String(body.employee_name || "").trim();
+  const email = normalizeEmail(body.email);
+  const designation = String(body.designation || "").trim();
+  const user_role = normalizeAllowed(body.user_role, VALID_ROLES, "");
+  const workspace_permission = normalizeAllowed(body.workspace_permission, VALID_WORKSPACE_PERMISSIONS, "");
+  const report_permission = normalizeAllowed(body.report_permission, VALID_REPORT_PERMISSIONS, "");
+
+  if (!employee_name) throw new Error("Employee name is required");
+  if (!email || !email.includes("@")) throw new Error("Valid email is required");
+  if (!user_role) throw new Error("Invalid user role");
+  if (!workspace_permission) throw new Error("Invalid workspace permission");
+  if (!report_permission) throw new Error("Invalid report permission");
+
+  if (requirePassword && String(body.password || "").length < 8) {
+    throw new Error("Password must be at least 8 characters");
+  }
+
+  return {
+    employee_name,
+    email,
+    designation,
+    user_role,
+    upload_portal_access: normalizeBoolean(body.upload_portal_access),
+    workspace_permission,
+    report_permission,
+    user_management_access: normalizeBoolean(body.user_management_access),
+    remark_delete_access: normalizeBoolean(body.remark_delete_access),
+    is_active: body.is_active === undefined ? true : normalizeBoolean(body.is_active),
+    updated_at: new Date().toISOString()
+  };
+}
+
+app.post("/api/admin/employees", requireAuth, requireUserManagementAccess, async (req, res) => {
+  try {
+    const payload = validateEmployeePayload(req.body, { requirePassword: true });
+    const password_hash = await bcrypt.hash(String(req.body.password), 12);
+
+    const { data: existing } = await supabase
+      .from("employee_users")
+      .select("id")
+      .eq("email", payload.email)
+      .maybeSingle();
+
+    if (existing) throw new Error("Email already exists");
+
+    const { data, error } = await supabase
+      .from("employee_users")
+      .insert({ ...payload, password_hash })
+      .select("id, employee_name, email, designation, user_role, upload_portal_access, workspace_permission, report_permission, user_management_access, remark_delete_access, is_active, last_login_at, created_at, updated_at")
+      .single();
+
+    if (error) throw error;
+    res.json({ success: true, data: employeeListRow(data) });
+  } catch (err) {
+    res.status(400).json({ success: false, error: err.message });
+  }
+});
+
+app.patch("/api/admin/employees/:id", requireAuth, requireUserManagementAccess, async (req, res) => {
+  try {
+    const payload = validateEmployeePayload(req.body);
+    const { data: existing } = await supabase
+      .from("employee_users")
+      .select("id")
+      .eq("email", payload.email)
+      .neq("id", req.params.id)
+      .maybeSingle();
+
+    if (existing) throw new Error("Email already exists");
+
+    const { data, error } = await supabase
+      .from("employee_users")
+      .update(payload)
+      .eq("id", req.params.id)
+      .select("id, employee_name, email, designation, user_role, upload_portal_access, workspace_permission, report_permission, user_management_access, remark_delete_access, is_active, last_login_at, created_at, updated_at")
+      .single();
+
+    if (error) throw error;
+    res.json({ success: true, data: employeeListRow(data) });
+  } catch (err) {
+    res.status(400).json({ success: false, error: err.message });
+  }
+});
+
+app.post("/api/admin/employees/:id/reset-password", requireAuth, requireUserManagementAccess, async (req, res) => {
+  try {
+    const newPassword = String(req.body.newPassword || "");
+    if (newPassword.length < 8) throw new Error("Password must be at least 8 characters");
+
+    const password_hash = await bcrypt.hash(newPassword, 12);
+    const { error } = await supabase
+      .from("employee_users")
+      .update({ password_hash, updated_at: new Date().toISOString() })
+      .eq("id", req.params.id);
+
+    if (error) throw error;
+    res.json({ success: true });
+  } catch (err) {
+    res.status(400).json({ success: false, error: err.message });
+  }
+});
+
+app.post("/api/admin/employees/:id/toggle-active", requireAuth, requireUserManagementAccess, async (req, res) => {
+  try {
+    if (String(req.params.id) === String(req.user.id)) {
+      throw new Error("You cannot deactivate your own account");
+    }
+
+    const is_active = normalizeBoolean(req.body.is_active);
+    const { data, error } = await supabase
+      .from("employee_users")
+      .update({ is_active, updated_at: new Date().toISOString() })
+      .eq("id", req.params.id)
+      .select("id, employee_name, email, designation, user_role, upload_portal_access, workspace_permission, report_permission, user_management_access, remark_delete_access, is_active, last_login_at, created_at, updated_at")
+      .single();
+
+    if (error) throw error;
+    res.json({ success: true, data: employeeListRow(data) });
+  } catch (err) {
+    res.status(400).json({ success: false, error: err.message });
+  }
+});
+
+/* =========================
+   OLD UPLOAD LOGIC - SAME
+========================= */
+
+app.post("/api/upload", requireAuth, requireUploadAccess, upload.single("csvFile"), async (req, res) => {
+  try {
+    const uploadType = req.body.uploadType;
+    const uploadedFilePath = req.file.path;
+
+    if (!uploadType) {
+      throw new Error("Upload type missing");
+    }
+
+    const scriptPath = path.join(__dirname, "scripts", "sync.js");
+
+    const output = await runNodeScript(scriptPath, [
+      uploadType,
+      uploadedFilePath
+    ]);
+
+    res.json({
+      success: true,
+      uploadType,
+      message: "CSV upload completed",
+      output
+    });
+
+  } catch (err) {
+    res.status(500).json({
+      success: false,
+      error: err.message
+    });
+  }
+});
+
+app.post("/api/sync-shopify", requireAuth, requireUploadAccess, async (req, res) => {
+  try {
+    const scriptPath = path.join(__dirname, "scripts", "fetch-shopify.js");
+
+    await runNodeScript(scriptPath);
+
+    res.json({
+      success: true,
+      message: "Shopify sync completed"
+    });
+
+  } catch (err) {
+    res.status(500).json({
+      success: false,
+      error: err.message
+    });
+  }
+});
+
+/* =========================
+   WORKSPACE APIs
+========================= */
+
+function mapOrder(row) {
+  const transitionTags = Array.isArray(row.transition_tags)
+    ? row.transition_tags
+    : [];
+  const csRemarkAt = parseDbTimestamp(row.cs_updated_at);
+  const opsRemarkAt = parseDbTimestamp(row.ops_updated_at);
+  const lastRemarkAt = [csRemarkAt, opsRemarkAt].filter(Boolean).sort((a, b) => b - a)[0] || null;
+  const lastRemarkSource = lastRemarkAt && opsRemarkAt && csRemarkAt
+    ? (opsRemarkAt >= csRemarkAt ? "OPS" : "CS")
+    : opsRemarkAt
+      ? "OPS"
+      : csRemarkAt
+        ? "CS"
+        : "";
+  const lastRemarkText = lastRemarkSource === "OPS"
+    ? (row.ops_remarks || row.ops_notes || "")
+    : (row.cs_remarks || row.cs_notes || "");
+
+  return {
+    order: row.order_id_clean || row.order_id || "",
+    order_id_clean: row.order_id_clean || "",
+    order_id: row.order_id || "",
+    orderDate: row.order_date || "",
+    pickupDate: row.pickup_date || "",
+    transitDays: row.transit_days ?? null,
+
+    name: row.customer_name || "",
+    phone: row.phone || "",
+    payment: row.payment_method || "",
+    city: row.city || "",
+    state: row.state || "",
+    pincode: row.pincode || "",
+    order_total: row.order_total || "",
+
+    courier: row.courier_service || "",
+    awb: row.awb || "",
+    tracking_link: row.tracking_link || "",
+
+    status: row.current_status || "",
+    shopify_status: row.shopify_status || "",
+    assignedToUserId: row.assigned_to_user_id || "",
+    assignedToName: row.assigned_to_name || "",
+    assignedToMe: Boolean(row.assigned_to_user_id),
+    attemptCount: row.attempt_count ?? 0,
+    dispatchCount: row.dispatch_count ?? 0,
+    ndrDisplayLabel: row.ndr_display_label || "",
+    showOfdTag: row.show_ofd_tag === true,
+    isActionTakenNdr: row.is_action_taken_ndr === true,
+
+    csAgent: row.cs_agent || "",
+    csRemarks: row.cs_remarks || "",
+    csNote: row.cs_notes || "",
+    csUpdatedAt: row.cs_updated_at || "",
+
+    opsAgent: row.ops_agent || "",
+    opsRemarks: row.ops_remarks || "",
+    opsNote: row.ops_notes || "",
+    opsUpdatedAt: row.ops_updated_at || "",
+    lastRemark: String(lastRemarkText || "").trim(),
+    lastRemarkBy: lastRemarkSource,
+    lastRemarkAt: lastRemarkAt ? lastRemarkAt.toISOString() : "",
+
+    rtoRedispatchDate: row.rto_redispatch_date || "",
+    rtoManualDispatchDate: row.rto_manual_dispatch_date || "",
+    rtoCourierPartner: row.rto_courier_partner || "",
+    rtoAwb: row.rto_awb || "",
+
+    lastActionBy: row.last_action_by || "",
+    lastActionAt: row.last_action_at || "",
+    hadPreviousNdr: row.had_previous_ndr === true || row.hadPreviousNdr === true,
+    transitionTags,
+    ndrToRto: transitionTags.includes("NDR_TO_RTO") || row.ndrToRto === true
+  };
+}
+
+function normalizeAllowed(value, allowedValues, fallback) {
+  const normalized = String(value || fallback).trim().toUpperCase();
+  return allowedValues.includes(normalized) ? normalized : fallback;
+}
+
+function normalizeStatusValue(value) {
+  return String(value || "").trim().toUpperCase().replaceAll("_", " ");
+}
+
+function isTransitEligibleStatus(value) {
+  const status = normalizeStatusValue(value);
+  return [
+    "READY FOR PICKUP",
+    "READY TO SHIP",
+    "SHIPPED",
+    "IN TRANSIT",
+    "OUT FOR DELIVERY",
+    "OFD"
+  ].includes(status);
+}
+
+function isDeliveredStatus(value) {
+  const status = normalizeStatusValue(value);
+  if (!status || status.includes("UNDELIVERED")) return false;
+  return ["DELIVERED", "RETURN DELIVERED", "RTO DELIVERED"].includes(status);
+}
+
+function parseDbTimestamp(value) {
+  if (!value) return null;
+  let raw = String(value).trim();
+  if (raw && /\d{2}:\d{2}/.test(raw) && !/[zZ]$/.test(raw) && !/[+-]\d{2}:?\d{2}$/.test(raw)) {
+    raw = raw.replace(" ", "T") + "Z";
+  }
+  const date = new Date(raw);
+  return Number.isNaN(date.getTime()) ? null : date;
+}
+
+function getIndiaDateKey(date) {
+  const parts = new Intl.DateTimeFormat("en-CA", {
+    timeZone: "Asia/Kolkata",
+    year: "numeric",
+    month: "2-digit",
+    day: "2-digit"
+  }).formatToParts(date);
+  const getPart = type => parts.find(part => part.type === type)?.value || "";
+  return `${getPart("year")}-${getPart("month")}-${getPart("day")}`;
+}
+
+function isDoneToday(row) {
+  const date = parseDbTimestamp(row.last_action_at);
+  return Boolean(date && getIndiaDateKey(date) === getIndiaDateKey(new Date()));
+}
+
+function getLatestDecision(row) {
+  const csRemark = String(row.cs_remarks || "").trim();
+  const opsRemark = String(row.ops_remarks || "").trim();
+  const csUpdatedAt = parseDbTimestamp(row.cs_updated_at);
+  const opsUpdatedAt = parseDbTimestamp(row.ops_updated_at);
+
+  if (csRemark && opsRemark && csUpdatedAt && opsUpdatedAt) {
+    return (opsUpdatedAt.getTime() >= csUpdatedAt.getTime() ? opsRemark : csRemark).toUpperCase();
+  }
+
+  if (csRemark && opsRemark) {
+    return String(row.ops_updated_at || "").trim() ? opsRemark.toUpperCase() : csRemark.toUpperCase();
+  }
+
+  return (opsRemark || csRemark).toUpperCase();
+}
+
+function shouldShowInRto(row) {
+  const decision = getLatestDecision(row);
+  const awbFilled = String(row.rto_awb || "").trim() !== "";
+
+  if (["NEW ORDER CREATED", "REFUND", "CUSTOMER DENIED", "DO NOT REDISPATCH"].includes(decision)) {
+    return false;
+  }
+
+  if (decision === "MANUALLY DISPATCHED") {
+    return !awbFilled;
+  }
+
+  return true;
+}
+
+const WORKSPACE_SELECT = `
+  id,
+  order_id_clean,
+  order_id,
+  order_date,
+  pickup_date,
+  transit_days,
+  customer_name,
+  phone,
+  payment_method,
+  city,
+  state,
+  pincode,
+  order_total,
+  shopify_status,
+  cancelled_at,
+  tracking_link,
+  courier_service,
+  awb,
+  current_status,
+  ops_agent,
+  ops_remarks,
+  ops_notes,
+  ops_updated_at,
+  cs_agent,
+  cs_remarks,
+  cs_notes,
+  cs_updated_at,
+  rto_redispatch_date,
+  rto_manual_dispatch_date,
+  rto_courier_partner,
+  rto_awb,
+  rto_updated_at,
+  last_action_by,
+  last_action_at,
+  created_at,
+  updated_at,
+  transition_tags,
+  assigned_to_user_id,
+  assigned_to_name
+`;
+
+async function fetchAllMasterOrders() {
+  const rows = [];
+  const chunkSize = 1000;
+
+  for (let from = 0; ; from += chunkSize) {
+    const { data, error } = await supabase
+      .from("master_orders")
+      .select(WORKSPACE_SELECT)
+      .range(from, from + chunkSize - 1);
+
+    if (error) throw error;
+    rows.push(...(data || []));
+    if (!data || data.length < chunkSize) break;
+  }
+
+  return rows;
+}
+
+async function getPreviousNdrSet(orderIds) {
+  const ids = [...new Set(orderIds.filter(Boolean))];
+  const previousNdr = new Set();
+  const today = getIndiaDateKey(new Date());
+  const chunkSize = 500;
+
+  for (let i = 0; i < ids.length; i += chunkSize) {
+    const chunk = ids.slice(i, i + chunkSize);
+    const { data, error } = await supabase
+      .from("order_journey_logs")
+      .select("order_id_clean")
+      .eq("event_type", "NDR")
+      .lt("event_date", today)
+      .in("order_id_clean", chunk);
+
+    if (error) throw error;
+    (data || []).forEach(row => previousNdr.add(row.order_id_clean));
+  }
+
+  return previousNdr;
+}
+
+async function getWorkspaceOrdersFallback(params) {
+  const {
+    type,
+    search,
+    payment,
+    transitDays,
+    ndrFilter,
+    rtoJourney,
+    remark,
+    transitionTag,
+    currentUserId,
+    page,
+    pageSize
+  } = params;
+  const searchValue = search.toLowerCase();
+  let rows = await fetchAllMasterOrders();
+
+  rows = rows.filter(row =>
+    !row.assigned_to_user_id || !currentUserId || row.assigned_to_user_id === currentUserId
+  );
+
+  rows = rows.filter(row => {
+    const status = normalizeStatusValue(row.current_status);
+    if (type === "SEARCH") return true;
+    if (type === "NDR") return status.includes("NDR") && !isDeliveredStatus(status);
+    if (type === "OFD") return ["OUT FOR DELIVERY", "OFD"].includes(status) && !isDeliveredStatus(status);
+    if (type === "RTO") {
+      return (
+        (status.includes("RTO") || status.includes("RETURNING") || status.includes("RETURNED")) &&
+        shouldShowInRto(row)
+      );
+    }
+    return false;
+  });
+
+  if (searchValue) {
+    rows = rows.filter(row => [
+      row.order_id_clean,
+      row.order_id,
+      row.customer_name,
+      row.phone,
+      row.awb
+    ].some(value => String(value || "").toLowerCase().includes(searchValue)));
+  }
+
+  if (payment !== "ALL") {
+    rows = rows.filter(row => {
+      const rowPayment = String(row.payment_method || "").trim().toUpperCase();
+      if (payment === "UNDEFINED") return rowPayment !== "COD" && rowPayment !== "PREPAID";
+      return rowPayment === payment;
+    });
+  }
+
+  if (transitDays !== null && ["NDR", "OFD", "RTO", "SEARCH"].includes(type)) {
+    rows = rows.filter(row => {
+      const status = normalizeStatusValue(row.current_status);
+      if (type === "SEARCH" && !isTransitEligibleStatus(status)) return false;
+      if (!["SEARCH"].includes(type) && !Number.isFinite(Number(row.transit_days))) return false;
+      return Number(row.transit_days) > transitDays;
+    });
+  }
+
+  rows = rows.map(row => {
+    const status = normalizeStatusValue(row.current_status);
+    const hasRemark = Boolean(String(row.cs_remarks || row.ops_remarks || "").trim());
+    const latestRemarkAt = [
+      parseDbTimestamp(row.cs_updated_at),
+      parseDbTimestamp(row.ops_updated_at)
+    ].filter(Boolean).sort((a, b) => b - a)[0] || null;
+    const isActionTakenNdr = status.includes("NDR") && hasRemark && latestRemarkAt
+      ? getIndiaDateKey(latestRemarkAt) !== getIndiaDateKey(new Date())
+      : false;
+    return {
+      ...row,
+      is_action_taken_ndr: isActionTakenNdr,
+      ndr_display_label: status.includes("NDR") && Number(row.attempt_count || 0) > 0
+        ? `NDR - ${Number(row.attempt_count || 0)}`
+        : status.includes("NDR")
+          ? "NDR"
+          : "",
+      show_ofd_tag: status.includes("OUT FOR DELIVERY") || status.includes("OFD")
+    };
+  });
+
+  if (type === "NDR") {
+    rows = rows.filter(row => {
+      const actionTaken = Boolean(row.is_action_taken_ndr);
+      if (ndrFilter === "FRESH_NDR") return !actionTaken;
+      if (ndrFilter === "ACTION_TAKEN") return actionTaken;
+      if (ndrFilter === "WITHOUT_OFD") return !Boolean(row.show_ofd_tag);
+      if (ndrFilter === "ONLY_OFD") return Boolean(row.show_ofd_tag);
+      return true;
+    });
+  }
+
+  if (["NDR", "OFD"].includes(type)) {
+    const previousNdrSet = await getPreviousNdrSet(rows.map(row => row.order_id_clean));
+    rows = rows.map(row => ({
+      ...row,
+      had_previous_ndr: previousNdrSet.has(row.order_id_clean)
+    }));
+  }
+
+  if (rtoJourney === "NDR_TO_RTO") {
+    rows = rows.filter(row => Array.isArray(row.transition_tags) && row.transition_tags.includes("NDR_TO_RTO"));
+  } else if (rtoJourney === "DIRECT_RTO") {
+    rows = rows.filter(row => !Array.isArray(row.transition_tags) || !row.transition_tags.includes("NDR_TO_RTO"));
+  }
+
+  if (transitionTag !== "ALL") {
+    rows = rows.filter(row => Array.isArray(row.transition_tags) && row.transition_tags.includes(transitionTag));
+  }
+
+  if (remark) {
+    rows = rows.filter(row => {
+      const remarks = [row.cs_remarks, row.ops_remarks, row.cs_notes, row.ops_notes]
+        .map(value => String(value || "").trim().toUpperCase())
+        .filter(Boolean);
+      return remarks.includes(remark);
+    });
+  }
+
+  const totalCount = rows.length;
+  const stats = {
+    visibleCount: totalCount,
+    codCount: rows.filter(row => String(row.payment_method || "").trim().toUpperCase() === "COD").length,
+    prepaidCount: rows.filter(row => String(row.payment_method || "").trim().toUpperCase() === "PREPAID").length,
+    completedCount: rows.filter(isDoneToday).length
+  };
+
+  rows.sort((a, b) => {
+    const doneCompare = Number(isDoneToday(a)) - Number(isDoneToday(b));
+    if (doneCompare !== 0) return doneCompare;
+
+    const aUpdated = parseDbTimestamp(a.updated_at)?.getTime() || 0;
+    const bUpdated = parseDbTimestamp(b.updated_at)?.getTime() || 0;
+    if (aUpdated !== bUpdated) return bUpdated - aUpdated;
+    return Number(b.id || 0) - Number(a.id || 0);
+  });
+
+  const from = (page - 1) * pageSize;
+  return {
+    totalCount,
+    stats,
+    data: rows.slice(from, from + pageSize)
+  };
+}
+
+function normalizeRpcPayload(data) {
+  if (typeof data === "string") {
+    return JSON.parse(data);
+  }
+
+  if (Array.isArray(data)) {
+    const firstRow = data[0] || {};
+    return (
+      firstRow.get_workspace_orders_paginated ||
+      firstRow.get_workspace_orders_paginated_v2 ||
+      firstRow.result ||
+      firstRow
+    );
+  }
+
+  return data || {};
+}
+
+function resolveWorkspaceOrderFilters(query) {
+  const type = normalizeAllowed(query.type, ["NDR", "OFD", "RTO", "SEARCH"], "NDR");
+  const search = String(query.search || "").trim();
+  const payment = normalizeAllowed(query.payment, ["ALL", "COD", "PREPAID", "UNDEFINED"], "ALL");
+  const ndrFilter = normalizeAllowed(query.ndrFilter, ["ALL", "FRESH_NDR", "ACTION_TAKEN", "WITHOUT_OFD", "ONLY_OFD"], "ALL");
+  const rtoJourney = normalizeAllowed(query.rtoJourney, ["ALL", "NDR_TO_RTO", "DIRECT_RTO"], "ALL");
+  const rawRemark = String(query.remark || "").trim().toUpperCase();
+  const remark = rawRemark === "ALL" ? "" : rawRemark;
+  const transitionTag = normalizeAllowed(query.transitionTag, [
+    "ALL",
+    "NDR_TO_DELIVERED",
+    "NDR_TO_RTO",
+    "OFD_TO_DELIVERED",
+    "OFD_TO_RTO",
+    "RTO_TO_MANUAL_DISPATCH",
+    "RTO_TO_NEW_ORDER_CREATED"
+  ], "ALL");
+  const parsedTransitDays = parseInt(query.transitDays, 10);
+  const transitDays = [5, 7, 10].includes(parsedTransitDays) ? parsedTransitDays : null;
+
+  return { type, search, payment, transitDays, ndrFilter, rtoJourney, remark, transitionTag };
+}
+
+async function getWorkspaceOrdersPage(filters, page, pageSize, currentUserId) {
+  if (filters.remark || filters.payment === "UNDEFINED" || (filters.type === "RTO" && filters.transitDays !== null)) {
+    return getWorkspaceOrdersFallback({ ...filters, currentUserId, page, pageSize });
+  }
+
+  const rpcParams = {
+    p_type: filters.type,
+    p_search: filters.search,
+    p_payment: filters.payment,
+    p_transit_days: filters.transitDays,
+    p_ndr_filter: filters.ndrFilter,
+    p_rto_journey: filters.rtoJourney,
+    p_transition_tag: filters.transitionTag,
+    p_current_user_id: currentUserId || null,
+    p_page: page,
+    p_page_size: pageSize
+  };
+
+  const { data, error } = await supabase.rpc("get_workspace_orders_paginated", rpcParams);
+  if (error) {
+    if (String(error.message || "").includes("Could not find the function")) {
+      return getWorkspaceOrdersFallback({ ...filters, currentUserId, page, pageSize });
+    }
+    throw new Error(`${error.message}. Ensure sql/get_workspace_orders_paginated.sql has been run in Supabase.`);
+  }
+
+  return normalizeRpcPayload(data);
+}
+
+function latestWorkspaceExportFields(row, fallbackAgentName) {
+  const csUpdatedAt = parseDbTimestamp(row.cs_updated_at);
+  const opsUpdatedAt = parseDbTimestamp(row.ops_updated_at);
+  const hasCs = Boolean(String(row.cs_remarks || row.cs_notes || row.cs_agent || "").trim());
+  const hasOps = Boolean(String(row.ops_remarks || row.ops_notes || row.ops_agent || "").trim());
+  const latestSection = hasOps && (!hasCs || !csUpdatedAt || (opsUpdatedAt && opsUpdatedAt.getTime() >= csUpdatedAt.getTime()))
+    ? "OPS"
+    : "CS";
+
+  const sectionAgent = latestSection === "OPS" ? row.ops_agent : row.cs_agent;
+  return {
+    agentName: row.last_action_by || sectionAgent || fallbackAgentName || "",
+    remarks: latestSection === "OPS" ? row.ops_remarks || "" : row.cs_remarks || "",
+    note: latestSection === "OPS" ? row.ops_notes || "" : row.cs_notes || ""
+  };
+}
+
+function workspaceExportCsvLine(row, fallbackAgentName) {
+  const latest = latestWorkspaceExportFields(row, fallbackAgentName);
+  return [
+    csvEscape(row.order_id || row.order_id_clean || ""),
+    csvEscape(row.awb || ""),
+    csvEscape(row.current_status || ""),
+    csvEscape(latest.agentName),
+    csvEscape(latest.remarks),
+    csvEscape(latest.note)
+  ].join(",") + "\r\n";
+}
+
+app.get("/api/workspace/orders", requireAuth, async (req, res) => {
+  try {
+    const filters = resolveWorkspaceOrderFilters(req.query);
+    const { type } = filters;
+    const page = Math.max(parseInt(req.query.page, 10) || 1, 1);
+    const requestedPageSize = parseInt(req.query.pageSize, 10) || 50;
+    const pageSize = [50, 100].includes(requestedPageSize) ? requestedPageSize : 50;
+
+    const payload = await getWorkspaceOrdersPage(filters, page, pageSize, req.user.id);
+
+    const rows = Array.isArray(payload.data) ? payload.data : [];
+    const totalCount = Number(payload.totalCount ?? payload.total_count ?? 0);
+    const totalPages = totalCount > 0 ? Math.ceil(totalCount / pageSize) : 0;
+    const stats = payload.stats || {};
+    const visibleCount = Number(stats.visibleCount ?? stats.visible_count ?? totalCount);
+    const codCount = Number(stats.codCount ?? stats.cod_count ?? 0);
+    const prepaidCount = Number(stats.prepaidCount ?? stats.prepaid_count ?? 0);
+    const completedCount = Number(stats.completedCount ?? stats.completed_count ?? 0);
+    const remarkFilter = String(filters.remark || "").trim().toUpperCase();
+    const mappedRows = rows.map(mapOrder);
+    const filteredRows = remarkFilter
+      ? mappedRows.filter(row => {
+          const values = [row.csRemarks, row.opsRemarks, row.csNote, row.opsNote]
+            .map(value => String(value || "").trim().toUpperCase())
+            .filter(Boolean);
+          return values.includes(remarkFilter);
+        })
+      : mappedRows;
+
+    res.json({
+      success: true,
+      type,
+      page,
+      pageSize,
+      totalCount,
+      totalPages,
+      hasPreviousPage: page > 1,
+      hasNextPage: totalPages > 0 && page < totalPages,
+      stats: {
+        visibleCount,
+        codCount,
+        prepaidCount,
+        completedCount
+      },
+      data: filteredRows
+    });
+
+  } catch (err) {
+    res.status(500).json({
+      success: false,
+      error: err.message
+    });
+  }
+});
+
+app.get("/api/workspace/export", requireAuth, async (req, res) => {
+  try {
+    const filters = resolveWorkspaceOrderFilters(req.query);
+    const safeType = filters.type.toLowerCase();
+    const stamp = getIndiaDateKey(new Date());
+    const exportPageSize = 1000;
+    const fallbackAgentName = req.user?.employeeName || "";
+
+    res.setHeader("Content-Type", "text/csv; charset=utf-8");
+    res.setHeader("Content-Disposition", `attachment; filename="workspace_${safeType}_${stamp}.csv"`);
+    res.write("\uFEFF" + ["Order ID", "AWB", "Status", "Agent Name", "Remarks", "Note"].map(csvEscape).join(",") + "\r\n");
+
+    let page = 1;
+    while (true) {
+      const payload = await getWorkspaceOrdersPage(filters, page, exportPageSize, req.user.id);
+      const rows = Array.isArray(payload.data) ? payload.data : [];
+      if (!rows.length) break;
+
+      for (const row of rows) {
+        res.write(workspaceExportCsvLine(row, fallbackAgentName));
+      }
+
+      if (rows.length < exportPageSize) break;
+      page += 1;
+    }
+
+    res.end();
+  } catch (err) {
+    if (res.headersSent) {
+      console.error("workspace export failed after headers sent", err);
+      return res.end();
+    }
+    res.status(500).json({ success: false, error: err.message });
+  }
+});
+
+app.post("/api/workspace/assign-ticket", requireAuth, requireWorkspaceEdit, async (req, res) => {
+  try {
+    const orderId = String(req.body?.order_id_clean || "").trim();
+    if (!orderId) {
+      return res.status(400).json({ success: false, error: "order_id_clean missing" });
+    }
+
+    const { data, error } = await supabase
+      .from("master_orders")
+      .update({
+        assigned_to_user_id: req.user.id,
+        assigned_to_name: req.user.employeeName || null
+      })
+      .eq("order_id_clean", orderId)
+      .is("assigned_to_user_id", null)
+      .select("order_id_clean")
+      .limit(1);
+
+    if (error) throw error;
+
+    if (!Array.isArray(data) || data.length === 0) {
+      return res.status(409).json({
+        success: false,
+        error: "This ticket is already assigned to another agent."
+      });
+    }
+
+    res.json({ success: true, order_id_clean: orderId });
+  } catch (err) {
+    res.status(err.statusCode || 500).json({
+      success: false,
+      error: err.message
+    });
+  }
+});
+
+app.post("/api/workspace/unassign-ticket", requireAuth, requireWorkspaceEdit, async (req, res) => {
+  try {
+    const orderId = String(req.body?.order_id_clean || "").trim();
+    if (!orderId) {
+      return res.status(400).json({ success: false, error: "order_id_clean missing" });
+    }
+
+    const { data, error } = await supabase
+      .from("master_orders")
+      .update({
+        assigned_to_user_id: null,
+        assigned_to_name: null
+      })
+      .eq("order_id_clean", orderId)
+      .eq("assigned_to_user_id", req.user.id)
+      .select("order_id_clean")
+      .limit(1);
+
+    if (error) throw error;
+
+    if (!Array.isArray(data) || data.length === 0) {
+      return res.status(409).json({
+        success: false,
+        error: "This ticket is not assigned to you."
+      });
+    }
+
+    res.json({ success: true, order_id_clean: orderId });
+  } catch (err) {
+    res.status(err.statusCode || 500).json({
+      success: false,
+      error: err.message
+    });
+  }
+});
+
+app.get("/api/workspace/logs/:orderId", requireAuth, async (req, res) => {
+  try {
+    const orderId = req.params.orderId;
+
+    const { data: masterRow, error: masterError } = await supabase
+      .from("master_orders")
+      .select("assigned_to_user_id")
+      .eq("order_id_clean", orderId)
+      .single();
+
+    if (masterError) throw masterError;
+    if (masterRow?.assigned_to_user_id && masterRow.assigned_to_user_id !== req.user.id) {
+      return res.status(409).json({ success: false, error: "This ticket is assigned to another agent." });
+    }
+
+    const { data, error } = await supabase
+      .from("order_logs")
+      .select("id, action_id, order_id_clean, action_section, field_name, old_value, new_value, agent_name, created_at")
+      .eq("order_id_clean", orderId)
+      .order("created_at", { ascending: false });
+
+    if (error) throw error;
+
+    const { data: journeyRows, error: journeyError } = await supabase
+      .from("order_journey_logs")
+      .select("id, order_id_clean, event_date, event_type, previous_event_type, transition_code, transition_source, transition_at, source_action_id, warning_reason, created_at")
+      .eq("order_id_clean", orderId)
+      .order("event_date", { ascending: false })
+      .order("created_at", { ascending: false });
+
+    if (journeyError) throw journeyError;
+
+    res.json({
+      success: true,
+      data,
+      journey: journeyRows || []
+    });
+
+  } catch (err) {
+    res.status(500).json({
+      success: false,
+      error: err.message
+    });
+  }
+});
+
+// Real, editable master_orders columns per section. These are the only fields
+// that drive change detection, logging and master updates. Agent names and
+// *_updated_at stamps are derived server-side from the authenticated user and
+// are never trusted from the browser.
+const CS_EDIT_FIELDS = ["cs_remarks", "cs_notes"];
+const OPS_EDIT_FIELDS = ["ops_remarks", "ops_notes"];
+const RTO_EDIT_FIELDS = ["rto_manual_dispatch_date", "rto_courier_partner", "rto_awb"];
+const ALL_EDIT_FIELDS = [...CS_EDIT_FIELDS, ...OPS_EDIT_FIELDS, ...RTO_EDIT_FIELDS];
+
+const WORKSPACE_EDITABLE_BY_ROLE = {
+  ADMIN: new Set(ALL_EDIT_FIELDS),
+  CS: new Set(CS_EDIT_FIELDS),
+  OPS: new Set([...OPS_EDIT_FIELDS, ...RTO_EDIT_FIELDS])
+};
+
+// followup_date is sent by the legacy form but has no column on master_orders,
+// so we silently ignore it instead of letting it break the save.
+const WORKSPACE_IGNORED_FIELDS = new Set(["followup_date"]);
+
+function sectionOfField(fieldName) {
+  if (CS_EDIT_FIELDS.includes(fieldName)) return "CS";
+  if (OPS_EDIT_FIELDS.includes(fieldName)) return "OPS";
+  return "OPS";
+}
+
+// Compare submitted values against the live database row, not frontend state.
+function normalizeComparable(value) {
+  if (value === null || value === undefined) return "";
+  return String(value).trim();
+}
+
+// Atomically persist a workspace Save. Prefers the transactional RPC
+// (save_workspace_case) so logs + master commit together. If that function is
+// not yet deployed, falls back to a guarded path: insert logs first, update
+// master second, and remove the just-inserted logs if the master update fails,
+// so we never leave master updated with order_logs empty.
+async function persistWorkspaceSave({ orderId, actionId, agentName, agentUserId, agentRole, queueType, statusAtAction, awbAtAction, logRows, masterUpdate }) {
+  const rpc = await supabase.rpc("save_workspace_case", {
+    p_order_id_clean: orderId,
+    p_action_id: actionId,
+    p_agent_name: agentName,
+    p_log_rows: logRows,
+    p_master_update: masterUpdate,
+    p_agent_user_id: agentUserId || null,
+    p_agent_role: agentRole || null,
+    p_queue_type: queueType || null
+  });
+
+  if (!rpc.error) {
+    const inserted = rpc.data && typeof rpc.data.logs_inserted === "number"
+      ? rpc.data.logs_inserted
+      : logRows.length;
+    return { logsInserted: inserted, via: "rpc" };
+  }
+
+  const functionMissing =
+    rpc.error.code === "PGRST202" ||
+    /save_workspace_case/i.test(rpc.error.message || "") ||
+    /could not find the function|schema cache/i.test(rpc.error.message || "");
+
+  if (!functionMissing) {
+    if (/assigned to another agent/i.test(rpc.error.message || "")) {
+      rpc.error.statusCode = 409;
+    }
+    // The error came from inside the transaction, so nothing was committed.
+    throw rpc.error;
+  }
+
+  // ---- Fallback (no transaction available): logs first, master second ----
+  const baseRows = logRows.map(r => ({
+    order_id_clean: orderId,
+    action_section: r.action_section,
+    field_name: r.field_name,
+    old_value: r.old_value,
+    new_value: r.new_value,
+    agent_name: r.agent_name || agentName,
+    action_id: actionId
+  }));
+  // Include report snapshots/attribution when those columns exist; if they don't
+  // (migration not applied yet) retry with the minimal column set.
+  const snapshotRows = logRows.map((r, index) => ({
+    ...baseRows[index],
+    agent_user_id: r.agent_user_id || agentUserId || null,
+    agent_role: agentRole || null,
+    queue_type: r.queue_type || queueType || null,
+    status_at_action: r.status_at_action ?? statusAtAction ?? null,
+    awb_at_action: r.awb_at_action ?? awbAtAction ?? null
+  }));
+
+  let logError = (await supabase.from("order_logs").insert(snapshotRows)).error;
+  if (logError && /column .* does not exist|could not find|schema cache|PGRST204/i.test(logError.message || "")) {
+    logError = (await supabase.from("order_logs").insert(baseRows)).error;
+  }
+  if (logError) throw logError;
+
+  const now = new Date().toISOString();
+  const masterPayload = { ...masterUpdate, last_action_by: agentName || null, last_action_at: now, updated_at: now };
+  // Resolve the *_updated_at marker keys to a concrete timestamp.
+  ["cs_updated_at", "ops_updated_at", "rto_updated_at"].forEach(k => {
+    if (Object.prototype.hasOwnProperty.call(masterPayload, k)) masterPayload[k] = now;
+  });
+
+  const { data: updatedRows, error: updateError } = await supabase
+    .from("master_orders")
+    .update(masterPayload)
+    .eq("order_id_clean", orderId)
+    .or(`assigned_to_user_id.is.null,assigned_to_user_id.eq.${agentUserId}`)
+    .select("order_id_clean");
+
+  if (updateError) {
+    // Roll back the logs we just inserted so the save is all-or-nothing.
+    await supabase.from("order_logs").delete().eq("action_id", actionId);
+    throw updateError;
+  }
+
+  if (!Array.isArray(updatedRows) || updatedRows.length === 0) {
+    await supabase.from("order_logs").delete().eq("action_id", actionId);
+    const conflict = new Error("This ticket is assigned to another agent.");
+    conflict.statusCode = 409;
+    throw conflict;
+  }
+
+  return { logsInserted: snapshotRows.length, via: "fallback" };
+}
+
+app.post("/api/workspace/save", requireAuth, requireWorkspaceEdit, async (req, res) => {
+  try {
+    const { order_id_clean, newData: requestedNewData } = req.body;
+    const submitted = requestedNewData || {};
+    const role = req.user.userRole;
+    const agentName = req.user.employeeName;
+    const actionId = crypto.randomUUID();
+
+    if (!order_id_clean) {
+      return res.status(400).json({ success: false, error: "order_id_clean missing" });
+    }
+
+    const allowed = WORKSPACE_EDITABLE_BY_ROLE[role];
+    if (!allowed) {
+      return res.status(403).json({ success: false, error: "Workspace role is not allowed to save" });
+    }
+
+    // Reject attempts to edit another section's fields (ignore known no-op fields).
+    const blocked = Object.keys(submitted).filter(field =>
+      ALL_EDIT_FIELDS.includes(field) &&
+      !allowed.has(field) &&
+      normalizeComparable(submitted[field]) !== "" &&
+      !WORKSPACE_IGNORED_FIELDS.has(field)
+    );
+    if (blocked.length) {
+      return res.status(403).json({ success: false, error: `Unauthorized workspace fields: ${blocked.join(", ")}` });
+    }
+
+    // Source of truth for old values: the live database row.
+    const { data: masterRow, error: fetchError } = await supabase
+      .from("master_orders")
+      .select("*")
+      .eq("order_id_clean", order_id_clean)
+      .single();
+
+    if (fetchError) throw fetchError;
+
+    if (masterRow?.assigned_to_user_id && masterRow.assigned_to_user_id !== req.user.id) {
+      return res.status(409).json({ success: false, error: "This ticket is assigned to another agent." });
+    }
+
+    const has = field => Object.prototype.hasOwnProperty.call(submitted, field);
+
+    // Detect changes by comparing submitted values to the DB row directly.
+    const changedFields = [...allowed].filter(field => {
+      if (!has(field)) return false;
+      return normalizeComparable(masterRow[field]) !== normalizeComparable(submitted[field]);
+    });
+
+    const csChanged = CS_EDIT_FIELDS.some(f => changedFields.includes(f));
+    const opsChanged = OPS_EDIT_FIELDS.some(f => changedFields.includes(f));
+    const rtoChanged = RTO_EDIT_FIELDS.some(f => changedFields.includes(f));
+
+    // Build the master update for changed sections only. Blank sections never
+    // receive an agent name or *_updated_at stamp.
+    const masterUpdate = {};
+    const put = (key, field) => { masterUpdate[key] = normalizeComparable(submitted[field]) || null; };
+
+    if (csChanged) {
+      masterUpdate.cs_agent = agentName;
+      if (has("cs_remarks")) put("cs_remarks", "cs_remarks");
+      if (has("cs_notes")) put("cs_notes", "cs_notes");
+      masterUpdate.cs_updated_at = true;
+    }
+
+    if (opsChanged) {
+      if (has("ops_remarks")) put("ops_remarks", "ops_remarks");
+      if (has("ops_notes")) put("ops_notes", "ops_notes");
+    }
+
+    if (rtoChanged) {
+      if (has("rto_manual_dispatch_date")) put("rto_manual_dispatch_date", "rto_manual_dispatch_date");
+      if (has("rto_courier_partner")) put("rto_courier_partner", "rto_courier_partner");
+      if (has("rto_awb")) put("rto_awb", "rto_awb");
+      masterUpdate.rto_updated_at = true;
+    }
+
+    // RTO actions are performed by OPS/ADMIN, so stamp the OPS owner too.
+    if (opsChanged || rtoChanged) {
+      masterUpdate.ops_agent = agentName;
+      masterUpdate.ops_updated_at = true;
+    }
+
+    // Any successful save should count as the row being worked today, even if
+    // the visible change is only a remark update.
+    const now = new Date().toISOString();
+    masterUpdate.last_action_by = agentName || null;
+    masterUpdate.last_action_at = now;
+    masterUpdate.updated_at = now;
+
+    masterUpdate.assigned_to_user_id = null;
+    masterUpdate.assigned_to_name = null;
+
+    // Attribution and snapshots come from auth + the live master row; the queue
+    // is the active workspace tab sent by the browser.
+    const queueType = normalizeAllowed(req.body.queue_type || req.body.action_section, ["NDR", "OFD", "RTO", "SEARCH"], null);
+    const statusAtAction = masterRow.current_status ?? null;
+    const awbAtAction = masterRow.awb ?? null;
+
+    const logRows = changedFields.map(field => ({
+      action_section: sectionOfField(field),
+      queue_type: queueType,
+      field_name: field,
+      old_value: normalizeComparable(masterRow[field]),
+      new_value: normalizeComparable(submitted[field]),
+      agent_name: agentName,
+      agent_user_id: req.user.id,
+      status_at_action: statusAtAction,
+      awb_at_action: awbAtAction
+    }));
+
+    if (logRows.length === 0) {
+      return res.status(400).json({ success: false, error: "No changes detected" });
+    }
+
+    const { logsInserted } = await persistWorkspaceSave({
+      orderId: order_id_clean,
+      actionId,
+      agentName,
+      agentUserId: req.user.id,
+      agentRole: role,
+      queueType,
+      statusAtAction,
+      awbAtAction,
+      logRows,
+      masterUpdate
+    });
+
+    const sectionsUpdated = [];
+    if (csChanged) sectionsUpdated.push("CS");
+    if (opsChanged) sectionsUpdated.push("OPS");
+    if (rtoChanged) sectionsUpdated.push("RTO");
+
+    // Record the NDR -> RTO journey transition when RTO fields changed. This is
+    // a secondary, idempotent write; failure here must not fail the save that
+    // already committed.
+    let journeyWarning;
+    if (rtoChanged) {
+      const { error: journeyError } = await supabase.rpc("record_manual_rto_transition", {
+        p_order_id_clean: order_id_clean,
+        p_action_id: actionId,
+        p_employee_name: agentName,
+        p_employee_role: role
+      });
+      if (journeyError) journeyWarning = journeyError.message;
+    }
+
+    res.json({
+      success: true,
+      message: "Case saved successfully",
+      action_id: actionId,
+      logs_inserted: logsInserted,
+      sections_updated: sectionsUpdated,
+      ...(journeyWarning ? { journey_warning: journeyWarning } : {})
+    });
+
+  } catch (err) {
+    if (/No changes detected/i.test(err.message || "")) {
+      return res.status(400).json({ success: false, error: "No changes detected" });
+    }
+    res.status(err.statusCode || 500).json({
+      success: false,
+      error: err.message
+    });
+  }
+});
+
+function isUuid(value) {
+  return /^[0-9a-f]{8}-[0-9a-f]{4}-[1-5][0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$/i.test(String(value || ""));
+}
+
+app.delete("/api/workspace/actions/:actionId", requireAuth, requireAdminRemarkDeleteAccess, async (req, res) => {
+  try {
+    const actionId = String(req.params.actionId || "").trim();
+    const orderId = String(req.body?.order_id_clean || "").trim();
+    const reason = String(req.body?.reason || "").trim();
+    const journeyLogIds = Array.isArray(req.body?.journey_log_ids) ? req.body.journey_log_ids : [];
+
+    if (!isUuid(actionId)) {
+      return res.status(400).json({ success: false, error: "Valid action ID is required" });
+    }
+
+    if (!orderId) {
+      return res.status(400).json({ success: false, error: "Order ID is required" });
+    }
+
+    if (reason.length < 8) {
+      return res.status(400).json({ success: false, error: "Deletion reason must be at least 8 characters" });
+    }
+
+    if (!journeyLogIds.every(id => Number.isInteger(Number(id)) && Number(id) > 0)) {
+      return res.status(400).json({ success: false, error: "Journey log IDs must be positive integers" });
+    }
+
+    const { data, error } = await supabase.rpc("delete_workspace_action", {
+      p_order_id_clean: orderId,
+      p_action_id: actionId,
+      p_deleted_by_user_id: req.user.id,
+      p_deleted_by_name: req.user.employeeName,
+      p_deleted_by_role: req.user.userRole,
+      p_delete_reason: reason,
+      p_delete_journey_log_ids: journeyLogIds.map(id => Number(id))
+    });
+
+    if (error) throw error;
+
+    res.json({
+      success: true,
+      result: data
+    });
+  } catch (err) {
+    res.status(500).json({
+      success: false,
+      error: err.message
+    });
+  }
+});
+
+// ===================== Operations Reports =====================
+
+const ISO_DATE = /^\d{4}-\d{2}-\d{2}$/;
+
+function isValidDateKey(value) {
+  if (!ISO_DATE.test(String(value || ""))) return false;
+  const d = new Date(value + "T00:00:00Z");
+  return !Number.isNaN(d.getTime());
+}
+
+// Resolve the date range from query params (range=today|yesterday|custom).
+function resolveReportRange(query) {
+  const range = String(query.range || "today").toLowerCase();
+  const today = reportEngine.todayIst();
+  if (range === "today") return { fromDate: today, toDate: today };
+  if (range === "yesterday") {
+    const y = reportEngine.shiftIstDate(today, -1);
+    return { fromDate: y, toDate: y };
+  }
+  // custom
+  const from = String(query.from || "");
+  const to = String(query.to || "");
+  if (!isValidDateKey(from) || !isValidDateKey(to)) {
+    const err = new Error("Valid from and to dates are required for a custom range");
+    err.statusCode = 400;
+    throw err;
+  }
+  if (from > to) {
+    const err = new Error("from date cannot be after to date");
+    err.statusCode = 400;
+    throw err;
+  }
+  return { fromDate: from, toDate: to };
+}
+
+// Resolve the agent filter (ALL / UNASSIGNED / a specific employee UUID).
+function resolveAgentFilter(rawAgent) {
+  const agent = String(rawAgent || "ALL").trim();
+  if (!agent || agent.toUpperCase() === "ALL") return { agentMode: "ALL", agentUserId: null };
+  if (agent.toUpperCase() === "UNASSIGNED") return { agentMode: "UNASSIGNED", agentUserId: null };
+  if (!isUuid(agent)) {
+    const err = new Error("Invalid agent filter");
+    err.statusCode = 400;
+    throw err;
+  }
+  return { agentMode: "AGENT", agentUserId: agent };
+}
+
+function resolvePreviewPaging(query) {
+  const page = Math.max(parseInt(query.page, 10) || 1, 1);
+  const pageSize = Math.min(Math.max(parseInt(query.pageSize, 10) || 50, 1), 100);
+  return { page, pageSize };
+}
+
+function logReportTiming(name, startedAt, queryMs, rowCount) {
+  console.log(`[report:${name}] total_ms=${Date.now() - startedAt} supabase_ms=${queryMs} row_count=${rowCount}`);
+}
+
+function applyReportCache(req, res) {
+  if (String(req.query.refresh || "") === "1") {
+    res.setHeader("Cache-Control", "no-store");
+  } else {
+    res.setHeader("Cache-Control", "private, max-age=30");
+  }
+}
+
+app.get("/api/reports/agents", requireAuth, requireReportView, async (req, res) => {
+  try {
+    const { data, error } = await supabase
+      .from("employee_users")
+      .select("id, employee_name, user_role, is_active")
+      .order("is_active", { ascending: false })
+      .order("employee_name", { ascending: true });
+    if (error) throw error;
+    const agents = (data || []).map(e => ({
+      id: e.id,
+      name: e.employee_name,
+      role: e.user_role,
+      isActive: e.is_active === true
+    }));
+    res.json({ success: true, agents });
+  } catch (err) {
+    res.status(err.statusCode || 500).json({ success: false, error: err.message });
+  }
+});
+
+app.get("/api/reports/operations-summary", requireAuth, requireReportView, async (req, res) => {
+  const startedAt = Date.now();
+  let queryMs = 0;
+  let rowCount = 0;
+  try {
+    const { fromDate, toDate } = resolveReportRange(req.query);
+    const { agentMode, agentUserId } = resolveAgentFilter(req.query.agent);
+
+    const queryStartedAt = Date.now();
+    const { data, error } = await supabase.rpc("get_report_summary", {
+      p_from_date: fromDate,
+      p_to_date: toDate,
+      p_agent_user_id: agentMode === "AGENT" ? agentUserId : null,
+      p_agent_mode: agentMode
+    });
+    queryMs = Date.now() - queryStartedAt;
+
+    if (error) {
+      console.error("get_report_summary failed", error);
+      return res.status(500).json({ success: false, error: error.message || "Failed to load summary", supabase_error: error });
+    }
+
+    const report = typeof data === "string" ? JSON.parse(data) : (data || {});
+    rowCount = Array.isArray(report.dailyTrend) ? report.dailyTrend.length : 0;
+    applyReportCache(req, res);
+    res.json({ success: true, range: { from: fromDate, to: toDate }, agent: { mode: agentMode, id: agentUserId }, report });
+  } catch (err) {
+    res.status(err.statusCode || 500).json({ success: false, error: err.message });
+  } finally {
+    logReportTiming("operations-summary", startedAt, queryMs, rowCount);
+  }
+});
+
+app.get("/api/reports/agent-performance", requireAuth, requireReportView, async (req, res) => {
+  const startedAt = Date.now();
+  let queryMs = 0;
+  let rowCount = 0;
+  try {
+    const { fromDate, toDate } = resolveReportRange(req.query);
+    const { agentMode, agentUserId } = resolveAgentFilter(req.query.agent);
+
+    const queryStartedAt = Date.now();
+    const { data, error } = await supabase.rpc("get_agent_performance_report", {
+      p_from_date: fromDate,
+      p_to_date: toDate,
+      p_agent_user_id: agentMode === "AGENT" ? agentUserId : null,
+      p_agent_mode: agentMode
+    });
+    queryMs = Date.now() - queryStartedAt;
+
+    if (error) {
+      console.error("get_agent_performance_report failed", error);
+      return res.status(500).json({ success: false, error: error.message || "Failed to load agent performance", supabase_error: error });
+    }
+
+    const rows = (data || []).map(r => ({
+      agentId: r.agent_id,
+      agentName: r.agent_name,
+      role: r.role,
+      inactive: r.inactive === true,
+      totalNdr: Number(r.total_ndr || 0),
+      ndrDelivered: Number(r.ndr_delivered || 0),
+      ndrRto: Number(r.ndr_rto || 0),
+      totalOfd: Number(r.total_ofd || 0),
+      ofdDelivered: Number(r.ofd_delivered || 0),
+      ofdNdr: Number(r.ofd_ndr || 0),
+      ofdRto: Number(r.ofd_rto || 0),
+      totalRto: Number(r.total_rto || 0),
+      rtoManualDispatch: Number(r.rto_manual_dispatch || 0),
+      rtoNewOrder: Number(r.rto_new_order || 0),
+      rtoRecovery: Number(r.rto_recovery || 0),
+      recoveryPct: Number(r.recovery_pct || 0)
+    }));
+    rowCount = rows.length;
+    applyReportCache(req, res);
+    res.json({ success: true, range: { from: fromDate, to: toDate }, agent: { mode: agentMode, id: agentUserId }, rows });
+  } catch (err) {
+    res.status(err.statusCode || 500).json({ success: false, error: err.message });
+  } finally {
+    logReportTiming("agent-performance", startedAt, queryMs, rowCount);
+  }
+});
+
+app.get("/api/reports/recent-transitions", requireAuth, requireReportView, async (req, res) => {
+  const startedAt = Date.now();
+  let queryMs = 0;
+  let rowCount = 0;
+  try {
+    const { fromDate, toDate } = resolveReportRange(req.query);
+    const { agentMode, agentUserId } = resolveAgentFilter(req.query.agent);
+
+    const queryStartedAt = Date.now();
+    const { data, error } = await supabase.rpc("get_recent_transitions_report", {
+      p_from_date: fromDate,
+      p_to_date: toDate,
+      p_agent_user_id: agentMode === "AGENT" ? agentUserId : null,
+      p_agent_mode: agentMode,
+      p_limit: 50
+    });
+    queryMs = Date.now() - queryStartedAt;
+
+    if (error) {
+      console.error("get_recent_transitions_report failed", error);
+      return res.status(500).json({ success: false, error: error.message || "Failed to load recent transitions", supabase_error: error });
+    }
+
+    const rows = (data || []).map(r => ({
+      date: r.date,
+      orderId: r.order_id,
+      agent: r.agent,
+      previousStage: r.previous_stage,
+      currentStage: r.current_stage,
+      transition: r.transition,
+      awb: r.awb,
+      orderValue: r.order_value
+    }));
+    rowCount = rows.length;
+    applyReportCache(req, res);
+    res.json({ success: true, range: { from: fromDate, to: toDate }, agent: { mode: agentMode, id: agentUserId }, rows });
+  } catch (err) {
+    res.status(err.statusCode || 500).json({ success: false, error: err.message });
+  } finally {
+    logReportTiming("recent-transitions", startedAt, queryMs, rowCount);
+  }
+});
+
+app.get("/api/reports/operations", requireAuth, requireReportView, async (req, res) => {
+  const startedAt = Date.now();
+  let queryMs = 0;
+  let rowCount = 0;
+  try {
+    const { fromDate, toDate } = resolveReportRange(req.query);
+    const { agentMode, agentUserId } = resolveAgentFilter(req.query.agent);
+    const { page, pageSize } = resolvePreviewPaging(req.query);
+
+    const queryStartedAt = Date.now();
+    const { data, error } = await supabase.rpc("get_operations_report", {
+      p_from_date: fromDate,
+      p_to_date: toDate,
+      p_agent_user_id: agentMode === "AGENT" ? agentUserId : null,
+      p_agent_mode: agentMode,
+      p_preview_page: page,
+      p_preview_page_size: pageSize
+    });
+    queryMs = Date.now() - queryStartedAt;
+
+    if (error) {
+      console.error("get_operations_report failed", error);
+      return res.status(500).json({
+        success: false,
+        error: error.message || "Failed to load report",
+        supabase_error: error
+      });
+    }
+
+    const report = typeof data === "string" ? JSON.parse(data) : (data || {});
+    rowCount = Array.isArray(report.recentTransitions) ? report.recentTransitions.length : 0;
+
+    if (String(req.query.refresh || "") === "1") {
+      res.setHeader("Cache-Control", "no-store");
+    } else {
+      res.setHeader("Cache-Control", "private, max-age=30");
+    }
+
+    res.json({ success: true, range: { from: fromDate, to: toDate }, agent: { mode: agentMode, id: agentUserId }, report });
+  } catch (err) {
+    res.status(err.statusCode || 500).json({ success: false, error: err.message });
+  } finally {
+    logReportTiming("operations", startedAt, queryMs, rowCount);
+  }
+});
+
+// ---- Daily NDR Work Report (CSV export, FULL permission) ----
+
+const NDR_CSV_COLUMNS = ["Date", "Order ID", "AWB", "Current Status", "Remarks", "Notes"];
+
+function csvEscape(value) {
+  const s = String(value ?? "");
+  return `"${s.replace(/"/g, '""')}"`;
+}
+
+function formatCsvDate(isoDate) {
+  if (!ISO_DATE.test(String(isoDate || ""))) return String(isoDate || "");
+  const [y, m, d] = isoDate.split("-");
+  return `${d}-${m}-${y}`;
+}
+
+function buildNdrCsv(records) {
+  const lines = [NDR_CSV_COLUMNS.map(csvEscape).join(",")];
+  for (const r of records) {
+    // Force AWB to text so Excel does not use scientific notation.
+    const awbCell = r.awb ? `="${String(r.awb).replace(/"/g, "")}"` : "";
+    lines.push([
+      csvEscape(formatCsvDate(r.report_date)),
+      csvEscape(r.order_id),
+      csvEscape(awbCell),
+      csvEscape(r.current_status),
+      csvEscape(r.remarks),
+      csvEscape(r.notes)
+    ].join(","));
+  }
+  return "\uFEFF" + lines.join("\r\n") + "\r\n";
+}
+
+app.get("/api/reports/ndr-work-export", requireAuth, requireReportFull, async (req, res) => {
+  const startedAt = Date.now();
+  let queryMs = 0;
+  let rowCount = 0;
+  try {
+    const reportDate = String(req.query.date || reportEngine.todayIst());
+    if (!isValidDateKey(reportDate)) {
+      return res.status(400).json({ success: false, error: "Valid date is required" });
+    }
+    const { agentMode, agentUserId } = resolveAgentFilter(req.query.agent);
+
+    const queryStartedAt = Date.now();
+    const { data, error } = await supabase.rpc("get_daily_ndr_work_report", {
+      p_report_date: reportDate,
+      p_agent_user_id: agentMode === "AGENT" ? agentUserId : null,
+      p_agent_mode: agentMode
+    });
+    queryMs = Date.now() - queryStartedAt;
+
+    if (error) {
+      console.error("get_daily_ndr_work_report failed", error);
+      return res.status(500).json({
+        success: false,
+        error: error.message || "Export failed",
+        supabase_error: error
+      });
+    }
+
+    const records = Array.isArray(data) ? data : [];
+    rowCount = records.length;
+    if (records.length === 0) {
+      return res.status(404).json({ success: false, error: "No NDR work records found for the selected date." });
+    }
+
+    res.setHeader("Content-Type", "text/csv; charset=utf-8");
+    res.setHeader("Content-Disposition", `attachment; filename="NDR_Work_Report_${reportDate}.csv"`);
+    res.write("\uFEFF" + NDR_CSV_COLUMNS.map(csvEscape).join(",") + "\r\n");
+    for (const r of records) {
+      const awbCell = r.awb ? `="${String(r.awb).replace(/"/g, "")}"` : "";
+      res.write([
+        csvEscape(formatCsvDate(r.report_date)),
+        csvEscape(r.order_id),
+        csvEscape(awbCell),
+        csvEscape(r.current_status),
+        csvEscape(r.remarks),
+        csvEscape(r.notes)
+      ].join(",") + "\r\n");
+    }
+    res.end();
+  } catch (err) {
+    res.status(err.statusCode || 500).json({ success: false, error: err.message });
+  } finally {
+    logReportTiming("ndr-work-export", startedAt, queryMs, rowCount);
+  }
+});
+
+if (require.main === module) {
+  app.listen(PORT, () => {
+    console.log(`Portal running at http://localhost:${PORT}`);
+  });
+}
+
+module.exports = app;
