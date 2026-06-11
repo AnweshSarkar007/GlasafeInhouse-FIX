@@ -1,0 +1,1161 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>OPS</title>
+  <link rel="stylesheet" href="./css/premium-ux.css">
+
+  <style>
+    * { box-sizing: border-box; margin: 0; padding: 0; }
+
+    :root {
+      --sky: #38bdf8;
+      --green: #4ade80;
+      --orange: #fb923c;
+      --dark: #0f172a;
+      --bg: #f3f4f6;
+      --text: #111827;
+      --muted: #64748b;
+      --border: #e5e7eb;
+      --card: #ffffff;
+      --shadow: 0 10px 26px rgba(15, 23, 42, 0.08);
+    }
+
+    body {
+      font-family: Arial, sans-serif;
+      background:
+        radial-gradient(circle at top left, rgba(56,189,248,.15), transparent 35%),
+        radial-gradient(circle at top right, rgba(74,222,128,.16), transparent 35%),
+        var(--bg);
+      color: var(--text);
+      padding: 16px;
+    }
+
+    .container { max-width: 1500px; margin: auto; }
+
+    .topbar {
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+      gap: 16px;
+      background: white;
+      padding: 14px 18px;
+      border-radius: 16px;
+      box-shadow: var(--shadow);
+      margin-bottom: 14px;
+    }
+
+    .topbar h1 { font-size: 22px; margin-bottom: 0; }
+    .topbar p { color: var(--muted); font-size: 13px; }
+
+    .nav-actions { display: flex; align-items: center; gap: 10px; flex-wrap: wrap; }
+    .app-menu { position: relative; }
+
+    .menu-trigger {
+      width: 42px; height: 42px;
+      border: none; border-radius: 12px;
+      background: var(--dark); color: white;
+      cursor: pointer; font-size: 22px; font-weight: 900; line-height: 1;
+    }
+
+    .menu-panel {
+      display: none;
+      position: absolute;
+      top: calc(100% + 8px);
+      right: 0;
+      width: 200px;
+      padding: 8px;
+      border: 1px solid var(--border);
+      border-radius: 12px;
+      background: white;
+      box-shadow: var(--shadow);
+      z-index: 30;
+    }
+
+    .app-menu.open .menu-panel { display: block; }
+
+    .menu-panel a {
+      display: block;
+      text-decoration: none;
+      padding: 10px 12px;
+      border-radius: 8px;
+      color: var(--text);
+      font-weight: 800;
+      white-space: nowrap;
+    }
+
+    .menu-panel a:hover { background: #f1f5f9; }
+
+    .stats {
+      display: grid;
+      grid-template-columns: repeat(auto-fit, minmax(150px, 1fr));
+      gap: 10px;
+      margin-bottom: 14px;
+    }
+
+    .stat-card {
+      background: white;
+      padding: 10px 14px;
+      border-radius: 12px;
+      box-shadow: var(--shadow);
+      border: 1px solid var(--border);
+      display: flex;
+      align-items: baseline;
+      justify-content: space-between;
+      gap: 10px;
+    }
+
+    .stat-card span {
+      color: var(--muted);
+      font-size: 12px;
+      font-weight: 700;
+    }
+
+    .stat-card strong { font-size: 20px; }
+
+    /* Filter bar */
+    .filter-bar {
+      background: white;
+      border-radius: 16px;
+      box-shadow: var(--shadow);
+      border: 1px solid var(--border);
+      padding: 12px 14px;
+      margin-bottom: 14px;
+    }
+
+    .filter-grid {
+      display: grid;
+      grid-template-columns: repeat(auto-fit, minmax(150px, 1fr));
+      gap: 8px 9px;
+      align-items: end;
+    }
+
+    .filter-search-row {
+      display: flex;
+      gap: 8px;
+      margin-top: 9px;
+      align-items: center;
+    }
+
+    .filter-search-row input { flex: 1 1 auto; max-width: 460px; }
+    .filter-search-row .btn { flex: 0 0 auto; white-space: nowrap; }
+
+    .field { display: flex; flex-direction: column; gap: 3px; min-width: 0; }
+
+    .field > label {
+      font-size: 10px;
+      font-weight: 700;
+      color: var(--muted);
+      text-transform: uppercase;
+      letter-spacing: .02em;
+    }
+
+    input, select {
+      border: 1px solid #d1d5db;
+      border-radius: 10px;
+      padding: 8px 10px;
+      font-size: 13px;
+      outline: none;
+      background: white;
+      width: 100%;
+      font-family: Arial, sans-serif;
+    }
+
+    input:focus, select:focus {
+      border-color: var(--sky);
+      box-shadow: 0 0 0 4px rgba(56,189,248,.14);
+    }
+
+    /* Multi-select */
+    .multiselect { position: relative; }
+
+    .ms-toggle {
+      width: 100%;
+      min-height: 34px;
+      border: 1px solid #d1d5db;
+      border-radius: 10px;
+      background: white;
+      padding: 5px 9px;
+      cursor: pointer;
+      display: flex;
+      align-items: center;
+      gap: 5px;
+      flex-wrap: wrap;
+      text-align: left;
+    }
+
+    .ms-toggle:focus { border-color: var(--sky); box-shadow: 0 0 0 4px rgba(56,189,248,.14); }
+    .ms-placeholder { color: var(--muted); font-size: 12px; font-weight: 700; }
+
+    .ms-chip {
+      display: inline-flex;
+      align-items: center;
+      gap: 5px;
+      padding: 3px 8px;
+      border-radius: 999px;
+      background: #e0f2fe;
+      color: #0369a1;
+      font-size: 11px;
+      font-weight: 800;
+      max-width: 140px;
+    }
+
+    .ms-chip span { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+    .ms-chip b { cursor: pointer; font-size: 13px; line-height: 1; }
+    .ms-count { font-size: 11px; font-weight: 900; color: var(--muted); }
+
+    .ms-panel {
+      display: none;
+      position: absolute;
+      top: calc(100% + 6px);
+      left: 0;
+      right: 0;
+      max-height: 260px;
+      overflow: auto;
+      background: white;
+      border: 1px solid var(--border);
+      border-radius: 12px;
+      box-shadow: var(--shadow);
+      z-index: 25;
+      padding: 6px;
+    }
+
+    .multiselect.open .ms-panel { display: block; }
+
+    .ms-search {
+      width: 100%;
+      margin-bottom: 6px;
+      padding: 8px 10px;
+      font-size: 13px;
+    }
+
+    .ms-option {
+      display: flex;
+      align-items: center;
+      gap: 9px;
+      padding: 8px 10px;
+      border-radius: 9px;
+      cursor: pointer;
+      font-size: 13px;
+      font-weight: 700;
+    }
+
+    .ms-option:hover { background: #f1f5f9; }
+    .ms-option input { width: auto; }
+    .ms-empty { padding: 10px; color: var(--muted); font-size: 12px; font-weight: 700; }
+
+    .filter-actions {
+      display: flex;
+      gap: 8px;
+      margin-top: 10px;
+      flex-wrap: wrap;
+      justify-content: flex-end;
+    }
+
+    .btn {
+      border: none;
+      border-radius: 10px;
+      cursor: pointer;
+      font-weight: 800;
+      padding: 8px 16px;
+      font-size: 13px;
+    }
+
+    .btn-primary { background: linear-gradient(135deg, var(--sky), var(--green)); color: white; }
+    .btn-ghost { background: #e5e7eb; color: #111827; }
+
+    /* Workspace split */
+    .workspace { display: grid; grid-template-columns: 420px 1fr; gap: 14px; }
+
+    .panel {
+      background: white;
+      border-radius: 16px;
+      box-shadow: var(--shadow);
+      border: 1px solid var(--border);
+      overflow: hidden;
+    }
+
+    .select-toolbar {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 10px;
+      padding: 8px 12px;
+      border-bottom: 1px solid var(--border);
+    }
+
+    .select-all {
+      display: flex;
+      align-items: center;
+      gap: 8px;
+      font-size: 13px;
+      font-weight: 800;
+      color: var(--text);
+      cursor: pointer;
+    }
+
+    .select-all input { width: auto; cursor: pointer; }
+    .select-count { font-size: 12px; font-weight: 800; color: var(--muted); }
+
+    .bulk-bar {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 10px;
+      flex-wrap: wrap;
+      padding: 12px 14px;
+      background: #0f172a;
+      color: white;
+      font-size: 13px;
+      font-weight: 800;
+    }
+
+    .bulk-actions { display: flex; gap: 8px; flex-wrap: wrap; }
+
+    .btn-bulk {
+      background: linear-gradient(135deg, var(--sky), var(--green));
+      color: white;
+      padding: 9px 14px;
+      font-size: 13px;
+    }
+
+    .order-list {
+      max-height: calc(100vh - 300px);
+      min-height: 360px;
+      overflow: auto;
+      padding: 10px;
+    }
+
+    .order-card { position: relative; }
+
+    .order-select {
+      position: absolute;
+      top: 14px;
+      left: 14px;
+      width: 18px;
+      height: 18px;
+      cursor: pointer;
+      z-index: 2;
+    }
+
+    .order-card.has-select { padding-left: 42px; }
+    .order-card.selected { border-color: var(--sky); background: #f0f9ff; }
+
+    .order-card {
+      border: 1px solid var(--border);
+      border-radius: 16px;
+      padding: 14px;
+      margin-bottom: 10px;
+      cursor: pointer;
+      background: #fff;
+      transition: .18s ease;
+    }
+
+    .order-card:hover, .order-card.active {
+      border-color: var(--sky);
+      box-shadow: 0 6px 18px rgba(56,189,248,0.18);
+      transform: translateY(-1px);
+    }
+
+    .order-top {
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+      gap: 8px;
+      margin-bottom: 8px;
+    }
+
+    .order-top strong { font-size: 15px; }
+    .order-top-actions { display: flex; gap: 6px; flex-wrap: wrap; justify-content: flex-end; }
+
+    .muted { color: var(--muted); font-size: 13px; line-height: 1.5; }
+
+    .badge {
+      display: inline-block;
+      padding: 5px 9px;
+      border-radius: 999px;
+      font-size: 12px;
+      font-weight: 800;
+      background: #fef3c7;
+      color: #92400e;
+      white-space: nowrap;
+    }
+
+    .badge.ofd { background: #dbeafe; color: #1d4ed8; }
+    .badge.rto { background: #fee2e2; color: #991b1b; }
+    .badge.cod { background: #ffedd5; color: #9a3412; }
+    .badge.prepaid { background: #dcfce7; color: #166534; }
+    .badge.neutral { background: #eef2ff; color: #3730a3; }
+    .badge.cancelled { background: #fee2e2; color: #991b1b; }
+    .badge.live { background: #dcfce7; color: #166534; }
+    .badge.qd { background: #dcfce7; color: #166534; }
+    .badge.mcancel { background: #fee2e2; color: #991b1b; }
+
+    .order-card.marked { opacity: .72; background: #f8fafc; }
+
+    .mark-row {
+      display: flex;
+      align-items: center;
+      gap: 8px;
+      flex-wrap: wrap;
+      margin-top: 14px;
+      padding-top: 14px;
+      border-top: 1px dashed var(--border);
+    }
+
+    .mark-chip {
+      display: inline-flex;
+      align-items: center;
+      gap: 8px;
+      padding: 6px 10px;
+      border-radius: 999px;
+      font-size: 12px;
+      font-weight: 800;
+    }
+
+    .mark-chip.qd { background: #dcfce7; color: #166534; }
+    .mark-chip.mcancel { background: #fee2e2; color: #991b1b; }
+
+    .mark-chip button {
+      border: none;
+      background: rgba(0,0,0,.12);
+      color: inherit;
+      width: 18px;
+      height: 18px;
+      border-radius: 50%;
+      cursor: pointer;
+      font-size: 12px;
+      line-height: 1;
+      font-weight: 900;
+    }
+
+    .pagination-footer {
+      display: flex;
+      flex-wrap: wrap;
+      gap: 8px;
+      align-items: center;
+      justify-content: space-between;
+      padding: 10px;
+      border-top: 1px solid var(--border);
+      background: #fbfdff;
+      color: var(--muted);
+      font-size: 12px;
+      font-weight: 800;
+    }
+
+    .pagination-controls, .page-size-controls { display: flex; gap: 6px; align-items: center; flex-wrap: wrap; }
+
+    .pagination-footer button {
+      padding: 7px 9px;
+      border: 1px solid #d5dee9;
+      background: white;
+      color: #0f172a;
+      font-size: 12px;
+      border-radius: 9px;
+      cursor: pointer;
+      font-weight: 800;
+    }
+
+    .pagination-footer button.active { background: #0f172a; color: white; border-color: #0f172a; }
+    .pagination-footer button:disabled { opacity: 0.5; cursor: not-allowed; }
+
+    .details { padding: 20px; }
+
+    .details-grid {
+      display: grid;
+      grid-template-columns: repeat(auto-fit, minmax(190px, 1fr));
+      gap: 12px;
+      margin: 16px 0;
+    }
+
+    .info-box {
+      background: #f9fafb;
+      border: 1px solid var(--border);
+      padding: 12px;
+      border-radius: 14px;
+    }
+
+    .info-box span {
+      display: block;
+      font-size: 12px;
+      color: var(--muted);
+      margin-bottom: 5px;
+      font-weight: 700;
+    }
+
+    .info-box strong { font-size: 15px; word-break: break-word; }
+
+    #emptyState { padding: 40px 24px; text-align: center; color: var(--muted); }
+    #emptyState h2 { margin-bottom: 8px; color: var(--text); }
+
+    .list-empty { padding: 30px; text-align: center; color: var(--muted); font-weight: 700; }
+
+    @media (max-width: 980px) {
+      .workspace { grid-template-columns: 1fr; }
+      .order-list { max-height: none; }
+    }
+  </style>
+</head>
+
+<body>
+<div class="container">
+
+  <div class="topbar">
+    <div class="brand-lockup">
+      <img class="brand-logo" src="./assets/glasafe-logo.png" alt="Glasafe Operations Portal">
+      <div class="brand-copy">
+        <h1>OPS</h1>
+        <p>Order operations &amp; tracking across all shipments.</p>
+      </div>
+    </div>
+
+    <div class="nav-actions">
+      <div class="app-menu" id="appMenu">
+        <button type="button" class="menu-trigger" id="menuTrigger" aria-label="Open menu">...</button>
+        <div class="menu-panel" id="menuPanel">
+          <a href="/index.html">Upload Portal</a>
+          <a href="/work.html">NDR/OFD/RTO</a>
+          <a href="/ops-workspace.html">OPS</a>
+          <a href="/report.html">Report</a>
+          <a href="/users.html" class="users-link">User Management</a>
+          <a href="#" class="logout-link">Logout</a>
+        </div>
+      </div>
+    </div>
+  </div>
+
+  <div class="stats">
+    <div class="stat-card"><span>Total Matching Orders</span><strong id="totalCount">0</strong></div>
+    <div class="stat-card"><span>Showing</span><strong id="showingRange">0</strong></div>
+    <div class="stat-card"><span>Page</span><strong id="pageInfo">1 / 1</strong></div>
+  </div>
+
+  <div class="filter-bar">
+    <div class="filter-grid">
+      <div class="field">
+        <label for="dateFrom">Order Date From</label>
+        <input type="date" id="dateFrom">
+      </div>
+      <div class="field">
+        <label for="dateTo">Order Date To</label>
+        <input type="date" id="dateTo">
+      </div>
+      <div class="field">
+        <label>Fulfillment Status</label>
+        <div class="multiselect" id="msFulfillment" data-key="fulfillmentStatuses"></div>
+      </div>
+      <div class="field">
+        <label>Financial Status</label>
+        <div class="multiselect" id="msFinancial" data-key="financialStatuses"></div>
+      </div>
+      <div class="field">
+        <label>Payment Method</label>
+        <div class="multiselect" id="msPayment" data-key="paymentMethods"></div>
+      </div>
+      <div class="field">
+        <label>Courier Status</label>
+        <div class="multiselect" id="msCourierStatus" data-key="courierStatuses"></div>
+      </div>
+      <div class="field">
+        <label for="cancelledFilter">Cancelled</label>
+        <select id="cancelledFilter">
+          <option value="ALL">All</option>
+          <option value="YES">Yes</option>
+          <option value="NO">No</option>
+        </select>
+      </div>
+      <div class="field">
+        <label>OPS Mark</label>
+        <select id="actionMark">
+          <option value="ALL">All</option>
+          <option value="QUICK_DISPATCHED">Quick Dispatched</option>
+          <option value="MANUALLY_CANCELLED">Cancelled (manual)</option>
+          <option value="NOT_ACTIONED">Not Actioned</option>
+        </select>
+      </div>
+    </div>
+
+    <div class="filter-search-row">
+      <input type="text" id="searchInput" placeholder="Search order / AWB / phone / customer">
+      <button type="button" class="btn btn-ghost" id="resetFilters">Reset</button>
+      <button type="button" class="btn btn-primary" id="applyFilters">Apply</button>
+    </div>
+  </div>
+
+  <div class="workspace">
+    <div class="panel">
+      <div class="select-toolbar">
+        <label class="select-all">
+          <input type="checkbox" id="selectAllPage">
+          <span>Select all on page</span>
+        </label>
+        <span class="select-count" id="selectCount">0 selected</span>
+      </div>
+
+      <div class="bulk-bar" id="bulkBar" style="display:none;">
+        <span id="bulkCount">0 selected</span>
+        <div class="bulk-actions">
+          <button type="button" class="btn btn-bulk" data-action="QUICK_DISPATCH">Mark Quick Dispatched</button>
+          <button type="button" class="btn btn-bulk" data-action="CANCEL_SHOPIFY">Mark Cancelled (manual)</button>
+          <button type="button" class="btn btn-ghost" id="clearSelection">Clear</button>
+        </div>
+      </div>
+
+      <div class="order-list loading-shell stable-results" id="orderList"></div>
+      <div class="pagination-footer">
+        <span id="pageRange">Showing 0 of 0</span>
+        <div class="pagination-controls">
+          <button type="button" id="prevPageBtn">Previous</button>
+          <span id="pageStatus">Page 1 of 1</span>
+          <button type="button" id="nextPageBtn">Next</button>
+        </div>
+        <div class="page-size-controls">
+          <button type="button" id="pageSize50Btn" class="active">50</button>
+          <button type="button" id="pageSize100Btn">100</button>
+        </div>
+      </div>
+    </div>
+
+    <div class="panel">
+      <div id="emptyState">
+        <h2>Select an order</h2>
+        <p>Order operations &amp; tracking details will open here.</p>
+      </div>
+
+      <div class="details" id="detailsPanel" style="display:none;">
+        <div class="order-top">
+          <div>
+            <h2 id="detailOrderId">-</h2>
+            <p class="muted" id="detailSubText">-</p>
+          </div>
+          <span class="badge" id="detailCourierStatus">-</span>
+        </div>
+
+        <div class="details-grid">
+          <div class="info-box"><span>Order ID</span><strong id="dOrderId">-</strong></div>
+          <div class="info-box"><span>Order Date</span><strong id="dOrderDate">-</strong></div>
+          <div class="info-box"><span>Fulfillment Status</span><strong id="dFulfillment">-</strong></div>
+          <div class="info-box"><span>Financial Status</span><strong id="dFinancial">-</strong></div>
+          <div class="info-box"><span>Cancelled</span><strong id="dCancelled">-</strong></div>
+          <div class="info-box"><span>Payment Method</span><strong id="dPayment">-</strong></div>
+          <div class="info-box"><span>Courier Name</span><strong id="dCourier">-</strong></div>
+          <div class="info-box"><span>AWB Number</span><strong id="dAwb">-</strong></div>
+          <div class="info-box"><span>Courier Status</span><strong id="dCourierStatus">-</strong></div>
+        </div>
+
+        <div class="mark-row" id="markRow"></div>
+      </div>
+    </div>
+  </div>
+
+</div>
+
+<script src="./js/config.js?v=20260611"></script>
+<script src="./js/premium-ux.js?v=20260611"></script>
+<script>
+  const appMenu = document.getElementById("appMenu");
+  const menuTrigger = document.getElementById("menuTrigger");
+  const orderList = document.getElementById("orderList");
+  const detailsPanel = document.getElementById("detailsPanel");
+  const emptyState = document.getElementById("emptyState");
+  const searchInput = document.getElementById("searchInput");
+
+  let currentUser = null;
+  let currentRows = [];
+  let page = 1;
+  let pageSize = 50;
+  let totalCount = 0;
+  let totalPages = 1;
+  let optionsLoaded = false;
+
+  const state = {
+    search: "",
+    dateFrom: "",
+    dateTo: "",
+    cancelled: "ALL",
+    actionMark: "ALL",
+    fulfillmentStatuses: new Set(),
+    financialStatuses: new Set(),
+    paymentMethods: new Set(),
+    courierStatuses: new Set()
+  };
+
+  const MULTISELECTS = [
+    { id: "msFulfillment", key: "fulfillmentStatuses" },
+    { id: "msFinancial", key: "financialStatuses" },
+    { id: "msPayment", key: "paymentMethods" },
+    { id: "msCourierStatus", key: "courierStatuses" }
+  ];
+
+  // Selected order_id_clean values for bulk actions (persists across pages).
+  const selected = new Set();
+
+  function escapeHtml(value) {
+    return String(value ?? "").replace(/[&<>"']/g, ch => ({
+      "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;"
+    }[ch]));
+  }
+
+  // Match the NDR section's date handling: pin zone-less Postgres timestamps to
+  // UTC, then render DD/MM/YY in IST.
+  function parseTimestamp(value) {
+    if (!value) return null;
+    let raw = value;
+    if (typeof raw === "string") {
+      raw = raw.trim();
+      if (raw && /\d{2}:\d{2}/.test(raw) && !/[zZ]$/.test(raw) && !/[+-]\d{2}:?\d{2}$/.test(raw)) {
+        raw = raw.replace(" ", "T") + "Z";
+      }
+    }
+    const date = new Date(raw);
+    return Number.isNaN(date.getTime()) ? null : date;
+  }
+
+  function formatDate(value) {
+    const date = parseTimestamp(value);
+    if (!date) return value ? String(value) : "-";
+    const parts = new Intl.DateTimeFormat("en-GB", {
+      timeZone: "Asia/Kolkata",
+      day: "2-digit", month: "2-digit", year: "2-digit"
+    }).formatToParts(date);
+    const get = type => parts.find(p => p.type === type)?.value || "";
+    return `${get("day")}/${get("month")}/${get("year")}`;
+  }
+
+  // Shopify order_id already carries a leading "#"; order_id_clean does not.
+  function displayOrderId(row) {
+    if (row.order_id) return row.order_id;
+    if (row.order_id_clean) return `#${row.order_id_clean}`;
+    return "-";
+  }
+
+  function statusClass(status) {
+    const s = String(status || "").toUpperCase();
+    if (s.includes("RTO") || s.includes("RETURN")) return "rto";
+    if (s.includes("OUT") || s.includes("OFD")) return "ofd";
+    return "neutral";
+  }
+
+  function paymentBadge(payment) {
+    const p = String(payment || "").trim().toUpperCase();
+    if (p === "COD") return `<span class="badge cod">COD</span>`;
+    if (p === "PREPAID") return `<span class="badge prepaid">PREPAID</span>`;
+    if (!p) return `<span class="badge">Undefined</span>`;
+    return `<span class="badge neutral">${escapeHtml(payment)}</span>`;
+  }
+
+  /* ---------- menu / auth ---------- */
+  menuTrigger.addEventListener("click", () => appMenu.classList.toggle("open"));
+  document.addEventListener("click", e => {
+    if (!appMenu.contains(e.target)) appMenu.classList.remove("open");
+  });
+  document.querySelectorAll(".logout-link").forEach(link => {
+    link.addEventListener("click", async e => {
+      e.preventDefault();
+      await apiFetch("/api/auth/logout", { method: "POST" });
+      location.href = "/login.html";
+    });
+  });
+
+  async function loadCurrentUser() {
+    const res = await apiFetch("/api/auth/me");
+    const result = await res.json();
+    if (!res.ok || !result.success) { location.href = "/login.html"; return false; }
+    currentUser = result.user;
+    document.querySelectorAll('a[href="/index.html"]').forEach(el => el.style.display = currentUser.uploadPortalAccess ? "block" : "none");
+    document.querySelectorAll('a[href="/report.html"]').forEach(el => el.style.display = ["VIEW", "FULL"].includes(currentUser.reportPermission) ? "block" : "none");
+    document.querySelectorAll(".users-link").forEach(el => el.style.display = currentUser.userManagementAccess ? "block" : "none");
+    return true;
+  }
+
+  /* ---------- multi-select component ---------- */
+  function buildMultiselect(container, key, options) {
+    container.innerHTML = `
+      <button type="button" class="ms-toggle" aria-haspopup="true"></button>
+      <div class="ms-panel">
+        <input type="text" class="ms-search" placeholder="Filter...">
+        <div class="ms-options"></div>
+      </div>`;
+    const toggle = container.querySelector(".ms-toggle");
+    const panel = container.querySelector(".ms-panel");
+    const search = container.querySelector(".ms-search");
+    const optionsBox = container.querySelector(".ms-options");
+
+    function renderOptions(filterText = "") {
+      const ft = filterText.trim().toLowerCase();
+      const visible = options.filter(opt => !ft || opt.toLowerCase().includes(ft));
+      if (!visible.length) {
+        optionsBox.innerHTML = `<div class="ms-empty">No options</div>`;
+        return;
+      }
+      optionsBox.innerHTML = visible.map(opt => `
+        <label class="ms-option">
+          <input type="checkbox" value="${escapeHtml(opt)}" ${state[key].has(opt) ? "checked" : ""}>
+          <span>${escapeHtml(opt)}</span>
+        </label>`).join("");
+      optionsBox.querySelectorAll("input").forEach(input => {
+        input.addEventListener("change", () => {
+          if (input.checked) state[key].add(input.value);
+          else state[key].delete(input.value);
+          renderToggle();
+        });
+      });
+    }
+
+    function renderToggle() {
+      const selected = [...state[key]];
+      if (!selected.length) {
+        toggle.innerHTML = `<span class="ms-placeholder">All</span>`;
+        return;
+      }
+      const chips = selected.slice(0, 2).map(val => `
+        <span class="ms-chip"><span>${escapeHtml(val)}</span><b data-val="${escapeHtml(val)}">&times;</b></span>`).join("");
+      const extra = selected.length > 2 ? `<span class="ms-count">+${selected.length - 2}</span>` : "";
+      toggle.innerHTML = chips + extra;
+      toggle.querySelectorAll("b[data-val]").forEach(x => {
+        x.addEventListener("click", e => {
+          e.stopPropagation();
+          state[key].delete(x.dataset.val);
+          renderToggle();
+          renderOptions(search.value);
+        });
+      });
+    }
+
+    toggle.addEventListener("click", e => {
+      e.stopPropagation();
+      const wasOpen = container.classList.contains("open");
+      document.querySelectorAll(".multiselect.open").forEach(m => m.classList.remove("open"));
+      if (!wasOpen) { container.classList.add("open"); renderOptions(search.value); search.focus(); }
+    });
+    panel.addEventListener("click", e => e.stopPropagation());
+    search.addEventListener("input", () => renderOptions(search.value));
+
+    container._render = renderToggle;
+    renderToggle();
+  }
+
+  document.addEventListener("click", () => {
+    document.querySelectorAll(".multiselect.open").forEach(m => m.classList.remove("open"));
+  });
+
+  function refreshAllToggles() {
+    MULTISELECTS.forEach(({ id }) => {
+      const el = document.getElementById(id);
+      if (el && el._render) el._render();
+    });
+  }
+
+  /* ---------- fetching ---------- */
+  function buildQuery() {
+    const params = new URLSearchParams();
+    params.set("page", page);
+    params.set("pageSize", pageSize);
+    params.set("includeFilters", optionsLoaded ? "0" : "1");
+    if (state.search) params.set("search", state.search);
+    if (state.dateFrom) params.set("dateFrom", state.dateFrom);
+    if (state.dateTo) params.set("dateTo", state.dateTo);
+    if (state.cancelled !== "ALL") params.set("cancelled", state.cancelled);
+    if (state.actionMark !== "ALL") params.set("actionMark", state.actionMark);
+    const addMulti = (name, set) => { if (set.size) params.set(name, [...set].join(",")); };
+    addMulti("fulfillmentStatuses", state.fulfillmentStatuses);
+    addMulti("financialStatuses", state.financialStatuses);
+    addMulti("paymentMethods", state.paymentMethods);
+    addMulti("courierStatuses", state.courierStatuses);
+    return params.toString();
+  }
+
+  async function loadOrders() {
+    PremiumUX.setSectionLoading(orderList, true, "Loading orders...");
+    orderList.innerHTML = `<div class="list-empty">Loading orders...</div>`;
+    try {
+      const res = await apiFetch(`/api/ops-workspace/orders?${buildQuery()}`);
+      const result = await res.json();
+      if (!res.ok || !result.success) throw new Error(result.error || "Failed to load orders");
+
+      currentRows = result.data || [];
+      totalCount = result.totalCount || 0;
+      totalPages = result.totalPages || (totalCount > 0 ? Math.ceil(totalCount / pageSize) : 1);
+      page = result.page || page;
+
+      if (!optionsLoaded && result.filters) {
+        buildMultiselect(document.getElementById("msFulfillment"), "fulfillmentStatuses", result.filters.fulfillmentStatuses || []);
+        buildMultiselect(document.getElementById("msFinancial"), "financialStatuses", result.filters.financialStatuses || []);
+        buildMultiselect(document.getElementById("msPayment"), "paymentMethods", result.filters.paymentMethods || []);
+        buildMultiselect(document.getElementById("msCourierStatus"), "courierStatuses", result.filters.courierStatuses || []);
+        optionsLoaded = true;
+      }
+
+      renderOrders();
+      renderStats();
+    } catch (err) {
+      orderList.innerHTML = `<div class="list-empty">❌ ${escapeHtml(err.message)}</div>`;
+      PremiumUX.toast(err.message, "error");
+    } finally {
+      PremiumUX.setSectionLoading(orderList, false);
+    }
+  }
+
+  function renderStats() {
+    document.getElementById("totalCount").textContent = totalCount.toLocaleString("en-IN");
+    const from = totalCount === 0 ? 0 : (page - 1) * pageSize + 1;
+    const to = Math.min(page * pageSize, totalCount);
+    document.getElementById("showingRange").textContent = totalCount === 0 ? "0" : `${from}-${to}`;
+    document.getElementById("pageInfo").textContent = `${page} / ${Math.max(totalPages, 1)}`;
+    document.getElementById("pageRange").textContent = `Showing ${totalCount === 0 ? 0 : `${from}-${to}`} of ${totalCount.toLocaleString("en-IN")}`;
+    document.getElementById("pageStatus").textContent = `Page ${page} of ${Math.max(totalPages, 1)}`;
+    document.getElementById("prevPageBtn").disabled = page <= 1;
+    document.getElementById("nextPageBtn").disabled = page >= totalPages;
+  }
+
+  function renderOrders() {
+    if (!currentRows.length) {
+      orderList.innerHTML = `<div class="list-empty">No orders match these filters.</div>`;
+      detailsPanel.style.display = "none";
+      emptyState.style.display = "block";
+      return;
+    }
+
+    orderList.innerHTML = currentRows.map((row, index) => {
+      const cancelledBadge = row.cancelled
+        ? `<span class="badge cancelled">Cancelled</span>`
+        : "";
+      const qdBadge = row.quick_dispatch_status
+        ? `<span class="badge qd">Quick Dispatched</span>`
+        : "";
+      const mcancelBadge = row.cancelled_manually_at_shopify
+        ? `<span class="badge mcancel">Cancelled (manual)</span>`
+        : "";
+      const isMarked = Boolean(row.quick_dispatch_status) || row.cancelled_manually_at_shopify === true;
+      const key = row.order_id_clean || row.order_id || "";
+      const isSelected = selected.has(key);
+      return `
+        <div class="order-card has-select ${isSelected ? "selected" : ""} ${isMarked ? "marked" : ""}" data-index="${index}">
+          <input type="checkbox" class="order-select" data-key="${escapeHtml(key)}" ${isSelected ? "checked" : ""} aria-label="Select order">
+          <div class="order-top">
+            <strong>${escapeHtml(displayOrderId(row))}</strong>
+            <div class="order-top-actions">
+              ${qdBadge}
+              ${mcancelBadge}
+              ${cancelledBadge}
+              <span class="badge ${statusClass(row.current_status)}">${escapeHtml(row.current_status || "-")}</span>
+            </div>
+          </div>
+          <div class="muted">
+            ${escapeHtml(row.customer_name || "-")} | ${escapeHtml(row.phone || "-")}<br>
+            ${paymentBadge(row.payment_method)} &nbsp; AWB: ${escapeHtml(row.awb || "-")}<br>
+            Courier: ${escapeHtml(row.courier_service || "-")} &nbsp;|&nbsp; ${escapeHtml(formatDate(row.order_date))}
+          </div>
+        </div>`;
+    }).join("");
+
+    orderList.querySelectorAll(".order-card").forEach(card => {
+      card.addEventListener("click", () => selectOrder(Number(card.dataset.index)));
+    });
+
+    orderList.querySelectorAll(".order-select").forEach(box => {
+      box.addEventListener("click", e => e.stopPropagation());
+      box.addEventListener("change", () => {
+        if (box.checked) selected.add(box.dataset.key);
+        else selected.delete(box.dataset.key);
+        box.closest(".order-card")?.classList.toggle("selected", box.checked);
+        updateSelectionUI();
+      });
+    });
+
+    updateSelectionUI();
+  }
+
+  function pageKeys() {
+    return currentRows.map(r => r.order_id_clean || r.order_id || "").filter(Boolean);
+  }
+
+  function updateSelectionUI() {
+    const keys = pageKeys();
+    const selectedOnPage = keys.filter(k => selected.has(k)).length;
+    const allOnPage = keys.length > 0 && selectedOnPage === keys.length;
+
+    const selectAll = document.getElementById("selectAllPage");
+    selectAll.checked = allOnPage;
+    selectAll.indeterminate = selectedOnPage > 0 && !allOnPage;
+
+    document.getElementById("selectCount").textContent = `${selected.size} selected`;
+
+    const bulkBar = document.getElementById("bulkBar");
+    bulkBar.style.display = selected.size > 0 ? "flex" : "none";
+    document.getElementById("bulkCount").textContent = `${selected.size} selected`;
+  }
+
+  document.getElementById("selectAllPage").addEventListener("change", e => {
+    const keys = pageKeys();
+    if (e.target.checked) keys.forEach(k => selected.add(k));
+    else keys.forEach(k => selected.delete(k));
+    orderList.querySelectorAll(".order-select").forEach(box => {
+      box.checked = selected.has(box.dataset.key);
+      box.closest(".order-card")?.classList.toggle("selected", box.checked);
+    });
+    updateSelectionUI();
+  });
+
+  document.getElementById("clearSelection").addEventListener("click", () => {
+    selected.clear();
+    orderList.querySelectorAll(".order-select").forEach(box => {
+      box.checked = false;
+      box.closest(".order-card")?.classList.remove("selected");
+    });
+    updateSelectionUI();
+  });
+
+  document.querySelectorAll(".btn-bulk").forEach(btn => {
+    btn.addEventListener("click", () => {
+      if (!selected.size) return;
+      runBulkAction(btn.dataset.action, true, [...selected]);
+    });
+  });
+
+  // Set (value=true) or clear (value=false) an OPS mark on the given orders,
+  // then reload so marked orders re-sort to the bottom.
+  async function runBulkAction(action, value, orderIds) {
+    if (!orderIds || !orderIds.length) return;
+    try {
+      const res = await apiFetch("/api/ops-workspace/bulk-action", {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ action, value, orderIds })
+      });
+      const result = await res.json();
+      if (!res.ok || !result.success) throw new Error(result.error || "Action failed");
+
+      const label = action === "QUICK_DISPATCH" ? "Quick Dispatch" : "Manual cancel";
+      PremiumUX.toast(`${label} ${value ? "applied to" : "removed from"} ${result.updated} order(s).`, "success");
+
+      if (value) selected.clear();
+      const reopenKey = (!value && orderIds.length === 1) ? orderIds[0] : null;
+      await loadOrders();
+      if (reopenKey) {
+        const idx = currentRows.findIndex(r => (r.order_id_clean || r.order_id) === reopenKey);
+        if (idx >= 0) selectOrder(idx);
+      }
+    } catch (err) {
+      PremiumUX.toast(err.message, "error");
+    }
+  }
+
+  let selectedKey = null;
+
+  function selectOrder(index) {
+    const row = currentRows[index];
+    if (!row) return;
+    selectedKey = row.order_id_clean || row.order_id || "";
+    orderList.querySelectorAll(".order-card").forEach(c => c.classList.toggle("active", Number(c.dataset.index) === index));
+
+    emptyState.style.display = "none";
+    detailsPanel.style.display = "block";
+
+    document.getElementById("detailOrderId").textContent = displayOrderId(row);
+    document.getElementById("detailSubText").textContent = `${row.customer_name || "-"} | ${row.phone || "-"}`;
+    const statusBadge = document.getElementById("detailCourierStatus");
+    statusBadge.textContent = row.current_status || "-";
+    statusBadge.className = `badge ${statusClass(row.current_status)}`;
+
+    document.getElementById("dOrderId").textContent = displayOrderId(row);
+    document.getElementById("dOrderDate").textContent = formatDate(row.order_date);
+    document.getElementById("dFulfillment").textContent = row.shopify_status || "-";
+    document.getElementById("dFinancial").textContent = row.shopify_financial_status || "-";
+    const cancelledEl = document.getElementById("dCancelled");
+    cancelledEl.innerHTML = row.cancelled
+      ? `<span class="badge cancelled">Yes</span>`
+      : `<span class="badge live">No</span>`;
+    document.getElementById("dPayment").textContent = row.payment_method || "-";
+    document.getElementById("dCourier").textContent = row.courier_service || "-";
+    document.getElementById("dAwb").textContent = row.awb || "-";
+    document.getElementById("dCourierStatus").textContent = row.current_status || "-";
+
+    renderMarkRow(row);
+  }
+
+  function renderMarkRow(row) {
+    const markRow = document.getElementById("markRow");
+    const chips = [];
+    if (row.quick_dispatch_status) {
+      chips.push(`<span class="mark-chip qd">Quick Dispatched${row.quick_dispatch_at ? ` · ${escapeHtml(formatDate(row.quick_dispatch_at))}` : ""}
+        <button type="button" data-remove="QUICK_DISPATCH" title="Remove mark">&times;</button></span>`);
+    }
+    if (row.cancelled_manually_at_shopify) {
+      chips.push(`<span class="mark-chip mcancel">Cancelled (manual)${row.cancelled_manually_at ? ` · ${escapeHtml(formatDate(row.cancelled_manually_at))}` : ""}
+        <button type="button" data-remove="CANCEL_SHOPIFY" title="Remove mark">&times;</button></span>`);
+    }
+    markRow.innerHTML = chips.length ? chips.join("") : `<span class="select-count">No OPS marks on this order.</span>`;
+
+    markRow.querySelectorAll("button[data-remove]").forEach(btn => {
+      btn.addEventListener("click", async () => {
+        const key = row.order_id_clean || row.order_id || "";
+        await runBulkAction(btn.dataset.remove, false, [key]);
+      });
+    });
+  }
+
+  /* ---------- filter actions ---------- */
+  function applyFilters() {
+    page = 1;
+    selected.clear();
+    loadOrders();
+  }
+
+  function debounce(fn, delay = 350) {
+    let timer;
+    return (...args) => { clearTimeout(timer); timer = setTimeout(() => fn(...args), delay); };
+  }
+
+  searchInput.addEventListener("input", debounce(() => {
+    state.search = searchInput.value.trim();
+    applyFilters();
+  }, 350));
+
+  document.getElementById("dateFrom").addEventListener("change", e => { state.dateFrom = e.target.value; });
+  document.getElementById("dateTo").addEventListener("change", e => { state.dateTo = e.target.value; });
+  document.getElementById("cancelledFilter").addEventListener("change", e => { state.cancelled = e.target.value; applyFilters(); });
+  document.getElementById("actionMark").addEventListener("change", e => { state.actionMark = e.target.value; applyFilters(); });
+
+  document.getElementById("applyFilters").addEventListener("click", applyFilters);
+
+  document.getElementById("resetFilters").addEventListener("click", () => {
+    state.search = "";
+    state.dateFrom = "";
+    state.dateTo = "";
+    state.cancelled = "ALL";
+    state.actionMark = "ALL";
+    ["fulfillmentStatuses", "financialStatuses", "paymentMethods", "courierStatuses"].forEach(k => state[k].clear());
+    searchInput.value = "";
+    document.getElementById("dateFrom").value = "";
+    document.getElementById("dateTo").value = "";
+    document.getElementById("cancelledFilter").value = "ALL";
+    document.getElementById("actionMark").value = "ALL";
+    refreshAllToggles();
+    applyFilters();
+  });
+
+  /* ---------- pagination ---------- */
+  document.getElementById("prevPageBtn").addEventListener("click", () => { if (page > 1) { page--; loadOrders(); } });
+  document.getElementById("nextPageBtn").addEventListener("click", () => { if (page < totalPages) { page++; loadOrders(); } });
+
+  function setPageSize(size, btn) {
+    pageSize = size;
+    page = 1;
+    document.querySelectorAll(".page-size-controls button").forEach(b => b.classList.remove("active"));
+    btn.classList.add("active");
+    loadOrders();
+  }
+  document.getElementById("pageSize50Btn").addEventListener("click", e => setPageSize(50, e.currentTarget));
+  document.getElementById("pageSize100Btn").addEventListener("click", e => setPageSize(100, e.currentTarget));
+
+  /* ---------- init ---------- */
+  (async () => {
+    const ok = await loadCurrentUser();
+    if (ok) loadOrders();
+  })();
+</script>
+
+</body>
+</html>

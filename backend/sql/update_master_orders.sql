@@ -16,6 +16,7 @@ BEGIN
       pincode,
       order_total,
       shopify_status,
+      shopify_financial_status,
       cancelled_at,
       tracking_link,
       courier_service,
@@ -53,6 +54,7 @@ BEGIN
       END AS order_total,
 
       s.fulfillment_status AS shopify_status,
+      s.financial_status AS shopify_financial_status,
       s.cancelled_at,
       s.tracking_link,
 
@@ -214,6 +216,7 @@ BEGIN
       pincode = EXCLUDED.pincode,
       order_total = EXCLUDED.order_total,
       shopify_status = EXCLUDED.shopify_status,
+      shopify_financial_status = EXCLUDED.shopify_financial_status,
       cancelled_at = EXCLUDED.cancelled_at,
       tracking_link = EXCLUDED.tracking_link,
       courier_service = EXCLUDED.courier_service,

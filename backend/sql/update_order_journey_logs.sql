@@ -237,7 +237,7 @@ BEGIN
         ol.created_at
       FROM public.order_logs ol
       WHERE ol.order_id_clean = b.order_id_clean
-        AND (ol.created_at AT TIME ZONE 'Asia/Kolkata')::date = b.event_date
+        AND (ol.created_at + interval '5 hours 30 minutes')::date = b.event_date
       ORDER BY
         CASE
           WHEN NULLIF(UPPER(TRIM(ol.queue_type)), '') = NULLIF(UPPER(TRIM(b.event_type)), '')
@@ -540,7 +540,7 @@ BEGIN
         ol.created_at
       FROM public.order_logs ol
       WHERE ol.order_id_clean = md.order_id_clean
-        AND (ol.created_at AT TIME ZONE 'Asia/Kolkata')::date = md.event_date
+        AND (ol.created_at + interval '5 hours 30 minutes')::date = md.event_date
       ORDER BY
         CASE
           WHEN NULLIF(UPPER(TRIM(ol.queue_type)), '') = 'RTO'

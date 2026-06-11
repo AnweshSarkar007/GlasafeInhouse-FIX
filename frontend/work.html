@@ -3,7 +3,7 @@
 <head>
   <meta charset="UTF-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1.0" />
-  <title>Glasafe Workspace</title>
+  <title>NDR-OFD-RTO Workspace</title>
   <link rel="stylesheet" href="./css/premium-ux.css">
 
   <style>
@@ -51,7 +51,7 @@
 
     .topbar h1 {
       font-size: 28px;
-      margin-bottom: 5px;
+      margin-bottom: 0;
     }
 
     .topbar p {
@@ -916,7 +916,7 @@
     .topbar h1 {
       font-size: 24px;
       letter-spacing: 0;
-      margin-bottom: 3px;
+      margin-bottom: 0;
     }
 
     .topbar p {
@@ -985,6 +985,7 @@
     .workspace > .panel:first-child {
       position: sticky;
       top: 112px;
+      overflow: visible;
     }
 
     .panel-header {
@@ -1362,8 +1363,9 @@
     }
 
     .filter-toolbar {
-      display: grid;
-      grid-template-columns: minmax(0, 1fr) auto;
+      display: flex;
+      align-items: center;
+      flex-wrap: wrap;
       gap: 8px;
       padding: 8px;
       border: 1px solid #e5e7eb;
@@ -1373,21 +1375,18 @@
     }
 
     .filter-search-line {
-      grid-column: 1 / 2;
-      grid-row: 1 / 2;
+      flex: 1 1 240px;
       min-width: 0;
     }
 
     .filter-toolbar-main {
-      grid-column: 1 / -1;
-      grid-row: 2 / 3;
       display: flex;
       align-items: center;
-      flex-wrap: nowrap;
+      flex-wrap: wrap;
       gap: 8px;
+      flex: 0 1 auto;
       min-width: 0;
-      overflow-x: auto;
-      scrollbar-width: thin;
+      overflow: visible;
     }
 
     .filter-toolbar .toolbar-search {
@@ -1405,8 +1404,8 @@
     .filter-toolbar .toolbar-select {
       flex: 0 0 auto;
       height: 34px;
-      padding: 0 26px 0 10px;
-      font-size: 12px;
+      padding: 0 20px 0 8px;
+      font-size: 10px;
       font-weight: 700;
       color: #334155;
       border: 1px solid #d6e0ea;
@@ -1416,26 +1415,98 @@
       white-space: nowrap;
     }
 
+    .filter-multiselect {
+      position: relative;
+      flex: 0 0 auto;
+      width: 112px;
+    }
+
+    .filter-ms-toggle {
+      width: 100%;
+      height: 34px;
+      padding: 0 8px;
+      border: 1px solid #d6e0ea;
+      border-radius: 8px;
+      background: #f8fafc;
+      color: #334155;
+      cursor: pointer;
+      font-size: 10px;
+      font-weight: 700;
+      text-align: left;
+      overflow: hidden;
+      text-overflow: ellipsis;
+      white-space: nowrap;
+    }
+
+    .filter-ms-panel {
+      display: none;
+      position: absolute;
+      top: calc(100% + 6px);
+      left: 0;
+      width: 230px;
+      max-height: 260px;
+      overflow: auto;
+      padding: 6px;
+      border: 1px solid #e5e7eb;
+      border-radius: 10px;
+      background: #fff;
+      box-shadow: 0 16px 34px rgba(15, 23, 42, 0.16);
+      z-index: 40;
+    }
+
+    .filter-multiselect.open .filter-ms-panel {
+      display: block;
+    }
+
+    .filter-ms-option {
+      display: flex;
+      align-items: center;
+      gap: 8px;
+      padding: 8px 9px;
+      border-radius: 8px;
+      color: #334155;
+      cursor: pointer;
+      font-size: 12px;
+      font-weight: 700;
+    }
+
+    .filter-ms-option:hover {
+      background: #f1f5f9;
+    }
+
+    .filter-ms-option input {
+      width: auto;
+    }
+
+    .filter-ms-empty {
+      padding: 9px;
+      color: #64748b;
+      font-size: 12px;
+      font-weight: 700;
+    }
+
     .toolbar-payment {
-      width: 80px;
+      width: 112px;
     }
 
     .toolbar-transit {
-      width: 90px;
+      width: 112px;
+    }
+
+    .toolbar-checked {
+      width: 112px;
     }
 
     .toolbar-remarks {
-      width: 100px;
+      width: 112px;
     }
 
     .toolbar-transition,
     .toolbar-conditional {
-      width: 80px;
+      width: 112px;
     }
 
     .filter-toolbar-actions {
-      grid-column: 2 / 3;
-      grid-row: 1 / 2;
       display: flex;
       align-items: center;
       justify-content: flex-end;
@@ -1476,12 +1547,14 @@
 
     .filter-toolbar .toolbar-search:hover,
     .filter-toolbar .toolbar-select:hover,
+    .filter-ms-toggle:hover,
     .toolbar-reset:hover {
       border-color: #c7d2e0;
     }
 
     .filter-toolbar .toolbar-search:focus,
     .filter-toolbar .toolbar-select:focus,
+    .filter-ms-toggle:focus,
     .toolbar-reset:focus-visible,
     #exportCsvBtn:focus-visible {
       border-color: #0ea5e9;
@@ -1496,24 +1569,22 @@
       display: none;
     }
 
-    @media (max-width: 900px) {
-      .filter-toolbar {
-        grid-template-columns: 1fr;
-      }
+    .filter-row.hide-checked .checked-control {
+      display: none;
+    }
 
+    @media (max-width: 900px) {
       .filter-search-line {
-        grid-column: 1 / -1;
+        flex: 1 1 100%;
       }
 
       .filter-toolbar-actions {
-        grid-column: 1 / 2;
-        grid-row: 2 / 3;
         width: 100%;
         justify-content: flex-end;
       }
 
       .filter-toolbar-main {
-        grid-row: 3 / 4;
+        flex: 1 1 100%;
       }
     }
 
@@ -1529,6 +1600,8 @@
       .filter-toolbar .toolbar-select,
       .toolbar-payment,
       .toolbar-transit,
+      .toolbar-checked,
+      .filter-multiselect,
       .toolbar-remarks,
       .toolbar-transition,
       .toolbar-conditional {
@@ -1574,9 +1647,12 @@
 <div class="container">
 
   <div class="topbar">
-    <div>
-      <h1>Operations Workspace</h1>
-      <p>NDR, OFD, RTO calling and remark update panel.</p>
+    <div class="brand-lockup">
+      <img class="brand-logo" src="./assets/glasafe-logo.png" alt="Glasafe Operations Portal">
+      <div class="brand-copy">
+        <h1 id="workspaceTitle">NDR-OFD-RTO Workspace</h1>
+        <p id="workspaceSubtitle">NDR, OFD, RTO calling and remark update panel.</p>
+      </div>
     </div>
 
     <div class="nav-actions">
@@ -1584,7 +1660,8 @@
         <button type="button" class="menu-trigger" id="menuTrigger" aria-label="Open menu">...</button>
         <div class="menu-panel" id="menuPanel">
           <a href="/index.html">Upload Portal</a>
-          <a href="/work.html">Workspace</a>
+          <a href="/work.html">NDR/OFD/RTO</a>
+          <a href="/ops-workspace.html">OPS</a>
           <a href="/report.html">Report</a>
           <a href="/users.html" class="users-link">User Management</a>
           <a href="#" class="logout-link">Logout</a>
@@ -1623,26 +1700,33 @@
           </div>
 
           <div class="filter-toolbar-main">
-            <select id="paymentFilter" class="toolbar-select toolbar-payment" aria-label="Payment filter">
-              <option value="ALL">Pay</option>
+            <select id="paymentFilter" class="toolbar-select toolbar-payment" aria-label="Payment filter" title="Payment filter">
+              <option value="ALL">All Payment</option>
               <option value="COD">COD</option>
               <option value="PREPAID">Paid</option>
               <option value="UNDEFINED">Undefined</option>
             </select>
 
-            <select id="transitFilter" class="toolbar-select toolbar-transit transit-control" aria-label="In transit days filter">
-              <option value="ALL">Transit</option>
+            <select id="transitFilter" class="toolbar-select toolbar-transit transit-control" aria-label="In transit days filter" title="Transit filter">
+              <option value="ALL">All Transit</option>
               <option value="5">5+ Days</option>
               <option value="7">7+ Days</option>
               <option value="10">10+ Days</option>
             </select>
 
-            <select id="remarkFilter" class="toolbar-select toolbar-remarks" aria-label="Remark filter">
-              <option value="ALL">Remarks</option>
+            <select id="checkedFilter" class="toolbar-select toolbar-checked checked-control" aria-label="Checked filter" title="Action filter">
+              <option value="ALL">All Actions</option>
+              <option value="ACTION_TAKEN">Action Taken</option>
+              <option value="FRESH_NDR">No Action Taken</option>
             </select>
 
-            <select id="transitionFilter" class="toolbar-select toolbar-conditional toolbar-transition transition-control" aria-label="Transition filter">
-              <option value="ALL">Status</option>
+            <div class="filter-multiselect toolbar-remarks" id="remarkFilter" aria-label="Remark filter" title="Remarks filter">
+              <button type="button" class="filter-ms-toggle" id="remarkFilterToggle">All Remarks</button>
+              <div class="filter-ms-panel" id="remarkFilterPanel"></div>
+            </div>
+
+            <select id="transitionFilter" class="toolbar-select toolbar-conditional toolbar-transition transition-control" aria-label="Transition filter" title="Status filter">
+              <option value="ALL">All Status</option>
               <option value="NDR_TO_DELIVERED">NDR->Del</option>
               <option value="NDR_TO_RTO">NDR->RTO</option>
               <option value="OFD_TO_DELIVERED">OFD->Del</option>
@@ -1831,6 +1915,7 @@
 <script>
   const commonRemarks = [
     "CONFIRMED",
+    "CHECKED",
     "RESCHEDULED",
     "REJECTED",
     "NOT PICKED UP",
@@ -1879,7 +1964,33 @@
     RTO_TO_NEW_ORDER_CREATED: "RTO &rarr; New Order"
   };
 
-  const WORKSPACE_VIEW_STORAGE_KEY = "glasafe.workspace.currentView";
+  const WORKSPACE_MODE = (() => {
+    try {
+      const params = new URLSearchParams(location.search);
+      if (params.get("workspace") === "OPS" || location.pathname.includes("ops-workspace")) {
+        return "OPS";
+      }
+    } catch (err) {
+      // Ignore URL parsing failures and fall back to the default workspace.
+    }
+    return "NDR_OFD_RTO";
+  })();
+
+  const WORKSPACE_META = WORKSPACE_MODE === "OPS"
+    ? {
+        title: "OPS Workspace",
+        subtitle: "OPS calling and remark update panel.",
+        defaultView: "RTO",
+        storageKey: "glasafe.workspace.currentView.ops"
+      }
+    : {
+        title: "NDR-OFD-RTO Workspace",
+        subtitle: "NDR, OFD, RTO calling and remark update panel.",
+        defaultView: "NDR",
+        storageKey: "glasafe.workspace.currentView.ndr_ofd_rto"
+      };
+
+  const WORKSPACE_VIEW_STORAGE_KEY = WORKSPACE_META.storageKey;
   const WORKSPACE_VIEWS = ["NDR", "OFD", "RTO", "SEARCH"];
   function getInitialWorkspaceView() {
     try {
@@ -1888,7 +1999,7 @@
     } catch (err) {
       // Ignore storage failures and fall back to the default tab.
     }
-    return "NDR";
+    return WORKSPACE_META.defaultView;
   }
 
   let currentView = getInitialWorkspaceView();
@@ -1905,13 +2016,17 @@
   let currentJourneyRows = [];
   let pendingDeleteGroup = null;
   const paymentFilterState = { NDR: "ALL", OFD: "ALL", RTO: "ALL", SEARCH: "ALL" };
+  const selectedRemarks = new Set();
 
   const orderList = document.getElementById("orderList");
   const searchInput = document.getElementById("searchInput");
   const filterRow = document.querySelector(".filter-row");
   const paymentFilter = document.getElementById("paymentFilter");
   const transitFilter = document.getElementById("transitFilter");
+  const checkedFilter = document.getElementById("checkedFilter");
   const remarkFilter = document.getElementById("remarkFilter");
+  const remarkFilterToggle = document.getElementById("remarkFilterToggle");
+  const remarkFilterPanel = document.getElementById("remarkFilterPanel");
   const transitionFilter = document.getElementById("transitionFilter");
   const resetFilters = document.getElementById("resetFilters");
   const exportCsvBtn = document.getElementById("exportCsvBtn");
@@ -1955,6 +2070,8 @@
   const journeySelectLinkedBtn = document.getElementById("journeySelectLinkedBtn");
   const journeyClearBtn = document.getElementById("journeyClearBtn");
   const deleteReasonCount = document.getElementById("deleteReasonCount");
+  const workspaceTitle = document.getElementById("workspaceTitle");
+  const workspaceSubtitle = document.getElementById("workspaceSubtitle");
   let deleteSubmitting = false;
   let lastDeleteTrigger = null;
 
@@ -1984,6 +2101,12 @@
 
   function showToast(message) {
     PremiumUX.toast(message);
+  }
+
+  function applyWorkspaceMeta() {
+    if (workspaceTitle) workspaceTitle.textContent = WORKSPACE_META.title;
+    if (workspaceSubtitle) workspaceSubtitle.textContent = WORKSPACE_META.subtitle;
+    document.title = WORKSPACE_META.title;
   }
 
   function debounce(fn, delay = 350) {
@@ -2148,7 +2271,7 @@
   }
 
   function setupFilterToolbar() {
-    if (!filterRow || !searchInput || !paymentFilter || !transitFilter || !remarkFilter || !transitionFilter || !resetFilters || !exportCsvBtn) {
+    if (!filterRow || !searchInput || !paymentFilter || !transitFilter || !checkedFilter || !remarkFilter || !remarkFilterToggle || !remarkFilterPanel || !transitionFilter || !resetFilters || !exportCsvBtn) {
       return;
     }
 
@@ -2165,10 +2288,11 @@
       });
     };
 
-    setOptionText(paymentFilter, ["Pay", "COD", "Paid", "Undefined"]);
-    setOptionText(transitFilter, ["Transit", "5+ Days", "7+ Days", "10+ Days"]);
+    setOptionText(paymentFilter, ["All Payment", "COD", "Paid", "Undefined"]);
+    setOptionText(transitFilter, ["All Transit", "5+ Days", "7+ Days", "10+ Days"]);
+    setOptionText(checkedFilter, ["All Actions", "Action Taken", "No Action Taken"]);
     setOptionText(transitionFilter, [
-      "Status",
+      "All Status",
       "NDR->Del",
       "NDR->RTO",
       "OFD->Del",
@@ -2182,8 +2306,10 @@
   function updateFilterVisibility() {
     const showTransit = shouldShowTransitControls();
     const showTransition = currentView === "SEARCH";
+    const showChecked = currentView === "NDR";
     filterRow.classList.toggle("hide-transit", !showTransit);
     filterRow.classList.toggle("hide-transition", !showTransition);
+    filterRow.classList.toggle("hide-checked", !showChecked);
 
     if (!showTransit) {
       transitFilter.value = "ALL";
@@ -2191,6 +2317,10 @@
 
     if (!showTransition) {
       transitionFilter.value = "ALL";
+    }
+
+    if (!showChecked) {
+      checkedFilter.value = "ALL";
     }
 
   }
@@ -2262,12 +2392,42 @@
   }
 
   function renderRemarkFilterOptions() {
-    remarkFilter.innerHTML = `<option value="ALL">Remarks</option>`;
-    commonRemarks.forEach(item => {
-      const opt = document.createElement("option");
-      opt.value = item;
-      opt.textContent = toTitleCase(item);
-      remarkFilter.appendChild(opt);
+    const options = commonRemarks;
+    [...selectedRemarks].forEach(value => {
+      if (!options.includes(value)) selectedRemarks.delete(value);
+    });
+
+    if (!selectedRemarks.size) {
+      remarkFilterToggle.textContent = "All Remarks";
+      remarkFilterToggle.title = "All Remarks";
+    } else if (selectedRemarks.size === 1) {
+      const label = toTitleCase([...selectedRemarks][0]);
+      remarkFilterToggle.textContent = label;
+      remarkFilterToggle.title = label;
+    } else {
+      remarkFilterToggle.textContent = `${selectedRemarks.size} Remarks`;
+      remarkFilterToggle.title = [...selectedRemarks].map(toTitleCase).join(", ");
+    }
+
+    if (!options.length) {
+      remarkFilterPanel.innerHTML = `<div class="filter-ms-empty">No remarks found</div>`;
+      return;
+    }
+
+    remarkFilterPanel.innerHTML = options.map(item => `
+      <label class="filter-ms-option">
+        <input type="checkbox" value="${escapeHtml(item)}" ${selectedRemarks.has(item) ? "checked" : ""}>
+        <span>${escapeHtml(toTitleCase(item))}</span>
+      </label>
+    `).join("");
+
+    remarkFilterPanel.querySelectorAll("input[type='checkbox']").forEach(input => {
+      input.addEventListener("change", () => {
+        if (input.checked) selectedRemarks.add(input.value);
+        else selectedRemarks.delete(input.value);
+        renderRemarkFilterOptions();
+        applyListFilters();
+      });
     });
   }
 
@@ -2358,6 +2518,7 @@
       pageSize = result.pageSize || pageSize;
       totalPages = result.totalPages || 0;
       totalCount = result.totalCount || 0;
+      renderRemarkFilterOptions();
 
       if (!currentRows.length && currentPage > 1) {
         currentPage--;
@@ -2430,8 +2591,8 @@
     const params = new URLSearchParams();
     params.set("type", currentView);
     params.set("payment", paymentFilterState[currentView] || "ALL");
-    if (remarkFilter && remarkFilter.value && remarkFilter.value !== "ALL") {
-      params.set("remark", remarkFilter.value);
+    if (selectedRemarks.size) {
+      params.set("remarks", [...selectedRemarks].join(","));
     }
 
     if (includePaging) {
@@ -2443,6 +2604,10 @@
       if (["5", "7", "10"].includes(transitFilter.value)) {
         params.set("transitDays", transitFilter.value);
       }
+    }
+
+    if (currentView === "NDR" && checkedFilter.value !== "ALL") {
+      params.set("ndrFilter", checkedFilter.value);
     }
 
     if (currentView === "SEARCH" && transitionFilter.value !== "ALL") {
@@ -3140,6 +3305,7 @@
   }
 
   setupFilterToolbar();
+  applyWorkspaceMeta();
   syncActiveWorkspaceTab();
   paymentFilter.value = paymentFilterState[currentView] || "ALL";
 
@@ -3150,6 +3316,8 @@
       syncActiveWorkspaceTab();
       currentPage = 1;
       paymentFilter.value = paymentFilterState[currentView] || "ALL";
+      selectedRemarks.clear();
+      renderRemarkFilterOptions();
       updateFilterVisibility();
       applyUserAccess();
       await loadRows();
@@ -3161,10 +3329,17 @@
     paymentFilterState[currentView] = paymentFilter.value;
     applyListFilters();
   });
-  remarkFilter.addEventListener("change", () => {
-    applyListFilters();
+  remarkFilterToggle.addEventListener("click", e => {
+    e.stopPropagation();
+    remarkFilter.classList.toggle("open");
+  });
+  remarkFilterPanel.addEventListener("click", e => {
+    e.stopPropagation();
   });
   transitFilter.addEventListener("change", () => {
+    applyListFilters();
+  });
+  checkedFilter.addEventListener("change", () => {
     applyListFilters();
   });
   transitionFilter.addEventListener("change", () => {
@@ -3174,8 +3349,10 @@
     searchInput.value = "";
     paymentFilterState[currentView] = "ALL";
     paymentFilter.value = "ALL";
-    remarkFilter.value = "ALL";
+    selectedRemarks.clear();
+    renderRemarkFilterOptions();
     transitFilter.value = "ALL";
+    checkedFilter.value = "ALL";
     transitionFilter.value = "ALL";
     currentPage = 1;
     loadRows();
@@ -3245,6 +3422,9 @@
   document.addEventListener("click", e => {
     if (!appMenu.contains(e.target)) {
       appMenu.classList.remove("open");
+    }
+    if (!remarkFilter.contains(e.target)) {
+      remarkFilter.classList.remove("open");
     }
   });
   document.querySelectorAll(".logout-link").forEach(link => {

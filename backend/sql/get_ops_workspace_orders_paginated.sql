@@ -1,0 +1,188 @@
+-- OPS Workspace order listing.
+-- Reads ONLY from public.master_orders, which is keyed by order_id_clean
+-- (ON CONFLICT (order_id_clean) in update_master_orders), so every order
+-- appears exactly once here -- no Shopify-side duplicates leak through.
+--
+-- Financial status comes from master_orders.shopify_financial_status.
+-- Fulfillment status comes from master_orders.shopify_status.
+
+-- Drop previous signatures so adding parameters does not leave ambiguous
+-- overloads behind.
+drop function if exists public.get_ops_workspace_orders_paginated(
+  text, date, date, text[], text[], text, text[], text[], text[], integer, integer
+);
+drop function if exists public.get_ops_workspace_orders_paginated(
+  text, date, date, text[], text[], text, text[], text[], text[], text, integer, integer
+);
+
+create or replace function public.get_ops_workspace_orders_paginated(
+  p_search text default '',
+  p_date_from date default null,
+  p_date_to date default null,
+  p_fulfillment_statuses text[] default null,
+  p_financial_statuses text[] default null,
+  p_cancelled text default 'ALL',
+  p_payment_methods text[] default null,
+  p_courier_names text[] default null,
+  p_courier_statuses text[] default null,
+  p_action_mark text default 'ALL',
+  p_include_filters boolean default true,
+  p_page integer default 1,
+  p_page_size integer default 50
+)
+returns jsonb
+language sql
+stable
+as $$
+with params as (
+  select
+    trim(coalesce(p_search, '')) as search,
+    p_date_from as date_from,
+    p_date_to as date_to,
+    nullif(p_fulfillment_statuses, '{}') as fulfillment_statuses,
+    nullif(p_financial_statuses, '{}') as financial_statuses,
+    upper(trim(coalesce(p_cancelled, 'ALL'))) as cancelled,
+    nullif(p_payment_methods, '{}') as payment_methods,
+    nullif(p_courier_names, '{}') as courier_names,
+    nullif(p_courier_statuses, '{}') as courier_statuses,
+    upper(trim(coalesce(p_action_mark, 'ALL'))) as action_mark,
+    coalesce(p_include_filters, true) as include_filters,
+    greatest(coalesce(p_page, 1), 1) as page,
+    least(greatest(coalesce(p_page_size, 50), 1), 100) as page_size
+),
+filtered as (
+  select
+    mo.id,
+    mo.order_id_clean,
+    mo.order_id,
+    mo.order_date,
+    mo.shopify_status,
+    mo.shopify_financial_status,
+    mo.cancelled_at,
+    mo.payment_method,
+    mo.courier_service,
+    mo.awb,
+    mo.current_status,
+    mo.customer_name,
+    mo.phone,
+    mo.quick_dispatch_status,
+    mo.quick_dispatch_at,
+    mo.cancelled_manually_at_shopify,
+    mo.cancelled_manually_at,
+    (
+      nullif(trim(coalesce(mo.quick_dispatch_status, '')), '') is not null
+      or mo.cancelled_manually_at_shopify = true
+    ) as is_marked
+  from public.master_orders mo
+  cross join params p
+  where
+    (
+      p.search = ''
+      or mo.order_id_clean ilike '%' || p.search || '%'
+      or mo.order_id ilike '%' || p.search || '%'
+      or coalesce(mo.awb, '') ilike '%' || p.search || '%'
+      or coalesce(mo.phone, '') ilike '%' || p.search || '%'
+      or coalesce(mo.customer_name, '') ilike '%' || p.search || '%'
+    )
+    and (p.date_from is null or (mo.order_date is not null and mo.order_date::timestamptz::date >= p.date_from))
+    and (p.date_to is null or (mo.order_date is not null and mo.order_date::timestamptz::date <= p.date_to))
+    and (p.fulfillment_statuses is null or mo.shopify_status = any (p.fulfillment_statuses))
+    and (p.financial_statuses is null or mo.shopify_financial_status = any (p.financial_statuses))
+    and (
+      p.cancelled = 'ALL'
+      or (p.cancelled = 'YES' and mo.cancelled_at is not null)
+      or (p.cancelled = 'NO' and mo.cancelled_at is null)
+    )
+    and (p.payment_methods is null or mo.payment_method = any (p.payment_methods))
+    and (p.courier_names is null or mo.courier_service = any (p.courier_names))
+    and (p.courier_statuses is null or mo.current_status = any (p.courier_statuses))
+    and (
+      p.action_mark = 'ALL'
+      or (p.action_mark = 'QUICK_DISPATCHED'
+          and nullif(trim(coalesce(mo.quick_dispatch_status, '')), '') is not null)
+      or (p.action_mark = 'MANUALLY_CANCELLED'
+          and mo.cancelled_manually_at_shopify = true)
+      or (p.action_mark = 'NOT_ACTIONED'
+          and nullif(trim(coalesce(mo.quick_dispatch_status, '')), '') is null
+          and mo.cancelled_manually_at_shopify = false)
+    )
+),
+total as (
+  select count(*)::int as total_count from filtered
+),
+paged as (
+  select f.*
+  from filtered f
+  order by f.is_marked asc, f.order_date desc nulls last, f.order_id_clean desc
+  offset (select (page - 1) * page_size from params)
+  limit (select page_size from params)
+)
+select jsonb_build_object(
+  'totalCount', (select total_count from total),
+  'page', (select page from params),
+  'pageSize', (select page_size from params),
+  'totalPages', case
+    when (select page_size from params) > 0
+      then ceil((select total_count from total)::numeric / (select page_size from params))::int
+    else 0
+  end,
+  'filters', case
+    when (select include_filters from params) then jsonb_build_object(
+      'fulfillmentStatuses', coalesce((
+        select jsonb_agg(distinct shopify_status order by shopify_status)
+        from public.master_orders
+        where nullif(trim(coalesce(shopify_status, '')), '') is not null
+      ), '[]'::jsonb),
+      'financialStatuses', coalesce((
+        select jsonb_agg(distinct shopify_financial_status order by shopify_financial_status)
+        from public.master_orders
+        where nullif(trim(coalesce(shopify_financial_status, '')), '') is not null
+      ), '[]'::jsonb),
+      'paymentMethods', coalesce((
+        select jsonb_agg(distinct payment_method order by payment_method)
+        from public.master_orders
+        where nullif(trim(coalesce(payment_method, '')), '') is not null
+      ), '[]'::jsonb),
+      'courierNames', coalesce((
+        select jsonb_agg(distinct courier_service order by courier_service)
+        from public.master_orders
+        where nullif(trim(coalesce(courier_service, '')), '') is not null
+      ), '[]'::jsonb),
+      'courierStatuses', coalesce((
+        select jsonb_agg(distinct current_status order by current_status)
+        from public.master_orders
+        where nullif(trim(coalesce(current_status, '')), '') is not null
+      ), '[]'::jsonb)
+    )
+    else '{}'::jsonb
+  end,
+  'data', coalesce((
+    select jsonb_agg(
+      jsonb_build_object(
+        'id', p.id,
+        'order_id_clean', p.order_id_clean,
+        'order_id', p.order_id,
+        'order_date', p.order_date,
+        'shopify_status', p.shopify_status,
+        'shopify_financial_status', p.shopify_financial_status,
+        'cancelled', p.cancelled_at is not null,
+        'cancelled_at', p.cancelled_at,
+        'payment_method', p.payment_method,
+        'courier_service', p.courier_service,
+        'awb', p.awb,
+        'current_status', p.current_status,
+        'customer_name', p.customer_name,
+        'phone', p.phone,
+        'quick_dispatch_status', p.quick_dispatch_status,
+        'quick_dispatch_at', p.quick_dispatch_at,
+        'cancelled_manually_at_shopify', p.cancelled_manually_at_shopify,
+        'cancelled_manually_at', p.cancelled_manually_at
+      )
+      order by p.is_marked asc, p.order_date desc nulls last, p.order_id_clean desc
+    )
+    from paged p
+  ), '[]'::jsonb)
+);
+$$;
+
+notify pgrst, 'reload schema';

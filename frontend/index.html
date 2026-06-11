@@ -217,6 +217,17 @@
       background: linear-gradient(135deg, var(--green), var(--sky));
     }
 
+    .last-updated {
+      margin-top: 12px;
+      font-size: 12px;
+      font-weight: 700;
+      color: var(--muted);
+    }
+
+    .last-updated.failed {
+      color: #b91c1c;
+    }
+
     #result {
       margin-top: 30px;
       background: #0f172a;
@@ -264,9 +275,12 @@
 <div class="container">
 
   <div class="topbar">
-    <div class="title">
-      <h1>Glasafe Data Portal</h1>
-      <p>Upload courier data, sync Shopify orders, and manage operations from one place.</p>
+    <div class="brand-lockup title">
+      <img class="brand-logo" src="./assets/glasafe-logo.png" alt="Glasafe Operations Portal">
+      <div class="brand-copy">
+        <h1>Data Portal</h1>
+        <p>Upload courier data, sync Shopify orders, and manage operations from one place.</p>
+      </div>
     </div>
 
     <div class="top-actions">
@@ -274,7 +288,8 @@
         <button type="button" class="menu-trigger" id="menuTrigger" aria-label="Open menu">...</button>
         <div class="menu-panel" id="menuPanel">
           <a href="/index.html">Upload Portal</a>
-          <a href="/work.html">Workspace</a>
+          <a href="/work.html">NDR/OFD/RTO</a>
+          <a href="/ops-workspace.html">OPS</a>
           <a href="/report.html">Report</a>
           <a href="/users.html" class="users-link">User Management</a>
           <a href="#" class="logout-link">Logout</a>
@@ -294,6 +309,7 @@
         <input type="file" name="csvFile" accept=".csv" required>
         <button type="submit">Upload Delhivery Shipment CSV</button>
       </form>
+      <div class="last-updated" data-source="DELHIVERY_SHIPMENT">Last updated: —</div>
     </div>
 
     <div class="card">
@@ -305,6 +321,7 @@
         <input type="file" name="csvFile" accept=".csv" required>
         <button type="submit">Upload Shiprocket Shipment CSV</button>
       </form>
+      <div class="last-updated" data-source="SHIPROCKET_SHIPMENT">Last updated: —</div>
     </div>
 
     <div class="card shopify">
@@ -315,6 +332,7 @@
       <button id="shopifySyncBtn">
         Sync Shopify Orders
       </button>
+      <div class="last-updated" data-source="SHOPIFY_SYNC">Last synced: —</div>
     </div>
 
   </div>
@@ -323,8 +341,8 @@
 
 </div>
 
-<script src="./js/config.js?v=20260610"></script>
-<script src="./js/premium-ux.js?v=20260610"></script>
+<script src="./js/config.js?v=20260611"></script>
+<script src="./js/premium-ux.js?v=20260611"></script>
 <script>
   const resultBox = document.getElementById("result");
   const shopifyBtn = document.getElementById("shopifySyncBtn");
@@ -343,13 +361,15 @@
         if (currentUser.workspacePermission) location.href = "/work.html";
         else if (["VIEW", "FULL"].includes(currentUser.reportPermission)) location.href = "/report.html";
         else location.href = "/login.html";
-        return;
+        return false;
       }
       document.querySelectorAll('a[href="/index.html"]').forEach(el => el.style.display = currentUser.uploadPortalAccess ? "block" : "none");
       document.querySelectorAll('a[href="/report.html"]').forEach(el => el.style.display = ["VIEW", "FULL"].includes(currentUser.reportPermission) ? "block" : "none");
       document.querySelectorAll(".users-link").forEach(el => el.style.display = currentUser.userManagementAccess ? "block" : "none");
+      return true;
     } catch {
       location.href = "/login.html";
+      return false;
     }
   }
 
@@ -380,6 +400,44 @@
     return typeof data === "string"
       ? data
       : JSON.stringify(data, null, 2);
+  }
+
+  function formatIst(iso) {
+    if (!iso) return "—";
+    const d = new Date(iso);
+    if (isNaN(d)) return "—";
+    return d.toLocaleString("en-IN", {
+      timeZone: "Asia/Kolkata",
+      day: "2-digit", month: "short", year: "numeric",
+      hour: "2-digit", minute: "2-digit", hour12: true
+    });
+  }
+
+  async function loadSyncStatus() {
+    try {
+      const res = await apiFetch("/api/sync-status");
+      const result = await res.json();
+      if (!res.ok || !result.success) return;
+      const bySource = {};
+      (result.statuses || []).forEach(s => { bySource[s.source] = s; });
+
+      document.querySelectorAll(".last-updated").forEach(el => {
+        const source = el.dataset.source;
+        const label = source === "SHOPIFY_SYNC" ? "Last synced" : "Last updated";
+        const row = bySource[source];
+        if (!row) {
+          el.textContent = `${label}: never`;
+          el.classList.remove("failed");
+          return;
+        }
+        const failed = row.last_status === "FAILED";
+        const who = row.last_by ? ` by ${row.last_by}` : "";
+        el.textContent = `${label}: ${formatIst(row.last_run_at)}${who}${failed ? " (failed)" : ""}`;
+        el.classList.toggle("failed", failed);
+      });
+    } catch {
+      // Non-critical: leave the placeholders as-is.
+    }
   }
 
   document.querySelectorAll(".uploadForm").forEach(form => {
@@ -454,6 +512,7 @@
       } finally {
         PremiumUX.setButtonLoading(submitBtn, false);
         PremiumUX.setSectionLoading(resultBox, false);
+        loadSyncStatus();
       }
     });
   });
@@ -518,10 +577,14 @@
     } finally {
       PremiumUX.setButtonLoading(shopifyBtn, false);
       PremiumUX.setSectionLoading(resultBox, false);
+      loadSyncStatus();
     }
   });
 
-  loadCurrentUser();
+  (async () => {
+    const canUseUploadPortal = await loadCurrentUser();
+    if (canUseUploadPortal) await loadSyncStatus();
+  })();
 
 </script>
 

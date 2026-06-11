@@ -169,6 +169,8 @@ app.get("/index.html", requirePageAuth, sendFrontendFile("index.html"));
 
 app.get("/work.html", requirePageAuth, sendFrontendFile("work.html"));
 
+app.get("/ops-workspace.html", requirePageAuth, sendFrontendFile("ops-workspace.html"));
+
 app.get("/report.html", requirePageAuth, sendFrontendFile("report.html"));
 
 app.get("/users.html", requirePageAuth, sendFrontendFile("users.html"));
@@ -247,7 +249,7 @@ function employeeListRow(row) {
 async function loadEmployeeById(id) {
   const { data, error } = await supabase
     .from("employee_users")
-    .select("*")
+    .select("id, employee_name, email, designation, user_role, upload_portal_access, workspace_permission, report_permission, user_management_access, remark_delete_access, is_active, last_login_at, created_at, updated_at")
     .eq("id", id)
     .single();
 
@@ -282,6 +284,17 @@ function requireWorkspaceEdit(req, res, next) {
     return res.status(403).json({ success: false, error: "Workspace edit access required" });
   }
   next();
+}
+
+// OPS workspace is read-only operations/tracking. ADMIN and OPS always allowed;
+// other roles allowed only if they carry a workspace permission (VIEW/EDIT).
+function requireWorkspaceView(req, res, next) {
+  const role = req.user?.userRole;
+  const perm = req.user?.workspacePermission;
+  if (role === "ADMIN" || role === "OPS" || perm === "VIEW" || perm === "EDIT") {
+    return next();
+  }
+  return res.status(403).json({ success: false, error: "Workspace access required" });
 }
 
 function requireUserManagementAccess(req, res, next) {
@@ -596,6 +609,34 @@ app.post("/api/admin/employees/:id/toggle-active", requireAuth, requireUserManag
    OLD UPLOAD LOGIC - SAME
 ========================= */
 
+// Returns the most recent synced_at per source, derived from the data tables
+// themselves (every synced row is stamped with synced_at). No extra table.
+app.get("/api/sync-status", requireAuth, requireUploadAccess, async (_req, res) => {
+  try {
+    const sources = [
+      { source: "DELHIVERY_SHIPMENT", table: "delhivery" },
+      { source: "SHIPROCKET_SHIPMENT", table: "shiprocket" },
+      { source: "SHOPIFY_SYNC", table: "shopify" }
+    ];
+
+    const statuses = await Promise.all(
+      sources.map(async ({ source, table }) => {
+        const { data, error } = await supabase
+          .from(table)
+          .select("synced_at")
+          .order("synced_at", { ascending: false })
+          .limit(1);
+        if (error) throw error;
+        return { source, last_run_at: data?.[0]?.synced_at || null };
+      })
+    );
+
+    res.json({ success: true, statuses });
+  } catch (err) {
+    res.status(500).json({ success: false, error: err.message });
+  }
+});
+
 app.post("/api/upload", requireAuth, requireUploadAccess, upload.single("csvFile"), async (req, res) => {
   try {
     const uploadType = req.body.uploadType;
@@ -903,6 +944,7 @@ async function getWorkspaceOrdersFallback(params) {
     ndrFilter,
     rtoJourney,
     remark,
+    remarks,
     transitionTag,
     currentUserId,
     page,
@@ -1007,12 +1049,15 @@ async function getWorkspaceOrdersFallback(params) {
     rows = rows.filter(row => Array.isArray(row.transition_tags) && row.transition_tags.includes(transitionTag));
   }
 
-  if (remark) {
+  if (remark || (Array.isArray(remarks) && remarks.length)) {
+    const selectedRemarks = Array.isArray(remarks) && remarks.length
+      ? remarks.map(value => String(value || "").trim().toUpperCase()).filter(Boolean)
+      : [remark];
     rows = rows.filter(row => {
       const remarks = [row.cs_remarks, row.ops_remarks, row.cs_notes, row.ops_notes]
         .map(value => String(value || "").trim().toUpperCase())
         .filter(Boolean);
-      return remarks.includes(remark);
+      return selectedRemarks.some(selected => remarks.includes(selected));
     });
   }
 
@@ -1066,6 +1111,9 @@ function resolveWorkspaceOrderFilters(query) {
   const payment = normalizeAllowed(query.payment, ["ALL", "COD", "PREPAID", "UNDEFINED"], "ALL");
   const ndrFilter = normalizeAllowed(query.ndrFilter, ["ALL", "FRESH_NDR", "ACTION_TAKEN", "WITHOUT_OFD", "ONLY_OFD"], "ALL");
   const rtoJourney = normalizeAllowed(query.rtoJourney, ["ALL", "NDR_TO_RTO", "DIRECT_RTO"], "ALL");
+  const remarks = (toFilterArray(query.remarks) || [])
+    .map(value => String(value || "").trim().toUpperCase())
+    .filter(Boolean);
   const rawRemark = String(query.remark || "").trim().toUpperCase();
   const remark = rawRemark === "ALL" ? "" : rawRemark;
   const transitionTag = normalizeAllowed(query.transitionTag, [
@@ -1080,7 +1128,7 @@ function resolveWorkspaceOrderFilters(query) {
   const parsedTransitDays = parseInt(query.transitDays, 10);
   const transitDays = [5, 7, 10].includes(parsedTransitDays) ? parsedTransitDays : null;
 
-  return { type, search, payment, transitDays, ndrFilter, rtoJourney, remark, transitionTag };
+  return { type, search, payment, transitDays, ndrFilter, rtoJourney, remark, remarks, transitionTag };
 }
 
 async function getWorkspaceOrdersPage(filters, page, pageSize, currentUserId) {
@@ -1093,6 +1141,7 @@ async function getWorkspaceOrdersPage(filters, page, pageSize, currentUserId) {
     p_rto_journey: filters.rtoJourney,
     p_transition_tag: filters.transitionTag,
     p_remark: filters.remark || "",
+    p_remarks: filters.remarks && filters.remarks.length ? filters.remarks : null,
     p_current_user_id: currentUserId || null,
     p_page: page,
     p_page_size: pageSize
@@ -1140,6 +1189,116 @@ function workspaceExportCsvLine(row, fallbackAgentName) {
     csvEscape(latest.note)
   ].join(",") + "\r\n";
 }
+
+// Accepts repeated query keys (?x=A&x=B) or a single comma-separated value.
+// Returns null when nothing is selected so the RPC treats it as "no filter".
+function toFilterArray(value) {
+  if (value === undefined || value === null) return null;
+  const raw = Array.isArray(value) ? value : String(value).split(",");
+  const cleaned = raw.map(v => String(v).trim()).filter(Boolean);
+  return cleaned.length ? cleaned : null;
+}
+
+function parseIsoDateParam(value) {
+  const raw = String(value || "").trim();
+  return /^\d{4}-\d{2}-\d{2}$/.test(raw) ? raw : null;
+}
+
+app.get("/api/ops-workspace/orders", requireAuth, requireWorkspaceView, async (req, res) => {
+  try {
+    const page = Math.max(parseInt(req.query.page, 10) || 1, 1);
+    const requestedPageSize = parseInt(req.query.pageSize, 10) || 50;
+    const pageSize = Math.min(Math.max(requestedPageSize, 1), 100);
+    const includeFilters = req.query.includeFilters !== "0";
+    const cancelled = normalizeAllowed(req.query.cancelled, ["ALL", "YES", "NO"], "ALL");
+    const actionMark = normalizeAllowed(
+      req.query.actionMark,
+      ["ALL", "QUICK_DISPATCHED", "MANUALLY_CANCELLED", "NOT_ACTIONED"],
+      "ALL"
+    );
+
+    const rpcParams = {
+      p_search: String(req.query.search || "").trim(),
+      p_date_from: parseIsoDateParam(req.query.dateFrom),
+      p_date_to: parseIsoDateParam(req.query.dateTo),
+      p_fulfillment_statuses: toFilterArray(req.query.fulfillmentStatuses),
+      p_financial_statuses: toFilterArray(req.query.financialStatuses),
+      p_cancelled: cancelled,
+      p_payment_methods: toFilterArray(req.query.paymentMethods),
+      p_courier_names: toFilterArray(req.query.courierNames),
+      p_courier_statuses: toFilterArray(req.query.courierStatuses),
+      p_action_mark: actionMark,
+      p_include_filters: includeFilters,
+      p_page: page,
+      p_page_size: pageSize
+    };
+
+    const { data, error } = await supabase.rpc("get_ops_workspace_orders_paginated", rpcParams);
+    if (error) {
+      throw new Error(`${error.message}. Ensure sql/get_ops_workspace_orders_paginated.sql has been run in Supabase.`);
+    }
+
+    const payload = normalizeRpcPayload(data);
+    res.json({
+      success: true,
+      page: Number(payload.page ?? page),
+      pageSize: Number(payload.pageSize ?? pageSize),
+      totalCount: Number(payload.totalCount ?? 0),
+      totalPages: Number(payload.totalPages ?? 0),
+      filters: payload.filters || {},
+      data: Array.isArray(payload.data) ? payload.data : []
+    });
+  } catch (err) {
+    logServerError("ops-workspace/orders", err);
+    res.status(500).json({ success: false, error: err.message });
+  }
+});
+
+// Set or clear an OPS bulk mark (Quick Dispatch / manual Shopify cancel) on the
+// selected orders. value=false clears the mark entirely (no record kept).
+app.post("/api/ops-workspace/bulk-action", requireAuth, async (req, res) => {
+  try {
+    const role = req.user?.userRole;
+    const canWrite = role === "ADMIN" || role === "OPS" || req.user?.workspacePermission === "EDIT";
+    if (!canWrite) {
+      return res.status(403).json({ success: false, error: "Not allowed to mark orders" });
+    }
+
+    const action = String(req.body?.action || "").toUpperCase();
+    const value = req.body?.value !== false; // default true (set); false = clear/remove
+    const orderIds = Array.isArray(req.body?.orderIds)
+      ? [...new Set(req.body.orderIds.map(v => String(v).trim()).filter(Boolean))]
+      : [];
+
+    if (!orderIds.length) return res.status(400).json({ success: false, error: "No orders selected" });
+    if (orderIds.length > 1000) return res.status(400).json({ success: false, error: "Too many orders in one action (max 1000)" });
+
+    const now = new Date().toISOString();
+    let patch;
+    if (action === "QUICK_DISPATCH") {
+      patch = value
+        ? { quick_dispatch_status: "DISPATCHED", quick_dispatch_at: now }
+        : { quick_dispatch_status: null, quick_dispatch_at: null };
+    } else if (action === "CANCEL_SHOPIFY") {
+      patch = value
+        ? { cancelled_manually_at_shopify: true, cancelled_manually_at: now }
+        : { cancelled_manually_at_shopify: false, cancelled_manually_at: null };
+    } else {
+      return res.status(400).json({ success: false, error: "Unknown action" });
+    }
+
+    const { error } = await supabase
+      .from("master_orders")
+      .update(patch)
+      .in("order_id_clean", orderIds);
+    if (error) throw error;
+
+    res.json({ success: true, updated: orderIds.length, action, value });
+  } catch (err) {
+    logServerError("ops-workspace/bulk-action", err);
+    res.status(500).json({ success: false, error: err.message });
+  }
+});
 
 app.get("/api/workspace/orders", requireAuth, async (req, res) => {
   try {

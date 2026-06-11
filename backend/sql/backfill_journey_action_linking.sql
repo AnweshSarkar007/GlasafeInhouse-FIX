@@ -25,7 +25,7 @@ with matched_actions as (
       ol.agent_role
     from public.order_logs ol
     where ol.order_id_clean = jl.order_id_clean
-      and (ol.created_at at time zone 'Asia/Kolkata')::date = jl.event_date
+      and (ol.created_at + interval '5 hours 30 minutes')::date = jl.event_date
     order by
       case
         when nullif(upper(trim(ol.queue_type)), '') = nullif(
@@ -77,7 +77,7 @@ begin
             ol.agent_role
           from public.order_logs ol
           where ol.order_id_clean = jl.order_id_clean
-            and (ol.created_at at time zone 'Asia/Kolkata')::date = jl.event_date
+            and (ol.created_at + interval '5 hours 30 minutes')::date = jl.event_date
           order by
             case
               when nullif(upper(trim(ol.queue_type)), '') = nullif(

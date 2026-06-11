@@ -1,3 +1,7 @@
+drop function if exists public.get_workspace_orders_paginated(
+  text, text, text, integer, text, text, text, text, text, uuid, integer, integer
+);
+
 create or replace function public.get_workspace_orders_paginated(
   p_type text default 'NDR',
   p_search text default '',
@@ -8,6 +12,7 @@ create or replace function public.get_workspace_orders_paginated(
   p_rto_journey text default 'ALL',
   p_transition_tag text default 'ALL',
   p_remark text default '',
+  p_remarks text[] default null,
   p_current_user_id uuid default null,
   p_page integer default 1,
   p_page_size integer default 50
@@ -27,6 +32,11 @@ with params as (
     upper(trim(coalesce(p_rto_journey, 'ALL'))) as rto_journey,
     upper(trim(coalesce(p_transition_tag, 'ALL'))) as transition_tag,
     upper(trim(coalesce(p_remark, ''))) as remark,
+    nullif(array_remove(array(
+      select upper(trim(x))
+      from unnest(coalesce(p_remarks, '{}'::text[])) as x
+      where nullif(trim(x), '') is not null
+    ), ''), '{}'::text[]) as remarks,
     p_current_user_id as current_user_id,
     greatest(coalesce(p_page, 1), 1) as page,
     least(greatest(coalesce(p_page_size, 50), 1), 1000) as page_size,
@@ -215,11 +225,25 @@ remark_filtered as (
   select tf.*
   from transition_filtered tf, params p
   where
-    p.remark = ''
-    or upper(trim(coalesce(tf.cs_remarks, ''))) = p.remark
-    or upper(trim(coalesce(tf.ops_remarks, ''))) = p.remark
-    or upper(trim(coalesce(tf.cs_notes, ''))) = p.remark
-    or upper(trim(coalesce(tf.ops_notes, ''))) = p.remark
+    (p.remark = '' and p.remarks is null)
+    or (
+      p.remark <> ''
+      and (
+        upper(trim(coalesce(tf.cs_remarks, ''))) = p.remark
+        or upper(trim(coalesce(tf.ops_remarks, ''))) = p.remark
+        or upper(trim(coalesce(tf.cs_notes, ''))) = p.remark
+        or upper(trim(coalesce(tf.ops_notes, ''))) = p.remark
+      )
+    )
+    or (
+      p.remarks is not null
+      and (
+        upper(trim(coalesce(tf.cs_remarks, ''))) = any (p.remarks)
+        or upper(trim(coalesce(tf.ops_remarks, ''))) = any (p.remarks)
+        or upper(trim(coalesce(tf.cs_notes, ''))) = any (p.remarks)
+        or upper(trim(coalesce(tf.ops_notes, ''))) = any (p.remarks)
+      )
+    )
 ),
 stats as (
   select

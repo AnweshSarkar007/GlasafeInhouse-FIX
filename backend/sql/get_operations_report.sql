@@ -76,7 +76,7 @@ begin
       from public.order_logs ol
       where e.source_action_id is null
         and ol.order_id_clean = e.order_id_clean
-        and ol.created_at <= e.ts
+        and (ol.created_at + interval '5 hours 30 minutes')::date = e.event_date
       order by ol.created_at desc, ol.id desc
       limit 1
     ) timeline_log on true
@@ -99,7 +99,7 @@ begin
       select ol.agent_user_id, ol.agent_name
       from public.order_logs ol
       where ol.order_id_clean = e.order_id_clean
-        and ol.created_at <= e.ts
+        and (ol.created_at + interval '5 hours 30 minutes')::date = e.event_date
       order by ol.created_at desc, ol.id desc
       limit 1
     ) timeline_log on true
