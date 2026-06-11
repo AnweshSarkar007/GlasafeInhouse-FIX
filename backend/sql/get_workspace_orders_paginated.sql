@@ -87,7 +87,7 @@ base as (
     end as latest_remark_at,
     (
       mo.last_action_at is not null
-      and (mo.last_action_at at time zone 'Asia/Kolkata')::date = (select today_india from params)
+      and mo.last_action_at::date = (select today_india from params)
     ) as done_today
   from public.master_orders mo
   cross join params p
@@ -308,6 +308,10 @@ select jsonb_build_object(
             or upper(replace(trim(coalesce(p.current_status, '')), '_', ' ')) like '%OFD%',
           'is_action_taken_ndr', p.is_action_taken_ndr
         )
+        order by
+          p.done_today asc,
+          p.updated_at desc nulls last,
+          p.id desc
       )
       from paged p
     ),
