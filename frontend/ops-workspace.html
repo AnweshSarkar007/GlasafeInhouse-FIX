@@ -264,6 +264,7 @@
 
     .btn-primary { background: linear-gradient(135deg, var(--sky), var(--green)); color: white; }
     .btn-ghost { background: #e5e7eb; color: #111827; }
+    .btn-outline { background: white; color: #0f172a; border: 1px solid #cbd5e1; }
 
     /* Workspace split */
     .workspace { display: grid; grid-template-columns: 420px 1fr; gap: 14px; }
@@ -430,6 +431,48 @@
       font-weight: 900;
     }
 
+    .remark-box {
+      margin-top: 14px;
+      padding-top: 14px;
+      border-top: 1px dashed var(--border);
+    }
+
+    .remark-box label {
+      display: block;
+      margin-bottom: 6px;
+      font-size: 12px;
+      font-weight: 800;
+      color: var(--muted);
+      text-transform: uppercase;
+      letter-spacing: .02em;
+    }
+
+    .remark-box textarea {
+      width: 100%;
+      min-height: 110px;
+      resize: vertical;
+      border: 1px solid #d1d5db;
+      border-radius: 12px;
+      padding: 10px;
+      font-size: 13px;
+      font-family: Arial, sans-serif;
+      outline: none;
+    }
+
+    .remark-box textarea:focus {
+      border-color: var(--sky);
+      box-shadow: 0 0 0 4px rgba(56,189,248,.14);
+    }
+
+    .remark-actions {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 10px;
+      margin-top: 8px;
+      flex-wrap: wrap;
+    }
+
     .pagination-footer {
       display: flex;
       flex-wrap: wrap;
@@ -570,8 +613,8 @@
         <select id="actionMark">
           <option value="ALL">All</option>
           <option value="QUICK_DISPATCHED">Quick Dispatched</option>
+          <option value="NOT_QUICK_DISPATCHED">Not Quick Dispatched</option>
           <option value="MANUALLY_CANCELLED">Cancelled (manual)</option>
-          <option value="NOT_ACTIONED">Not Actioned</option>
         </select>
       </div>
     </div>
@@ -579,6 +622,7 @@
     <div class="filter-search-row">
       <input type="text" id="searchInput" placeholder="Search order / AWB / phone / customer">
       <button type="button" class="btn btn-ghost" id="resetFilters">Reset</button>
+      <button type="button" class="btn btn-outline" id="exportCsv">Export CSV</button>
       <button type="button" class="btn btn-primary" id="applyFilters">Apply</button>
     </div>
   </div>
@@ -645,6 +689,15 @@
         </div>
 
         <div class="mark-row" id="markRow"></div>
+
+        <div class="remark-box">
+          <label for="opsRemarkText">Remarks</label>
+          <textarea id="opsRemarkText" maxlength="2000" placeholder="Write any remark for this order"></textarea>
+          <div class="remark-actions">
+            <span class="select-count" id="remarkStatus">Free text, max 2000 characters.</span>
+            <button type="button" class="btn btn-primary" id="saveRemark">Save Remark</button>
+          </div>
+        </div>
       </div>
     </div>
   </div>
@@ -743,6 +796,17 @@
     if (p === "PREPAID") return `<span class="badge prepaid">PREPAID</span>`;
     if (!p) return `<span class="badge">Undefined</span>`;
     return `<span class="badge neutral">${escapeHtml(payment)}</span>`;
+  }
+
+  function currentFilterQuery() {
+    const previousPage = page;
+    const previousPageSize = pageSize;
+    page = 1;
+    pageSize = 100;
+    const query = buildQuery();
+    page = previousPage;
+    pageSize = previousPageSize;
+    return query;
   }
 
   /* ---------- menu / auth ---------- */
@@ -946,6 +1010,7 @@
             ${escapeHtml(row.customer_name || "-")} | ${escapeHtml(row.phone || "-")}<br>
             ${paymentBadge(row.payment_method)} &nbsp; AWB: ${escapeHtml(row.awb || "-")}<br>
             Courier: ${escapeHtml(row.courier_service || "-")} &nbsp;|&nbsp; ${escapeHtml(formatDate(row.order_date))}
+            ${row.ops_notes ? `<br>Remark: ${escapeHtml(row.ops_notes)}` : ""}
           </div>
         </div>`;
     }).join("");
@@ -1071,6 +1136,8 @@
     document.getElementById("dCourier").textContent = row.courier_service || "-";
     document.getElementById("dAwb").textContent = row.awb || "-";
     document.getElementById("dCourierStatus").textContent = row.current_status || "-";
+    document.getElementById("opsRemarkText").value = row.ops_notes || "";
+    document.getElementById("remarkStatus").textContent = "Free text, max 2000 characters.";
 
     renderMarkRow(row);
   }
@@ -1119,6 +1186,37 @@
   document.getElementById("actionMark").addEventListener("change", e => { state.actionMark = e.target.value; applyFilters(); });
 
   document.getElementById("applyFilters").addEventListener("click", applyFilters);
+
+  document.getElementById("exportCsv").addEventListener("click", () => {
+    window.location.href = `/api/ops-workspace/export?${currentFilterQuery()}`;
+  });
+
+  document.getElementById("saveRemark").addEventListener("click", async () => {
+    if (!selectedKey) return;
+    const textarea = document.getElementById("opsRemarkText");
+    const status = document.getElementById("remarkStatus");
+    const remark = textarea.value.trim();
+    try {
+      status.textContent = "Saving...";
+      const res = await apiFetch("/api/ops-workspace/remark", {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ orderId: selectedKey, remark })
+      });
+      const result = await res.json();
+      if (!res.ok || !result.success) throw new Error(result.error || "Remark save failed");
+
+      const row = currentRows.find(r => (r.order_id_clean || r.order_id || "") === selectedKey);
+      if (row) row.ops_notes = remark;
+      renderOrders();
+      const idx = currentRows.findIndex(r => (r.order_id_clean || r.order_id || "") === selectedKey);
+      if (idx >= 0) selectOrder(idx);
+      PremiumUX.toast("Remark saved.", "success");
+    } catch (err) {
+      status.textContent = err.message;
+      PremiumUX.toast(err.message, "error");
+    }
+  });
 
   document.getElementById("resetFilters").addEventListener("click", () => {
     state.search = "";

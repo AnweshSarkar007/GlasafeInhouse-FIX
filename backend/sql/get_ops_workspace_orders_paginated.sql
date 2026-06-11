@@ -14,6 +14,9 @@ drop function if exists public.get_ops_workspace_orders_paginated(
 drop function if exists public.get_ops_workspace_orders_paginated(
   text, date, date, text[], text[], text, text[], text[], text[], text, integer, integer
 );
+drop function if exists public.get_ops_workspace_orders_paginated(
+  text, date, date, text[], text[], text, text[], text[], text[], text, boolean, integer, integer
+);
 
 create or replace function public.get_ops_workspace_orders_paginated(
   p_search text default '',
@@ -69,6 +72,8 @@ filtered as (
     mo.quick_dispatch_at,
     mo.cancelled_manually_at_shopify,
     mo.cancelled_manually_at,
+    mo.ops_remarks,
+    mo.ops_notes,
     (
       nullif(trim(coalesce(mo.quick_dispatch_status, '')), '') is not null
       or mo.cancelled_manually_at_shopify = true
@@ -99,12 +104,17 @@ filtered as (
     and (
       p.action_mark = 'ALL'
       or (p.action_mark = 'QUICK_DISPATCHED'
-          and nullif(trim(coalesce(mo.quick_dispatch_status, '')), '') is not null)
+          and (
+            nullif(trim(coalesce(mo.quick_dispatch_status, '')), '') is not null
+            or mo.cancelled_manually_at_shopify = true
+          ))
       or (p.action_mark = 'MANUALLY_CANCELLED'
           and mo.cancelled_manually_at_shopify = true)
-      or (p.action_mark = 'NOT_ACTIONED'
-          and nullif(trim(coalesce(mo.quick_dispatch_status, '')), '') is null
-          and mo.cancelled_manually_at_shopify = false)
+      or (p.action_mark = 'NOT_QUICK_DISPATCHED'
+          and (
+            nullif(trim(coalesce(mo.quick_dispatch_status, '')), '') is null
+            or mo.cancelled_manually_at_shopify = true
+          ))
     )
 ),
 total as (
@@ -176,7 +186,9 @@ select jsonb_build_object(
         'quick_dispatch_status', p.quick_dispatch_status,
         'quick_dispatch_at', p.quick_dispatch_at,
         'cancelled_manually_at_shopify', p.cancelled_manually_at_shopify,
-        'cancelled_manually_at', p.cancelled_manually_at
+        'cancelled_manually_at', p.cancelled_manually_at,
+        'ops_remarks', p.ops_remarks,
+        'ops_notes', p.ops_notes
       )
       order by p.is_marked asc, p.order_date desc nulls last, p.order_id_clean desc
     )

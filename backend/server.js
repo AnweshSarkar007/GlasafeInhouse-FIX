@@ -1213,7 +1213,7 @@ app.get("/api/ops-workspace/orders", requireAuth, requireWorkspaceView, async (r
     const cancelled = normalizeAllowed(req.query.cancelled, ["ALL", "YES", "NO"], "ALL");
     const actionMark = normalizeAllowed(
       req.query.actionMark,
-      ["ALL", "QUICK_DISPATCHED", "MANUALLY_CANCELLED", "NOT_ACTIONED"],
+      ["ALL", "QUICK_DISPATCHED", "NOT_QUICK_DISPATCHED", "MANUALLY_CANCELLED"],
       "ALL"
     );
 
@@ -1251,6 +1251,73 @@ app.get("/api/ops-workspace/orders", requireAuth, requireWorkspaceView, async (r
   } catch (err) {
     logServerError("ops-workspace/orders", err);
     res.status(500).json({ success: false, error: err.message });
+  }
+});
+
+function opsWorkspaceCsvLine(row) {
+  const awbCell = row.awb ? `="${String(row.awb).replace(/"/g, "")}"` : "";
+  return [
+    csvEscape(row.order_id || row.order_id_clean || ""),
+    csvEscape(row.order_date || ""),
+    csvEscape(row.payment_method || ""),
+    csvEscape(awbCell),
+    csvEscape(row.ops_notes || row.ops_remarks || "")
+  ].join(",") + "\r\n";
+}
+
+app.get("/api/ops-workspace/export", requireAuth, requireWorkspaceView, async (req, res) => {
+  try {
+    const cancelled = normalizeAllowed(req.query.cancelled, ["ALL", "YES", "NO"], "ALL");
+    const actionMark = normalizeAllowed(
+      req.query.actionMark,
+      ["ALL", "QUICK_DISPATCHED", "NOT_QUICK_DISPATCHED", "MANUALLY_CANCELLED"],
+      "ALL"
+    );
+    const pageSize = 100;
+    let pageNo = 1;
+    let exported = 0;
+
+    res.setHeader("Content-Type", "text/csv; charset=utf-8");
+    res.setHeader("Content-Disposition", `attachment; filename="OPS_Workspace_Export_${new Date().toISOString().slice(0, 10)}.csv"`);
+    res.write("\uFEFF" + ["Order ID", "Order Date", "Payment Method", "AWB Number", "Remarks"].map(csvEscape).join(",") + "\r\n");
+
+    while (pageNo <= 1000) {
+      const { data, error } = await supabase.rpc("get_ops_workspace_orders_paginated", {
+        p_search: String(req.query.search || "").trim(),
+        p_date_from: parseIsoDateParam(req.query.dateFrom),
+        p_date_to: parseIsoDateParam(req.query.dateTo),
+        p_fulfillment_statuses: toFilterArray(req.query.fulfillmentStatuses),
+        p_financial_statuses: toFilterArray(req.query.financialStatuses),
+        p_cancelled: cancelled,
+        p_payment_methods: toFilterArray(req.query.paymentMethods),
+        p_courier_names: toFilterArray(req.query.courierNames),
+        p_courier_statuses: toFilterArray(req.query.courierStatuses),
+        p_action_mark: actionMark,
+        p_include_filters: false,
+        p_page: pageNo,
+        p_page_size: pageSize
+      });
+      if (error) throw error;
+
+      const payload = normalizeRpcPayload(data);
+      const rows = Array.isArray(payload.data) ? payload.data : [];
+      for (const row of rows) {
+        res.write(opsWorkspaceCsvLine(row));
+        exported++;
+      }
+      if (rows.length < pageSize) break;
+      pageNo++;
+    }
+
+    res.end();
+    console.log(`[ops-workspace/export] exported=${exported}`);
+  } catch (err) {
+    logServerError("ops-workspace/export", err);
+    if (!res.headersSent) {
+      res.status(500).json({ success: false, error: err.message });
+    } else {
+      res.end();
+    }
   }
 });
 
@@ -1296,6 +1363,44 @@ app.post("/api/ops-workspace/bulk-action", requireAuth, async (req, res) => {
     res.json({ success: true, updated: orderIds.length, action, value });
   } catch (err) {
     logServerError("ops-workspace/bulk-action", err);
+    res.status(500).json({ success: false, error: err.message });
+  }
+});
+
+app.post("/api/ops-workspace/remark", requireAuth, async (req, res) => {
+  try {
+    const role = req.user?.userRole;
+    const canWrite = role === "ADMIN" || role === "OPS" || req.user?.workspacePermission === "EDIT";
+    if (!canWrite) {
+      return res.status(403).json({ success: false, error: "Not allowed to update remarks" });
+    }
+
+    const orderId = String(req.body?.orderId || "").trim();
+    const remark = String(req.body?.remark ?? "").trim();
+    if (!orderId) return res.status(400).json({ success: false, error: "Order ID is required" });
+    if (remark.length > 2000) return res.status(400).json({ success: false, error: "Remark is too long (max 2000 characters)" });
+
+    const now = new Date().toISOString();
+    const patch = {
+      ops_notes: remark || null,
+      ops_agent: req.user?.employeeName || null,
+      ops_updated_at: now,
+      last_action_by: req.user?.employeeName || null,
+      last_action_at: now,
+      updated_at: now
+    };
+
+    const { data, error } = await supabase
+      .from("master_orders")
+      .update(patch)
+      .eq("order_id_clean", orderId)
+      .select("order_id_clean, ops_notes")
+      .single();
+    if (error) throw error;
+
+    res.json({ success: true, data });
+  } catch (err) {
+    logServerError("ops-workspace/remark", err);
     res.status(500).json({ success: false, error: err.message });
   }
 });
