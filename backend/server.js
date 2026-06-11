@@ -830,6 +830,8 @@ const WORKSPACE_SELECT = `
   courier_service,
   awb,
   current_status,
+  attempt_count,
+  dispatch_count,
   ops_agent,
   ops_remarks,
   ops_notes,
@@ -1082,10 +1084,6 @@ function resolveWorkspaceOrderFilters(query) {
 }
 
 async function getWorkspaceOrdersPage(filters, page, pageSize, currentUserId) {
-  if (filters.remark || filters.payment === "UNDEFINED" || (filters.type === "RTO" && filters.transitDays !== null)) {
-    return getWorkspaceOrdersFallback({ ...filters, currentUserId, page, pageSize });
-  }
-
   const rpcParams = {
     p_type: filters.type,
     p_search: filters.search,
@@ -1094,6 +1092,7 @@ async function getWorkspaceOrdersPage(filters, page, pageSize, currentUserId) {
     p_ndr_filter: filters.ndrFilter,
     p_rto_journey: filters.rtoJourney,
     p_transition_tag: filters.transitionTag,
+    p_remark: filters.remark || "",
     p_current_user_id: currentUserId || null,
     p_page: page,
     p_page_size: pageSize
@@ -1101,7 +1100,10 @@ async function getWorkspaceOrdersPage(filters, page, pageSize, currentUserId) {
 
   const { data, error } = await supabase.rpc("get_workspace_orders_paginated", rpcParams);
   if (error) {
-    if (String(error.message || "").includes("Could not find the function")) {
+    if (
+      String(error.message || "").includes("Could not find the function")
+      || /p_remark|get_workspace_orders_paginated/i.test(String(error.message || ""))
+    ) {
       return getWorkspaceOrdersFallback({ ...filters, currentUserId, page, pageSize });
     }
     throw new Error(`${error.message}. Ensure sql/get_workspace_orders_paginated.sql has been run in Supabase.`);
@@ -1157,16 +1159,7 @@ app.get("/api/workspace/orders", requireAuth, async (req, res) => {
     const codCount = Number(stats.codCount ?? stats.cod_count ?? 0);
     const prepaidCount = Number(stats.prepaidCount ?? stats.prepaid_count ?? 0);
     const completedCount = Number(stats.completedCount ?? stats.completed_count ?? 0);
-    const remarkFilter = String(filters.remark || "").trim().toUpperCase();
     const mappedRows = rows.map(mapOrder);
-    const filteredRows = remarkFilter
-      ? mappedRows.filter(row => {
-          const values = [row.csRemarks, row.opsRemarks, row.csNote, row.opsNote]
-            .map(value => String(value || "").trim().toUpperCase())
-            .filter(Boolean);
-          return values.includes(remarkFilter);
-        })
-      : mappedRows;
 
     res.json({
       success: true,
@@ -1183,7 +1176,7 @@ app.get("/api/workspace/orders", requireAuth, async (req, res) => {
         prepaidCount,
         completedCount
       },
-      data: filteredRows
+      data: mappedRows
     });
 
   } catch (err) {
@@ -1305,17 +1298,6 @@ app.post("/api/workspace/unassign-ticket", requireAuth, requireWorkspaceEdit, as
 app.get("/api/workspace/logs/:orderId", requireAuth, async (req, res) => {
   try {
     const orderId = req.params.orderId;
-
-    const { data: masterRow, error: masterError } = await supabase
-      .from("master_orders")
-      .select("assigned_to_user_id")
-      .eq("order_id_clean", orderId)
-      .single();
-
-    if (masterError) throw masterError;
-    if (masterRow?.assigned_to_user_id && masterRow.assigned_to_user_id !== req.user.id) {
-      return res.status(409).json({ success: false, error: "This ticket is assigned to another agent." });
-    }
 
     const { data, error } = await supabase
       .from("order_logs")
@@ -1510,7 +1492,11 @@ app.post("/api/workspace/save", requireAuth, requireWorkspaceEdit, async (req, r
 
     if (fetchError) throw fetchError;
 
-    if (masterRow?.assigned_to_user_id && masterRow.assigned_to_user_id !== req.user.id) {
+    if (!masterRow?.assigned_to_user_id) {
+      return res.status(409).json({ success: false, error: "Assign this ticket to yourself before saving." });
+    }
+
+    if (masterRow.assigned_to_user_id !== req.user.id) {
       return res.status(409).json({ success: false, error: "This ticket is assigned to another agent." });
     }
 

@@ -48,8 +48,11 @@ begin
     raise exception 'Order % not found', p_order_id_clean using errcode = 'P0002';
   end if;
 
-  if v_order.assigned_to_user_id is not null
-     and (p_agent_user_id is null or v_order.assigned_to_user_id <> p_agent_user_id) then
+  if v_order.assigned_to_user_id is null then
+    raise exception 'Assign this ticket to yourself before saving.' using errcode = 'P0001';
+  end if;
+
+  if p_agent_user_id is null or v_order.assigned_to_user_id <> p_agent_user_id then
     raise exception 'This ticket is assigned to another agent.' using errcode = 'P0001';
   end if;
 

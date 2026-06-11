@@ -1730,11 +1730,6 @@
             <textarea id="opsNotes" placeholder="Operations action notes."></textarea>
           </div>
 
-          <div class="full">
-            <label for="followupDate">Follow-up / Reschedule Date</label>
-            <input id="followupDate" type="date">
-          </div>
-
           <div id="redispatchControl">
             <label for="redispatchFlag">Redispatch?</label>
             <select id="redispatchFlag">
@@ -1938,7 +1933,6 @@
   const opsIdentity = document.getElementById("opsIdentity");
   const opsRemarks = document.getElementById("opsRemarks");
   const opsNotes = document.getElementById("opsNotes");
-  const followupDate = document.getElementById("followupDate");
   const redispatchControl = document.getElementById("redispatchControl");
   const redispatchFlag = document.getElementById("redispatchFlag");
   const rtoFields = document.getElementById("rtoFields");
@@ -2302,14 +2296,16 @@
     const isCs = currentUser?.userRole === "CS";
     const isOps = currentUser?.userRole === "OPS";
     const canEdit = currentUser?.workspacePermission === "EDIT";
+    const assignedToMe = currentRow?.assignedToMe === true;
+    const canEditCurrentCase = canEdit && assignedToMe;
 
     csSection.style.display = isAdmin || isCs ? "block" : "none";
     opsSection.style.display = isAdmin || isOps ? "block" : "none";
     const canUseRto = (isAdmin || isOps) && currentView === "RTO";
     redispatchControl.style.display = canUseRto ? "" : "none";
     rtoFields.style.display = canUseRto ? "" : "none";
-    saveBtn.disabled = !canEdit;
-    clearBtn.disabled = !canEdit;
+    saveBtn.disabled = !canEditCurrentCase;
+    clearBtn.disabled = !canEditCurrentCase;
     clearBtn.style.display = canEdit ? "" : "none";
     saveBtn.style.display = canEdit ? "" : "none";
     renderIdentityBlock(csIdentity);
@@ -2320,15 +2316,14 @@
       ? ""
       : `View Only | ${currentUser?.employeeName || ""} | ${currentUser?.designation || ""} | ${currentUser?.userRole || ""}`;
 
-    csRemarks.disabled = !canEdit || !(isAdmin || isCs);
-    csNotes.disabled = !canEdit || !(isAdmin || isCs);
-    opsRemarks.disabled = !canEdit || !(isAdmin || isOps);
-    opsNotes.disabled = !canEdit || !(isAdmin || isOps);
-    followupDate.disabled = !canEdit || !(isAdmin || isCs);
-    redispatchFlag.disabled = !canEdit || !canUseRto;
-    mdDate.disabled = !canEdit || !canUseRto;
-    rtoCourier.disabled = !canEdit || !canUseRto;
-    rtoAwb.disabled = !canEdit || !canUseRto;
+    csRemarks.disabled = !canEditCurrentCase || !(isAdmin || isCs);
+    csNotes.disabled = !canEditCurrentCase || !(isAdmin || isCs);
+    opsRemarks.disabled = !canEditCurrentCase || !(isAdmin || isOps);
+    opsNotes.disabled = !canEditCurrentCase || !(isAdmin || isOps);
+    redispatchFlag.disabled = !canEditCurrentCase || !canUseRto;
+    mdDate.disabled = !canEditCurrentCase || !canUseRto;
+    rtoCourier.disabled = !canEditCurrentCase || !canUseRto;
+    rtoAwb.disabled = !canEditCurrentCase || !canUseRto;
   }
 
   async function loadRows() {
@@ -2358,7 +2353,7 @@
       }
 
       allRows = result.data || [];
-      currentRows = allRows;
+      currentRows = [...allRows];
       currentPage = result.page || currentPage;
       pageSize = result.pageSize || pageSize;
       totalPages = result.totalPages || 0;
@@ -2657,6 +2652,8 @@
     currentRow = currentRows[index];
     if (!currentRow) return;
 
+    applyUserAccess();
+
     emptyState.style.display = "none";
     detailsPanel.style.display = "block";
 
@@ -2700,8 +2697,6 @@
     opsNotes.value = currentRow.opsNote || "";
     document.getElementById("csUpdatedAt").textContent = formatDateTime(currentRow.csUpdatedAt);
     document.getElementById("opsUpdatedAt").textContent = formatDateTime(currentRow.opsUpdatedAt);
-    followupDate.value = "";
-
     redispatchFlag.value = currentRow.rtoAwb ? "YES" : "";
     mdDate.value = currentRow.rtoManualDispatchDate || "";
     rtoCourier.value = currentRow.rtoCourierPartner || "";
@@ -2714,7 +2709,6 @@
       cs_notes: currentRow.csNote || "",
       ops_remarks: currentRow.opsRemarks || "",
       ops_notes: currentRow.opsNote || "",
-      followup_date: "",
       rto_manual_dispatch_date: currentRow.rtoManualDispatchDate || "",
       rto_courier_partner: currentRow.rtoCourierPartner || "",
       rto_awb: currentRow.rtoAwb || ""
@@ -2763,7 +2757,6 @@
     ops_agent: { cat: "OPS", label: "Agent" },
     ops_remarks: { cat: "OPS", label: "Remarks" },
     ops_notes: { cat: "OPS", label: "Notes" },
-    followup_date: { cat: "", label: "Follow-up" },
     redispatch_flag: { cat: "RTO", label: "Redispatch" },
     rto_redispatch_date: { cat: "RTO", label: "Redispatch Date" },
     rto_manual_dispatch_date: { cat: "RTO", label: "Dispatch Date" },
@@ -3058,6 +3051,10 @@
       showToast("View Only users cannot save");
       return;
     }
+    if (currentRow.assignedToMe !== true) {
+      showToast("Assign this ticket to yourself before saving");
+      return;
+    }
 
     try {
       PremiumUX.setButtonLoading(saveBtn, true, "Saving...");
@@ -3135,7 +3132,6 @@
     csNotes.value = "";
     opsRemarks.value = "";
     opsNotes.value = "";
-    followupDate.value = "";
     redispatchFlag.value = "";
     mdDate.value = "";
     rtoCourier.value = "";

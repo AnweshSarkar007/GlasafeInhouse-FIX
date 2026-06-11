@@ -127,6 +127,8 @@ BEGIN
   enriched AS (
     SELECT
       b.*,
+      matched_action.action_id AS source_action_id,
+      matched_action.created_at AS matched_action_at,
 
       prev.event_type AS previous_event_type,
       prev.event_status AS previous_status,
@@ -231,6 +233,26 @@ BEGIN
 
     LEFT JOIN LATERAL (
       SELECT
+        ol.action_id,
+        ol.created_at
+      FROM public.order_logs ol
+      WHERE ol.order_id_clean = b.order_id_clean
+        AND (ol.created_at AT TIME ZONE 'Asia/Kolkata')::date = b.event_date
+      ORDER BY
+        CASE
+          WHEN NULLIF(UPPER(TRIM(ol.queue_type)), '') = NULLIF(UPPER(TRIM(b.event_type)), '')
+          THEN 0
+          WHEN ol.queue_type IS NULL OR TRIM(ol.queue_type) = ''
+          THEN 1
+          ELSE 2
+        END,
+        ol.created_at DESC,
+        ol.id DESC
+      LIMIT 1
+    ) matched_action ON true
+
+    LEFT JOIN LATERAL (
+      SELECT
         oj.event_type,
         oj.event_status
       FROM order_journey_logs oj
@@ -269,8 +291,12 @@ BEGIN
       END AS transition_source,
 
       CASE
+        WHEN enriched.matched_action_at IS NOT NULL
+        THEN enriched.matched_action_at
+
         WHEN enriched.transition_code IS NOT NULL
         THEN v_now
+
         ELSE NULL
       END AS transition_at
 
@@ -297,6 +323,7 @@ BEGIN
     is_resolved,
     resolved_type,
     transition_code,
+    source_action_id,
     transition_source,
     transition_at,
     created_at
@@ -322,6 +349,7 @@ BEGIN
     is_resolved,
     resolved_type,
     transition_code,
+    source_action_id,
     transition_source,
     transition_at,
     v_now
@@ -344,6 +372,10 @@ BEGIN
     warning_reason = EXCLUDED.warning_reason,
     is_resolved = EXCLUDED.is_resolved,
     resolved_type = EXCLUDED.resolved_type,
+    source_action_id = COALESCE(
+      order_journey_logs.source_action_id,
+      EXCLUDED.source_action_id
+    ),
 
     transition_code = COALESCE(
       EXCLUDED.transition_code,
@@ -475,6 +507,8 @@ BEGIN
   manual_tagged AS (
     SELECT
       md.*,
+      matched_action.action_id AS source_action_id,
+      matched_action.created_at AS matched_action_at,
 
       CASE
         WHEN md.latest_decision = 'NEW ORDER CREATED'
@@ -499,6 +533,26 @@ BEGIN
       END AS manual_event_type
 
     FROM manual_decision md
+
+    LEFT JOIN LATERAL (
+      SELECT
+        ol.action_id,
+        ol.created_at
+      FROM public.order_logs ol
+      WHERE ol.order_id_clean = md.order_id_clean
+        AND (ol.created_at AT TIME ZONE 'Asia/Kolkata')::date = md.event_date
+      ORDER BY
+        CASE
+          WHEN NULLIF(UPPER(TRIM(ol.queue_type)), '') = 'RTO'
+          THEN 0
+          WHEN ol.queue_type IS NULL OR TRIM(ol.queue_type) = ''
+          THEN 1
+          ELSE 2
+        END,
+        ol.created_at DESC,
+        ol.id DESC
+      LIMIT 1
+    ) matched_action ON true
   )
 
   INSERT INTO order_journey_logs (
@@ -521,6 +575,7 @@ BEGIN
     is_resolved,
     resolved_type,
     transition_code,
+    source_action_id,
     transition_source,
     transition_at,
     created_at
@@ -557,9 +612,10 @@ BEGIN
     NULL AS resolved_type,
 
     manual_transition_code AS transition_code,
+    source_action_id,
     latest_source AS transition_source,
 
-    v_now AS transition_at,
+    COALESCE(matched_action_at, v_now) AS transition_at,
     v_now AS created_at
 
   FROM manual_tagged
@@ -584,6 +640,10 @@ BEGIN
     is_resolved = EXCLUDED.is_resolved,
     resolved_type = EXCLUDED.resolved_type,
     transition_code = EXCLUDED.transition_code,
+    source_action_id = COALESCE(
+      order_journey_logs.source_action_id,
+      EXCLUDED.source_action_id
+    ),
     transition_source = EXCLUDED.transition_source,
 
     transition_at = COALESCE(

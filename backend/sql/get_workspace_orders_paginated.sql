@@ -7,6 +7,7 @@ create or replace function public.get_workspace_orders_paginated(
   p_ndr_filter text default 'ALL',
   p_rto_journey text default 'ALL',
   p_transition_tag text default 'ALL',
+  p_remark text default '',
   p_current_user_id uuid default null,
   p_page integer default 1,
   p_page_size integer default 50
@@ -25,6 +26,7 @@ with params as (
     upper(trim(coalesce(p_ndr_filter, 'ALL'))) as ndr_filter,
     upper(trim(coalesce(p_rto_journey, 'ALL'))) as rto_journey,
     upper(trim(coalesce(p_transition_tag, 'ALL'))) as transition_tag,
+    upper(trim(coalesce(p_remark, ''))) as remark,
     p_current_user_id as current_user_id,
     greatest(coalesce(p_page, 1), 1) as page,
     least(greatest(coalesce(p_page_size, 50), 1), 1000) as page_size,
@@ -154,7 +156,10 @@ payment_filtered as (
     p.payment = 'ALL'
     or (p.payment = 'COD' and upper(trim(coalesce(s.payment_method, ''))) = 'COD')
     or (p.payment = 'PREPAID' and upper(trim(coalesce(s.payment_method, ''))) = 'PREPAID')
-    or (p.payment = 'UNDEFINED' and nullif(trim(coalesce(s.payment_method, '')), '') is null)
+    or (
+      p.payment = 'UNDEFINED'
+      and upper(trim(coalesce(s.payment_method, ''))) not in ('COD', 'PREPAID')
+    )
 ),
 transit_filtered as (
   select pf.*
@@ -162,7 +167,7 @@ transit_filtered as (
   where
     p.transit_days is null
     or (
-      p.type in ('NDR', 'OFD')
+      p.type in ('NDR', 'OFD', 'RTO')
       and pf.transit_days > p.transit_days
     )
     or (
@@ -206,17 +211,27 @@ transition_filtered as (
     p.transition_tag = 'ALL'
     or coalesce(rjf.transition_tags, '{}'::text[]) @> array[p.transition_tag]::text[]
 ),
+remark_filtered as (
+  select tf.*
+  from transition_filtered tf, params p
+  where
+    p.remark = ''
+    or upper(trim(coalesce(tf.cs_remarks, ''))) = p.remark
+    or upper(trim(coalesce(tf.ops_remarks, ''))) = p.remark
+    or upper(trim(coalesce(tf.cs_notes, ''))) = p.remark
+    or upper(trim(coalesce(tf.ops_notes, ''))) = p.remark
+),
 stats as (
   select
     count(*)::integer as total_count,
     count(*) filter (where upper(trim(coalesce(payment_method, ''))) = 'COD')::integer as cod_count,
     count(*) filter (where upper(trim(coalesce(payment_method, ''))) = 'PREPAID')::integer as prepaid_count,
     count(*) filter (where done_today)::integer as completed_count
-  from transition_filtered
+  from remark_filtered
 ),
 ordered as (
   select tf.*
-  from transition_filtered tf, params p
+  from remark_filtered tf, params p
   order by
     tf.done_today asc,
     tf.updated_at desc nulls last,
