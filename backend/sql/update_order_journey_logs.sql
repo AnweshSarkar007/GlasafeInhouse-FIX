@@ -1,4 +1,6 @@
-CREATE OR REPLACE FUNCTION public.update_order_journey_logs()
+CREATE OR REPLACE FUNCTION public.update_order_journey_logs(
+  p_order_ids text[] default null
+)
  RETURNS void
  LANGUAGE plpgsql
 AS $function$
@@ -7,6 +9,14 @@ DECLARE
     (CURRENT_TIMESTAMP AT TIME ZONE 'Asia/Kolkata')::date;
 
   v_now timestamptz := CURRENT_TIMESTAMP;
+  v_event_start timestamptz :=
+    ((
+      (CURRENT_TIMESTAMP AT TIME ZONE 'Asia/Kolkata')::date
+    )::timestamp AT TIME ZONE 'Asia/Kolkata');
+  v_event_end timestamptz :=
+    (((
+      (CURRENT_TIMESTAMP AT TIME ZONE 'Asia/Kolkata')::date
+    ) + 1)::timestamp AT TIME ZONE 'Asia/Kolkata');
 BEGIN
 
   /* =========================================================
@@ -122,6 +132,7 @@ BEGIN
 
     WHERE m.order_id_clean IS NOT NULL
       AND m.current_status IS NOT NULL
+      AND (p_order_ids IS NULL OR m.order_id_clean = ANY (p_order_ids))
   ),
 
   enriched AS (
@@ -237,7 +248,8 @@ BEGIN
         ol.created_at
       FROM public.order_logs ol
       WHERE ol.order_id_clean = b.order_id_clean
-        AND (ol.created_at + interval '5 hours 30 minutes')::date = b.event_date
+        AND ol.created_at >= v_event_start
+        AND ol.created_at < v_event_end
       ORDER BY
         CASE
           WHEN NULLIF(UPPER(TRIM(ol.queue_type)), '') = NULLIF(UPPER(TRIM(b.event_type)), '')
@@ -441,6 +453,7 @@ BEGIN
 
     WHERE m.order_id_clean IS NOT NULL
       AND m.current_status IS NOT NULL
+      AND (p_order_ids IS NULL OR m.order_id_clean = ANY (p_order_ids))
 
       AND (
         UPPER(TRIM(m.current_status)) IN (
@@ -540,7 +553,8 @@ BEGIN
         ol.created_at
       FROM public.order_logs ol
       WHERE ol.order_id_clean = md.order_id_clean
-        AND (ol.created_at + interval '5 hours 30 minutes')::date = md.event_date
+        AND ol.created_at >= v_event_start
+        AND ol.created_at < v_event_end
       ORDER BY
         CASE
           WHEN NULLIF(UPPER(TRIM(ol.queue_type)), '') = 'RTO'

@@ -15,18 +15,31 @@ const supabase = createClient(
 async function updateMasterOrders() {
   console.log("updateMasterOrders started");
 
-  const { error } = await supabase.rpc("update_master_orders");
+  let changedOrderIds = [];
+  const { data, error } = await supabase.rpc("update_master_orders_with_changes");
 
   if (error) {
-    throw error;
+    console.warn("update_master_orders_with_changes failed, falling back to update_master_orders:", error.message || error);
+    const { error: fallbackError } = await supabase.rpc("update_master_orders");
+    if (fallbackError) {
+      throw fallbackError;
+    }
+  } else if (Array.isArray(data)) {
+    changedOrderIds = data.map(value => String(value || "").trim()).filter(Boolean);
   }
 
   console.log("updateMasterOrders completed");
 
-  console.log("updateOrderJourneyLogs started");
+  if (!changedOrderIds.length) {
+    console.log("updateOrderJourneyLogs skipped (no changed master orders)");
+    return;
+  }
+
+  console.log(`updateOrderJourneyLogs started for ${changedOrderIds.length} changed order(s)`);
 
   const { error: journeyError } = await supabase.rpc(
-    "update_order_journey_logs"
+    "update_order_journey_logs",
+    { p_order_ids: changedOrderIds }
   );
 
   if (journeyError) {

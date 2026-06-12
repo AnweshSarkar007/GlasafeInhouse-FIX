@@ -358,6 +358,10 @@ app.get("/health", (_req, res) => {
 });
 
 function runNodeScript(scriptPath, args = []) {
+  return runNodeScriptDetailed(scriptPath, args).then(result => result.stdout);
+}
+
+function runNodeScriptDetailed(scriptPath, args = []) {
   return new Promise((resolve, reject) => {
     const child = spawn(process.execPath, [scriptPath, ...args], {
       shell: false,
@@ -381,12 +385,52 @@ function runNodeScript(scriptPath, args = []) {
 
     child.on("close", code => {
       if (code === 0) {
-        resolve(output);
+        resolve({
+          stdout: output,
+          stderr: error,
+          combined: [output, error].filter(Boolean).join("\n"),
+          code
+        });
       } else {
-        reject(new Error(error || `Script failed with code ${code}`));
+        const failure = new Error(error || output || `Script failed with code ${code}`);
+        failure.stdout = output;
+        failure.stderr = error;
+        failure.combined = [output, error].filter(Boolean).join("\n");
+        failure.code = code;
+        reject(failure);
       }
     });
   });
+}
+
+function parseFirstMatch(text, regex) {
+  const match = String(text || "").match(regex);
+  return match ? Number(match[1]) : null;
+}
+
+function buildSyncSummary(type, text, ok) {
+  const raw = String(text || "");
+  const syncCount = type === "SHOPIFY_SYNC"
+    ? parseFirstMatch(raw, /Final total orders:\s*(\d+)/i)
+    : type === "DELHIVERY_SHIPMENT"
+      ? parseFirstMatch(raw, /Delhivery shipment synced:\s*(\d+)\s+rows/i)
+      : parseFirstMatch(raw, /Shiprocket shipment synced:\s*(\d+)\s+rows/i);
+
+  const syncCompleted = syncCount !== null || /sync completed|data synced to supabase/i.test(raw);
+  const functionStarted = /updateMasterOrders started/i.test(raw) || /updateOrderJourneyLogs started/i.test(raw);
+  const functionCompleted = /updateOrderJourneyLogs completed|updateMasterOrders completed/i.test(raw) && !/failed/i.test(raw);
+  const functionFailed = /updateOrderJourneyLogs failed|updateMasterOrders failed|update_master_orders|update_order_journey_logs/i.test(raw) && /failed|error/i.test(raw);
+
+  return {
+    type,
+    syncCompleted: ok && syncCompleted,
+    syncCount,
+    functionStarted: ok ? functionStarted : functionStarted || syncCompleted,
+    functionCompleted: ok && functionCompleted,
+    functionFailed: !ok && functionFailed,
+    syncFailed: !ok && !syncCompleted,
+    raw
+  };
 }
 
 async function handleLogin(req, res) {
@@ -648,7 +692,7 @@ app.post("/api/upload", requireAuth, requireUploadAccess, upload.single("csvFile
 
     const scriptPath = path.join(__dirname, "scripts", "sync.js");
 
-    const output = await runNodeScript(scriptPath, [
+    const result = await runNodeScriptDetailed(scriptPath, [
       uploadType,
       uploadedFilePath
     ]);
@@ -657,13 +701,15 @@ app.post("/api/upload", requireAuth, requireUploadAccess, upload.single("csvFile
       success: true,
       uploadType,
       message: "CSV upload completed",
-      output
+      output: result.stdout,
+      summary: buildSyncSummary(uploadType, result.combined, true)
     });
 
   } catch (err) {
     res.status(500).json({
       success: false,
-      error: err.message
+      error: err.message,
+      summary: buildSyncSummary(String(req.body?.uploadType || ""), err.combined || err.message, false)
     });
   }
 });
@@ -672,17 +718,20 @@ app.post("/api/sync-shopify", requireAuth, requireUploadAccess, async (req, res)
   try {
     const scriptPath = path.join(__dirname, "scripts", "fetch-shopify.js");
 
-    await runNodeScript(scriptPath);
+    const result = await runNodeScriptDetailed(scriptPath);
 
     res.json({
       success: true,
-      message: "Shopify sync completed"
+      message: "Shopify sync completed",
+      output: result.stdout,
+      summary: buildSyncSummary("SHOPIFY_SYNC", result.combined, true)
     });
 
   } catch (err) {
     res.status(500).json({
       success: false,
-      error: err.message
+      error: err.message,
+      summary: buildSyncSummary("SHOPIFY_SYNC", err.combined || err.message, false)
     });
   }
 });

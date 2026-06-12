@@ -4,6 +4,14 @@ CREATE OR REPLACE FUNCTION public.update_master_orders()
 AS $function$
 BEGIN
 
+  /*
+    Performance notes:
+    - DISTINCT ON is cheaper than ROW_NUMBER() here because we only need the
+      latest Shopify row per order_id_clean.
+    - The ON CONFLICT ... WHERE clause skips rewriting unchanged master_orders
+      rows, which reduces write load while preserving all current behavior.
+  */
+
   INSERT INTO master_orders (
       order_id_clean,
       order_id,
@@ -102,21 +110,15 @@ BEGIN
       NOW() AS updated_at
 
   FROM (
-      SELECT *
-      FROM (
-          SELECT
-              s.*,
-              ROW_NUMBER() OVER (
-                  PARTITION BY s.order_id_clean
-                  ORDER BY
-                      s.updated_at DESC NULLS LAST,
-                      s.created_at DESC NULLS LAST,
-                      s.auto_id DESC
-              ) AS rn
-          FROM shopify s
-          WHERE s.order_id_clean IS NOT NULL
-      ) x
-      WHERE rn = 1
+      SELECT DISTINCT ON (s.order_id_clean)
+          s.*
+      FROM shopify s
+      WHERE s.order_id_clean IS NOT NULL
+      ORDER BY
+          s.order_id_clean,
+          s.updated_at DESC NULLS LAST,
+          s.created_at DESC NULLS LAST,
+          s.auto_id DESC
   ) s
 
   LEFT JOIN delhivery d
@@ -227,7 +229,29 @@ BEGIN
       pickup_date = EXCLUDED.pickup_date,
       delivered_date = EXCLUDED.delivered_date,
       transit_days = EXCLUDED.transit_days,
-      updated_at = NOW();
+      updated_at = NOW()
+  WHERE
+      master_orders.order_id IS DISTINCT FROM EXCLUDED.order_id
+      OR master_orders.order_date IS DISTINCT FROM EXCLUDED.order_date
+      OR master_orders.customer_name IS DISTINCT FROM EXCLUDED.customer_name
+      OR master_orders.phone IS DISTINCT FROM EXCLUDED.phone
+      OR master_orders.payment_method IS DISTINCT FROM EXCLUDED.payment_method
+      OR master_orders.city IS DISTINCT FROM EXCLUDED.city
+      OR master_orders.state IS DISTINCT FROM EXCLUDED.state
+      OR master_orders.pincode IS DISTINCT FROM EXCLUDED.pincode
+      OR master_orders.order_total IS DISTINCT FROM EXCLUDED.order_total
+      OR master_orders.shopify_status IS DISTINCT FROM EXCLUDED.shopify_status
+      OR master_orders.shopify_financial_status IS DISTINCT FROM EXCLUDED.shopify_financial_status
+      OR master_orders.cancelled_at IS DISTINCT FROM EXCLUDED.cancelled_at
+      OR master_orders.tracking_link IS DISTINCT FROM EXCLUDED.tracking_link
+      OR master_orders.courier_service IS DISTINCT FROM EXCLUDED.courier_service
+      OR master_orders.awb IS DISTINCT FROM EXCLUDED.awb
+      OR master_orders.current_status IS DISTINCT FROM EXCLUDED.current_status
+      OR master_orders.attempt_count IS DISTINCT FROM EXCLUDED.attempt_count
+      OR master_orders.dispatch_count IS DISTINCT FROM EXCLUDED.dispatch_count
+      OR master_orders.pickup_date IS DISTINCT FROM EXCLUDED.pickup_date
+      OR master_orders.delivered_date IS DISTINCT FROM EXCLUDED.delivered_date
+      OR master_orders.transit_days IS DISTINCT FROM EXCLUDED.transit_days;
 
 END;
 $function$

@@ -15,12 +15,8 @@
 
     :root {
       --sky: #38bdf8;
-      --sky-dark: #0ea5e9;
       --green: #4ade80;
-      --green-dark: #22c55e;
-      --orange-soft: #fdba74;
       --bg: #f8fafc;
-      --card: #ffffff;
       --text: #0f172a;
       --muted: #64748b;
       --border: #e2e8f0;
@@ -55,6 +51,9 @@
       border-radius: 18px;
       box-shadow: var(--shadow);
       backdrop-filter: blur(10px);
+      position: relative;
+      z-index: 20;
+      overflow: visible;
     }
 
     .title h1 {
@@ -77,6 +76,7 @@
 
     .app-menu {
       position: relative;
+      z-index: 30;
     }
 
     .menu-trigger {
@@ -102,7 +102,7 @@
       border-radius: 12px;
       background: white;
       box-shadow: var(--shadow);
-      z-index: 10;
+      z-index: 1000;
     }
 
     .app-menu.open .menu-panel {
@@ -127,6 +127,8 @@
       display: grid;
       grid-template-columns: repeat(auto-fit, minmax(350px, 1fr));
       gap: 20px;
+      position: relative;
+      z-index: 1;
     }
 
     .card {
@@ -169,11 +171,6 @@
     .tag.green {
       background: #dcfce7;
       color: #166534;
-    }
-
-    .tag.orange {
-      background: #ffedd5;
-      color: #9a3412;
     }
 
     input[type="file"] {
@@ -228,17 +225,33 @@
       color: #b91c1c;
     }
 
-    #result {
-      margin-top: 30px;
+    .status-screen {
+      margin-top: 14px;
       background: #0f172a;
       color: #d1fae5;
-      padding: 22px;
-      border-radius: 16px;
-      min-height: 180px;
+      padding: 16px 18px;
+      border-radius: 14px;
+      min-height: 160px;
       white-space: pre-wrap;
       overflow-wrap: break-word;
       border: 1px solid rgba(56, 189, 248, 0.25);
       box-shadow: var(--shadow);
+      font-size: 13px;
+      line-height: 1.55;
+    }
+
+    .status-screen.running {
+      color: #bfdbfe;
+    }
+
+    .status-screen.error {
+      color: #fecaca;
+      border-color: rgba(239, 68, 68, 0.34);
+    }
+
+    .card {
+      position: relative;
+      z-index: 1;
     }
 
     @media (max-width: 700px) {
@@ -309,7 +322,10 @@
         <input type="file" name="csvFile" accept=".csv" required>
         <button type="submit">Upload Delhivery Shipment CSV</button>
       </form>
-      <div class="last-updated" data-source="DELHIVERY_SHIPMENT">Last updated: —</div>
+      <div class="last-updated" data-source="DELHIVERY_SHIPMENT">Last updated: -</div>
+      <pre class="status-screen" data-screen="DELHIVERY_SHIPMENT">Ready...
+Time: 0 sec
+Status: Waiting</pre>
     </div>
 
     <div class="card">
@@ -321,7 +337,10 @@
         <input type="file" name="csvFile" accept=".csv" required>
         <button type="submit">Upload Shiprocket Shipment CSV</button>
       </form>
-      <div class="last-updated" data-source="SHIPROCKET_SHIPMENT">Last updated: —</div>
+      <div class="last-updated" data-source="SHIPROCKET_SHIPMENT">Last updated: -</div>
+      <pre class="status-screen" data-screen="SHIPROCKET_SHIPMENT">Ready...
+Time: 0 sec
+Status: Waiting</pre>
     </div>
 
     <div class="card shopify">
@@ -329,26 +348,26 @@
       <h2>Shopify Sync</h2>
       <p>Sync latest Shopify orders directly from API.</p>
 
-      <button id="shopifySyncBtn">
-        Sync Shopify Orders
-      </button>
-      <div class="last-updated" data-source="SHOPIFY_SYNC">Last synced: —</div>
+      <button id="shopifySyncBtn">Sync Shopify Orders</button>
+      <div class="last-updated" data-source="SHOPIFY_SYNC">Last synced: -</div>
+      <pre class="status-screen" data-screen="SHOPIFY_SYNC">Ready...
+Time: 0 sec
+Status: Waiting</pre>
     </div>
 
   </div>
-
-  <pre id="result" class="stable-results loading-fade-target">Ready...</pre>
 
 </div>
 
 <script src="./js/config.js?v=20260611"></script>
 <script src="./js/premium-ux.js?v=20260611"></script>
 <script>
-  const resultBox = document.getElementById("result");
   const shopifyBtn = document.getElementById("shopifySyncBtn");
   const appMenu = document.getElementById("appMenu");
   const menuTrigger = document.getElementById("menuTrigger");
-  const container = document.querySelector(".container");
+  const screens = Object.fromEntries(
+    [...document.querySelectorAll("[data-screen]")].map(el => [el.dataset.screen, el])
+  );
   let currentUser = null;
 
   async function loadCurrentUser() {
@@ -378,10 +397,9 @@
   });
 
   document.addEventListener("click", e => {
-    if (!appMenu.contains(e.target)) {
-      appMenu.classList.remove("open");
-    }
+    if (!appMenu.contains(e.target)) appMenu.classList.remove("open");
   });
+
   document.querySelectorAll(".logout-link").forEach(link => {
     link.addEventListener("click", async e => {
       e.preventDefault();
@@ -396,21 +414,73 @@
     return min > 0 ? `${min} min ${sec} sec` : `${sec} sec`;
   }
 
-  function safeText(data) {
-    return typeof data === "string"
-      ? data
-      : JSON.stringify(data, null, 2);
-  }
-
   function formatIst(iso) {
-    if (!iso) return "—";
+    if (!iso) return "-";
     const d = new Date(iso);
-    if (isNaN(d)) return "—";
+    if (isNaN(d)) return "-";
     return d.toLocaleString("en-IN", {
       timeZone: "Asia/Kolkata",
-      day: "2-digit", month: "short", year: "numeric",
-      hour: "2-digit", minute: "2-digit", hour12: true
+      day: "2-digit",
+      month: "short",
+      year: "numeric",
+      hour: "2-digit",
+      minute: "2-digit",
+      hour12: true
     });
+  }
+
+  function setScreenState(type, text, stateClass = "") {
+    const screen = screens[type];
+    if (!screen) return;
+    screen.textContent = text;
+    screen.classList.remove("running", "error");
+    if (stateClass) screen.classList.add(stateClass);
+  }
+
+  function formatSummary(type, seconds, summary, ok, fallbackError = "") {
+    const label = type === "SHOPIFY_SYNC"
+      ? "Shopify Sync"
+      : type === "DELHIVERY_SHIPMENT"
+        ? "Delhivery Upload"
+        : "Shiprocket Upload";
+
+    const lines = [
+      label,
+      `Time: ${formatTime(seconds)}`
+    ];
+
+    if (!summary) {
+      lines.push(`Status: ${ok ? "Completed" : "Failed"}`);
+      if (fallbackError) lines.push(`Reason: ${fallbackError}`);
+      return lines.join("\n");
+    }
+
+    if (summary.syncFailed) {
+      lines.push("Sync: Failed");
+      lines.push("Function: Failed");
+      if (fallbackError) lines.push(`Reason: ${fallbackError}`);
+      return lines.join("\n");
+    }
+
+    lines.push(`Orders Synced: ${summary.syncCount ?? 0}`);
+
+    if (summary.functionCompleted) {
+      lines.push("Function: Completed");
+      lines.push("Status: Completed");
+      return lines.join("\n");
+    }
+
+    if (summary.functionFailed) {
+      lines.push("Function: Failed");
+      lines.push("Status: Failed");
+      if (fallbackError) lines.push(`Reason: ${fallbackError}`);
+      return lines.join("\n");
+    }
+
+    lines.push(summary.functionStarted ? "Function: Running" : "Function: Pending");
+    lines.push(`Status: ${ok ? "Completed" : "Failed"}`);
+    if (!ok && fallbackError) lines.push(`Reason: ${fallbackError}`);
+    return lines.join("\n");
   }
 
   async function loadSyncStatus() {
@@ -436,147 +506,93 @@
         el.classList.toggle("failed", failed);
       });
     } catch {
-      // Non-critical: leave the placeholders as-is.
+      // leave placeholders
     }
   }
 
+  function startScreenTimer(type, label) {
+    let seconds = 0;
+    setScreenState(type, `${label}\nTime: 0 sec\nSync: Running\nFunction: Pending`, "running");
+    const timer = setInterval(() => {
+      seconds++;
+      setScreenState(type, `${label}\nTime: ${formatTime(seconds)}\nSync: Running\nFunction: Pending`, "running");
+    }, 1000);
+    return {
+      stop() {
+        clearInterval(timer);
+        return seconds;
+      }
+    };
+  }
+
   document.querySelectorAll(".uploadForm").forEach(form => {
-
     form.addEventListener("submit", async e => {
-
       e.preventDefault();
 
       const uploadType = form.dataset.type;
       const submitBtn = form.querySelector("button");
-
+      const screen = screens[uploadType];
       const formData = new FormData(form);
       formData.append("uploadType", uploadType);
 
-      let seconds = 0;
-
       submitBtn.disabled = true;
       PremiumUX.setButtonLoading(submitBtn, true, "Uploading...");
-      PremiumUX.setSectionLoading(resultBox, true, `${uploadType} upload running...`);
-
-      resultBox.textContent =
-        `${uploadType} upload started...\nRunning time: 0 sec`;
-
-      const timer = setInterval(() => {
-        seconds++;
-
-        resultBox.textContent =
-          `${uploadType} upload running...\nRunning time: ${formatTime(seconds)}`;
-      }, 1000);
+      PremiumUX.setSectionLoading(screen, true, `${uploadType} upload running...`);
+      const timer = startScreenTimer(uploadType, uploadType);
 
       try {
-
         const res = await apiFetch("/api/upload", {
           method: "POST",
           body: formData
         });
-
-        const text = await res.text();
-
-        let data;
-
-        try {
-          data = JSON.parse(text);
-        } catch {
-          data = text;
-        }
-
-        clearInterval(timer);
+        const data = await res.json();
+        const seconds = timer.stop();
 
         if (res.ok) {
-          resultBox.textContent =
-            `✅ ${uploadType} upload finished.\nTotal time: ${formatTime(seconds)}\n\n` +
-            safeText(data);
-
+          setScreenState(uploadType, formatSummary(uploadType, seconds, data.summary, true));
           form.reset();
           PremiumUX.toast(`${uploadType} upload finished.`, "success");
         } else {
-          resultBox.textContent =
-            `❌ ${uploadType} upload failed.\nTotal time: ${formatTime(seconds)}\n\n` +
-            safeText(data);
+          setScreenState(uploadType, formatSummary(uploadType, seconds, data.summary, false, data.error || "Upload failed"), "error");
           PremiumUX.toast(`${uploadType} upload failed.`, "error");
         }
-
       } catch (err) {
-
-        clearInterval(timer);
-
-        resultBox.textContent =
-          `❌ ${uploadType} upload failed after ${formatTime(seconds)}\n\n${err.message}`;
+        const seconds = timer.stop();
+        setScreenState(uploadType, `${uploadType}\nTime: ${formatTime(seconds)}\nSync: Failed\nFunction: Failed\nReason: ${err.message}`, "error");
         PremiumUX.toast(err.message, "error");
-
       } finally {
         PremiumUX.setButtonLoading(submitBtn, false);
-        PremiumUX.setSectionLoading(resultBox, false);
+        PremiumUX.setSectionLoading(screen, false);
         loadSyncStatus();
       }
     });
   });
 
   shopifyBtn.addEventListener("click", async () => {
-
-    let seconds = 0;
-
+    const screen = screens.SHOPIFY_SYNC;
     PremiumUX.setButtonLoading(shopifyBtn, true, "Syncing...");
-    PremiumUX.setSectionLoading(resultBox, true, "Syncing Shopify...");
-
-    resultBox.textContent =
-      "Shopify sync started...\nRunning time: 0 sec";
-
-    const timer = setInterval(() => {
-
-      seconds++;
-
-      resultBox.textContent =
-        `Shopify sync running...\nRunning time: ${formatTime(seconds)}`;
-
-    }, 1000);
+    PremiumUX.setSectionLoading(screen, true, "Syncing Shopify...");
+    const timer = startScreenTimer("SHOPIFY_SYNC", "Shopify Sync");
 
     try {
-
-      const res = await apiFetch("/api/sync-shopify", {
-        method: "POST"
-      });
-
-      const text = await res.text();
-
-      let data;
-
-      try {
-        data = JSON.parse(text);
-      } catch {
-        data = text;
-      }
-
-      clearInterval(timer);
+      const res = await apiFetch("/api/sync-shopify", { method: "POST" });
+      const data = await res.json();
+      const seconds = timer.stop();
 
       if (res.ok) {
-        resultBox.textContent =
-          `✅ Shopify sync finished.\nTotal time: ${formatTime(seconds)}\n\n` +
-          safeText(data);
+        setScreenState("SHOPIFY_SYNC", formatSummary("SHOPIFY_SYNC", seconds, data.summary, true));
         PremiumUX.toast("Shopify sync finished.", "success");
       } else {
-        resultBox.textContent =
-          `❌ Shopify sync failed.\nTotal time: ${formatTime(seconds)}\n\n` +
-          safeText(data);
+        setScreenState("SHOPIFY_SYNC", formatSummary("SHOPIFY_SYNC", seconds, data.summary, false, data.error || "Sync failed"), "error");
         PremiumUX.toast("Shopify sync failed.", "error");
       }
-
     } catch (err) {
-
-      clearInterval(timer);
-
-      resultBox.textContent =
-        `❌ Shopify sync failed after ${formatTime(seconds)}\n\n${err.message}`;
+      const seconds = timer.stop();
+      setScreenState("SHOPIFY_SYNC", `Shopify Sync\nTime: ${formatTime(seconds)}\nSync: Failed\nFunction: Failed\nReason: ${err.message}`, "error");
       PremiumUX.toast(err.message, "error");
-
     } finally {
       PremiumUX.setButtonLoading(shopifyBtn, false);
-      PremiumUX.setSectionLoading(resultBox, false);
+      PremiumUX.setSectionLoading(screen, false);
       loadSyncStatus();
     }
   });
@@ -585,7 +601,6 @@
     const canUseUploadPortal = await loadCurrentUser();
     if (canUseUploadPortal) await loadSyncStatus();
   })();
-
 </script>
 
 </body>

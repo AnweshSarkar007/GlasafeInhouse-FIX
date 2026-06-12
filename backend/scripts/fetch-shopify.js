@@ -141,7 +141,6 @@ function getOriginalPaymentMethod(order) {
     t.startsWith("cod_") ||
     t === "cod_confirmed" ||
     t === "cod_cancelled" ||
-    t.includes("converted from cod") ||
     t.includes("converted to prepaid - codfirm") ||
     t.includes("confirmed-codfirm") ||
     t.includes("unconfirmed-codfirm") ||
@@ -166,7 +165,8 @@ function getOriginalPaymentMethod(order) {
     t === "gokwik bnpl" ||
     t.includes("bnpl-lazypay") ||
     t.includes("shopify_store_credit") ||
-    t.includes("c2p-prepaid-order")
+    t.includes("c2p-prepaid-order") ||
+    t.includes("converted from cod")
   );
 
   if (isPrepaid) return "PREPAID";
