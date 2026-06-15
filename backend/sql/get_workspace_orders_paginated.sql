@@ -48,6 +48,13 @@ with params as (
     ((now() at time zone 'Asia/Kolkata')::date) as today_india,
     case when lower(trim(coalesce(p_sort_dir, 'asc'))) = 'desc' then 'desc' else 'asc' end as sort_dir
 ),
+previous_ndr_orders as (
+  select distinct ojl.order_id_clean
+  from public.order_journey_logs ojl
+  cross join params p
+  where ojl.event_type = 'NDR'
+    and ojl.event_date::date < p.today_india
+),
 base as (
   select
     mo.*,
@@ -64,13 +71,7 @@ base as (
       upper(replace(trim(coalesce(mo.current_status, '')), '_', ' ')) like '%OUT FOR DELIVERY%'
       or upper(replace(trim(coalesce(mo.current_status, '')), '_', ' ')) like '%OFD%'
     ) as is_ofd_tagged,
-    exists (
-      select 1
-      from public.order_journey_logs ojl
-      where ojl.order_id_clean = mo.order_id_clean
-        and ojl.event_type = 'NDR'
-        and ojl.event_date::date < (select today_india from params)
-    ) as had_previous_ndr,
+    (pn.order_id_clean is not null) as had_previous_ndr,
     case
       when nullif(trim(coalesce(mo.cs_remarks, '')), '') is not null
        and nullif(trim(coalesce(mo.ops_remarks, '')), '') is not null then
@@ -107,6 +108,7 @@ base as (
     ) as done_today
   from public.master_orders mo
   cross join params p
+  left join previous_ndr_orders pn on pn.order_id_clean = mo.order_id_clean
   where
     mo.assigned_to_user_id is null
     or p.current_user_id is null

@@ -423,6 +423,7 @@
     }
 
     .ops-assignment-btn.assign { background: #e0f2fe; border-color: #bae6fd; color: #075985; }
+    .ops-assignment-btn.qd { background: #dcfce7; border-color: #bbf7d0; color: #166534; }
     .ops-assignment-btn.release { border-color: #fca5a5; color: #991b1b; }
 
     body.ops-bulk-visible .container { padding-bottom: 100px; }
@@ -606,6 +607,8 @@
 
   <div class="stats">
     <div class="stat-card"><span>Total Matching Orders</span><strong id="totalCount">0</strong></div>
+    <div class="stat-card"><span>Left to Dispatch</span><strong id="pendingDispatchCount">0</strong></div>
+    <div class="stat-card"><span>Quick Dispatched</span><strong id="quickDispatchedCount">0</strong></div>
     <div class="stat-card"><span>Showing</span><strong id="showingRange">0</strong></div>
     <div class="stat-card"><span>Page</span><strong id="pageInfo">1 / 1</strong></div>
   </div>
@@ -620,7 +623,7 @@
         <label for="dateTo">Order Date To</label>
         <input type="date" id="dateTo">
       </div>
-      <div class="field">
+      <div class="field" style="display:none;">
         <label>Fulfillment Status</label>
         <div class="multiselect" id="msFulfillment" data-key="fulfillmentStatuses"></div>
       </div>
@@ -756,6 +759,7 @@
   const detailsPanel = document.getElementById("detailsPanel");
   const emptyState = document.getElementById("emptyState");
   const searchInput = document.getElementById("searchInput");
+  const cancelledFilter = document.getElementById("cancelledFilter");
 
   let currentUser = null;
   let currentRows = [];
@@ -763,13 +767,14 @@
   let pageSize = 50;
   let totalCount = 0;
   let totalPages = 1;
+  let summary = {};
   let optionsLoaded = false;
 
   const state = {
     search: "",
     dateFrom: "",
     dateTo: "",
-    cancelled: "ALL",
+    cancelled: "NO",
     actionMark: "ALL",
     fulfillmentStatuses: new Set(),
     financialStatuses: new Set(),
@@ -866,10 +871,13 @@
     const unassign = assignedToMe && canWrite
       ? `<button type="button" class="ops-assignment-btn" data-ops-unassign="1" data-order-id="${escapeHtml(orderId)}">Unassign</button>`
       : "";
+    const quickDispatch = assignedToMe && canWrite && !row.quick_dispatch_status && !row.cancelled_manually_at_shopify
+      ? `<button type="button" class="ops-assignment-btn qd" data-ops-quick-dispatch="1" data-order-id="${escapeHtml(orderId)}">Quick Dispatch</button>`
+      : "";
     const release = assignedToOther && currentUser?.userRole === "ADMIN"
       ? `<button type="button" class="ops-assignment-btn release" data-ops-release="1" data-order-id="${escapeHtml(orderId)}">Release</button>`
       : "";
-    return [assign, unassign, release].join("");
+    return [assign, unassign, quickDispatch, release].join("");
   }
 
   function currentFilterQuery() {
@@ -1017,6 +1025,7 @@
       totalCount = result.totalCount || 0;
       totalPages = result.totalPages || (totalCount > 0 ? Math.ceil(totalCount / pageSize) : 1);
       page = result.page || page;
+      summary = result.summary || {};
 
       if (!optionsLoaded && result.filters) {
         buildMultiselect(document.getElementById("msFulfillment"), "fulfillmentStatuses", result.filters.fulfillmentStatuses || []);
@@ -1038,6 +1047,8 @@
 
   function renderStats() {
     document.getElementById("totalCount").textContent = totalCount.toLocaleString("en-IN");
+    document.getElementById("pendingDispatchCount").textContent = Number(summary.pendingDispatchCount || 0).toLocaleString("en-IN");
+    document.getElementById("quickDispatchedCount").textContent = Number(summary.quickDispatchedCount || 0).toLocaleString("en-IN");
     const from = totalCount === 0 ? 0 : (page - 1) * pageSize + 1;
     const to = Math.min(page * pageSize, totalCount);
     document.getElementById("showingRange").textContent = totalCount === 0 ? "0" : `${from}-${to}`;
@@ -1177,6 +1188,29 @@
           const result = await res.json();
           if (!res.ok || !result.success) throw new Error(result.error || "Release failed");
           PremiumUX.toast("Ticket released.", "success");
+          await loadOrders();
+        } catch (err) {
+          PremiumUX.setButtonLoading(btn, false);
+          PremiumUX.toast(err.message, "error");
+        }
+      });
+    });
+
+    document.querySelectorAll("[data-ops-quick-dispatch='1']").forEach(btn => {
+      btn.addEventListener("click", async event => {
+        event.stopPropagation();
+        const orderId = btn.dataset.orderId;
+        if (!orderId || btn.disabled) return;
+        try {
+          PremiumUX.setButtonLoading(btn, true, "Dispatching...");
+          const res = await apiFetch("/api/ops-workspace/bulk-action", {
+            method: "POST",
+            headers: { "Content-Type": "application/json" },
+            body: JSON.stringify({ action: "QUICK_DISPATCH", value: true, orderIds: [orderId] })
+          });
+          const result = await res.json();
+          if (!res.ok || !result.success) throw new Error(result.error || "Quick dispatch failed");
+          PremiumUX.toast("Quick dispatch applied.", "success");
           await loadOrders();
         } catch (err) {
           PremiumUX.setButtonLoading(btn, false);
@@ -1339,6 +1373,20 @@
         <button type="button" data-remove="CANCEL_SHOPIFY" title="Remove mark">&times;</button></span>`);
     }
     markRow.innerHTML = chips.length ? chips.join("") : `<span class="select-count">No OPS marks on this order.</span>`;
+    if (isOpsAssignedToCurrentUser(row) && !row.quick_dispatch_status && !row.cancelled_manually_at_shopify) {
+      const quickBtn = document.createElement("button");
+      quickBtn.type = "button";
+      quickBtn.className = "ops-assignment-btn qd";
+      quickBtn.dataset.orderId = row.order_id_clean || row.order_id || "";
+      quickBtn.textContent = "Quick Dispatch";
+      quickBtn.addEventListener("click", async e => {
+        e.stopPropagation();
+        const key = quickBtn.dataset.orderId;
+        if (!key) return;
+        await runBulkAction("QUICK_DISPATCH", true, [key]);
+      });
+      markRow.appendChild(quickBtn);
+    }
 
     markRow.querySelectorAll("button[data-remove]").forEach(btn => {
       btn.addEventListener("click", async () => {
@@ -1367,7 +1415,7 @@
 
   document.getElementById("dateFrom").addEventListener("change", e => { state.dateFrom = e.target.value; });
   document.getElementById("dateTo").addEventListener("change", e => { state.dateTo = e.target.value; });
-  document.getElementById("cancelledFilter").addEventListener("change", e => { state.cancelled = e.target.value; applyFilters(); });
+  cancelledFilter.addEventListener("change", e => { state.cancelled = e.target.value; applyFilters(); });
   document.getElementById("actionMark").addEventListener("change", e => { state.actionMark = e.target.value; applyFilters(); });
 
   document.getElementById("applyFilters").addEventListener("click", applyFilters);
@@ -1414,13 +1462,13 @@
     state.search = "";
     state.dateFrom = "";
     state.dateTo = "";
-    state.cancelled = "ALL";
+    state.cancelled = "NO";
     state.actionMark = "ALL";
     ["fulfillmentStatuses", "financialStatuses", "paymentMethods", "courierStatuses"].forEach(k => state[k].clear());
     searchInput.value = "";
     document.getElementById("dateFrom").value = "";
     document.getElementById("dateTo").value = "";
-    document.getElementById("cancelledFilter").value = "ALL";
+    cancelledFilter.value = "NO";
     document.getElementById("actionMark").value = "ALL";
     refreshAllToggles();
     applyFilters();
@@ -1441,6 +1489,7 @@
   document.getElementById("pageSize100Btn").addEventListener("click", e => setPageSize(100, e.currentTarget));
 
   /* ---------- init ---------- */
+  cancelledFilter.value = state.cancelled;
   WorkspaceUtils.initSortToggle(() => applyFilters());
 
   (async () => {

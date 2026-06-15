@@ -83,6 +83,7 @@ base as (
     l.lead_created_at_raw,
     l.customer_name,
     l.customer_address,
+    l.abandoned_cart_link,
     l.phone_number,
     l.phone_normalized,
     l.email_id,
@@ -137,6 +138,7 @@ base as (
       p.search = ''
       or coalesce(l.customer_name, '') ilike '%' || p.search || '%'
       or coalesce(l.customer_address, '') ilike '%' || p.search || '%'
+      or coalesce(l.abandoned_cart_link, '') ilike '%' || p.search || '%'
       or coalesce(l.phone_number, '') ilike '%' || p.search || '%'
       or coalesce(l.email_id, '') ilike '%' || p.search || '%'
       or coalesce(l.drop_stage, '') ilike '%' || p.search || '%'
@@ -243,6 +245,7 @@ select jsonb_build_object(
         'lead_created_at_raw', p.lead_created_at_raw,
         'customer_name', p.customer_name,
         'customer_address', p.customer_address,
+        'abandoned_cart_link', p.abandoned_cart_link,
         'phone_number', p.phone_number,
         'email_id', p.email_id,
         'drop_stage', p.drop_stage,

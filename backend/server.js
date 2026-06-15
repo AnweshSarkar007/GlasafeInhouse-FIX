@@ -2275,6 +2275,7 @@ app.get("/api/ops-workspace/orders", requireAuth, requireWorkspaceView, async (r
       pageSize: Number(payload.pageSize ?? pageSize),
       totalCount: Number(payload.totalCount ?? 0),
       totalPages: Number(payload.totalPages ?? 0),
+      summary: payload.summary || {},
       filters: payload.filters || {},
       data: Array.isArray(payload.data) ? payload.data : []
     });
@@ -2387,7 +2388,13 @@ app.post("/api/ops-workspace/bulk-action", requireAuth, async (req, res) => {
     let patch;
     if (action === "QUICK_DISPATCH") {
       patch = value
-        ? { quick_dispatch_status: "DISPATCHED", quick_dispatch_at: now }
+        ? {
+            quick_dispatch_status: "DISPATCHED",
+            quick_dispatch_at: now,
+            ops_assigned_to_user_id: null,
+            ops_assigned_to_name: null,
+            ops_assigned_at: null
+          }
         : { quick_dispatch_status: null, quick_dispatch_at: null };
     } else if (action === "CANCEL_SHOPIFY") {
       patch = value

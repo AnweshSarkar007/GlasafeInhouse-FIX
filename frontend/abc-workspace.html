@@ -610,6 +610,7 @@
           <div class="info-box"><span>Customer</span><strong id="dCustomerName">-</strong></div>
           <div class="info-box"><span>Phone</span><strong id="dPhone">-</strong></div>
           <div class="info-box"><span>Email</span><strong id="dEmail">-</strong></div>
+          <div class="info-box"><span>Abandoned Cart Link</span><strong id="dAbandonedCartLink">-</strong></div>
           <div class="info-box"><span>Drop Stage</span><strong id="dDropStage">-</strong></div>
           <div class="info-box"><span>MRP Total</span><strong id="dMrpTotal">-</strong></div>
           <div class="info-box"><span>Assigned To</span><strong id="dAssignedTo">-</strong></div>
@@ -779,6 +780,24 @@
     const num = Number(value);
     if (Number.isNaN(num)) return "-";
     return num.toLocaleString("en-IN", { maximumFractionDigits: 2 });
+  }
+
+  function normalizeExternalUrl(value) {
+    const raw = String(value || "").trim();
+    if (!raw) return "";
+    try {
+      const url = new URL(raw);
+      return ["http:", "https:"].includes(url.protocol) ? url.toString() : "";
+    } catch (_) {
+      return "";
+    }
+  }
+
+  function renderLink(value, label = null) {
+    const href = normalizeExternalUrl(value);
+    if (!href) return escapeHtml(value || "-");
+    const text = label == null ? href : label;
+    return `<a href="${escapeHtml(href)}" target="_blank" rel="noreferrer">${escapeHtml(text)}</a>`;
   }
 
   function setSelectionUi() {
@@ -974,6 +993,7 @@
     document.getElementById("dCustomerName").textContent = row.customer_name || "-";
     document.getElementById("dPhone").textContent = row.phone_number || "-";
     document.getElementById("dEmail").textContent = row.email_id || "-";
+    document.getElementById("dAbandonedCartLink").innerHTML = row.abandoned_cart_link ? renderLink(row.abandoned_cart_link) : "-";
     document.getElementById("dDropStage").textContent = row.drop_stage || "-";
     document.getElementById("dMrpTotal").textContent = row.mrp_total != null ? formatMoney(row.mrp_total) : "-";
 
@@ -1074,6 +1094,7 @@
               Created: ${escapeHtml(row.lead_created_at ? formatDateTime(row.lead_created_at) : (row.lead_created_at_raw || "-"))}<br>
               Phone: ${escapeHtml(row.phone_number || "-")} | Email: ${escapeHtml(row.email_id || "-")}<br>
               Drop Stage: ${escapeHtml(row.drop_stage || "-")} | MRP: ${escapeHtml(row.mrp_total != null ? formatMoney(row.mrp_total) : "-")}<br>
+              ${row.abandoned_cart_link ? `Cart Link: ${renderLink(row.abandoned_cart_link, "Open")}<br>` : ""}
               ${row.customer_address ? `Address: ${escapeHtml(row.customer_address)}<br>` : ""}
               ${row.called_at ? `Called: ${escapeHtml(formatDateTime(row.called_at))}<br>` : ""}
               ${row.draft_order_id ? `Draft Order ID: ${escapeHtml(row.draft_order_id)}<br>` : ""}

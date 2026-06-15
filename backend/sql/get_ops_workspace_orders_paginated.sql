@@ -114,6 +114,8 @@ filtered as (
     and (p.payment_methods is null or mo.payment_method = any (p.payment_methods))
     and (p.courier_names is null or mo.courier_service = any (p.courier_names))
     and (p.courier_statuses is null or mo.current_status = any (p.courier_statuses))
+    and upper(trim(coalesce(mo.shopify_status, ''))) = 'UNFULFILLED'
+    and nullif(trim(coalesce(mo.awb, '')), '') is null
     and (
       p.current_user_role = 'ADMIN'
       or mo.ops_assigned_to_user_id is null
@@ -131,9 +133,23 @@ filtered as (
       or (p.action_mark = 'NOT_QUICK_DISPATCHED'
           and (
             nullif(trim(coalesce(mo.quick_dispatch_status, '')), '') is null
-            or mo.cancelled_manually_at_shopify = true
+            and coalesce(mo.cancelled_manually_at_shopify, false) = false
           ))
     )
+),
+summary as (
+  select
+    count(*) filter (
+      where nullif(trim(coalesce(quick_dispatch_status, '')), '') is null
+        and coalesce(cancelled_manually_at_shopify, false) = false
+    )::int as pending_dispatch_count,
+    count(*) filter (
+      where nullif(trim(coalesce(quick_dispatch_status, '')), '') is not null
+    )::int as quick_dispatched_count,
+    count(*) filter (
+      where coalesce(cancelled_manually_at_shopify, false) = true
+    )::int as manual_cancelled_count
+  from filtered
 ),
 total as (
   select count(*)::int as total_count from filtered
@@ -151,6 +167,11 @@ paged as (
 )
 select jsonb_build_object(
   'totalCount', (select total_count from total),
+  'summary', jsonb_build_object(
+    'pendingDispatchCount', (select pending_dispatch_count from summary),
+    'quickDispatchedCount', (select quick_dispatched_count from summary),
+    'manualCancelledCount', (select manual_cancelled_count from summary)
+  ),
   'page', (select page from params),
   'pageSize', (select page_size from params),
   'totalPages', case

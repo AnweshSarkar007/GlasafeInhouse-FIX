@@ -146,6 +146,10 @@ base_filtered as (
       or mo.cancelled_at is not null
     )
     and (
+      p.view <> 'CONFIRMATION'
+      or nullif(trim(coalesce(mo.awb, '')), '') is null
+    )
+    and (
       p.view <> 'CONVERSION'
       or (
         mo.normalized_current_status = 'RTO'
@@ -222,7 +226,7 @@ summary as (
   count(*) filter (where cod_confirmed_at is not null and cancelled_at is not null)::int as cancelled_cod_confirmed_count,
   count(*) filter (where upper(trim(coalesce(cod_confirm_remark, ''))) = 'ON HOLD')::int as on_hold_count,
   count(*) filter (where upper(trim(coalesce(c2p_converted, ''))) = 'YES')::int as c2p_converted_count
-  from base_filtered
+  from ranked
 ),
 total as (
   select count(*)::int as total_count from ranked
