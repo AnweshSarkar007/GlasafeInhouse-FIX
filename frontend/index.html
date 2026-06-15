@@ -214,6 +214,32 @@
       background: linear-gradient(135deg, var(--green), var(--sky));
     }
 
+    .sync-option {
+      margin-bottom: 14px;
+    }
+
+    .sync-option label {
+      display: block;
+      margin-bottom: 6px;
+      font-size: 12px;
+      font-weight: 800;
+      letter-spacing: 0.04em;
+      text-transform: uppercase;
+      color: var(--muted);
+    }
+
+    .sync-option select {
+      width: 100%;
+      padding: 12px;
+      border: 1px solid var(--border);
+      border-radius: 12px;
+      background: #f8fafc;
+      color: var(--text);
+      font-size: 14px;
+      font-weight: 700;
+      outline: none;
+    }
+
     .last-updated {
       margin-top: 12px;
       font-size: 12px;
@@ -303,6 +329,7 @@
           <a href="/index.html">Upload Portal</a>
           <a href="/work.html">NDR/OFD/RTO</a>
           <a href="/ops-workspace.html">OPS</a>
+          <a href="/cod-confirmation.html">COD Confirmation</a>
           <a href="/report.html">Report</a>
           <a href="/users.html" class="users-link">User Management</a>
           <a href="#" class="logout-link">Logout</a>
@@ -346,8 +373,16 @@ Status: Waiting</pre>
     <div class="card shopify">
       <span class="tag green">Shopify</span>
       <h2>Shopify Sync</h2>
-      <p>Sync latest Shopify orders directly from API.</p>
+      <p>Sync Shopify updates from the last updated window.</p>
 
+      <div class="sync-option">
+        <label for="shopifyBackfillDays">Updated Window</label>
+        <select id="shopifyBackfillDays">
+          <option value="1" selected>1 day backfill</option>
+          <option value="7">7 days backfill</option>
+          <option value="15">15 days backfill</option>
+        </select>
+      </div>
       <button id="shopifySyncBtn">Sync Shopify Orders</button>
       <div class="last-updated" data-source="SHOPIFY_SYNC">Last synced: -</div>
       <pre class="status-screen" data-screen="SHOPIFY_SYNC">Ready...
@@ -363,6 +398,7 @@ Status: Waiting</pre>
 <script src="./js/premium-ux.js?v=20260611"></script>
 <script>
   const shopifyBtn = document.getElementById("shopifySyncBtn");
+  const shopifyBackfillDays = document.getElementById("shopifyBackfillDays");
   const appMenu = document.getElementById("appMenu");
   const menuTrigger = document.getElementById("menuTrigger");
   const screens = Object.fromEntries(
@@ -439,7 +475,7 @@ Status: Waiting</pre>
 
   function formatSummary(type, seconds, summary, ok, fallbackError = "") {
     const label = type === "SHOPIFY_SYNC"
-      ? "Shopify Sync"
+      ? `Shopify Sync${summary?.backfillDays ? ` (${summary.backfillDays} days)` : ""}`
       : type === "DELHIVERY_SHIPMENT"
         ? "Delhivery Upload"
         : "Shiprocket Upload";
@@ -570,12 +606,19 @@ Status: Waiting</pre>
 
   shopifyBtn.addEventListener("click", async () => {
     const screen = screens.SHOPIFY_SYNC;
+    const backfillDays = Number(shopifyBackfillDays.value || 1);
+    const label = `Shopify Sync (${backfillDays} days)`;
     PremiumUX.setButtonLoading(shopifyBtn, true, "Syncing...");
     PremiumUX.setSectionLoading(screen, true, "Syncing Shopify...");
-    const timer = startScreenTimer("SHOPIFY_SYNC", "Shopify Sync");
+    shopifyBackfillDays.disabled = true;
+    const timer = startScreenTimer("SHOPIFY_SYNC", label);
 
     try {
-      const res = await apiFetch("/api/sync-shopify", { method: "POST" });
+      const res = await apiFetch("/api/sync-shopify", {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ backfillDays })
+      });
       const data = await res.json();
       const seconds = timer.stop();
 
@@ -588,10 +631,11 @@ Status: Waiting</pre>
       }
     } catch (err) {
       const seconds = timer.stop();
-      setScreenState("SHOPIFY_SYNC", `Shopify Sync\nTime: ${formatTime(seconds)}\nSync: Failed\nFunction: Failed\nReason: ${err.message}`, "error");
+      setScreenState("SHOPIFY_SYNC", `${label}\nTime: ${formatTime(seconds)}\nSync: Failed\nFunction: Failed\nReason: ${err.message}`, "error");
       PremiumUX.toast(err.message, "error");
     } finally {
       PremiumUX.setButtonLoading(shopifyBtn, false);
+      shopifyBackfillDays.disabled = false;
       PremiumUX.setSectionLoading(screen, false);
       loadSyncStatus();
     }

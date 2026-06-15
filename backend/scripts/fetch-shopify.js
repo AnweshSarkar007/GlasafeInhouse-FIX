@@ -18,7 +18,9 @@ const supabase = createClient(
 );
 
 const SHOPIFY_BATCH_SIZE = 75;
-const SUPABASE_CHUNK_SIZE = 500;
+const SUPABASE_CHUNK_SIZE = Number(process.env.SHOPIFY_SUPABASE_CHUNK_SIZE || 100);
+const MIN_SUPABASE_CHUNK_SIZE = Number(process.env.SHOPIFY_MIN_SUPABASE_CHUNK_SIZE || 25);
+const VALID_BACKFILL_DAYS = new Set([1, 7, 15]);
 
 function sleep(ms) {
   return new Promise(resolve => setTimeout(resolve, ms));
@@ -35,16 +37,27 @@ function addressText(a) {
     .join(", ");
 }
 
-function getLast15DaysRange() {
+function getBackfillDays() {
+  const daysArg = process.argv.find(arg => arg.startsWith("--days="));
+  const rawDays = daysArg ? daysArg.split("=")[1] : process.env.SHOPIFY_BACKFILL_DAYS;
+  const days = Number(rawDays || 15);
+  return VALID_BACKFILL_DAYS.has(days) ? days : 15;
+}
+
+function getBackfillRange(days) {
   const start = new Date();
-  start.setDate(start.getDate() - 15);
+  start.setTime(start.getTime() - (days * 24 * 60 * 60 * 1000));
 
   const end = new Date();
-  end.setDate(end.getDate() + 1);
+  end.setTime(end.getTime());
+
+  function formatShopifyTimestamp(value) {
+    return value.toISOString().replace(/\.\d{3}Z$/, "Z");
+  }
 
   return {
-    startDate: start.toISOString().split("T")[0],
-    endDate: end.toISOString().split("T")[0],
+    startDate: formatShopifyTimestamp(start),
+    endDate: formatShopifyTimestamp(end),
   };
 }
 
@@ -219,7 +232,7 @@ async function fetchOrdersPage(startDate, endDate, afterCursor = null) {
     orders(
       first: ${SHOPIFY_BATCH_SIZE},
       after: ${afterCursor ? `"${afterCursor}"` : null},
-      query: "created_at:>=${startDate} created_at:<${endDate}"
+      query: "updated_at:>=${startDate} updated_at:<${endDate}"
     ) {
       pageInfo {
         hasNextPage
@@ -447,22 +460,49 @@ async function uploadRowsInChunks(rows) {
 
   for (let i = 0; i < rows.length; i += SUPABASE_CHUNK_SIZE) {
     const chunk = rows.slice(i, i + SUPABASE_CHUNK_SIZE);
-
-    const { error } = await supabase
-      .from("shopify")
-      .upsert(chunk, { onConflict: "id" });
-
-    if (error) {
-      console.error("Supabase error:", error);
-      throw new Error("Supabase upsert failed");
-    }
+    await upsertShopifyChunk(chunk);
   }
 }
 
+function isSupabaseTimeout(error) {
+  const code = String(error?.code || "");
+  const message = String(error?.message || "");
+  return code === "57014" || /statement timeout|canceling statement due to statement timeout/i.test(message);
+}
+
+async function upsertShopifyChunk(chunk, attempt = 1) {
+  const { error } = await supabase
+    .from("shopify")
+    .upsert(chunk, { onConflict: "id" });
+
+  if (!error) return;
+
+  if (isSupabaseTimeout(error) && chunk.length > MIN_SUPABASE_CHUNK_SIZE) {
+    const midpoint = Math.ceil(chunk.length / 2);
+    console.warn(`Supabase upsert timed out for ${chunk.length} rows. Retrying as ${midpoint} + ${chunk.length - midpoint} rows...`);
+    await upsertShopifyChunk(chunk.slice(0, midpoint), attempt + 1);
+    await upsertShopifyChunk(chunk.slice(midpoint), attempt + 1);
+    return;
+  }
+
+  if (isSupabaseTimeout(error) && attempt < 4) {
+    const waitMs = attempt * 3000;
+    console.warn(`Supabase upsert timed out for ${chunk.length} rows. Waiting ${waitMs / 1000}s before retry ${attempt}/3...`);
+    await sleep(waitMs);
+    await upsertShopifyChunk(chunk, attempt + 1);
+    return;
+  }
+
+  console.error("Supabase error:", error);
+  throw new Error("Supabase upsert failed");
+}
+
 async function main() {
-  const { startDate, endDate } = getLast15DaysRange();
+  const backfillDays = getBackfillDays();
+  const { startDate, endDate } = getBackfillRange(backfillDays);
 
   console.log("Shopify Supabase sync started...");
+  console.log(`Backfill window: ${backfillDays} days`);
   console.log(`Fetching orders from ${startDate} to ${endDate}`);
 
   let afterCursor = null;
@@ -470,6 +510,7 @@ async function main() {
   let batchNo = 0;
   let totalOrders = 0;
   let totalRows = 0;
+  const syncedOrderIds = new Set();
 
   while (hasNextPage) {
     batchNo++;
@@ -478,6 +519,9 @@ async function main() {
 
     const result = await fetchOrdersPage(startDate, endDate, afterCursor);
     const rows = mapRows(result.orders);
+    rows.forEach(row => {
+      if (row.order_id_clean) syncedOrderIds.add(row.order_id_clean);
+    });
 
     if (rows.length > 0) {
       await uploadRowsInChunks(rows);
@@ -498,9 +542,9 @@ async function main() {
     }
   }
 
-  await updateMasterOrders();
+  await updateMasterOrders([...syncedOrderIds]);
 
-console.log("Done. Shopify last 15 days data synced to Supabase.");
+console.log(`Done. Shopify last ${backfillDays} days data synced to Supabase.`);
 console.log(`Final total orders: ${totalOrders}`);
 console.log(`Final total rows: ${totalRows}`);
 }

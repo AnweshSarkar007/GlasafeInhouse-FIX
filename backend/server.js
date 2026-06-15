@@ -171,6 +171,8 @@ app.get("/work.html", requirePageAuth, sendFrontendFile("work.html"));
 
 app.get("/ops-workspace.html", requirePageAuth, sendFrontendFile("ops-workspace.html"));
 
+app.get("/cod-confirmation.html", requirePageAuth, sendFrontendFile("cod-confirmation.html"));
+
 app.get("/report.html", requirePageAuth, sendFrontendFile("report.html"));
 
 app.get("/users.html", requirePageAuth, sendFrontendFile("users.html"));
@@ -418,8 +420,8 @@ function buildSyncSummary(type, text, ok) {
 
   const syncCompleted = syncCount !== null || /sync completed|data synced to supabase/i.test(raw);
   const functionStarted = /updateMasterOrders started/i.test(raw) || /updateOrderJourneyLogs started/i.test(raw);
-  const functionCompleted = /updateOrderJourneyLogs completed|updateMasterOrders completed/i.test(raw) && !/failed/i.test(raw);
-  const functionFailed = /updateOrderJourneyLogs failed|updateMasterOrders failed|update_master_orders|update_order_journey_logs/i.test(raw) && /failed|error/i.test(raw);
+  const functionCompleted = /updateOrderJourneyLogs completed|updateOrderJourneyLogs skipped|updateMasterOrders completed/i.test(raw);
+  const functionFailed = !ok && /updateOrderJourneyLogs failed|updateMasterOrders failed|update_master_orders|update_order_journey_logs/i.test(raw) && /failed|error/i.test(raw);
 
   return {
     type,
@@ -714,24 +716,36 @@ app.post("/api/upload", requireAuth, requireUploadAccess, upload.single("csvFile
   }
 });
 
+function getShopifyBackfillDays(value) {
+  const days = Number(value || 15);
+  return [1, 7, 15].includes(days) ? days : 1;
+}
+
 app.post("/api/sync-shopify", requireAuth, requireUploadAccess, async (req, res) => {
+  const backfillDays = getShopifyBackfillDays(req.body?.backfillDays);
   try {
     const scriptPath = path.join(__dirname, "scripts", "fetch-shopify.js");
 
-    const result = await runNodeScriptDetailed(scriptPath);
+    const result = await runNodeScriptDetailed(scriptPath, [`--days=${backfillDays}`]);
 
     res.json({
       success: true,
       message: "Shopify sync completed",
       output: result.stdout,
-      summary: buildSyncSummary("SHOPIFY_SYNC", result.combined, true)
+      summary: {
+        ...buildSyncSummary("SHOPIFY_SYNC", result.combined, true),
+        backfillDays
+      }
     });
 
   } catch (err) {
     res.status(500).json({
       success: false,
       error: err.message,
-      summary: buildSyncSummary("SHOPIFY_SYNC", err.combined || err.message, false)
+      summary: {
+        ...buildSyncSummary("SHOPIFY_SYNC", err.combined || err.message, false),
+        backfillDays
+      }
     });
   }
 });
@@ -1252,6 +1266,502 @@ function parseIsoDateParam(value) {
   const raw = String(value || "").trim();
   return /^\d{4}-\d{2}-\d{2}$/.test(raw) ? raw : null;
 }
+
+const COD_CONFIRM_REMARKS = [
+  "COD CONFIRMED",
+  "CANCELLED ON SHOPIFY",
+  "CREATED NEW ORDER"
+];
+
+const COD_RTO_CONVERSION_REMARKS = [
+  "CONFIRM",
+  "CANCEL",
+  "ALREADY PLACED ORDER PREVIOUSLY",
+  "NO RESPONSE/DISCONNECTED",
+  "ANYTHING ELSE"
+];
+
+const CANCELLED_RETRY_REMARKS = [
+  "CONFIRM",
+  "CANCEL",
+  "ALREADY PLACED ORDER PREVIOUSLY",
+  "NO RESPONSE/DISCONNECTED",
+  "ANYTHING ELSE"
+];
+
+const COD_CONFIRM_FIELDS = [
+  "cod_confirm_remark",
+  "cod_confirm_note",
+  "c2p_converted",
+  "c2p_new_order_created",
+  "c2p_shopify_order_id"
+];
+
+const COD_RTO_CONVERSION_FIELDS = [
+  "cod_confirm_remark",
+  "cod_confirm_note",
+  "cod_rto_converted_by",
+  "cod_rto_converted_at"
+];
+
+const CANCELLED_RETRY_FIELDS = [
+  "cancelled_retry_converted",
+  "cancelled_retry_remark",
+  "cancelled_retry_note",
+  "cancelled_retry_order_id"
+];
+
+function cleanText(value) {
+  return String(value ?? "").trim();
+}
+
+function canEditCodWorkspace(req) {
+  return req.user?.userRole === "ADMIN" || req.user?.workspacePermission === "EDIT";
+}
+
+function codQueryParams(query, pageSizeOverride) {
+  const requestedPageSize = parseInt(query.pageSize, 10) || 50;
+  const pageSize = pageSizeOverride || Math.min(Math.max(requestedPageSize, 1), 100);
+  return {
+    p_search: cleanText(query.search),
+    p_payment_filter: normalizeAllowed(query.paymentFilter, ["COD_ONLY", "PREPAID", "UNKNOWN", "ALL"], "COD_ONLY"),
+    p_fulfillment_filter: normalizeAllowed(query.fulfillmentFilter, ["UNFULFILLED", "FULFILLED", "ALL"], "UNFULFILLED"),
+    p_active_filter: normalizeAllowed(query.activeFilter, ["ACTIVE", "ALL", "CANCELLED"], "ACTIVE"),
+    p_remark: normalizeAllowed(query.remark, ["ALL", ...COD_CONFIRM_REMARKS], "ALL"),
+    p_view: normalizeAllowed(query.view, ["CONFIRMATION", "RETRY", "CONVERSION"], "CONFIRMATION"),
+    p_confirm_status: normalizeAllowed(
+      query.confirmStatus,
+      ["ALL", "COD_CONFIRMED", "NOT_CONFIRMED"],
+      "ALL"
+    ),
+    p_page: Math.max(parseInt(query.page, 10) || 1, 1),
+    p_page_size: pageSize
+  };
+}
+
+function codCsvLine(row, view = "CONFIRMATION") {
+  const awbCell = row.awb ? `="${String(row.awb).replace(/"/g, "")}"` : "";
+  if (view === "RETRY") {
+    return [
+      csvEscape(row.order_id || row.order_id_clean || ""),
+      csvEscape(row.cod_confirm_remark || ""),
+      csvEscape(row.cancelled_retry_converted || ""),
+      csvEscape(row.cancelled_retry_order_id || ""),
+      csvEscape(row.cancelled_retry_remark || ""),
+      csvEscape(row.cancelled_retry_note || ""),
+      csvEscape(row.cancelled_retry_agent_name || ""),
+      csvEscape(row.cancelled_retry_updated_at || "")
+    ].join(",") + "\r\n";
+  }
+  if (view === "CONVERSION") {
+    return [
+      csvEscape(row.order_id || row.order_id_clean || ""),
+      csvEscape(row.order_date || ""),
+      csvEscape(row.customer_name || ""),
+      csvEscape(row.phone || ""),
+      csvEscape(row.payment_method || ""),
+      csvEscape(row.current_status || ""),
+      csvEscape(row.cod_confirm_remark || ""),
+      csvEscape(row.cod_confirm_note || ""),
+      csvEscape(row.cod_rto_converted_by || ""),
+      csvEscape(row.cod_rto_converted_at || "")
+    ].join(",") + "\r\n";
+  }
+  return [
+    csvEscape(row.order_id || row.order_id_clean || ""),
+    csvEscape(row.order_date || ""),
+    csvEscape(row.customer_name || ""),
+    csvEscape(row.phone || ""),
+    csvEscape(row.payment_method || ""),
+    csvEscape(row.courier_service || ""),
+    csvEscape(awbCell),
+    csvEscape(row.current_status || ""),
+    csvEscape(row.cod_confirm_remark || ""),
+    csvEscape(row.cod_confirm_note || ""),
+    csvEscape(row.cod_confirmed_by || ""),
+    csvEscape(row.cod_confirmed_at || ""),
+    csvEscape(row.c2p_converted || ""),
+    csvEscape(row.c2p_new_order_created || ""),
+    csvEscape(row.c2p_shopify_order_id || ""),
+    csvEscape(row.cod_confirm_agent_name || ""),
+    csvEscape(row.cod_confirm_updated_at || "")
+  ].join(",") + "\r\n";
+}
+
+async function insertCodOrderLogs({ orderId, actionId, agentName, agentUserId, agentRole, queueType, statusAtAction, awbAtAction, changes }) {
+  const snapshotRows = changes.map(change => ({
+    order_id_clean: orderId,
+    action_section: "COD_CONFIRMATION",
+    field_name: change.field,
+    old_value: change.oldValue,
+    new_value: change.newValue,
+    agent_name: agentName,
+    action_id: actionId,
+    agent_user_id: agentUserId,
+    agent_role: agentRole,
+    queue_type: queueType,
+    status_at_action: statusAtAction ?? null,
+    awb_at_action: awbAtAction ?? null
+  }));
+
+  const minimalRows = snapshotRows.map(row => ({
+    order_id_clean: row.order_id_clean,
+    action_section: row.action_section,
+    field_name: row.field_name,
+    old_value: row.old_value,
+    new_value: row.new_value,
+    agent_name: row.agent_name,
+    action_id: row.action_id
+  }));
+
+  let error = (await supabase.from("order_logs").insert(snapshotRows)).error;
+  if (error && /column .* does not exist|could not find|schema cache|PGRST204/i.test(error.message || "")) {
+    error = (await supabase.from("order_logs").insert(minimalRows)).error;
+  }
+  if (error) throw error;
+}
+
+async function saveCodFields({ orderId, fields, submitted, systemPatch, req, queueType }) {
+  const { data: row, error: fetchError } = await supabase
+    .from("master_orders")
+    .select("*")
+    .eq("order_id_clean", orderId)
+    .single();
+  if (fetchError) throw fetchError;
+
+  const changes = fields
+    .filter(field => Object.prototype.hasOwnProperty.call(submitted, field))
+    .map(field => ({
+      field,
+      oldValue: cleanText(row[field]),
+      newValue: cleanText(submitted[field])
+    }))
+    .filter(change => change.oldValue !== change.newValue);
+
+  if (!changes.length) {
+    const err = new Error("No changes detected");
+    err.statusCode = 400;
+    throw err;
+  }
+
+  const actionId = crypto.randomUUID();
+  const agentName = req.user?.employeeName || "";
+  await insertCodOrderLogs({
+    orderId,
+    actionId,
+    agentName,
+    agentUserId: req.user?.id || null,
+    agentRole: req.user?.userRole || null,
+    queueType,
+    statusAtAction: row.current_status,
+    awbAtAction: row.awb,
+    changes
+  });
+
+  const now = new Date().toISOString();
+  const { error: updateError } = await supabase
+    .from("master_orders")
+    .update({
+      ...systemPatch,
+      last_action_by: agentName || null,
+      last_action_at: now,
+      updated_at: now
+    })
+    .eq("order_id_clean", orderId);
+
+  if (updateError) {
+    await supabase.from("order_logs").delete().eq("action_id", actionId);
+    throw updateError;
+  }
+
+  return { actionId, logsInserted: changes.length };
+}
+
+async function deleteCodFields({ orderId, fields, systemPatch, req, queueType }) {
+  const now = new Date().toISOString();
+  const { error: updateError } = await supabase
+    .from("master_orders")
+    .update({
+      ...systemPatch,
+      last_action_by: req.user?.employeeName || null,
+      last_action_at: now,
+      updated_at: now
+    })
+    .eq("order_id_clean", orderId);
+
+  if (updateError) throw updateError;
+
+  return { deleted: true };
+}
+
+app.get("/api/cod-confirmation/orders", requireAuth, requireWorkspaceView, async (req, res) => {
+  try {
+    const params = codQueryParams(req.query);
+    const { data, error } = await supabase.rpc("get_cod_confirmation_orders_paginated", params);
+    if (error) throw new Error(`${error.message}. Ensure sql/get_cod_confirmation_orders_paginated.sql has been run in Supabase.`);
+    const payload = normalizeRpcPayload(data);
+    res.json({
+      success: true,
+      page: Number(payload.page ?? params.p_page),
+      pageSize: Number(payload.pageSize ?? params.p_page_size),
+      totalCount: Number(payload.totalCount ?? 0),
+      totalPages: Number(payload.totalPages ?? 0),
+      summary: payload.summary || {},
+      data: Array.isArray(payload.data) ? payload.data : []
+    });
+  } catch (err) {
+    logServerError("cod-confirmation/orders", err);
+    res.status(500).json({ success: false, error: err.message });
+  }
+});
+
+app.get("/api/cod-confirmation/export", requireAuth, requireWorkspaceView, async (req, res) => {
+  const view = normalizeAllowed(req.query.view, ["CONFIRMATION", "RETRY", "CONVERSION"], "CONFIRMATION");
+  try {
+    const stamp = new Date().toISOString().slice(0, 10);
+    const pageSize = 1000;
+    let pageNo = 1;
+    res.setHeader("Content-Type", "text/csv; charset=utf-8");
+    const fileLabel = view === "RETRY" ? "Cancelled_Retry" : view === "CONVERSION" ? "RTO_Conversion" : "Confirmation";
+    res.setHeader("Content-Disposition", `attachment; filename="COD_${fileLabel}_${stamp}.csv"`);
+    res.write("\uFEFF" + (view === "RETRY"
+      ? ["Order ID", "Original COD Remark", "Converted", "Converted Shopify Order ID", "Retry Remarks", "Retry Note", "Updated By", "Updated At"]
+      : view === "CONVERSION"
+        ? ["Order ID", "Order Date", "Customer Name", "Phone", "Payment Method", "Current Status", "RTO Remark", "RTO Note", "RTO Converted By", "RTO Converted At"]
+      : ["Order ID", "Order Date", "Customer Name", "Phone", "Payment Method", "Courier", "AWB", "Current Status", "COD Remark", "COD Note", "COD Confirmed By", "COD Confirmed At", "C2P Converted", "New Order Created", "New Order ID", "Updated By", "Updated At"]
+    ).map(csvEscape).join(",") + "\r\n");
+
+    while (pageNo <= 1000) {
+      const params = codQueryParams({ ...req.query, page: pageNo }, pageSize);
+      const { data, error } = await supabase.rpc("get_cod_confirmation_orders_paginated", params);
+      if (error) throw error;
+      const payload = normalizeRpcPayload(data);
+      const rows = Array.isArray(payload.data) ? payload.data : [];
+      for (const row of rows) res.write(codCsvLine(row, view));
+      if (rows.length < pageSize) break;
+      pageNo++;
+    }
+    res.end();
+  } catch (err) {
+    logServerError("cod-confirmation/export", err);
+    if (!res.headersSent) res.status(500).json({ success: false, error: err.message });
+    else res.end();
+  }
+});
+
+app.post("/api/cod-confirmation/save", requireAuth, requireWorkspaceEdit, async (req, res) => {
+  try {
+    if (!canEditCodWorkspace(req)) return res.status(403).json({ success: false, error: "Workspace edit access required" });
+    const orderId = cleanText(req.body?.order_id_clean);
+    const workspaceView = normalizeAllowed(req.body?.workspace_view, ["COD_CONFIRMATION", "COD_RTO_CONVERSION"], "COD_CONFIRMATION");
+    const remark = workspaceView === "COD_RTO_CONVERSION"
+      ? normalizeAllowed(req.body?.cod_confirm_remark, COD_RTO_CONVERSION_REMARKS, "")
+      : normalizeAllowed(req.body?.cod_confirm_remark, COD_CONFIRM_REMARKS, "");
+    const note = cleanText(req.body?.cod_confirm_note);
+    const c2pConverted = workspaceView === "COD_RTO_CONVERSION"
+      ? ""
+      : normalizeAllowed(req.body?.c2p_converted, ["", "YES", "NO"], "");
+    const c2pNewOrderCreated = workspaceView === "COD_RTO_CONVERSION"
+      ? ""
+      : normalizeAllowed(req.body?.c2p_new_order_created, ["", "YES", "NO"], "");
+    const c2pOrderId = workspaceView === "COD_RTO_CONVERSION"
+      ? ""
+      : cleanText(req.body?.c2p_shopify_order_id);
+    if (!orderId) return res.status(400).json({ success: false, error: "order_id_clean missing" });
+    if (!remark) return res.status(400).json({ success: false, error: "Valid COD confirmation remark is required" });
+    if (workspaceView === "COD_CONFIRMATION") {
+      if (c2pConverted === "YES" && !c2pNewOrderCreated) {
+        return res.status(400).json({ success: false, error: "New Order Created YES/NO is required when C2P Converted is YES" });
+      }
+      if (c2pConverted === "YES" && c2pNewOrderCreated === "YES" && !c2pOrderId) {
+        return res.status(400).json({ success: false, error: "Order ID is required when New Order Created is YES" });
+      }
+    }
+
+    const now = new Date().toISOString();
+    const shouldSetConfirmedMeta = workspaceView === "COD_CONFIRMATION" && remark === "COD CONFIRMED";
+    const submitted = workspaceView === "COD_RTO_CONVERSION"
+      ? {
+          cod_confirm_remark: remark,
+          cod_confirm_note: note,
+          cod_rto_converted_by: req.user.employeeName || null,
+          cod_rto_converted_at: now
+        }
+      : {
+          cod_confirm_remark: remark,
+          cod_confirm_note: note,
+          c2p_converted: c2pConverted || null,
+          c2p_new_order_created: c2pConverted === "YES" ? c2pNewOrderCreated : null,
+          c2p_shopify_order_id: c2pConverted === "YES" && c2pNewOrderCreated === "YES" ? c2pOrderId : null
+        };
+    const result = await saveCodFields({
+      orderId,
+      fields: workspaceView === "COD_RTO_CONVERSION" ? COD_RTO_CONVERSION_FIELDS : COD_CONFIRM_FIELDS,
+      submitted,
+      systemPatch: workspaceView === "COD_RTO_CONVERSION"
+        ? {
+            ...submitted,
+            cod_rto_converted_by: req.user.employeeName || null,
+            cod_rto_converted_at: now,
+            cod_confirm_agent_name: req.user.employeeName || null,
+            cod_confirm_agent_user_id: req.user.id || null,
+            cod_confirm_updated_at: now
+          }
+        : {
+            ...submitted,
+            ...(shouldSetConfirmedMeta ? {
+              cod_confirmed_by: req.user.employeeName || null,
+              cod_confirmed_user_id: req.user.id || null,
+              cod_confirmed_at: now
+            } : {}),
+            cod_confirm_agent_name: req.user.employeeName || null,
+            cod_confirm_agent_user_id: req.user.id || null,
+            cod_confirm_updated_at: now
+          },
+      req,
+      queueType: workspaceView
+    });
+    res.json({ success: true, ...result });
+  } catch (err) {
+    logServerError("cod-confirmation/save", err);
+    res.status(err.statusCode || 500).json({ success: false, error: err.message });
+  }
+});
+
+app.post("/api/cod-confirmation/retry-save", requireAuth, requireWorkspaceEdit, async (req, res) => {
+  try {
+    if (!canEditCodWorkspace(req)) return res.status(403).json({ success: false, error: "Workspace edit access required" });
+    const orderId = cleanText(req.body?.order_id_clean);
+    const converted = normalizeAllowed(req.body?.cancelled_retry_converted, ["YES", "NO"], "");
+    const retryRemark = normalizeAllowed(req.body?.cancelled_retry_remark, CANCELLED_RETRY_REMARKS, "");
+    const retryNote = cleanText(req.body?.cancelled_retry_note);
+    const convertedOrderId = cleanText(req.body?.cancelled_retry_order_id);
+    if (!orderId) return res.status(400).json({ success: false, error: "order_id_clean missing" });
+    if (!converted) return res.status(400).json({ success: false, error: "Converted YES/NO is required" });
+    if (converted === "YES" && !convertedOrderId) {
+      return res.status(400).json({ success: false, error: "Converted Shopify Order ID is required when Converted is YES" });
+    }
+
+    const now = new Date().toISOString();
+    const submitted = {
+      cancelled_retry_converted: converted,
+      cancelled_retry_remark: retryRemark,
+      cancelled_retry_note: retryNote,
+      cancelled_retry_order_id: convertedOrderId
+    };
+    const result = await saveCodFields({
+      orderId,
+      fields: CANCELLED_RETRY_FIELDS,
+      submitted,
+      systemPatch: {
+        ...submitted,
+        cancelled_retry_agent_name: req.user.employeeName || null,
+        cancelled_retry_agent_user_id: req.user.id || null,
+        cancelled_retry_updated_at: now
+      },
+      req,
+      queueType: "COD_CONFIRMATION"
+    });
+    res.json({ success: true, ...result });
+  } catch (err) {
+    logServerError("cod-confirmation/retry-save", err);
+    res.status(err.statusCode || 500).json({ success: false, error: err.message });
+  }
+});
+
+app.post("/api/cod-confirmation/delete", requireAuth, requireAdminRemarkDeleteAccess, async (req, res) => {
+  try {
+    const orderId = cleanText(req.body?.order_id_clean);
+    const workspaceView = normalizeAllowed(
+      req.body?.workspace_view,
+      ["COD_CONFIRMATION", "COD_RTO_CONVERSION", "COD_CANCELLED_RETRY"],
+      "COD_CONFIRMATION"
+    );
+    if (!orderId) return res.status(400).json({ success: false, error: "order_id_clean missing" });
+
+    let fields = [];
+    let systemPatch = {};
+
+    if (workspaceView === "COD_CANCELLED_RETRY") {
+      fields = [
+        "cancelled_retry_converted",
+        "cancelled_retry_remark",
+        "cancelled_retry_note",
+        "cancelled_retry_order_id",
+        "cancelled_retry_agent_name",
+        "cancelled_retry_agent_user_id",
+        "cancelled_retry_updated_at"
+      ];
+      systemPatch = {
+        cancelled_retry_converted: null,
+        cancelled_retry_remark: null,
+        cancelled_retry_note: null,
+        cancelled_retry_order_id: null,
+        cancelled_retry_agent_name: null,
+        cancelled_retry_agent_user_id: null,
+        cancelled_retry_updated_at: null
+      };
+    } else if (workspaceView === "COD_RTO_CONVERSION") {
+      fields = [
+        "cod_confirm_remark",
+        "cod_confirm_note",
+        "cod_rto_converted_by",
+        "cod_rto_converted_at",
+        "cod_confirm_agent_name",
+        "cod_confirm_agent_user_id",
+        "cod_confirm_updated_at"
+      ];
+      systemPatch = {
+        cod_confirm_remark: null,
+        cod_confirm_note: null,
+        cod_rto_converted_by: null,
+        cod_rto_converted_at: null,
+        cod_confirm_agent_name: null,
+        cod_confirm_agent_user_id: null,
+        cod_confirm_updated_at: null
+      };
+    } else {
+      fields = [
+        "cod_confirm_remark",
+        "cod_confirm_note",
+        "cod_confirmed_by",
+        "cod_confirmed_user_id",
+        "cod_confirmed_at",
+        "c2p_converted",
+        "c2p_new_order_created",
+        "c2p_shopify_order_id",
+        "cod_confirm_agent_name",
+        "cod_confirm_agent_user_id",
+        "cod_confirm_updated_at"
+      ];
+      systemPatch = {
+        cod_confirm_remark: null,
+        cod_confirm_note: null,
+        cod_confirmed_by: null,
+        cod_confirmed_user_id: null,
+        cod_confirmed_at: null,
+        c2p_converted: null,
+        c2p_new_order_created: null,
+        c2p_shopify_order_id: null,
+        cod_confirm_agent_name: null,
+        cod_confirm_agent_user_id: null,
+        cod_confirm_updated_at: null
+      };
+    }
+
+    const result = await deleteCodFields({
+      orderId,
+      fields,
+      systemPatch,
+      req,
+      queueType: workspaceView
+    });
+    res.json({ success: true, ...result });
+  } catch (err) {
+    logServerError("cod-confirmation/delete", err);
+    res.status(err.statusCode || 500).json({ success: false, error: err.message });
+  }
+});
 
 app.get("/api/ops-workspace/orders", requireAuth, requireWorkspaceView, async (req, res) => {
   try {

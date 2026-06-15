@@ -1,0 +1,1229 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>COD Confirmation</title>
+  <link rel="stylesheet" href="./css/premium-ux.css">
+  <style>
+    * { box-sizing: border-box; margin: 0; padding: 0; }
+    :root {
+      --sky: #38bdf8;
+      --green: #4ade80;
+      --dark: #0f172a;
+      --bg: #f3f4f6;
+      --text: #111827;
+      --muted: #64748b;
+      --border: #e5e7eb;
+      --shadow: 0 10px 26px rgba(15, 23, 42, 0.08);
+    }
+    body {
+      font-family: Arial, sans-serif;
+      background:
+        radial-gradient(circle at top left, rgba(56,189,248,.15), transparent 35%),
+        radial-gradient(circle at top right, rgba(74,222,128,.16), transparent 35%),
+        var(--bg);
+      color: var(--text);
+      padding: 18px;
+    }
+    .container { max-width: 1560px; margin: auto; }
+    .topbar {
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+      gap: 16px;
+      background: white;
+      padding: 14px 18px;
+      border-radius: 16px;
+      box-shadow: var(--shadow);
+      margin-bottom: 14px;
+      position: relative;
+      z-index: 20;
+    }
+    .topbar h1 { font-size: 22px; margin-bottom: 0; }
+    .topbar p { color: var(--muted); font-size: 13px; }
+    .nav-actions { display: flex; align-items: center; gap: 10px; flex-wrap: wrap; }
+    .app-menu { position: relative; z-index: 30; }
+    .menu-trigger {
+      width: 42px;
+      height: 42px;
+      border: none;
+      border-radius: 12px;
+      background: var(--dark);
+      color: white;
+      cursor: pointer;
+      font-size: 22px;
+      font-weight: 900;
+      line-height: 1;
+    }
+    .menu-panel {
+      display: none;
+      position: absolute;
+      top: calc(100% + 8px);
+      right: 0;
+      width: 220px;
+      padding: 8px;
+      border: 1px solid var(--border);
+      border-radius: 12px;
+      background: white;
+      box-shadow: var(--shadow);
+      z-index: 1000;
+    }
+    .app-menu.open .menu-panel { display: block; }
+    .menu-panel a {
+      display: block;
+      text-decoration: none;
+      padding: 10px 12px;
+      border-radius: 8px;
+      color: var(--text);
+      font-weight: 800;
+      white-space: nowrap;
+    }
+    .menu-panel a:hover { background: #f1f5f9; }
+    .stats {
+      display: grid;
+      grid-template-columns: repeat(auto-fit, minmax(160px, 1fr));
+      gap: 10px;
+      margin-bottom: 14px;
+    }
+    .stat-card {
+      background: white;
+      padding: 10px 14px;
+      border-radius: 12px;
+      box-shadow: var(--shadow);
+      border: 1px solid var(--border);
+      display: flex;
+      align-items: baseline;
+      justify-content: space-between;
+      gap: 10px;
+    }
+    .stat-card span { color: var(--muted); font-size: 12px; font-weight: 700; }
+    .stat-card strong { font-size: 20px; }
+    .filter-bar {
+      background: white;
+      border-radius: 16px;
+      box-shadow: var(--shadow);
+      border: 1px solid var(--border);
+      padding: 12px;
+      margin-bottom: 14px;
+      display: flex;
+      gap: 8px;
+      flex-wrap: wrap;
+      align-items: center;
+    }
+    .view-tabs {
+      display: flex;
+      gap: 6px;
+      flex-wrap: wrap;
+      width: 100%;
+    }
+    input, select, textarea {
+      border: 1px solid #d1d5db;
+      border-radius: 10px;
+      padding: 9px 10px;
+      font-size: 13px;
+      outline: none;
+      background: white;
+      font-family: Arial, sans-serif;
+    }
+    input:focus, select:focus, textarea:focus {
+      border-color: var(--sky);
+      box-shadow: 0 0 0 4px rgba(56,189,248,.14);
+    }
+    #searchInput { flex: 1 1 240px; min-width: 220px; }
+    #paymentFilter, #fulfillmentFilter, #confirmStatusFilter, #remarkFilter { min-width: 170px; }
+    .segmented-filter {
+      display: inline-flex;
+      align-items: center;
+      gap: 6px;
+      padding: 4px;
+      border: 1px solid #cbd5e1;
+      background: #f8fafc;
+      border-radius: 12px;
+    }
+    .btn {
+      border: none;
+      border-radius: 10px;
+      cursor: pointer;
+      font-weight: 800;
+      padding: 9px 14px;
+      font-size: 13px;
+      white-space: nowrap;
+    }
+    .btn-primary, .tab.active { background: linear-gradient(135deg, var(--sky), var(--green)); color: white; }
+    .btn-dark { background: var(--dark); color: white; }
+    .btn-ghost, .tab { background: #e5e7eb; color: #111827; }
+    .btn-outline { background: white; color: #0f172a; border: 1px solid #cbd5e1; }
+    .btn-danger { background: #dc2626; color: white; }
+    .btn-danger:hover { background: #b91c1c; }
+    .btn-toggle.on { background: #dcfce7; color: #166534; border: 1px solid #86efac; }
+    .btn-toggle.off { background: #fee2e2; color: #991b1b; border: 1px solid #fecaca; }
+    .btn-toggle.cancelled { background: #fff7ed; color: #9a3412; border: 1px solid #fdba74; }
+    .workspace { display: grid; grid-template-columns: 470px 1fr; gap: 14px; }
+    .panel {
+      background: white;
+      border-radius: 16px;
+      box-shadow: var(--shadow);
+      border: 1px solid var(--border);
+      overflow: hidden;
+    }
+    .order-list {
+      max-height: calc(100vh - 360px);
+      min-height: 420px;
+      overflow: auto;
+      padding: 10px;
+    }
+    .order-card {
+      border: 1px solid var(--border);
+      border-radius: 12px;
+      padding: 12px;
+      margin-bottom: 9px;
+      cursor: pointer;
+      background: #fff;
+    }
+    .order-card:hover, .order-card.active {
+      border-color: var(--sky);
+      box-shadow: 0 6px 18px rgba(56,189,248,0.18);
+    }
+    .order-top {
+      display: flex;
+      justify-content: space-between;
+      gap: 8px;
+      margin-bottom: 8px;
+      align-items: flex-start;
+    }
+    .card-tags {
+      display: flex;
+      flex-wrap: wrap;
+      gap: 6px;
+      justify-content: flex-end;
+    }
+    .muted { color: var(--muted); font-size: 12px; line-height: 1.5; }
+    .remark-block {
+      margin-top: 8px;
+    }
+    .log-row {
+      display: flex;
+      align-items: center;
+      gap: 10px;
+      padding: 10px 12px;
+      border: 1px solid var(--border);
+      border-radius: 12px;
+      background: #f8fbff;
+      font-size: 12px;
+    }
+    .log-time {
+      flex: 0 0 auto;
+      color: #64748b;
+      white-space: nowrap;
+      font-weight: 700;
+    }
+    .log-tag {
+      flex: 0 0 auto;
+      padding: 2px 6px;
+      border-radius: 5px;
+      background: #eef2f7;
+      color: #475569;
+      font-size: 10px;
+      font-weight: 800;
+      letter-spacing: .02em;
+      text-transform: uppercase;
+      white-space: nowrap;
+    }
+    .log-changes {
+      flex: 1 1 auto;
+      min-width: 0;
+      overflow: hidden;
+      text-overflow: ellipsis;
+      white-space: nowrap;
+      color: #475569;
+    }
+    .log-field { font-weight: 700; color: #1f2937; }
+    .log-sep { margin: 0 7px; color: #d1d5db; }
+    .log-agent {
+      flex: 0 0 auto;
+      color: #64748b;
+      white-space: nowrap;
+    }
+    .log-agent::before { content: "by "; color: #94a3b8; }
+    .delete-action-btn {
+      flex: 0 0 auto;
+      border: 1px solid #fecaca;
+      background: #fff5f5;
+      color: #b91c1c;
+      border-radius: 999px;
+      padding: 6px 10px;
+      font-size: 11px;
+      font-weight: 800;
+      cursor: pointer;
+    }
+    .delete-action-btn:hover {
+      background: #fee2e2;
+    }
+    .history-empty {
+      background: #f9fafb;
+      border: 1px dashed #d1d5db;
+      padding: 14px;
+      border-radius: 12px;
+      color: var(--muted);
+      font-size: 13px;
+    }
+    .badge {
+      display: inline-block;
+      padding: 4px 8px;
+      border-radius: 999px;
+      font-size: 11px;
+      font-weight: 800;
+      background: #eef2ff;
+      color: #3730a3;
+      white-space: nowrap;
+    }
+    .badge.cod { background: #ffedd5; color: #9a3412; }
+    .badge.success { background: #dcfce7; color: #166534; }
+    .badge.warn { background: #fee2e2; color: #991b1b; }
+    .badge.neutral { background: #e2e8f0; color: #334155; }
+    .badge.active-state { background: #dcfce7; color: #166534; }
+    .badge.cancelled-state { background: #fee2e2; color: #991b1b; }
+    .badge.attempted { background: #dbeafe; color: #1d4ed8; }
+    .badge.done { background: #dcfce7; color: #166534; }
+    .details { padding: 18px; }
+    .details-grid {
+      display: grid;
+      grid-template-columns: repeat(auto-fit, minmax(180px, 1fr));
+      gap: 10px;
+      margin: 14px 0;
+    }
+    .info-box {
+      background: #f9fafb;
+      border: 1px solid var(--border);
+      padding: 10px;
+      border-radius: 12px;
+    }
+    .info-box span {
+      display: block;
+      color: var(--muted);
+      font-size: 11px;
+      font-weight: 800;
+      margin-bottom: 4px;
+      text-transform: uppercase;
+    }
+    .info-box strong { font-size: 14px; word-break: break-word; }
+    .section-title {
+      margin-top: 16px;
+      margin-bottom: 8px;
+      font-size: 13px;
+      color: var(--muted);
+      text-transform: uppercase;
+      letter-spacing: 0.04em;
+    }
+    .form-grid {
+      display: grid;
+      grid-template-columns: repeat(auto-fit, minmax(210px, 1fr));
+      gap: 10px;
+      margin-top: 12px;
+      padding-top: 14px;
+      border-top: 1px dashed var(--border);
+    }
+    .field { display: flex; flex-direction: column; gap: 5px; }
+    .field label {
+      font-size: 11px;
+      font-weight: 800;
+      color: var(--muted);
+      text-transform: uppercase;
+    }
+    textarea { min-height: 94px; resize: vertical; }
+    .form-actions {
+      grid-column: 1 / -1;
+      display: flex;
+      justify-content: space-between;
+      gap: 10px;
+      align-items: center;
+      flex-wrap: wrap;
+    }
+    #emptyState, .list-empty { padding: 34px 20px; text-align: center; color: var(--muted); font-weight: 700; }
+    .pagination-footer {
+      display: flex;
+      flex-wrap: wrap;
+      gap: 8px;
+      align-items: center;
+      justify-content: space-between;
+      padding: 10px;
+      border-top: 1px solid var(--border);
+      background: #fbfdff;
+      color: var(--muted);
+      font-size: 12px;
+      font-weight: 800;
+    }
+    .pagination-controls, .page-size-controls { display: flex; gap: 6px; align-items: center; flex-wrap: wrap; }
+    .pagination-footer button {
+      padding: 7px 9px;
+      border: 1px solid #d5dee9;
+      background: white;
+      color: #0f172a;
+      font-size: 12px;
+      border-radius: 9px;
+      cursor: pointer;
+      font-weight: 800;
+    }
+    .pagination-footer button.active { background: #0f172a; color: white; border-color: #0f172a; }
+    .pagination-footer button:disabled { opacity: .5; cursor: not-allowed; }
+    @media (max-width: 980px) {
+      .workspace { grid-template-columns: 1fr; }
+      .order-list { max-height: none; }
+      body { padding: 12px; }
+      .log-row {
+        flex-wrap: wrap;
+        align-items: flex-start;
+      }
+      .log-changes {
+        min-width: 100%;
+        white-space: normal;
+      }
+    }
+  </style>
+</head>
+<body>
+<div class="container">
+  <div class="topbar">
+    <div class="brand-lockup">
+      <img class="brand-logo" src="./assets/glasafe-logo.png" alt="Glasafe Operations Portal">
+      <div class="brand-copy">
+        <h1>COD Confirmation</h1>
+        <p>Confirmation, cancelled retry, and COD RTO conversion tracking in one workspace.</p>
+      </div>
+    </div>
+    <div class="nav-actions">
+      <div class="app-menu" id="appMenu">
+        <button type="button" class="menu-trigger" id="menuTrigger" aria-label="Open menu">...</button>
+        <div class="menu-panel" id="menuPanel">
+          <a href="/index.html">Upload Portal</a>
+          <a href="/work.html">NDR/OFD/RTO</a>
+          <a href="/ops-workspace.html">OPS</a>
+          <a href="/cod-confirmation.html">COD Confirmation</a>
+          <a href="/report.html">Report</a>
+          <a href="/users.html" class="users-link">User Management</a>
+          <a href="#" class="logout-link">Logout</a>
+        </div>
+      </div>
+    </div>
+  </div>
+
+  <div class="stats">
+    <div class="stat-card"><span>Total Matching</span><strong id="totalCount">0</strong></div>
+    <div class="stat-card"><span>COD Confirmed</span><strong id="confirmedCount">0</strong></div>
+    <div class="stat-card"><span>Not Yet</span><strong id="notConfirmedCount">0</strong></div>
+    <div class="stat-card"><span>Cancelled COD Confirmed</span><strong id="cancelledConfirmedCount">0</strong></div>
+    <div class="stat-card"><span>C2P Converted</span><strong id="c2pCount">0</strong></div>
+  </div>
+
+  <div class="filter-bar">
+    <div class="view-tabs">
+      <button type="button" class="btn tab active" data-view="CONFIRMATION">COD Confirmation</button>
+      <button type="button" class="btn tab" data-view="RETRY">Cancelled Orders Retry</button>
+      <button type="button" class="btn tab" data-view="CONVERSION">COD RTO Conversion</button>
+    </div>
+    <input type="text" id="searchInput" placeholder="Search order / AWB / phone / customer">
+    <select id="paymentFilter">
+      <option value="COD_ONLY" selected>COD Only</option>
+      <option value="UNKNOWN">UNKNOWN</option>
+      <option value="PREPAID">PREPAID</option>
+      <option value="ALL">ALL</option>
+    </select>
+    <select id="fulfillmentFilter">
+      <option value="UNFULFILLED" selected>UNFULFILLED</option>
+      <option value="FULFILLED">FULFILLED</option>
+      <option value="ALL">ALL</option>
+    </select>
+    <div class="segmented-filter" id="activeToggleGroup">
+      <button type="button" class="btn btn-toggle on" id="activeToggleOn" data-active="ACTIVE">Active</button>
+      <button type="button" class="btn btn-toggle cancelled" id="activeToggleCancelled" data-active="CANCELLED">Cancelled</button>
+      <button type="button" class="btn btn-toggle" id="activeToggleOff" data-active="ALL">All</button>
+    </div>
+    <select id="confirmStatusFilter">
+      <option value="ALL">All Confirm Status</option>
+      <option value="COD_CONFIRMED">COD Confirmed</option>
+      <option value="NOT_CONFIRMED">Not Yet</option>
+    </select>
+    <select id="remarkFilter">
+      <option value="ALL">All Remarks</option>
+      <option value="COD CONFIRMED">COD CONFIRMED</option>
+      <option value="CANCELLED ON SHOPIFY">CANCELLED ON SHOPIFY</option>
+      <option value="CREATED NEW ORDER">CREATED NEW ORDER</option>
+    </select>
+    <button type="button" class="btn btn-ghost" id="resetFilters">Reset</button>
+    <button type="button" class="btn btn-outline" id="refreshBtn">Refresh</button>
+    <button type="button" class="btn btn-dark" id="exportCsv">Export</button>
+  </div>
+
+  <div class="workspace">
+    <div class="panel">
+      <div class="order-list loading-shell stable-results" id="orderList"></div>
+      <div class="pagination-footer">
+        <span id="pageRange">Showing 0 of 0</span>
+        <div class="pagination-controls">
+          <button type="button" id="prevPageBtn">Previous</button>
+          <span id="pageStatus">Page 1 of 1</span>
+          <button type="button" id="nextPageBtn">Next</button>
+        </div>
+        <div class="page-size-controls">
+          <button type="button" id="pageSize50Btn" class="active">50</button>
+          <button type="button" id="pageSize100Btn">100</button>
+        </div>
+      </div>
+    </div>
+
+    <div class="panel">
+      <div id="emptyState">
+        <h2>Select an order</h2>
+        <p>COD details will open here.</p>
+      </div>
+      <div class="details" id="detailsPanel" style="display:none;">
+        <div class="order-top">
+          <div>
+            <h2 id="detailOrderId">-</h2>
+            <p class="muted" id="detailSubText">-</p>
+          </div>
+          <span class="badge active-state" id="detailState">Active</span>
+        </div>
+        <div class="details-grid">
+          <div class="info-box"><span>Order Date</span><strong id="dOrderDate">-</strong></div>
+          <div class="info-box"><span>Payment</span><strong id="dPayment">-</strong></div>
+          <div class="info-box"><span>Courier</span><strong id="dCourier">-</strong></div>
+          <div class="info-box"><span>AWB</span><strong id="dAwb">-</strong></div>
+          <div class="info-box"><span>Current Status</span><strong id="dCurrentStatus">-</strong></div>
+          <div class="info-box"><span>Last Remark</span><strong id="dLastRemark">-</strong></div>
+          <div class="info-box"><span>Cancelled At</span><strong id="dCancelledAt">-</strong></div>
+          <div class="info-box"><span>Attempted At</span><strong id="dAttemptedAt">-</strong></div>
+          <div class="info-box"><span id="detailMetaLabel">COD Confirmed By</span><strong id="dConfirmedBy">-</strong></div>
+          <div class="info-box" id="c2pStatusBox"><span>C2P Status</span><strong id="dC2pStatus">-</strong></div>
+        </div>
+
+        <div class="section-title">COD Confirmation / Conversion</div>
+        <form class="form-grid" id="confirmForm">
+          <div class="field">
+            <label for="codRemark" id="codRemarkLabel">Remark</label>
+            <select id="codRemark" required>
+              <option value="">Select remark</option>
+              <option value="COD CONFIRMED">COD CONFIRMED</option>
+              <option value="CANCELLED ON SHOPIFY">CANCELLED ON SHOPIFY</option>
+              <option value="CREATED NEW ORDER">CREATED NEW ORDER</option>
+            </select>
+          </div>
+          <div class="field">
+            <label for="c2pConverted">C2P Converted</label>
+            <select id="c2pConverted">
+              <option value="">Blank</option>
+              <option value="YES">YES</option>
+            </select>
+          </div>
+          <div class="field" id="c2pNewOrderField" style="display:none;">
+            <label for="c2pNewOrderCreated">New Order Created</label>
+            <select id="c2pNewOrderCreated">
+              <option value="">Select</option>
+              <option value="YES">YES</option>
+              <option value="NO">NO</option>
+            </select>
+          </div>
+          <div class="field" id="c2pOrderField" style="display:none;">
+            <label for="c2pOrderId">New Order ID</label>
+            <input type="text" id="c2pOrderId" placeholder="#12345">
+          </div>
+          <div class="field">
+            <label for="codNote">Note</label>
+            <textarea id="codNote" placeholder="Write note"></textarea>
+          </div>
+          <div class="form-actions">
+            <span class="muted" id="confirmStatus">Save COD details.</span>
+            <button type="submit" class="btn btn-primary" id="saveConfirm">Save Confirmation</button>
+          </div>
+        </form>
+
+        <div class="section-title" id="retrySectionTitle" style="display:none;">Cancelled Orders Retry</div>
+        <form class="form-grid" id="retryForm" style="display:none;">
+          <div class="field">
+            <label for="retryConverted">Converted From Cancelled Order?</label>
+            <select id="retryConverted" required>
+              <option value="">Select</option>
+              <option value="YES">YES</option>
+              <option value="NO">NO</option>
+            </select>
+          </div>
+          <div class="field" id="retryOrderField">
+            <label for="retryOrderId">Converted Order ID</label>
+            <input type="text" id="retryOrderId" placeholder="#12345">
+          </div>
+          <div class="field">
+            <label for="retryRemark">Retry Remarks</label>
+            <select id="retryRemark">
+              <option value="">Select remark</option>
+              <option value="CONFIRM">CONFIRM</option>
+              <option value="CANCEL">CANCEL</option>
+              <option value="ALREADY PLACED ORDER PREVIOUSLY">Already placed order previously</option>
+              <option value="NO RESPONSE/DISCONNECTED">No Response/Disconnected</option>
+              <option value="ANYTHING ELSE">Anything else</option>
+            </select>
+          </div>
+          <div class="field">
+            <label for="retryNote">Retry Note</label>
+            <textarea id="retryNote" placeholder="Write retry note"></textarea>
+          </div>
+          <div class="form-actions">
+            <span class="muted" id="retryStatus">Save cancelled retry details.</span>
+            <button type="submit" class="btn btn-primary" id="saveRetry">Save Retry</button>
+          </div>
+        </form>
+
+        <div class="section-title">Remark History</div>
+        <div class="remark-block" id="dRemarkDetails">-</div>
+      </div>
+    </div>
+  </div>
+</div>
+
+<script src="./js/config.js?v=20260611"></script>
+<script src="./js/premium-ux.js?v=20260611"></script>
+<script>
+  const appMenu = document.getElementById("appMenu");
+  const menuTrigger = document.getElementById("menuTrigger");
+  const orderList = document.getElementById("orderList");
+  const detailsPanel = document.getElementById("detailsPanel");
+  const emptyState = document.getElementById("emptyState");
+  const searchInput = document.getElementById("searchInput");
+  const paymentFilter = document.getElementById("paymentFilter");
+  const fulfillmentFilter = document.getElementById("fulfillmentFilter");
+  const activeToggleGroup = document.getElementById("activeToggleGroup");
+  const activeToggleOn = document.getElementById("activeToggleOn");
+  const activeToggleOff = document.getElementById("activeToggleOff");
+  const activeToggleCancelled = document.getElementById("activeToggleCancelled");
+  const confirmStatusFilter = document.getElementById("confirmStatusFilter");
+  const remarkFilter = document.getElementById("remarkFilter");
+  const confirmForm = document.getElementById("confirmForm");
+  const retryForm = document.getElementById("retryForm");
+  const retrySectionTitle = document.getElementById("retrySectionTitle");
+  const codRemark = document.getElementById("codRemark");
+  const codRemarkLabel = document.getElementById("codRemarkLabel");
+  const c2pConverted = document.getElementById("c2pConverted");
+  const c2pNewOrderCreated = document.getElementById("c2pNewOrderCreated");
+  const c2pNewOrderField = document.getElementById("c2pNewOrderField");
+  const c2pOrderField = document.getElementById("c2pOrderField");
+  const c2pConvertedField = c2pConverted.closest(".field");
+  const retryConverted = document.getElementById("retryConverted");
+  const retryOrderField = document.getElementById("retryOrderField");
+  const detailMetaLabel = document.getElementById("detailMetaLabel");
+  const c2pStatusBox = document.getElementById("c2pStatusBox");
+  const remarkHistory = document.getElementById("dRemarkDetails");
+
+  const confirmationRemarkOptions = [
+    { value: "", label: "Select remark" },
+    { value: "COD CONFIRMED", label: "COD CONFIRMED" },
+    { value: "CANCELLED ON SHOPIFY", label: "CANCELLED ON SHOPIFY" },
+    { value: "CREATED NEW ORDER", label: "CREATED NEW ORDER" }
+  ];
+
+  const conversionRemarkOptions = [
+    { value: "", label: "Select remark" },
+    { value: "CONFIRM", label: "CONFIRM" },
+    { value: "CANCEL", label: "CANCEL" },
+    { value: "ALREADY PLACED ORDER PREVIOUSLY", label: "Already placed order previously" },
+    { value: "NO RESPONSE/DISCONNECTED", label: "No Response/Disconnected" },
+    { value: "ANYTHING ELSE", label: "Anything else" }
+  ];
+
+  let currentUser = null;
+  let currentRows = [];
+  let selectedRow = null;
+  let page = 1;
+  let pageSize = 50;
+  let totalCount = 0;
+  let totalPages = 1;
+  let summary = {};
+  const state = {
+    search: "",
+    paymentFilter: "COD_ONLY",
+    fulfillmentFilter: "UNFULFILLED",
+    activeFilter: "ACTIVE",
+    confirmStatus: "ALL",
+    remark: "ALL",
+    view: "CONFIRMATION"
+  };
+
+  function escapeHtml(value) {
+    return String(value ?? "").replace(/[&<>"']/g, ch => ({
+      "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;"
+    }[ch]));
+  }
+
+  function parseTimestamp(value) {
+    if (!value) return null;
+    let raw = String(value).trim();
+    if (raw && /\d{2}:\d{2}/.test(raw) && !/[zZ]$/.test(raw) && !/[+-]\d{2}:?\d{2}$/.test(raw)) raw = raw.replace(" ", "T") + "Z";
+    const date = new Date(raw);
+    return Number.isNaN(date.getTime()) ? null : date;
+  }
+
+  function formatDate(value) {
+    const date = parseTimestamp(value);
+    if (!date) return value ? String(value) : "-";
+    const parts = new Intl.DateTimeFormat("en-GB", {
+      timeZone: "Asia/Kolkata",
+      day: "2-digit",
+      month: "2-digit",
+      year: "2-digit"
+    }).formatToParts(date);
+    const get = type => parts.find(p => p.type === type)?.value || "";
+    return `${get("day")}/${get("month")}/${get("year")}`;
+  }
+
+  function formatDateTime(value) {
+    const date = parseTimestamp(value);
+    if (!date) return "-";
+    return date.toLocaleString("en-IN", {
+      timeZone: "Asia/Kolkata",
+      day: "2-digit",
+      month: "short",
+      hour: "2-digit",
+      minute: "2-digit"
+    });
+  }
+
+  function displayOrderId(row) {
+    if (row.order_id) return row.order_id;
+    if (row.order_id_clean) return `#${row.order_id_clean}`;
+    return "-";
+  }
+
+  function buildQuery(exportMode = false) {
+    const params = new URLSearchParams();
+    params.set("page", exportMode ? 1 : page);
+    params.set("pageSize", exportMode ? 1000 : pageSize);
+    params.set("view", state.view);
+    params.set("paymentFilter", state.view === "RETRY" ? "ALL" : state.paymentFilter);
+    params.set("fulfillmentFilter", state.view === "RETRY" ? "ALL" : state.fulfillmentFilter);
+    params.set("activeFilter", state.view === "RETRY" ? "ALL" : state.activeFilter);
+    params.set("confirmStatus", state.confirmStatus);
+    if (state.search) params.set("search", state.search);
+    if (state.remark !== "ALL") params.set("remark", state.remark);
+    return params.toString();
+  }
+
+  function getLastRemark(row) {
+    const codStamp = parseTimestamp(row.cod_confirm_updated_at || row.cod_confirmed_at);
+    const rtoStamp = parseTimestamp(row.cod_rto_converted_at);
+    const retryStamp = parseTimestamp(row.cancelled_retry_updated_at);
+    if (retryStamp && (!codStamp || retryStamp >= codStamp) && (!rtoStamp || retryStamp >= rtoStamp)) {
+      return row.cancelled_retry_remark || row.cancelled_retry_note || "Retry updated";
+    }
+    if (rtoStamp && (!codStamp || rtoStamp >= codStamp)) {
+      return row.cod_confirm_remark || row.cod_confirm_note || "RTO updated";
+    }
+    if (row.cod_confirm_note) return row.cod_confirm_note;
+    if (row.cod_confirm_remark) return row.cod_confirm_remark;
+    return "-";
+  }
+
+  function getRemarkContext(row) {
+    const isRetry = state.view === "RETRY";
+    const isConversion = state.view === "CONVERSION";
+    const remark = isRetry
+      ? (row.cancelled_retry_remark || row.cancelled_retry_note || "")
+      : (row.cod_confirm_remark || row.cod_confirm_note || "");
+    const note = isRetry
+      ? (row.cancelled_retry_note || "")
+      : (row.cod_confirm_note || "");
+    const agent = isRetry
+      ? (row.cancelled_retry_agent_name || "")
+      : (isConversion ? (row.cod_rto_converted_by || "") : (row.cod_confirmed_by || row.cod_confirm_agent_name || ""));
+    const timestamp = isRetry
+      ? (row.cancelled_retry_updated_at || "")
+      : (isConversion ? (row.cod_rto_converted_at || "") : (row.cod_confirmed_at || row.cod_confirm_updated_at || ""));
+    return { remark, note, agent, timestamp };
+  }
+
+  function renderRemarkBlock(row) {
+    const ctx = getRemarkContext(row);
+    if (!ctx.remark && !ctx.note && !ctx.agent && !ctx.timestamp) {
+      return `<div class="history-empty">No saved remark history for this order.</div>`;
+    }
+    const tag = state.view === "RETRY" ? "RETRY" : state.view === "CONVERSION" ? "RTO" : "COD";
+    const canDelete = currentUser?.userRole === "ADMIN" && currentUser?.remarkDeleteAccess !== false;
+    const segments = [
+      `<span class="log-seg-item"><span class="log-field">Remark</span> ${escapeHtml(ctx.remark || "-")}</span>`,
+      `<span class="log-sep">·</span>`,
+      `<span class="log-seg-item"><span class="log-field">Notes</span> ${escapeHtml(ctx.note || "-")}</span>`
+    ].join("");
+    return `
+      <div class="log-row">
+        <span class="log-time">${escapeHtml(ctx.timestamp ? formatDateTime(ctx.timestamp) : "-")}</span>
+        <span class="log-tag">${escapeHtml(tag)}</span>
+        <span class="log-changes" title="${escapeHtml(`Remark - ${ctx.remark || "-"} | Notes - ${ctx.note || "-"}`)}">${segments}</span>
+        <span class="log-agent">${escapeHtml(ctx.agent || "-")}</span>
+        ${canDelete ? `<button type="button" class="delete-action-btn" data-delete-remark="1">Delete</button>` : ""}
+      </div>
+    `;
+  }
+
+  function setRemarkOptions(view) {
+    const currentValue = codRemark.value;
+    const options = view === "CONVERSION" ? conversionRemarkOptions : confirmationRemarkOptions;
+    codRemark.innerHTML = options.map(option => `<option value="${escapeHtml(option.value)}">${escapeHtml(option.label)}</option>`).join("");
+    if (options.some(option => option.value === currentValue)) {
+      codRemark.value = currentValue;
+    } else {
+      codRemark.value = "";
+    }
+  }
+
+  function setActiveFilterState(value) {
+    state.activeFilter = value;
+    activeToggleOn.classList.toggle("on", value === "ACTIVE");
+    activeToggleOn.classList.toggle("off", value !== "ACTIVE");
+    activeToggleOff.classList.toggle("on", value === "ALL");
+    activeToggleOff.classList.toggle("off", value !== "ALL");
+    activeToggleCancelled.classList.toggle("on", value === "CANCELLED");
+    activeToggleCancelled.classList.toggle("off", value !== "CANCELLED");
+  }
+
+  function isRtoStatus(status) {
+    const normalized = String(status || "").trim().toUpperCase();
+    if (!normalized) return false;
+    return (
+      normalized === "RTO" ||
+      normalized === "RTO IN TRANSIT" ||
+      normalized === "RETURNING_TO_ORIGIN" ||
+      normalized === "RETURNED_TO_ORIGIN" ||
+      normalized === "RTO DELIVERED" ||
+      normalized === "RTO_DELIVERED" ||
+      normalized.includes("RTO") ||
+      normalized.includes("RETURN") ||
+      normalized.includes("LOST") ||
+      normalized.includes("UNTRACEABLE") ||
+      normalized.includes("DAMAGED") ||
+      normalized === "REACHED BACK AT_SELLER_CITY"
+    );
+  }
+
+  function getCardTags(row) {
+    const tags = [];
+    tags.push(row.cancelled_at
+      ? '<span class="badge cancelled-state">Cancelled</span>'
+      : '<span class="badge active-state">Active</span>');
+    if (row.done_today === true) tags.push('<span class="badge done">Done</span>');
+    if (isRtoStatus(row.current_status)) tags.push('<span class="badge warn">RTO</span>');
+    if (row.cancelled_retry_updated_at) tags.push('<span class="badge attempted">Attempted</span>');
+    if (row.cod_confirmed_at) tags.push('<span class="badge success">COD Confirmed</span>');
+    if (String(row.cod_rto_converted_at || "").trim()) tags.push('<span class="badge success">RTO Converted</span>');
+    if (String(row.c2p_converted || "").toUpperCase() === "YES" && state.view !== "CONVERSION") tags.push('<span class="badge success">C2P Converted</span>');
+    if (row.cancelled_at && row.cod_confirmed_at) tags.push('<span class="badge warn">Cancelled COD Confirmed</span>');
+    return tags.join("");
+  }
+
+  function applyViewDefaults(view) {
+    if (view === "RETRY") {
+      setActiveFilterState("ALL");
+      state.fulfillmentFilter = "ALL";
+      state.paymentFilter = "ALL";
+      activeToggleGroup.querySelectorAll("button").forEach(btn => btn.disabled = true);
+      fulfillmentFilter.value = "ALL";
+      paymentFilter.value = "ALL";
+      return;
+    }
+
+    activeToggleGroup.querySelectorAll("button").forEach(btn => btn.disabled = false);
+    if (view === "CONVERSION") {
+      setActiveFilterState("ALL");
+      state.fulfillmentFilter = "ALL";
+      state.paymentFilter = "COD_ONLY";
+      fulfillmentFilter.value = "ALL";
+      paymentFilter.value = "COD_ONLY";
+      setRemarkOptions(view);
+      return;
+    }
+
+    setActiveFilterState("ACTIVE");
+    state.fulfillmentFilter = "UNFULFILLED";
+    state.paymentFilter = "COD_ONLY";
+    fulfillmentFilter.value = "UNFULFILLED";
+    paymentFilter.value = "COD_ONLY";
+    setRemarkOptions(view);
+  }
+
+  function updateViewLabels() {
+    const isRetry = state.view === "RETRY";
+    const isConversion = state.view === "CONVERSION";
+    confirmForm.style.display = isRetry ? "none" : "grid";
+    retrySectionTitle.style.display = isRetry ? "block" : "none";
+    retryForm.style.display = isRetry ? "grid" : "none";
+    remarkFilter.style.display = isRetry ? "none" : "block";
+    activeToggleGroup.style.display = "inline-flex";
+    activeToggleGroup.querySelectorAll("button").forEach(btn => btn.disabled = isRetry);
+    setRemarkOptions(state.view);
+    codRemarkLabel.textContent = isConversion ? "RTO Remark" : "Remark";
+    detailMetaLabel.textContent = isConversion ? "COD RTO Converted By" : "COD Confirmed By";
+    c2pConvertedField.style.display = isConversion ? "none" : "flex";
+    c2pNewOrderField.style.display = isConversion ? "none" : (c2pConverted.value === "YES" ? "flex" : "none");
+    c2pOrderField.style.display = isConversion ? "none" : (c2pConverted.value === "YES" && c2pNewOrderCreated.value === "YES" ? "flex" : "none");
+    c2pStatusBox.style.display = isConversion ? "none" : "block";
+    document.getElementById("saveConfirm").textContent = isConversion ? "Save RTO Conversion" : "Save Confirmation";
+    document.getElementById("confirmStatus").textContent = isConversion
+      ? "Save RTO conversion details."
+      : "Save COD confirmation details.";
+  }
+
+  menuTrigger.addEventListener("click", () => appMenu.classList.toggle("open"));
+  document.addEventListener("click", e => { if (!appMenu.contains(e.target)) appMenu.classList.remove("open"); });
+  document.querySelectorAll(".logout-link").forEach(link => {
+    link.addEventListener("click", async e => {
+      e.preventDefault();
+      await apiFetch("/api/auth/logout", { method: "POST" });
+      location.href = "/login.html";
+    });
+  });
+
+  async function loadCurrentUser() {
+    const res = await apiFetch("/api/auth/me");
+    const result = await res.json();
+    if (!res.ok || !result.success) {
+      location.href = "/login.html";
+      return false;
+    }
+    currentUser = result.user;
+    document.querySelectorAll('a[href="/index.html"]').forEach(el => el.style.display = currentUser.uploadPortalAccess ? "block" : "none");
+    document.querySelectorAll('a[href="/report.html"]').forEach(el => el.style.display = ["VIEW", "FULL"].includes(currentUser.reportPermission) ? "block" : "none");
+    document.querySelectorAll(".users-link").forEach(el => el.style.display = currentUser.userManagementAccess ? "block" : "none");
+    return true;
+  }
+
+  async function loadOrders() {
+    PremiumUX.setSectionLoading(orderList, true, "Loading orders...");
+    orderList.innerHTML = '<div class="list-empty">Loading orders...</div>';
+    try {
+      const res = await apiFetch(`/api/cod-confirmation/orders?${buildQuery()}`);
+      const result = await res.json();
+      if (!res.ok || !result.success) throw new Error(result.error || "Failed to load orders");
+      currentRows = result.data || [];
+      totalCount = result.totalCount || 0;
+      totalPages = result.totalPages || (totalCount > 0 ? Math.ceil(totalCount / pageSize) : 1);
+      page = result.page || page;
+      summary = result.summary || {};
+      const selectedIndex = selectedRow
+        ? currentRows.findIndex(row => row.order_id_clean === selectedRow.order_id_clean)
+        : -1;
+      if (selectedRow && selectedIndex === -1) selectedRow = null;
+      renderOrders();
+      renderStats();
+      updateViewLabels();
+      if (currentRows.length) {
+        selectOrder(selectedIndex >= 0 ? selectedIndex : 0);
+      }
+    } catch (err) {
+      orderList.innerHTML = `<div class="list-empty">${escapeHtml(err.message)}</div>`;
+      PremiumUX.toast(err.message, "error");
+    } finally {
+      PremiumUX.setSectionLoading(orderList, false);
+    }
+  }
+
+  function renderStats() {
+    const from = totalCount === 0 ? 0 : (page - 1) * pageSize + 1;
+    const to = Math.min(page * pageSize, totalCount);
+    document.getElementById("totalCount").textContent = totalCount.toLocaleString("en-IN");
+    document.getElementById("confirmedCount").textContent = Number(summary.codConfirmedCount || 0).toLocaleString("en-IN");
+    document.getElementById("notConfirmedCount").textContent = Number(summary.notConfirmedCount || 0).toLocaleString("en-IN");
+    document.getElementById("cancelledConfirmedCount").textContent = Number(summary.cancelledCodConfirmedCount || 0).toLocaleString("en-IN");
+    document.getElementById("c2pCount").textContent = Number(summary.c2pConvertedCount || 0).toLocaleString("en-IN");
+    document.getElementById("pageRange").textContent = `Showing ${totalCount === 0 ? 0 : `${from}-${to}`} of ${totalCount.toLocaleString("en-IN")}`;
+    document.getElementById("pageStatus").textContent = `Page ${page} of ${Math.max(totalPages, 1)}`;
+    document.getElementById("prevPageBtn").disabled = page <= 1;
+    document.getElementById("nextPageBtn").disabled = page >= totalPages;
+  }
+
+  function renderOrders() {
+    if (!currentRows.length) {
+      orderList.innerHTML = '<div class="list-empty">No orders match these filters.</div>';
+      emptyState.style.display = "block";
+      detailsPanel.style.display = "none";
+      return;
+    }
+
+    orderList.innerHTML = currentRows.map((row, index) => `
+      <div class="order-card ${selectedRow && selectedRow.order_id_clean === row.order_id_clean ? "active" : ""}" data-index="${index}">
+        <div class="order-top">
+          <strong>${escapeHtml(displayOrderId(row))}</strong>
+          <div class="card-tags">${getCardTags(row)}</div>
+        </div>
+        <div class="muted">
+          ${escapeHtml(row.customer_name || "-")} | ${escapeHtml(row.phone || "-")}<br>
+          AWB: ${escapeHtml(row.awb || "-")} | ${escapeHtml(row.current_status || "-")}
+        </div>
+      </div>
+    `).join("");
+
+    orderList.querySelectorAll(".order-card").forEach(card => {
+      card.addEventListener("click", () => selectOrder(Number(card.dataset.index)));
+    });
+  }
+
+  function selectOrder(index) {
+    const row = currentRows[index];
+    if (!row) return;
+    selectedRow = row;
+    emptyState.style.display = "none";
+    detailsPanel.style.display = "block";
+    orderList.querySelectorAll(".order-card").forEach(c => c.classList.toggle("active", Number(c.dataset.index) === index));
+
+    document.getElementById("detailOrderId").textContent = displayOrderId(row);
+    document.getElementById("detailSubText").textContent = `${row.customer_name || "-"} | ${row.phone || "-"}`;
+    document.getElementById("detailState").textContent = row.cancelled_at ? "Cancelled" : "Active";
+    document.getElementById("detailState").className = `badge ${row.cancelled_at ? "cancelled-state" : "active-state"}`;
+    document.getElementById("dOrderDate").textContent = formatDate(row.order_date);
+    document.getElementById("dPayment").textContent = row.payment_method || "-";
+    document.getElementById("dCourier").textContent = row.courier_service || "-";
+    document.getElementById("dAwb").textContent = row.awb || "-";
+    document.getElementById("dCurrentStatus").textContent = row.current_status || "-";
+    document.getElementById("dLastRemark").textContent = getLastRemark(row);
+    document.getElementById("dRemarkDetails").innerHTML = renderRemarkBlock(row);
+    document.getElementById("dCancelledAt").textContent = row.cancelled_at ? formatDateTime(row.cancelled_at) : "-";
+    document.getElementById("dAttemptedAt").textContent = row.cancelled_retry_updated_at ? formatDateTime(row.cancelled_retry_updated_at) : "-";
+    const metaLabel = state.view === "CONVERSION" ? "cod_rto_converted_by" : "cod_confirmed_by";
+    const metaTime = state.view === "CONVERSION" ? "cod_rto_converted_at" : "cod_confirmed_at";
+    document.getElementById("dConfirmedBy").textContent = row[metaLabel]
+      ? `${row[metaLabel]} | ${formatDateTime(row[metaTime])}`
+      : "-";
+    document.getElementById("dC2pStatus").textContent = String(row.c2p_converted || "").toUpperCase() === "YES"
+      ? `YES | New Order: ${row.c2p_new_order_created || "-"} | ${row.c2p_shopify_order_id || "-"}`
+      : (row.c2p_converted || "-");
+
+    codRemark.value = row.cod_confirm_remark || "";
+    document.getElementById("codNote").value = row.cod_confirm_note || "";
+    c2pConverted.value = row.c2p_converted || "";
+    c2pNewOrderCreated.value = row.c2p_new_order_created || "";
+    document.getElementById("c2pOrderId").value = row.c2p_shopify_order_id || "";
+    retryConverted.value = row.cancelled_retry_converted || "";
+    document.getElementById("retryRemark").value = row.cancelled_retry_remark || "";
+    document.getElementById("retryNote").value = row.cancelled_retry_note || "";
+    document.getElementById("retryOrderId").value = row.cancelled_retry_order_id || "";
+    toggleConditionalFields();
+    updateViewLabels();
+  }
+
+  function toggleConditionalFields() {
+    if (state.view === "CONVERSION") {
+      c2pConvertedField.style.display = "none";
+      c2pNewOrderField.style.display = "none";
+      c2pOrderField.style.display = "none";
+      retryOrderField.style.display = "none";
+      return;
+    }
+    const showC2p = c2pConverted.value === "YES";
+    c2pConvertedField.style.display = "flex";
+    c2pNewOrderField.style.display = showC2p ? "flex" : "none";
+    c2pOrderField.style.display = showC2p && c2pNewOrderCreated.value === "YES" ? "flex" : "none";
+    retryOrderField.style.display = retryConverted.value === "YES" ? "flex" : "none";
+  }
+
+  function applyFilters() {
+    page = 1;
+    selectedRow = null;
+    loadOrders();
+  }
+
+  function debounce(fn, delay = 350) {
+    let timer;
+    return (...args) => {
+      clearTimeout(timer);
+      timer = setTimeout(() => fn(...args), delay);
+    };
+  }
+
+  searchInput.addEventListener("input", debounce(() => {
+    state.search = searchInput.value.trim();
+    applyFilters();
+  }, 350));
+  paymentFilter.addEventListener("change", () => {
+    state.paymentFilter = paymentFilter.value;
+    applyFilters();
+  });
+  fulfillmentFilter.addEventListener("change", () => {
+    state.fulfillmentFilter = fulfillmentFilter.value;
+    applyFilters();
+  });
+  activeToggleOn.addEventListener("click", () => {
+    if (state.view === "RETRY") return;
+    setActiveFilterState("ACTIVE");
+    applyFilters();
+  });
+  activeToggleOff.addEventListener("click", () => {
+    if (state.view === "RETRY") return;
+    setActiveFilterState("ALL");
+    applyFilters();
+  });
+  activeToggleCancelled.addEventListener("click", () => {
+    if (state.view === "RETRY") return;
+    setActiveFilterState("CANCELLED");
+    applyFilters();
+  });
+  confirmStatusFilter.addEventListener("change", () => {
+    state.confirmStatus = confirmStatusFilter.value;
+    applyFilters();
+  });
+  remarkFilter.addEventListener("change", () => {
+    state.remark = remarkFilter.value;
+    applyFilters();
+  });
+  document.querySelectorAll(".tab").forEach(btn => {
+    btn.addEventListener("click", () => {
+      document.querySelectorAll(".tab").forEach(b => b.classList.remove("active"));
+      btn.classList.add("active");
+      state.view = btn.dataset.view;
+      state.remark = "ALL";
+      remarkFilter.value = "ALL";
+      applyViewDefaults(state.view);
+      if (state.view === "CONVERSION") {
+        codRemark.value = "";
+        c2pConverted.value = "";
+        c2pNewOrderCreated.value = "";
+        document.getElementById("c2pOrderId").value = "";
+      }
+      applyFilters();
+    });
+  });
+  document.getElementById("resetFilters").addEventListener("click", () => {
+    state.search = "";
+    applyViewDefaults(state.view);
+    state.confirmStatus = "ALL";
+    state.remark = "ALL";
+    searchInput.value = "";
+    confirmStatusFilter.value = "ALL";
+    remarkFilter.value = "ALL";
+    setRemarkOptions(state.view);
+    applyFilters();
+  });
+  document.getElementById("refreshBtn").addEventListener("click", () => loadOrders());
+  document.getElementById("exportCsv").addEventListener("click", () => {
+    window.location.href = `/api/cod-confirmation/export?${buildQuery(true)}`;
+  });
+  document.getElementById("prevPageBtn").addEventListener("click", () => {
+    if (page > 1) {
+      page--;
+      loadOrders();
+    }
+  });
+  document.getElementById("nextPageBtn").addEventListener("click", () => {
+    if (page < totalPages) {
+      page++;
+      loadOrders();
+    }
+  });
+
+  function setPageSize(size, btn) {
+    pageSize = size;
+    page = 1;
+    document.querySelectorAll(".page-size-controls button").forEach(b => b.classList.remove("active"));
+    btn.classList.add("active");
+    loadOrders();
+  }
+
+  document.getElementById("pageSize50Btn").addEventListener("click", e => setPageSize(50, e.currentTarget));
+  document.getElementById("pageSize100Btn").addEventListener("click", e => setPageSize(100, e.currentTarget));
+  c2pConverted.addEventListener("change", toggleConditionalFields);
+  c2pNewOrderCreated.addEventListener("change", toggleConditionalFields);
+  retryConverted.addEventListener("change", toggleConditionalFields);
+
+  confirmForm.addEventListener("submit", async e => {
+    e.preventDefault();
+    if (!selectedRow) return;
+    const payload = {
+      order_id_clean: selectedRow.order_id_clean,
+      cod_confirm_remark: codRemark.value,
+      cod_confirm_note: document.getElementById("codNote").value.trim(),
+      workspace_view: state.view === "CONVERSION" ? "COD_RTO_CONVERSION" : "COD_CONFIRMATION"
+    };
+    if (state.view !== "CONVERSION") {
+      payload.c2p_converted = c2pConverted.value;
+      payload.c2p_new_order_created = c2pNewOrderCreated.value;
+      payload.c2p_shopify_order_id = document.getElementById("c2pOrderId").value.trim();
+    }
+    try {
+      const res = await apiFetch("/api/cod-confirmation/save", {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify(payload)
+      });
+      const result = await res.json();
+      if (!res.ok || !result.success) throw new Error(result.error || "Save failed");
+      PremiumUX.toast(state.view === "CONVERSION" ? "Conversion saved." : "COD confirmation saved.", "success");
+      await loadOrders();
+    } catch (err) {
+      PremiumUX.toast(err.message, "error");
+      document.getElementById("confirmStatus").textContent = err.message;
+    }
+  });
+
+  retryForm.addEventListener("submit", async e => {
+    e.preventDefault();
+    if (!selectedRow) return;
+    const payload = {
+      order_id_clean: selectedRow.order_id_clean,
+      cancelled_retry_converted: retryConverted.value,
+      cancelled_retry_remark: document.getElementById("retryRemark").value.trim(),
+      cancelled_retry_note: document.getElementById("retryNote").value.trim(),
+      cancelled_retry_order_id: document.getElementById("retryOrderId").value.trim()
+    };
+    try {
+      const res = await apiFetch("/api/cod-confirmation/retry-save", {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify(payload)
+      });
+      const result = await res.json();
+      if (!res.ok || !result.success) throw new Error(result.error || "Save failed");
+      PremiumUX.toast("Cancelled retry saved.", "success");
+      await loadOrders();
+    } catch (err) {
+      PremiumUX.toast(err.message, "error");
+      document.getElementById("retryStatus").textContent = err.message;
+    }
+  });
+
+  remarkHistory.addEventListener("click", async e => {
+    const deleteBtn = e.target.closest("[data-delete-remark='1']");
+    if (!deleteBtn || !selectedRow) return;
+    const message = state.view === "RETRY"
+      ? "Delete this saved retry remark from the database?"
+      : "Delete this saved remark from the database?";
+    if (!confirm(message)) return;
+    try {
+      const workspaceView = state.view === "RETRY"
+        ? "COD_CANCELLED_RETRY"
+        : state.view === "CONVERSION"
+          ? "COD_RTO_CONVERSION"
+          : "COD_CONFIRMATION";
+      const res = await apiFetch("/api/cod-confirmation/delete", {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({
+          order_id_clean: selectedRow.order_id_clean,
+          workspace_view: workspaceView
+        })
+      });
+      const result = await res.json();
+      if (!res.ok || !result.success) throw new Error(result.error || "Delete failed");
+      PremiumUX.toast("Saved data deleted.", "success");
+      await loadOrders();
+    } catch (err) {
+      PremiumUX.toast(err.message, "error");
+      const statusId = state.view === "RETRY" ? "retryStatus" : "confirmStatus";
+      document.getElementById(statusId).textContent = err.message;
+    }
+  });
+
+  (async () => {
+    const ok = await loadCurrentUser();
+    if (ok) {
+      updateViewLabels();
+      loadOrders();
+    }
+  })();
+</script>
+</body>
+</html>
