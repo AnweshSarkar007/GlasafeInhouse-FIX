@@ -1,0 +1,39 @@
+/* Shared workspace theme components.
+   Loaded after premium-ux.css in every operational workspace so the same
+   controls look identical everywhere (COD, OPS, ABC, NDR/OFD/RTO). */
+
+/* Order-date sort direction toggle (Oldest first / Newest first). */
+.sort-toggle {
+  display: inline-flex;
+  align-items: stretch;
+  border: 1px solid #cbd5e1;
+  border-radius: 999px;
+  overflow: hidden;
+  background: #fff;
+}
+
+.sort-toggle button {
+  border: 0;
+  background: transparent;
+  padding: 6px 12px;
+  font-size: 12px;
+  font-weight: 700;
+  color: #475569;
+  cursor: pointer;
+  white-space: nowrap;
+  line-height: 1.2;
+}
+
+.sort-toggle button + button {
+  border-left: 1px solid #e2e8f0;
+}
+
+.sort-toggle button.active {
+  background: #e0f2fe;
+  color: #075985;
+}
+
+.sort-toggle button:focus-visible {
+  outline: 2px solid #38bdf8;
+  outline-offset: -2px;
+}

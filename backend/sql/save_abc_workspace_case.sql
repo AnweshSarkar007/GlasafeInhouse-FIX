@@ -1,0 +1,124 @@
+drop function if exists public.save_abc_workspace_case(bigint, text, uuid, text, text, text, jsonb);
+
+create or replace function public.save_abc_workspace_case(
+  p_abc_lead_id bigint,
+  p_agent_name text,
+  p_agent_user_id uuid,
+  p_remark text,
+  p_notes text,
+  p_draft_order_id text,
+  p_conversions jsonb default '[]'::jsonb
+)
+returns jsonb
+language plpgsql
+as $$
+declare
+  v_lead public.abc_leads%rowtype;
+  v_now timestamptz := now();
+  v_remark text := upper(trim(coalesce(p_remark, '')));
+  v_rows_inserted integer := 0;
+begin
+  select * into v_lead
+  from public.abc_leads
+  where id = p_abc_lead_id
+  for update;
+
+  if not found then
+    raise exception 'ABC lead not found';
+  end if;
+
+  if v_lead.assigned_to_user_id is null then
+    raise exception 'Assign this ticket to yourself before saving.';
+  end if;
+
+  if p_agent_user_id is null or v_lead.assigned_to_user_id <> p_agent_user_id then
+    raise exception 'This ticket is assigned to another agent.';
+  end if;
+
+  update public.abc_leads
+  set
+    remark = nullif(v_remark, ''),
+    notes = nullif(trim(coalesce(p_notes, '')), ''),
+    draft_order_id = nullif(trim(coalesce(p_draft_order_id, '')), ''),
+    assigned_to_user_id = null,
+    assigned_to_name = null,
+    assigned_view = null,
+    assigned_at = null,
+    called_by_name = p_agent_name,
+    called_by_user_id = p_agent_user_id,
+    called_at = v_now,
+    updated_at = v_now
+  where id = p_abc_lead_id;
+
+  delete from public.abc_converted_orders
+  where abc_lead_id = p_abc_lead_id;
+
+  if jsonb_array_length(coalesce(p_conversions, '[]'::jsonb)) > 0 then
+    insert into public.abc_converted_orders (
+      abc_lead_id,
+      sort_order,
+      shopify_order_id,
+      shopify_order_id_clean,
+      payment_method,
+      order_value,
+      matched_shopify_order_name,
+      matched_shopify_tags,
+      matched_shopify_financial_status,
+      matched_shopify_status,
+      matched_current_status,
+      matched_cancelled_at,
+      matched_master_order_id_clean,
+      tag_missing,
+      order_not_found,
+      created_by_name,
+      created_by_user_id,
+      created_at,
+      updated_at
+    )
+    select
+      p_abc_lead_id,
+      coalesce(nullif(conv.sort_order, 0), row_number() over ()),
+      conv.shopify_order_id,
+      regexp_replace(trim(coalesce(conv.shopify_order_id, '')), '[#[:space:]]', '', 'g') as shopify_order_id_clean,
+      nullif(trim(coalesce(conv.payment_method, '')), '') as payment_method,
+      conv.order_value,
+      s.name,
+      s.tags,
+      s.financial_status,
+      s.fulfillment_status,
+      mo.current_status,
+      mo.cancelled_at,
+      mo.order_id_clean,
+      case
+        when s.order_id_clean is null then false
+        else not (
+          'ABC' = any(string_to_array(replace(upper(coalesce(s.tags, '')), ' ', ''), ','))
+        )
+      end as tag_missing,
+      s.order_id_clean is null as order_not_found,
+      p_agent_name,
+      p_agent_user_id,
+      v_now,
+      v_now
+    from jsonb_to_recordset(coalesce(p_conversions, '[]'::jsonb)) as conv(
+      shopify_order_id text,
+      payment_method text,
+      order_value numeric,
+      sort_order integer
+    )
+    left join public.shopify s
+      on s.order_id_clean = regexp_replace(trim(coalesce(conv.shopify_order_id, '')), '[#[:space:]]', '', 'g')
+    left join public.master_orders mo
+      on mo.order_id_clean = s.order_id_clean;
+
+    get diagnostics v_rows_inserted = row_count;
+  end if;
+
+  return jsonb_build_object(
+    'lead_id', p_abc_lead_id,
+    'remark', nullif(v_remark, ''),
+    'rows_inserted', v_rows_inserted,
+    'called_at', v_now
+  );
+end;
+$$;

@@ -330,6 +330,7 @@
           <a href="/work.html">NDR/OFD/RTO</a>
           <a href="/ops-workspace.html">OPS</a>
           <a href="/cod-confirmation.html">COD Confirmation</a>
+          <a href="/abc-workspace.html">ABC Workspace</a>
           <a href="/report.html">Report</a>
           <a href="/users.html" class="users-link">User Management</a>
           <a href="#" class="logout-link">Logout</a>
@@ -366,6 +367,21 @@ Status: Waiting</pre>
       </form>
       <div class="last-updated" data-source="SHIPROCKET_SHIPMENT">Last updated: -</div>
       <pre class="status-screen" data-screen="SHIPROCKET_SHIPMENT">Ready...
+Time: 0 sec
+Status: Waiting</pre>
+    </div>
+
+    <div class="card">
+      <span class="tag">ABC</span>
+      <h2>ABC Upload</h2>
+      <p>Upload ABC leads CSV.</p>
+
+      <form class="uploadForm" data-type="ABC">
+        <input type="file" name="csvFile" accept=".csv" required>
+        <button type="submit">Upload ABC Leads CSV</button>
+      </form>
+      <div class="last-updated" data-source="ABC">Last updated: -</div>
+      <pre class="status-screen" data-screen="ABC">Ready...
 Time: 0 sec
 Status: Waiting</pre>
     </div>
@@ -478,7 +494,9 @@ Status: Waiting</pre>
       ? `Shopify Sync${summary?.backfillDays ? ` (${summary.backfillDays} days)` : ""}`
       : type === "DELHIVERY_SHIPMENT"
         ? "Delhivery Upload"
-        : "Shiprocket Upload";
+        : type === "ABC"
+          ? "ABC Upload"
+          : "Shiprocket Upload";
 
     const lines = [
       label,

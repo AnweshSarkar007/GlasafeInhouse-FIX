@@ -14,6 +14,10 @@ drop function if exists public.get_cod_confirmation_orders_paginated(
   text, text, text, text, text, text, text, integer, integer
 );
 
+drop function if exists public.get_cod_confirmation_orders_paginated(
+  text, text, text, text, text, text, text, uuid, text, integer, integer
+);
+
 create or replace function public.get_cod_confirmation_orders_paginated(
   p_search text default '',
   p_payment_filter text default 'COD_ONLY',
@@ -25,7 +29,8 @@ create or replace function public.get_cod_confirmation_orders_paginated(
   p_current_user_id uuid default null,
   p_current_user_role text default null,
   p_page integer default 1,
-  p_page_size integer default 50
+  p_page_size integer default 50,
+  p_sort_dir text default 'asc'
 )
 returns jsonb
 language sql
@@ -43,7 +48,8 @@ with params as (
     upper(trim(coalesce(p_current_user_role, ''))) as current_user_role,
     p_current_user_id as current_user_id,
     greatest(coalesce(p_page, 1), 1) as page,
-    least(greatest(coalesce(p_page_size, 50), 1), 1000) as page_size
+    least(greatest(coalesce(p_page_size, 50), 1), 1000) as page_size,
+    case when lower(trim(coalesce(p_sort_dir, 'asc'))) = 'desc' then 'desc' else 'asc' end as sort_dir
 ),
 normalized_orders as (
   select
@@ -226,9 +232,9 @@ paged as (
   from ranked
   order by
     done_today asc,
-    relevant_action_at desc nulls last,
-    order_date desc nulls last,
-    order_id_clean desc
+    case when (select sort_dir from params) = 'asc' then order_date end asc nulls last,
+    case when (select sort_dir from params) = 'desc' then order_date end desc nulls last,
+    order_id_clean asc
   offset (select (page - 1) * page_size from params)
   limit (select page_size from params)
 )
@@ -293,9 +299,9 @@ select jsonb_build_object(
       )
       order by
         p.done_today asc,
-        p.relevant_action_at desc nulls last,
-        p.order_date desc nulls last,
-        p.order_id_clean desc
+        case when (select sort_dir from params) = 'asc' then p.order_date end asc nulls last,
+        case when (select sort_dir from params) = 'desc' then p.order_date end desc nulls last,
+        p.order_id_clean asc
     )
     from paged p
   ), '[]'::jsonb)

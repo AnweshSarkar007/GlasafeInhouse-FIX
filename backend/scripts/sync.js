@@ -22,6 +22,7 @@ const csvRoot = path.join(__dirname, "..", "csv");
 const files = {
   delhiveryShipment: path.join(csvRoot, "delhivery", "shipment.csv"),
   shiprocketShipment: path.join(csvRoot, "shiprocket", "shipment.csv"),
+  abcLeads: path.join(csvRoot, "abc", "leads.csv"),
 };
 const uploadType = process.argv[2];
 const uploadedFilePath = process.argv[3];
@@ -44,6 +45,62 @@ function toNumber(value) {
 
   const num = Number(cleaned);
   return Number.isNaN(num) ? null : num;
+}
+
+function normalizeDigits(value) {
+  return clean(value).replace(/\D+/g, "");
+}
+
+function normalizeEmail(value) {
+  return clean(value).toLowerCase();
+}
+
+function parseCsvDateTime(value) {
+  const raw = clean(value);
+  if (!raw) return null;
+
+  const direct = new Date(raw);
+  if (!Number.isNaN(direct.getTime())) return direct.toISOString();
+
+  const ymd = raw.match(/^(\d{4})-(\d{1,2})-(\d{1,2})(?:[ T](\d{1,2}):(\d{2})(?::(\d{2}))?\s*(AM|PM)?)?$/i);
+  if (ymd) {
+    const [, y, m, d, hh = "00", mm = "00", ss = "00", meridian = ""] = ymd;
+    let hour = Number(hh);
+    const ampm = String(meridian || "").toUpperCase();
+    if (ampm === "PM" && hour < 12) hour += 12;
+    if (ampm === "AM" && hour === 12) hour = 0;
+    const utc = new Date(Date.UTC(Number(y), Number(m) - 1, Number(d), hour, Number(mm), Number(ss)));
+    return Number.isNaN(utc.getTime()) ? null : utc.toISOString();
+  }
+
+  const slashDateTime = raw.match(/^(\d{1,2})[\/-](\d{1,2})[\/-](\d{4})(?:[ T](\d{1,2}):(\d{2})(?::(\d{2}))?\s*(AM|PM)?)?$/i);
+  if (slashDateTime) {
+    const [, firstPart, secondPart, y, hh = "00", mm = "00", ss = "00", meridian = ""] = slashDateTime;
+    const first = Number(firstPart);
+    const second = Number(secondPart);
+    const dayFirst = first > 12 || second <= 12;
+    const day = dayFirst ? first : second;
+    const month = dayFirst ? second : first;
+    const year = Number(y);
+    let hour = Number(hh);
+    const ampm = String(meridian || "").toUpperCase();
+    if (ampm === "PM" && hour < 12) hour += 12;
+    if (ampm === "AM" && hour === 12) hour = 0;
+    const utc = new Date(Date.UTC(year, month - 1, day, hour, Number(mm), Number(ss)));
+    if (!Number.isNaN(utc.getTime())) return utc.toISOString();
+  }
+
+  return null;
+}
+
+function normalizeAbcLeadKey(row) {
+  return [
+    clean(row["Created At"]),
+    normalizeDigits(row["Phone Number"]),
+    normalizeEmail(row["Email ID"]),
+    clean(row["Drop Stage"]).toUpperCase(),
+    String(toNumber(row["MRP Total"]) ?? "").trim()
+  ].join("|");
 }
 
 function normalizeStatus(status) {
@@ -229,6 +286,80 @@ async function getExistingDelhiveryRowsForNdr(rows) {
   return existingMap;
 }
 
+function mapAbcLead(row) {
+  const createdAtRaw = clean(row["Created At"]);
+  return {
+    lead_key: normalizeAbcLeadKey(row),
+    lead_created_at_raw: createdAtRaw,
+    lead_created_at: parseCsvDateTime(createdAtRaw),
+    customer_name: clean(row["Customer Name"]),
+    customer_address: clean(row["Customer Address"]),
+    phone_number: clean(row["Phone Number"]),
+    phone_normalized: normalizeDigits(row["Phone Number"]),
+    email_id: clean(row["Email ID"]),
+    email_normalized: normalizeEmail(row["Email ID"]),
+    drop_stage: clean(row["Drop Stage"]),
+    mrp_total: toNumber(row["MRP Total"]),
+    source_file: path.basename(files.abcLeads),
+    imported_at: new Date().toISOString(),
+    updated_at: new Date().toISOString()
+  };
+}
+
+async function syncAbcLeads() {
+  if (!exists(files.abcLeads)) {
+    console.log("ABC leads.csv missing. Skipping...");
+    return;
+  }
+
+  console.log("Syncing ABC leads...");
+
+  const rawRows = await parseCSV(files.abcLeads);
+  const requiredHeaders = [
+    "Created At",
+    "Customer Name",
+    "Customer Address",
+    "Phone Number",
+    "Email ID",
+    "Drop Stage",
+    "MRP Total"
+  ];
+
+  const firstRow = rawRows[0] || {};
+  const missingHeaders = requiredHeaders.filter(header =>
+    !Object.keys(firstRow).some(key => clean(key).toLowerCase() === header.toLowerCase())
+  );
+  if (missingHeaders.length) {
+    throw new Error(`ABC CSV missing required headers: ${missingHeaders.join(", ")}`);
+  }
+
+  const validRows = rawRows.filter(row => clean(row["Created At"]));
+
+  if (!validRows.length) {
+    console.log("No valid ABC lead rows found.");
+    return;
+  }
+
+  const mappedRows = validRows
+    .map(mapAbcLead)
+    .filter(row => row.lead_key);
+
+  const dedupedRows = Object.values(
+    mappedRows.reduce((acc, row) => {
+      acc[row.lead_key] = row;
+      return acc;
+    }, {})
+  );
+
+  const { error } = await supabase
+    .from("abc_leads")
+    .upsert(dedupedRows, { onConflict: "lead_key" });
+
+  if (error) throw error;
+
+  console.log(`ABC leads synced: ${dedupedRows.length} rows`);
+}
+
 function mapDelhiveryShipment(row, existingRow = {}) {
   const currentStatus = clean(row["Current Status"]);
   const shipmentFinalStatus = getShipmentFinalStatus(currentStatus);
@@ -395,8 +526,14 @@ async function syncShiprocketShipment() {
 async function main() {
   try {
     console.log("Starting sync...");
+    let shouldUpdateMasterOrders = true;
 
     if (uploadType && uploadedFilePath) {
+      if (uploadType === "ABC") {
+        files.abcLeads = uploadedFilePath;
+        await syncAbcLeads();
+        shouldUpdateMasterOrders = false;
+      }
 
       if (uploadType === "DELHIVERY_SHIPMENT") {
         files.delhiveryShipment = uploadedFilePath;
@@ -408,7 +545,7 @@ async function main() {
         await syncShiprocketShipment();
       }
 
-      else {
+      else if (uploadType !== "ABC") {
         throw new Error(`Unknown upload type: ${uploadType}`);
       }
 
@@ -419,7 +556,9 @@ async function main() {
 
     }
 
-    await updateMasterOrders();
+    if (shouldUpdateMasterOrders) {
+      await updateMasterOrders();
+    }
 
     console.log("Sync completed.");
 

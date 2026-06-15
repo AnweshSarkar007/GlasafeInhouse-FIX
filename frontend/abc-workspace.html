@@ -1,0 +1,1473 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>ABC Workspace</title>
+  <link rel="stylesheet" href="./css/premium-ux.css">
+  <link rel="stylesheet" href="./css/workspace-theme.css">
+  <style>
+    * { box-sizing: border-box; margin: 0; padding: 0; }
+    :root {
+      --sky: #38bdf8;
+      --green: #4ade80;
+      --dark: #0f172a;
+      --bg: #f3f4f6;
+      --text: #111827;
+      --muted: #64748b;
+      --border: #e5e7eb;
+      --shadow: 0 10px 26px rgba(15, 23, 42, 0.08);
+    }
+    body {
+      font-family: Arial, sans-serif;
+      background:
+        radial-gradient(circle at top left, rgba(56,189,248,.15), transparent 35%),
+        radial-gradient(circle at top right, rgba(74,222,128,.16), transparent 35%),
+        var(--bg);
+      color: var(--text);
+      padding: 18px;
+    }
+    .container { max-width: 1600px; margin: auto; }
+    .topbar {
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+      gap: 16px;
+      background: white;
+      padding: 14px 18px;
+      border-radius: 16px;
+      box-shadow: var(--shadow);
+      margin-bottom: 14px;
+      position: relative;
+      z-index: 20;
+    }
+    .topbar h1 { font-size: 22px; margin-bottom: 0; }
+    .topbar p { color: var(--muted); font-size: 13px; }
+    .nav-actions { display: flex; align-items: center; gap: 10px; flex-wrap: wrap; }
+    .app-menu { position: relative; z-index: 30; }
+    .menu-trigger {
+      width: 42px;
+      height: 42px;
+      border: none;
+      border-radius: 12px;
+      background: var(--dark);
+      color: white;
+      cursor: pointer;
+      font-size: 22px;
+      font-weight: 900;
+      line-height: 1;
+    }
+    .menu-panel {
+      display: none;
+      position: absolute;
+      top: calc(100% + 8px);
+      right: 0;
+      width: 230px;
+      padding: 8px;
+      border: 1px solid var(--border);
+      border-radius: 12px;
+      background: white;
+      box-shadow: var(--shadow);
+      z-index: 1000;
+    }
+    .app-menu.open .menu-panel { display: block; }
+    .menu-panel a {
+      display: block;
+      text-decoration: none;
+      padding: 10px 12px;
+      border-radius: 8px;
+      color: var(--text);
+      font-weight: 800;
+      white-space: nowrap;
+    }
+    .menu-panel a:hover { background: #f1f5f9; }
+    .stats {
+      display: grid;
+      grid-template-columns: repeat(auto-fit, minmax(150px, 1fr));
+      gap: 10px;
+      margin-bottom: 14px;
+    }
+    .stat-card {
+      background: white;
+      padding: 10px 14px;
+      border-radius: 12px;
+      box-shadow: var(--shadow);
+      border: 1px solid var(--border);
+      display: flex;
+      align-items: baseline;
+      justify-content: space-between;
+      gap: 10px;
+    }
+    .stat-card span { color: var(--muted); font-size: 12px; font-weight: 700; }
+    .stat-card strong { font-size: 20px; }
+    .filter-bar {
+      background: white;
+      border-radius: 16px;
+      box-shadow: var(--shadow);
+      border: 1px solid var(--border);
+      padding: 12px;
+      margin-bottom: 14px;
+      display: flex;
+      gap: 8px;
+      flex-wrap: wrap;
+      align-items: center;
+    }
+    input, select, textarea {
+      border: 1px solid #d1d5db;
+      border-radius: 10px;
+      padding: 9px 10px;
+      font-size: 13px;
+      outline: none;
+      background: white;
+      font-family: Arial, sans-serif;
+    }
+    input:focus, select:focus, textarea:focus {
+      border-color: var(--sky);
+      box-shadow: 0 0 0 4px rgba(56,189,248,.14);
+    }
+    .btn {
+      display: inline-flex;
+      align-items: center;
+      justify-content: center;
+      border: none;
+      border-radius: 10px;
+      cursor: pointer;
+      font-weight: 800;
+      padding: 9px 14px;
+      font-size: 13px;
+      line-height: 1.1;
+      white-space: nowrap;
+    }
+    .btn-primary { background: linear-gradient(135deg, var(--sky), var(--green)); color: white; }
+    .btn-dark { background: var(--dark); color: white; }
+    .btn-ghost { background: #e5e7eb; color: #111827; }
+    .btn-outline { background: white; color: #0f172a; border: 1px solid #cbd5e1; }
+    .btn-danger { background: #dc2626; color: white; }
+    .btn-danger:hover { background: #b91c1c; }
+    .btn:disabled { opacity: 0.6; cursor: not-allowed; }
+    .btn-toggle.on { background: #dcfce7; color: #166534; border: 1px solid #86efac; }
+    .btn-toggle.off { background: #fee2e2; color: #991b1b; border: 1px solid #fecaca; }
+    .workspace { display: grid; grid-template-columns: 470px 1fr; gap: 14px; }
+    .panel {
+      background: white;
+      border-radius: 16px;
+      box-shadow: var(--shadow);
+      border: 1px solid var(--border);
+      overflow: hidden;
+    }
+    .select-toolbar {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 10px;
+      padding: 8px 12px;
+      border-bottom: 1px solid var(--border);
+    }
+    .select-all {
+      display: flex;
+      align-items: center;
+      gap: 8px;
+      font-size: 13px;
+      font-weight: 800;
+      color: var(--text);
+      cursor: pointer;
+    }
+    .select-all input { width: auto; cursor: pointer; }
+    .select-count { font-size: 12px; font-weight: 800; color: var(--muted); }
+    .order-list {
+      max-height: calc(100vh - 360px);
+      min-height: 420px;
+      overflow: auto;
+      padding: 10px;
+    }
+    .order-card {
+      border: 1px solid var(--border);
+      border-radius: 12px;
+      padding: 12px;
+      margin-bottom: 9px;
+      cursor: pointer;
+      background: #fff;
+      position: relative;
+    }
+    .order-card.has-select { padding-left: 42px; }
+    .order-card:hover, .order-card.active {
+      border-color: var(--sky);
+      box-shadow: 0 6px 18px rgba(56,189,248,0.18);
+    }
+    .order-card.selected {
+      border-color: var(--sky);
+      background: #f0f9ff;
+    }
+    .order-select {
+      position: absolute;
+      top: 14px;
+      left: 14px;
+      width: 18px;
+      height: 18px;
+      cursor: pointer;
+      z-index: 2;
+    }
+    .order-top {
+      display: flex;
+      justify-content: space-between;
+      gap: 8px;
+      margin-bottom: 8px;
+      align-items: flex-start;
+    }
+    .order-top-actions {
+      display: flex;
+      justify-content: flex-end;
+      gap: 6px;
+      flex-wrap: wrap;
+      align-items: center;
+    }
+    .card-tags {
+      display: flex;
+      flex-wrap: wrap;
+      gap: 6px;
+      justify-content: flex-end;
+    }
+    .muted { color: var(--muted); font-size: 12px; line-height: 1.5; }
+    .badge {
+      display: inline-flex;
+      align-items: center;
+      justify-content: center;
+      min-height: 24px;
+      padding: 4px 8px;
+      border-radius: 999px;
+      font-size: 11px;
+      font-weight: 800;
+      line-height: 1.1;
+      white-space: nowrap;
+    }
+    .badge.pending { background: #e2e8f0; color: #334155; }
+    .badge.done { background: #dcfce7; color: #166534; }
+    .badge.old { background: #fef3c7; color: #92400e; }
+    .badge.confirm { background: #dcfce7; color: #166534; }
+    .badge.cancel { background: #fee2e2; color: #991b1b; }
+    .badge.neutral { background: #e2e8f0; color: #334155; }
+    .badge.warn { background: #fff7ed; color: #9a3412; }
+    .badge.success { background: #dcfce7; color: #166534; }
+    .badge.assigned-self { background: #dbeafe; color: #1d4ed8; }
+    .badge.assigned-other { background: #f3e8ff; color: #6b21a8; }
+    .badge.tag-missing { background: #fee2e2; color: #991b1b; }
+    .badge.tagged { background: #dcfce7; color: #166534; }
+    .cod-assignment-btn {
+      display: inline-flex;
+      align-items: center;
+      justify-content: center;
+      border: 1px solid #cbd5e1;
+      background: white;
+      color: #0f172a;
+      border-radius: 999px;
+      padding: 6px 10px;
+      font-size: 11px;
+      font-weight: 800;
+      line-height: 1.1;
+      cursor: pointer;
+      white-space: nowrap;
+    }
+    .cod-assignment-btn.assign { background: #e0f2fe; border-color: #bae6fd; color: #075985; }
+    .cod-assignment-btn.release { background: #fee2e2; border-color: #fecaca; color: #b91c1c; }
+    .details { padding: 18px; }
+    .details-grid {
+      display: grid;
+      grid-template-columns: repeat(auto-fit, minmax(170px, 1fr));
+      gap: 10px;
+      margin: 14px 0;
+    }
+    .info-box {
+      background: #f9fafb;
+      border: 1px solid var(--border);
+      padding: 10px;
+      border-radius: 12px;
+    }
+    .info-box span {
+      display: block;
+      color: var(--muted);
+      font-size: 11px;
+      font-weight: 800;
+      margin-bottom: 4px;
+      text-transform: uppercase;
+    }
+    .info-box strong { font-size: 14px; word-break: break-word; }
+    .section-title {
+      margin-top: 16px;
+      margin-bottom: 8px;
+      font-size: 13px;
+      color: var(--muted);
+      text-transform: uppercase;
+      letter-spacing: 0.04em;
+    }
+    .form-grid {
+      display: grid;
+      grid-template-columns: repeat(auto-fit, minmax(220px, 1fr));
+      gap: 10px;
+      margin-top: 12px;
+      padding-top: 14px;
+      border-top: 1px dashed var(--border);
+    }
+    .field { display: flex; flex-direction: column; gap: 5px; }
+    .field label {
+      font-size: 11px;
+      font-weight: 800;
+      color: var(--muted);
+      text-transform: uppercase;
+    }
+    textarea { min-height: 90px; resize: vertical; }
+    .form-actions {
+      grid-column: 1 / -1;
+      display: flex;
+      justify-content: space-between;
+      gap: 10px;
+      align-items: center;
+      flex-wrap: wrap;
+    }
+    .remark-summary {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 10px;
+      padding: 10px 12px;
+      border: 1px solid var(--border);
+      border-radius: 12px;
+      background: #f8fbff;
+      margin-top: 10px;
+    }
+    .remark-summary-main {
+      display: flex;
+      flex-wrap: wrap;
+      gap: 8px;
+      align-items: center;
+      min-width: 0;
+    }
+    .remark-summary-row {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 10px;
+      flex-wrap: wrap;
+    }
+    .remark-summary .summary-text {
+      color: #475569;
+      font-size: 12px;
+      line-height: 1.4;
+    }
+    .delete-action-btn {
+      display: inline-flex;
+      align-items: center;
+      justify-content: center;
+      flex: 0 0 auto;
+      border: 1px solid #fecaca;
+      background: #fff5f5;
+      color: #b91c1c;
+      border-radius: 999px;
+      padding: 6px 10px;
+      font-size: 11px;
+      font-weight: 800;
+      line-height: 1.1;
+      cursor: pointer;
+    }
+    .delete-action-btn:hover { background: #fee2e2; }
+    .history-empty {
+      background: #f9fafb;
+      border: 1px dashed #d1d5db;
+      padding: 14px;
+      border-radius: 12px;
+      color: var(--muted);
+      font-size: 13px;
+    }
+    .conversion-list {
+      display: flex;
+      flex-direction: column;
+      gap: 10px;
+      margin-top: 10px;
+    }
+    .conversion-row {
+      border: 1px solid var(--border);
+      border-radius: 12px;
+      background: #fff;
+      padding: 10px;
+      display: grid;
+      grid-template-columns: 1.2fr 0.8fr 0.7fr auto auto;
+      gap: 8px;
+      align-items: center;
+    }
+    .conversion-row .conv-payment {
+      width: 100%;
+      min-width: 0;
+    }
+    .conversion-row .conv-meta {
+      grid-column: 1 / -1;
+      font-size: 11px;
+      color: var(--muted);
+      line-height: 1.4;
+    }
+    .conversion-row .conv-status {
+      grid-column: 1 / -1;
+      display: flex;
+      gap: 6px;
+      flex-wrap: wrap;
+      align-items: center;
+      margin-top: -2px;
+    }
+    .conversion-row .conv-status .badge { min-height: 22px; }
+    .conversion-row .remove-conversion {
+      display: inline-flex;
+      align-items: center;
+      justify-content: center;
+      border: 1px solid #fecaca;
+      background: #fff5f5;
+      color: #b91c1c;
+      border-radius: 999px;
+      padding: 6px 10px;
+      font-size: 11px;
+      font-weight: 800;
+      line-height: 1.1;
+      cursor: pointer;
+      white-space: nowrap;
+    }
+    .conversion-row .remove-conversion:hover { background: #fee2e2; }
+    .conversion-toolbar {
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+      gap: 10px;
+      flex-wrap: wrap;
+    }
+    .bulk-bar {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 10px;
+      flex-wrap: wrap;
+      padding: 12px 14px;
+      background: #0f172a;
+      color: white;
+      font-size: 13px;
+      font-weight: 800;
+      position: fixed;
+      left: 16px;
+      right: 16px;
+      bottom: 16px;
+      max-width: 1600px;
+      margin: 0 auto;
+      border-radius: 16px;
+      box-shadow: 0 18px 38px rgba(15, 23, 42, 0.24);
+      z-index: 60;
+    }
+    body.abc-bulk-visible .container { padding-bottom: 100px; }
+    .bulk-actions { display: flex; gap: 8px; flex-wrap: wrap; }
+    .btn-bulk {
+      background: linear-gradient(135deg, var(--sky), var(--green));
+      color: white;
+      padding: 9px 14px;
+      font-size: 13px;
+    }
+    #emptyState, .list-empty { padding: 34px 20px; text-align: center; color: var(--muted); font-weight: 700; }
+    .pagination-footer {
+      display: flex;
+      flex-wrap: wrap;
+      gap: 8px;
+      align-items: center;
+      justify-content: space-between;
+      padding: 10px;
+      border-top: 1px solid var(--border);
+      background: #fbfdff;
+      color: var(--muted);
+      font-size: 12px;
+      font-weight: 800;
+    }
+    .pagination-controls, .page-size-controls { display: flex; gap: 6px; align-items: center; flex-wrap: wrap; }
+    .pagination-footer button {
+      display: inline-flex;
+      align-items: center;
+      justify-content: center;
+      padding: 7px 9px;
+      border: 1px solid #d5dee9;
+      background: white;
+      color: #0f172a;
+      font-size: 12px;
+      border-radius: 9px;
+      cursor: pointer;
+      font-weight: 800;
+      line-height: 1.1;
+    }
+    .pagination-footer button.active { background: #0f172a; color: white; border-color: #0f172a; }
+    .pagination-footer button:disabled { opacity: .5; cursor: not-allowed; }
+    @media (max-width: 980px) {
+      .workspace { grid-template-columns: 1fr; }
+      .order-list { max-height: none; }
+      body { padding: 12px; }
+      .bulk-bar { left: 12px; right: 12px; bottom: 12px; }
+      .conversion-row { grid-template-columns: 1fr 1fr; }
+    }
+    @media (max-width: 720px) {
+      .topbar { flex-direction: column; align-items: flex-start; }
+      .conversion-row { grid-template-columns: 1fr; }
+      .bulk-bar { justify-content: flex-start; }
+    }
+  </style>
+</head>
+<body>
+<div class="container">
+  <div class="topbar">
+    <div class="brand-lockup">
+      <img class="brand-logo" src="./assets/glasafe-logo.png" alt="Glasafe Operations Portal">
+      <div class="brand-copy">
+        <h1>ABC Workspace</h1>
+        <p>Abandoned-cart calling with assignment, remark capture, and Shopify conversion linking.</p>
+      </div>
+    </div>
+    <div class="nav-actions">
+      <div class="app-menu" id="appMenu">
+        <button type="button" class="menu-trigger" id="menuTrigger" aria-label="Open menu">...</button>
+        <div class="menu-panel" id="menuPanel">
+          <a href="/index.html">Upload Portal</a>
+          <a href="/work.html">NDR/OFD/RTO</a>
+          <a href="/ops-workspace.html">OPS</a>
+          <a href="/cod-confirmation.html">COD Confirmation</a>
+          <a href="/abc-workspace.html">ABC Workspace</a>
+          <a href="/report.html">Report</a>
+          <a href="/users.html" class="users-link">User Management</a>
+          <a href="#" class="logout-link">Logout</a>
+        </div>
+      </div>
+    </div>
+  </div>
+
+  <div class="stats">
+    <div class="stat-card"><span>Total Matching</span><strong id="totalCount">0</strong></div>
+    <div class="stat-card"><span>Pending</span><strong id="pendingCount">0</strong></div>
+    <div class="stat-card"><span>Done</span><strong id="doneCount">0</strong></div>
+    <div class="stat-card"><span>ABC Tagged</span><strong id="abcTaggedCount">0</strong></div>
+    <div class="stat-card"><span>Tag Missing</span><strong id="tagMissingCount">0</strong></div>
+    <div class="stat-card"><span>No ID</span><strong id="noIdCount">0</strong></div>
+    <div class="stat-card"><span>Mismatch</span><strong id="mismatchCount">0</strong></div>
+    <div class="stat-card"><span>Old ABC</span><strong id="oldAbcCount">0</strong></div>
+  </div>
+
+  <div class="filter-bar">
+    <input type="text" id="searchInput" placeholder="Search name / phone / email / draft order / Shopify order">
+    <input type="date" id="dateFrom">
+    <input type="date" id="dateTo">
+    <select id="statusFilter">
+      <option value="ALL">All</option>
+      <option value="PENDING">Pending</option>
+      <option value="DONE">Done</option>
+    </select>
+    <select id="remarkFilter">
+      <option value="ALL" selected>All Remarks</option>
+    </select>
+    <select id="tagStatusFilter">
+      <option value="ALL" selected>All</option>
+      <option value="ABC_TAGGED">ABC Tagged</option>
+      <option value="TAG_MISSING">Tag Missing</option>
+      <option value="NO_ID">No ID</option>
+      <option value="SHOPIFY_MISMATCH">Mismatch</option>
+    </select>
+    <div class="sort-toggle" data-sort-toggle role="group" aria-label="Sort by order date">
+      <button type="button" data-sort-dir="asc">Oldest first</button>
+      <button type="button" data-sort-dir="desc">Newest first</button>
+    </div>
+    <button type="button" class="btn btn-dark" id="refreshBtn">Refresh</button>
+  </div>
+
+  <div class="workspace">
+    <div class="panel">
+      <div class="select-toolbar">
+        <label class="select-all">
+          <input type="checkbox" id="selectAllPage">
+          Select page
+        </label>
+        <span class="select-count" id="selectCount">0 selected</span>
+      </div>
+      <div class="order-list loading-shell stable-results" id="orderList"></div>
+      <div class="bulk-bar" id="bulkBar" style="display:none;">
+        <span id="bulkCount">0 selected</span>
+        <div class="bulk-actions">
+          <button type="button" class="btn btn-bulk" id="bulkAssignBtn">Assign selected</button>
+          <button type="button" class="btn btn-bulk" id="bulkUnassignBtn">Unassign selected</button>
+          <button type="button" class="btn btn-outline" id="clearSelectionBtn">Clear selection</button>
+        </div>
+      </div>
+      <div class="pagination-footer">
+        <div class="page-size-controls">
+          <span id="pageRange">Showing 0 of 0</span>
+        </div>
+        <div class="pagination-controls">
+          <button type="button" id="prevPageBtn">Prev</button>
+          <span id="pageInfo">1 / 1</span>
+          <button type="button" id="nextPageBtn">Next</button>
+        </div>
+      </div>
+    </div>
+
+    <div class="panel">
+      <div class="details" id="detailsPanel" style="display:none;">
+        <div class="details-grid">
+          <div class="info-box"><span>Created At</span><strong id="dCreatedAt">-</strong></div>
+          <div class="info-box"><span>Customer</span><strong id="dCustomerName">-</strong></div>
+          <div class="info-box"><span>Phone</span><strong id="dPhone">-</strong></div>
+          <div class="info-box"><span>Email</span><strong id="dEmail">-</strong></div>
+          <div class="info-box"><span>Drop Stage</span><strong id="dDropStage">-</strong></div>
+          <div class="info-box"><span>MRP Total</span><strong id="dMrpTotal">-</strong></div>
+          <div class="info-box"><span>Assigned To</span><strong id="dAssignedTo">-</strong></div>
+          <div class="info-box"><span>Assigned At</span><strong id="dAssignedAt">-</strong></div>
+        </div>
+
+        <div class="section-title">Assignment</div>
+        <div class="remark-summary">
+          <div class="remark-summary-main">
+            <span class="badge pending" id="dClaimState">Unassigned</span>
+            <span class="summary-text" id="dClaimHint">Select a lead to assign it.</span>
+          </div>
+          <div class="bulk-actions">
+            <button type="button" class="cod-assignment-btn assign" id="assignBtn">Assign</button>
+            <button type="button" class="cod-assignment-btn" id="unassignBtn">Unassign</button>
+          </div>
+        </div>
+
+        <div class="section-title">Call Outcome</div>
+        <div class="form-grid">
+          <div class="field">
+            <label for="remarkSelect">Remark</label>
+            <select id="remarkSelect">
+              <option value="">Select remark</option>
+              <option value="CONFIRM">CONFIRM</option>
+              <option value="CANCEL">CANCEL</option>
+              <option value="ALREADY PLACED ORDER PREVIOUSLY">Already placed order previously</option>
+              <option value="NO RESPONSE/DISCONNECTED">No Response/Disconnected</option>
+              <option value="ANYTHING ELSE">Anything else</option>
+            </select>
+          </div>
+          <div class="field">
+            <label for="draftOrderId">Draft Order ID</label>
+            <input id="draftOrderId" type="text" placeholder="Draft order id">
+          </div>
+          <div class="field" style="grid-column: 1 / -1;">
+            <label for="notesInput">Notes</label>
+            <textarea id="notesInput" placeholder="Optional notes for the call"></textarea>
+          </div>
+          <div class="form-actions">
+            <span class="select-count" id="saveStatus">Assign this ticket to yourself before saving.</span>
+            <div class="bulk-actions">
+              <button type="button" class="btn btn-primary" id="saveBtn">Save Outcome</button>
+            </div>
+          </div>
+        </div>
+
+        <div id="confirmSection" style="display:none;">
+          <div class="section-title">Confirmed Shopify Orders</div>
+          <div class="conversion-toolbar">
+            <span class="select-count">Add Shopify order rows with payment method and order value.</span>
+            <button type="button" class="btn btn-outline" id="addConversionBtn">+ Add row</button>
+          </div>
+          <div class="conversion-list" id="conversionList"></div>
+          <div class="history-empty" style="margin-top:10px;">
+            Each Shopify order is matched live against the Shopify table and master orders, then tagged as ABC Tagged, Tag Missing, or Mismatch.
+          </div>
+        </div>
+
+        <div class="section-title">Saved Outcome</div>
+        <div id="remarkSummary">
+          <div class="history-empty">No saved outcome yet.</div>
+        </div>
+      </div>
+      <div id="emptyState" style="display:block;">Select a lead to see details.</div>
+    </div>
+  </div>
+</div>
+
+<script src="./js/config.js?v=20260611"></script>
+<script src="./js/premium-ux.js?v=20260611"></script>
+<script src="./js/helpers.js?v=20260615"></script>
+<script>
+  const REMARKS = [
+    { value: "CONFIRM", label: "CONFIRM" },
+    { value: "CANCEL", label: "CANCEL" },
+    { value: "ALREADY PLACED ORDER PREVIOUSLY", label: "Already placed order previously" },
+    { value: "NO RESPONSE/DISCONNECTED", label: "No Response/Disconnected" },
+    { value: "ANYTHING ELSE", label: "Anything else" }
+  ];
+  const MAX_CONVERSIONS = 5;
+
+  const state = {
+    page: 1,
+    pageSize: 50,
+    search: "",
+    dateFrom: "",
+    dateTo: "",
+    status: "ALL",
+    remark: "ALL",
+    tagStatus: "ALL"
+  };
+
+  let currentUser = null;
+  let currentRows = [];
+  let totalCount = 0;
+  let totalPages = 1;
+  let selectedIndex = -1;
+  let selectedOrderKey = "";
+  const selectedLeadIds = new Set();
+
+  const orderList = document.getElementById("orderList");
+  const detailsPanel = document.getElementById("detailsPanel");
+  const emptyState = document.getElementById("emptyState");
+  const selectAllPage = document.getElementById("selectAllPage");
+  const selectCount = document.getElementById("selectCount");
+  const bulkBar = document.getElementById("bulkBar");
+  const bulkCount = document.getElementById("bulkCount");
+  const bulkAssignBtn = document.getElementById("bulkAssignBtn");
+  const bulkUnassignBtn = document.getElementById("bulkUnassignBtn");
+  const clearSelectionBtn = document.getElementById("clearSelectionBtn");
+  const searchInput = document.getElementById("searchInput");
+  const dateFromInput = document.getElementById("dateFrom");
+  const dateToInput = document.getElementById("dateTo");
+  const statusFilter = document.getElementById("statusFilter");
+  const remarkFilter = document.getElementById("remarkFilter");
+  const tagStatusFilter = document.getElementById("tagStatusFilter");
+  const refreshBtn = document.getElementById("refreshBtn");
+  const prevPageBtn = document.getElementById("prevPageBtn");
+  const nextPageBtn = document.getElementById("nextPageBtn");
+  const saveBtn = document.getElementById("saveBtn");
+  const assignBtn = document.getElementById("assignBtn");
+  const unassignBtn = document.getElementById("unassignBtn");
+  const remarkSelect = document.getElementById("remarkSelect");
+  const notesInput = document.getElementById("notesInput");
+  const draftOrderId = document.getElementById("draftOrderId");
+  const confirmSection = document.getElementById("confirmSection");
+  const conversionList = document.getElementById("conversionList");
+  const addConversionBtn = document.getElementById("addConversionBtn");
+
+  function escapeHtml(value) {
+    return String(value ?? "")
+      .replace(/&/g, "&amp;")
+      .replace(/</g, "&lt;")
+      .replace(/>/g, "&gt;")
+      .replace(/"/g, "&quot;")
+      .replace(/'/g, "&#39;");
+  }
+
+  function formatDateTime(value) {
+    if (!value) return "-";
+    const d = new Date(value);
+    if (Number.isNaN(d.getTime())) return "-";
+    return d.toLocaleString("en-IN", {
+      timeZone: "Asia/Kolkata",
+      day: "2-digit",
+      month: "short",
+      year: "numeric",
+      hour: "2-digit",
+      minute: "2-digit",
+      hour12: true
+    });
+  }
+
+  function formatDateInputValue(date = new Date()) {
+    const parts = new Intl.DateTimeFormat("en-CA", {
+      timeZone: "Asia/Kolkata",
+      year: "numeric",
+      month: "2-digit",
+      day: "2-digit"
+    }).formatToParts(date);
+    const map = Object.fromEntries(parts.filter(part => part.type !== "literal").map(part => [part.type, part.value]));
+    return `${map.year}-${map.month}-${map.day}`;
+  }
+
+  function formatMoney(value) {
+    const num = Number(value);
+    if (Number.isNaN(num)) return "-";
+    return num.toLocaleString("en-IN", { maximumFractionDigits: 2 });
+  }
+
+  function setSelectionUi() {
+    const keys = currentRows.map(row => String(row.id || "")).filter(Boolean);
+    const selectedOnPage = keys.filter(key => selectedLeadIds.has(key)).length;
+    const allOnPage = keys.length > 0 && selectedOnPage === keys.length;
+    selectAllPage.checked = allOnPage;
+    selectAllPage.indeterminate = selectedOnPage > 0 && !allOnPage;
+    selectCount.textContent = `${selectedLeadIds.size} selected`;
+    bulkCount.textContent = `${selectedLeadIds.size} selected`;
+    bulkBar.style.display = selectedLeadIds.size > 0 ? "flex" : "none";
+    document.body.classList.toggle("abc-bulk-visible", selectedLeadIds.size > 0);
+  }
+
+  function isAssignedToCurrentUser(row) {
+    return Boolean(currentUser?.id && row?.assigned_to_user_id && String(row.assigned_to_user_id) === String(currentUser.id));
+  }
+
+  function isAssignedToAnotherUser(row) {
+    return Boolean(row?.assigned_to_user_id && !isAssignedToCurrentUser(row));
+  }
+
+  function canEditWorkspace() {
+    return currentUser?.userRole === "ADMIN" || currentUser?.workspacePermission === "EDIT";
+  }
+
+  function getLeadKey(row) {
+    return String(row?.id || "");
+  }
+
+  function getTagBadge(row) {
+    const remark = String(row.remark || "").trim().toUpperCase();
+    if (remark !== "CONFIRM") return "";
+    if (row.tag_status === "ABC_TAGGED") return '<span class="badge tagged">ABC Tagged</span>';
+    if (row.tag_status === "TAG_MISSING") return '<span class="badge tag-missing">Tag Missing</span>';
+    if (row.tag_status === "NO_ID") return '<span class="badge warn">No ID</span>';
+    if (row.tag_status === "SHOPIFY_MISMATCH") return '<span class="badge warn">Mismatch</span>';
+    return "";
+  }
+
+  function getRemarkBadge(row) {
+    const remark = String(row.remark || "").trim().toUpperCase();
+    if (!remark) return "";
+    if (remark === "CONFIRM") return '<span class="badge confirm">CONFIRM</span>';
+    if (remark === "CANCEL") return '<span class="badge cancel">CANCEL</span>';
+    return `<span class="badge neutral">${escapeHtml(row.remark)}</span>`;
+  }
+
+  function getCardTags(row) {
+    const tags = [];
+    tags.push(row.is_done ? '<span class="badge done">Done</span>' : '<span class="badge pending">Pending</span>');
+    if (row.is_old_abc) tags.push('<span class="badge old">Old ABC</span>');
+    const remarkBadge = getRemarkBadge(row);
+    if (remarkBadge) tags.push(remarkBadge);
+    const tagBadge = getTagBadge(row);
+    if (tagBadge) tags.push(tagBadge);
+    if (row.conversion_count > 0) tags.push(`<span class="badge success">${escapeHtml(String(row.conversion_count))} Order(s)</span>`);
+    if (isAssignedToCurrentUser(row)) tags.push('<span class="badge assigned-self">Assigned to me</span>');
+    else if (isAssignedToAnotherUser(row) && currentUser?.userRole === "ADMIN") {
+      tags.push(`<span class="badge assigned-other">Assigned to ${escapeHtml(row.assigned_to_name || "another agent")}</span>`);
+    }
+    return tags.join("");
+  }
+
+  function getCardActions(row) {
+    const assignedToMe = isAssignedToCurrentUser(row);
+    const assignButton = !row.assigned_to_user_id && canEditWorkspace()
+      ? `<button type="button" class="cod-assignment-btn assign" data-abc-assign="1" data-lead-id="${escapeHtml(row.id)}">Assign</button>`
+      : "";
+    const unassignButton = assignedToMe && canEditWorkspace()
+      ? `<button type="button" class="cod-assignment-btn" data-abc-unassign="1" data-lead-id="${escapeHtml(row.id)}">Unassign</button>`
+      : "";
+    return [assignButton, unassignButton].join("");
+  }
+
+  function renderRemarkSummary(row) {
+    if (!row || !row.remark) {
+      return '<div class="history-empty">No saved outcome yet.</div>';
+    }
+    const canDelete = currentUser?.userRole === "ADMIN" && currentUser?.remarkDeleteAccess !== false;
+    const parts = [
+      `<span class="badge ${row.remark === "CONFIRM" ? "confirm" : row.remark === "CANCEL" ? "cancel" : "neutral"}">Remark - ${escapeHtml(row.remark)}</span>`,
+      `<span class="summary-text">Notes (If Any) - ${escapeHtml(row.notes || "-")}</span>`,
+      `<span class="summary-text">Draft Order ID - ${escapeHtml(row.draft_order_id || "-")}</span>`,
+      `<span class="summary-text">Agent Name - ${escapeHtml(row.called_by_name || "-")}</span>`,
+      `<span class="summary-text">Date and time - ${escapeHtml(row.called_at ? formatDateTime(row.called_at) : "-")}</span>`
+    ].join(" ");
+    return `
+      <div class="remark-summary remark-summary-row">
+        <div class="remark-summary-main">
+          ${parts}
+        </div>
+        ${canDelete ? '<button type="button" class="delete-action-btn" id="summaryDeleteBtn">Delete</button>' : ""}
+      </div>
+    `;
+  }
+
+  function updateDetailButtons(row) {
+    const owned = isAssignedToCurrentUser(row);
+    const visible = Boolean(row);
+    const assignable = visible && !row.assigned_to_user_id && canEditWorkspace();
+    const unassignable = visible && owned && canEditWorkspace();
+    assignBtn.disabled = !assignable;
+    unassignBtn.disabled = !unassignable;
+    saveBtn.disabled = !owned || !visible;
+    document.getElementById("saveStatus").textContent = owned
+      ? "You can save this lead."
+      : "Assign this ticket to yourself before saving.";
+    document.getElementById("dClaimState").textContent = row.assigned_to_user_id ? (owned ? "Assigned to me" : "Assigned") : "Unassigned";
+    document.getElementById("dClaimHint").textContent = row.assigned_to_user_id
+      ? (owned ? "You own this lead and can save or unassign it." : "This lead is owned by another agent.")
+      : "Assign the lead before saving.";
+    document.getElementById("dAssignedTo").textContent = row.assigned_to_name || "-";
+    document.getElementById("dAssignedAt").textContent = row.assigned_at ? formatDateTime(row.assigned_at) : "-";
+  }
+
+  function renderConversionRow(row = {}) {
+    const id = Math.random().toString(36).slice(2);
+    const paymentMethod = String(row.payment_method || "").trim().toUpperCase();
+    const wrapper = document.createElement("div");
+    wrapper.className = "conversion-row";
+    wrapper.dataset.rowId = id;
+    wrapper.innerHTML = `
+      <input type="text" class="conv-order-id" placeholder="SHOPIFY ORDER ID" value="${escapeHtml(row.shopify_order_id || "")}">
+      <select class="conv-payment">
+        <option value="">PAYMENT METHOD</option>
+        <option value="PREPAID" ${paymentMethod === "PREPAID" ? "selected" : ""}>PREPAID</option>
+        <option value="COD" ${paymentMethod === "COD" ? "selected" : ""}>COD</option>
+      </select>
+      <input type="number" class="conv-value" placeholder="ORDER VALUE" step="0.01" min="0" value="${escapeHtml(row.order_value ?? "")}">
+      <button type="button" class="remove-conversion">Remove</button>
+      <div class="conv-status"></div>
+      ${row.matched_shopify_order_name || row.matched_shopify_tags || row.matched_master_order_id_clean ? `
+        <div class="conv-meta">
+          ${escapeHtml(row.matched_shopify_order_name || "")}
+          ${row.matched_master_order_id_clean ? ` | Master: ${escapeHtml(row.matched_master_order_id_clean)}` : ""}
+          ${row.matched_shopify_tags ? ` | Tags: ${escapeHtml(row.matched_shopify_tags)}` : ""}
+        </div>
+      ` : '<div class="conv-meta">Enter an order and save to validate tags.</div>'}
+    `;
+
+    const statusBox = wrapper.querySelector(".conv-status");
+    if (row.order_not_found) {
+      statusBox.innerHTML = '<span class="badge warn">Mismatch</span>';
+    } else if (row.tag_missing) {
+      statusBox.innerHTML = '<span class="badge tag-missing">Tag Missing</span>';
+    } else if (row.shopify_order_id) {
+      statusBox.innerHTML = '<span class="badge tagged">ABC Tagged</span>';
+    }
+
+    wrapper.querySelector(".remove-conversion").addEventListener("click", event => {
+      event.stopPropagation();
+      wrapper.remove();
+      enforceConversionLimit();
+    });
+
+    return wrapper;
+  }
+
+  function enforceConversionLimit() {
+    const rows = conversionList.querySelectorAll(".conversion-row").length;
+    addConversionBtn.disabled = rows >= MAX_CONVERSIONS || remarkSelect.value !== "CONFIRM";
+  }
+
+  function clearDetails() {
+    detailsPanel.style.display = "none";
+    emptyState.style.display = "block";
+    document.getElementById("remarkSummary").innerHTML = '<div class="history-empty">No saved outcome yet.</div>';
+    selectedIndex = -1;
+    selectedOrderKey = "";
+  }
+
+  function renderConversions(row) {
+    conversionList.innerHTML = "";
+    const conversions = Array.isArray(row?.conversions) ? row.conversions : [];
+    if (row?.remark === "CONFIRM" && conversions.length) {
+      conversions.forEach(conv => conversionList.appendChild(renderConversionRow(conv)));
+    } else if (row?.remark === "CONFIRM") {
+      conversionList.appendChild(renderConversionRow({ payment_method: "" }));
+    }
+    enforceConversionLimit();
+  }
+
+  function populateDetails(row) {
+    if (!row) {
+      clearDetails();
+      return;
+    }
+
+    detailsPanel.style.display = "block";
+    emptyState.style.display = "none";
+    document.getElementById("dCreatedAt").textContent = row.lead_created_at ? formatDateTime(row.lead_created_at) : (row.lead_created_at_raw || "-");
+    document.getElementById("dCustomerName").textContent = row.customer_name || "-";
+    document.getElementById("dPhone").textContent = row.phone_number || "-";
+    document.getElementById("dEmail").textContent = row.email_id || "-";
+    document.getElementById("dDropStage").textContent = row.drop_stage || "-";
+    document.getElementById("dMrpTotal").textContent = row.mrp_total != null ? formatMoney(row.mrp_total) : "-";
+
+    remarkSelect.value = row.remark || "";
+    notesInput.value = row.notes || "";
+    draftOrderId.value = row.draft_order_id || "";
+    document.getElementById("remarkSummary").innerHTML = renderRemarkSummary(row);
+
+    renderConversions(row);
+    updateDetailButtons(row);
+    confirmSection.style.display = remarkSelect.value === "CONFIRM" ? "block" : "none";
+    document.querySelectorAll("#remarkSummary #summaryDeleteBtn").forEach(btn => {
+      btn.addEventListener("click", deleteCurrentOutcome);
+    });
+  }
+
+  function getVisibleOrderIds() {
+    return currentRows.map(row => String(row.id || "")).filter(Boolean);
+  }
+
+  function updateStats(summary = {}) {
+    document.getElementById("totalCount").textContent = Number(summary.totalCount || 0).toLocaleString("en-IN");
+    document.getElementById("pendingCount").textContent = Number(summary.pendingCount || 0).toLocaleString("en-IN");
+    document.getElementById("doneCount").textContent = Number(summary.doneCount || 0).toLocaleString("en-IN");
+    document.getElementById("abcTaggedCount").textContent = Number(summary.abcTaggedCount || 0).toLocaleString("en-IN");
+    document.getElementById("tagMissingCount").textContent = Number(summary.tagMissingCount || 0).toLocaleString("en-IN");
+    document.getElementById("noIdCount").textContent = Number(summary.noIdCount || 0).toLocaleString("en-IN");
+    document.getElementById("mismatchCount").textContent = Number(summary.mismatchCount || 0).toLocaleString("en-IN");
+    document.getElementById("oldAbcCount").textContent = Number(summary.oldAbcCount || 0).toLocaleString("en-IN");
+  }
+
+  function renderPagination() {
+    document.getElementById("pageInfo").textContent = `${state.page} / ${Math.max(totalPages, 1)}`;
+    const from = totalCount === 0 ? 0 : (state.page - 1) * state.pageSize + 1;
+    const to = Math.min(state.page * state.pageSize, totalCount);
+    document.getElementById("pageRange").textContent = `Showing ${totalCount === 0 ? 0 : `${from}-${to}`} of ${totalCount.toLocaleString("en-IN")}`;
+    prevPageBtn.disabled = state.page <= 1;
+    nextPageBtn.disabled = state.page >= totalPages;
+  }
+
+  function buildQuery() {
+    const params = new URLSearchParams();
+    params.set("page", state.page);
+    params.set("pageSize", state.pageSize);
+    if (state.search) params.set("search", state.search);
+    if (state.dateFrom) params.set("dateFrom", state.dateFrom);
+    if (state.dateTo) params.set("dateTo", state.dateTo);
+    if (state.status !== "ALL") params.set("status", state.status);
+    if (state.remark !== "ALL") params.set("remark", state.remark);
+    if (state.tagStatus !== "ALL") params.set("tagStatus", state.tagStatus);
+    params.set("sortDir", WorkspaceUtils.getSortDir());
+    return params.toString();
+  }
+
+  async function loadOrders({ preserveSelection = false } = {}) {
+    PremiumUX.setSectionLoading(orderList, true, "Loading leads...");
+    orderList.innerHTML = '<div class="list-empty">Loading leads...</div>';
+    try {
+      const res = await apiFetch(`/api/abc/orders?${buildQuery()}`);
+      const result = await res.json();
+      if (!res.ok || !result.success) throw new Error(result.error || "Failed to load ABC leads");
+
+      currentRows = result.data || [];
+      totalCount = result.totalCount || 0;
+      totalPages = result.totalPages || (totalCount > 0 ? Math.ceil(totalCount / state.pageSize) : 1);
+      state.page = result.page || state.page;
+
+      updateStats(result.summary || {});
+      renderPagination();
+
+      if (!currentRows.length) {
+        orderList.innerHTML = '<div class="list-empty">No leads match these filters.</div>';
+        clearDetails();
+        setSelectionUi();
+        return;
+      }
+
+      const previouslySelected = preserveSelection ? selectedOrderKey : "";
+      if (!preserveSelection) {
+        selectedOrderKey = "";
+        selectedIndex = -1;
+      }
+
+      orderList.innerHTML = currentRows.map((row, index) => {
+        const key = getLeadKey(row);
+        const isSelected = selectedLeadIds.has(key);
+        return `
+          <div class="order-card has-select ${isSelected ? "selected" : ""}" data-index="${index}">
+            <input type="checkbox" class="order-select" data-key="${escapeHtml(key)}" ${isSelected ? "checked" : ""} aria-label="Select lead">
+            <div class="order-top">
+              <strong>${escapeHtml(row.customer_name || row.phone_number || row.email_id || row.lead_key || "-")}</strong>
+              <div class="order-top-actions">
+                ${getCardTags(row)}
+                ${getCardActions(row)}
+              </div>
+            </div>
+            <div class="muted">
+              Created: ${escapeHtml(row.lead_created_at ? formatDateTime(row.lead_created_at) : (row.lead_created_at_raw || "-"))}<br>
+              Phone: ${escapeHtml(row.phone_number || "-")} | Email: ${escapeHtml(row.email_id || "-")}<br>
+              Drop Stage: ${escapeHtml(row.drop_stage || "-")} | MRP: ${escapeHtml(row.mrp_total != null ? formatMoney(row.mrp_total) : "-")}<br>
+              ${row.customer_address ? `Address: ${escapeHtml(row.customer_address)}<br>` : ""}
+              ${row.called_at ? `Called: ${escapeHtml(formatDateTime(row.called_at))}<br>` : ""}
+              ${row.draft_order_id ? `Draft Order ID: ${escapeHtml(row.draft_order_id)}<br>` : ""}
+            </div>
+          </div>
+        `;
+      }).join("");
+
+      orderList.querySelectorAll(".order-card").forEach(card => {
+        card.addEventListener("click", () => openLead(Number(card.dataset.index)));
+      });
+
+      orderList.querySelectorAll(".order-select").forEach(box => {
+        box.addEventListener("click", e => e.stopPropagation());
+        box.addEventListener("change", () => {
+          const key = box.dataset.key;
+          if (box.checked) selectedLeadIds.add(key);
+          else selectedLeadIds.delete(key);
+          box.closest(".order-card")?.classList.toggle("selected", box.checked);
+          setSelectionUi();
+        });
+      });
+
+      orderList.querySelectorAll("[data-abc-assign='1']").forEach(btn => {
+        btn.addEventListener("click", async event => {
+          event.stopPropagation();
+          const leadId = btn.dataset.leadId;
+          if (!leadId) return;
+          try {
+            PremiumUX.setButtonLoading(btn, true, "Assigning...");
+            const res = await apiFetch("/api/abc/assign-ticket", {
+              method: "POST",
+              headers: { "Content-Type": "application/json" },
+              body: JSON.stringify({ lead_ids: [Number(leadId)] })
+            });
+            const result = await res.json();
+            if (!res.ok || !result.success) throw new Error(result.error || "Assign failed");
+            PremiumUX.toast("Ticket assigned.", "success");
+            await loadOrders({ preserveSelection: true });
+          } catch (err) {
+            PremiumUX.toast(err.message, "error");
+          } finally {
+            PremiumUX.setButtonLoading(btn, false);
+          }
+        });
+      });
+
+      orderList.querySelectorAll("[data-abc-unassign='1']").forEach(btn => {
+        btn.addEventListener("click", async event => {
+          event.stopPropagation();
+          const leadId = btn.dataset.leadId;
+          if (!leadId) return;
+          try {
+            PremiumUX.setButtonLoading(btn, true, "Unassigning...");
+            const res = await apiFetch("/api/abc/unassign-ticket", {
+              method: "POST",
+              headers: { "Content-Type": "application/json" },
+              body: JSON.stringify({ lead_ids: [Number(leadId)] })
+            });
+            const result = await res.json();
+            if (!res.ok || !result.success) throw new Error(result.error || "Unassign failed");
+            PremiumUX.toast("Ticket unassigned.", "success");
+            await loadOrders({ preserveSelection: true });
+          } catch (err) {
+            PremiumUX.toast(err.message, "error");
+          } finally {
+            PremiumUX.setButtonLoading(btn, false);
+          }
+        });
+      });
+
+      if (previouslySelected) {
+        const foundIndex = currentRows.findIndex(row => getLeadKey(row) === previouslySelected);
+        openLead(foundIndex >= 0 ? foundIndex : 0);
+      } else {
+        openLead(0);
+      }
+
+      setSelectionUi();
+    } catch (err) {
+      orderList.innerHTML = `<div class="list-empty">${escapeHtml(err.message)}</div>`;
+      clearDetails();
+      PremiumUX.toast(err.message, "error");
+    } finally {
+      PremiumUX.setSectionLoading(orderList, false);
+    }
+  }
+
+  function openLead(index) {
+    const row = currentRows[index];
+    if (!row) return;
+    selectedIndex = index;
+    selectedOrderKey = getLeadKey(row);
+    orderList.querySelectorAll(".order-card").forEach(card => card.classList.toggle("active", Number(card.dataset.index) === index));
+    populateDetails(row);
+  }
+
+  function currentLeadRow() {
+    return currentRows.find(row => getLeadKey(row) === selectedOrderKey) || currentRows[selectedIndex] || null;
+  }
+
+  function addConversionRow(row = {}) {
+    if (remarkSelect.value !== "CONFIRM") return;
+    if (conversionList.querySelectorAll(".conversion-row").length >= MAX_CONVERSIONS) return;
+    conversionList.appendChild(renderConversionRow(row));
+    enforceConversionLimit();
+  }
+
+  function collectConversions() {
+    const rows = [];
+    conversionList.querySelectorAll(".conversion-row").forEach((el, index) => {
+      const shopifyOrderId = el.querySelector(".conv-order-id")?.value.trim() || "";
+      const paymentMethod = el.querySelector(".conv-payment")?.value.trim() || "";
+      const orderValueRaw = el.querySelector(".conv-value")?.value.trim() || "";
+      if (!shopifyOrderId && !paymentMethod && !orderValueRaw) return;
+      rows.push({
+        sort_order: index + 1,
+        shopify_order_id: shopifyOrderId,
+        payment_method: paymentMethod,
+        order_value: orderValueRaw
+      });
+    });
+    return rows;
+  }
+
+  function hasSaveableDetails() {
+    return Boolean(draftOrderId.value.trim()) || collectConversions().length > 0;
+  }
+
+  async function runBulkAssignment(endpoint, leadIds, label) {
+    if (!leadIds.length) return;
+    const isAssign = endpoint.endsWith("/assign-ticket");
+    const btn = isAssign ? bulkAssignBtn : bulkUnassignBtn;
+    try {
+      PremiumUX.setButtonLoading(btn, true, `${label}ing...`);
+      const res = await apiFetch(endpoint, {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ lead_ids: leadIds.map(id => Number(id)) })
+      });
+      const result = await res.json();
+      if (!res.ok || !result.success) throw new Error(result.error || `${label} failed`);
+      PremiumUX.toast(`${label}ed ${result.updated || leadIds.length} ticket(s).`, "success");
+      selectedLeadIds.clear();
+      setSelectionUi();
+      await loadOrders({ preserveSelection: false });
+    } catch (err) {
+      PremiumUX.toast(err.message, "error");
+    } finally {
+      PremiumUX.setButtonLoading(btn, false);
+    }
+  }
+
+  async function saveCurrentOutcome() {
+    const row = currentLeadRow();
+    if (!row) return;
+    const owned = isAssignedToCurrentUser(row);
+    if (!owned) {
+      PremiumUX.toast("Assign this ticket to yourself before saving.", "error");
+      return;
+    }
+
+    const remark = remarkSelect.value;
+    const conversions = collectConversions();
+    if (!hasSaveableDetails()) {
+      PremiumUX.toast("Add a draft order ID or Shopify order ID before saving.", "error");
+      return;
+    }
+    const payload = {
+      lead_id: Number(row.id),
+      remark,
+      notes: notesInput.value.trim(),
+      draft_order_id: draftOrderId.value.trim(),
+      conversions
+    };
+
+    try {
+      PremiumUX.setButtonLoading(saveBtn, true, "Saving...");
+      const res = await apiFetch("/api/abc/save", {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify(payload)
+      });
+      const result = await res.json();
+      if (!res.ok || !result.success) throw new Error(result.error || "Save failed");
+      PremiumUX.toast("Outcome saved.", "success");
+      await loadOrders({ preserveSelection: false });
+    } catch (err) {
+      PremiumUX.toast(err.message, "error");
+    } finally {
+      PremiumUX.setButtonLoading(saveBtn, false);
+    }
+  }
+
+  async function deleteCurrentOutcome() {
+    const row = currentLeadRow();
+    if (!row) return;
+    const owned = isAssignedToCurrentUser(row);
+    if (!owned) {
+      PremiumUX.toast("Assign this ticket to yourself before deleting.", "error");
+      return;
+    }
+    if (!window.confirm("Delete the saved ABC outcome for this lead?")) return;
+
+    try {
+      const deleteButton = document.getElementById("summaryDeleteBtn");
+      if (deleteButton) PremiumUX.setButtonLoading(deleteButton, true, "Deleting...");
+      const res = await apiFetch("/api/abc/delete", {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ lead_id: Number(row.id) })
+      });
+      const result = await res.json();
+      if (!res.ok || !result.success) throw new Error(result.error || "Delete failed");
+      PremiumUX.toast("Outcome deleted.", "success");
+      await loadOrders({ preserveSelection: false });
+    } catch (err) {
+      PremiumUX.toast(err.message, "error");
+    } finally {
+      const deleteButton = document.getElementById("summaryDeleteBtn");
+      if (deleteButton) PremiumUX.setButtonLoading(deleteButton, false);
+    }
+  }
+
+  function setDateDefaults() {
+    const today = formatDateInputValue();
+    if (!dateFromInput.value) dateFromInput.value = today;
+    if (!dateToInput.value) dateToInput.value = today;
+    state.dateFrom = dateFromInput.value;
+    state.dateTo = dateToInput.value;
+  }
+
+  async function loadCurrentUser() {
+    try {
+      const res = await apiFetch("/api/auth/me");
+      const result = await res.json();
+      if (!res.ok || !result.success) throw new Error("Login required");
+      currentUser = result.user;
+      if (!(currentUser.userRole === "ADMIN" || currentUser.userRole === "OPS" || ["VIEW", "EDIT"].includes(currentUser.workspacePermission))) {
+        location.href = "/login.html";
+        return false;
+      }
+      document.querySelectorAll('a[href="/index.html"]').forEach(el => el.style.display = currentUser.uploadPortalAccess ? "block" : "none");
+      document.querySelectorAll('a[href="/report.html"]').forEach(el => el.style.display = ["VIEW", "FULL"].includes(currentUser.reportPermission) ? "block" : "none");
+      document.querySelectorAll(".users-link").forEach(el => el.style.display = currentUser.userManagementAccess ? "block" : "none");
+      return true;
+    } catch {
+      location.href = "/login.html";
+      return false;
+    }
+  }
+
+  function updateRemarkSectionVisibility() {
+    confirmSection.style.display = remarkSelect.value === "CONFIRM" ? "block" : "none";
+    if (remarkSelect.value !== "CONFIRM") {
+      conversionList.innerHTML = "";
+    } else if (!conversionList.querySelector(".conversion-row")) {
+      addConversionRow({ payment_method: "" });
+    }
+    enforceConversionLimit();
+  }
+
+  remarkFilter.innerHTML = [
+    '<option value="ALL" selected>All Remarks</option>',
+    ...REMARKS.map(option => `<option value="${escapeHtml(option.value)}">${escapeHtml(option.label)}</option>`)
+  ].join("");
+
+  menuTrigger.addEventListener("click", () => appMenu.classList.toggle("open"));
+  document.addEventListener("click", e => {
+    if (!appMenu.contains(e.target)) appMenu.classList.remove("open");
+  });
+  document.querySelectorAll(".logout-link").forEach(link => {
+    link.addEventListener("click", async e => {
+      e.preventDefault();
+      await apiFetch("/api/auth/logout", { method: "POST" });
+      location.href = "/login.html";
+    });
+  });
+
+  refreshBtn.addEventListener("click", () => loadOrders({ preserveSelection: true }));
+  searchInput.addEventListener("change", () => { state.search = searchInput.value.trim(); state.page = 1; loadOrders(); });
+  searchInput.addEventListener("keydown", e => {
+    if (e.key === "Enter") {
+      e.preventDefault();
+      state.search = searchInput.value.trim();
+      state.page = 1;
+      loadOrders();
+    }
+  });
+  dateFromInput.addEventListener("change", () => { state.dateFrom = dateFromInput.value; state.page = 1; loadOrders(); });
+  dateToInput.addEventListener("change", () => { state.dateTo = dateToInput.value; state.page = 1; loadOrders(); });
+  statusFilter.addEventListener("change", () => { state.status = statusFilter.value; state.page = 1; loadOrders(); });
+  remarkFilter.addEventListener("change", () => { state.remark = remarkFilter.value; state.page = 1; loadOrders(); });
+  tagStatusFilter.addEventListener("change", () => { state.tagStatus = tagStatusFilter.value; state.page = 1; loadOrders(); });
+  prevPageBtn.addEventListener("click", () => {
+    if (state.page > 1) {
+      state.page--;
+      loadOrders({ preserveSelection: true });
+    }
+  });
+  nextPageBtn.addEventListener("click", () => {
+    if (state.page < totalPages) {
+      state.page++;
+      loadOrders({ preserveSelection: true });
+    }
+  });
+
+  selectAllPage.addEventListener("change", e => {
+    const keys = getVisibleOrderIds();
+    if (e.target.checked) keys.forEach(key => selectedLeadIds.add(key));
+    else keys.forEach(key => selectedLeadIds.delete(key));
+    orderList.querySelectorAll(".order-select").forEach(box => {
+      box.checked = e.target.checked;
+      box.closest(".order-card")?.classList.toggle("selected", e.target.checked);
+    });
+    setSelectionUi();
+  });
+
+  bulkAssignBtn.addEventListener("click", () => runBulkAssignment("/api/abc/assign-ticket", [...selectedLeadIds], "Assign"));
+  bulkUnassignBtn.addEventListener("click", () => runBulkAssignment("/api/abc/unassign-ticket", [...selectedLeadIds], "Unassign"));
+  clearSelectionBtn.addEventListener("click", () => {
+    selectedLeadIds.clear();
+    setSelectionUi();
+    orderList.querySelectorAll(".order-select").forEach(box => {
+      box.checked = false;
+      box.closest(".order-card")?.classList.remove("selected");
+    });
+  });
+
+  assignBtn.addEventListener("click", async () => {
+    const row = currentLeadRow();
+    if (!row || row.assigned_to_user_id) return;
+    try {
+      PremiumUX.setButtonLoading(assignBtn, true, "Assigning...");
+      const res = await apiFetch("/api/abc/assign-ticket", {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ lead_ids: [Number(row.id)] })
+      });
+      const result = await res.json();
+      if (!res.ok || !result.success) throw new Error(result.error || "Assign failed");
+      PremiumUX.toast("Ticket assigned.", "success");
+      await loadOrders({ preserveSelection: true });
+    } catch (err) {
+      PremiumUX.toast(err.message, "error");
+    } finally {
+      PremiumUX.setButtonLoading(assignBtn, false);
+    }
+  });
+
+  unassignBtn.addEventListener("click", async () => {
+    const row = currentLeadRow();
+    if (!row || !row.assigned_to_user_id) return;
+    try {
+      PremiumUX.setButtonLoading(unassignBtn, true, "Unassigning...");
+      const res = await apiFetch("/api/abc/unassign-ticket", {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ lead_ids: [Number(row.id)] })
+      });
+      const result = await res.json();
+      if (!res.ok || !result.success) throw new Error(result.error || "Unassign failed");
+      PremiumUX.toast("Ticket unassigned.", "success");
+      await loadOrders({ preserveSelection: true });
+    } catch (err) {
+      PremiumUX.toast(err.message, "error");
+    } finally {
+      PremiumUX.setButtonLoading(unassignBtn, false);
+    }
+  });
+
+  saveBtn.addEventListener("click", saveCurrentOutcome);
+  addConversionBtn.addEventListener("click", () => addConversionRow({ payment_method: "" }));
+  remarkSelect.addEventListener("change", () => {
+    updateRemarkSectionVisibility();
+    const row = currentLeadRow();
+    if (row) updateDetailButtons(row);
+  });
+
+  WorkspaceUtils.initSortToggle(() => { state.page = 1; loadOrders(); });
+
+  (async () => {
+    const ok = await loadCurrentUser();
+    if (!ok) return;
+    setDateDefaults();
+    state.search = "";
+    state.remark = "ALL";
+    state.tagStatus = "ALL";
+    remarkFilter.value = "ALL";
+    tagStatusFilter.value = "ALL";
+    statusFilter.value = "PENDING";
+    searchInput.value = "";
+    await loadOrders();
+  })();
+</script>
+</body>
+</html>

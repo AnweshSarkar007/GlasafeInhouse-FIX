@@ -36,7 +36,8 @@ create or replace function public.get_ops_workspace_orders_paginated(
   p_current_user_id uuid default null,
   p_current_user_role text default null,
   p_page integer default 1,
-  p_page_size integer default 50
+  p_page_size integer default 50,
+  p_sort_dir text default 'asc'
 )
 returns jsonb
 language sql
@@ -58,7 +59,8 @@ with params as (
     upper(trim(coalesce(p_current_user_role, ''))) as current_user_role,
     p_current_user_id as current_user_id,
     greatest(coalesce(p_page, 1), 1) as page,
-    least(greatest(coalesce(p_page_size, 50), 1), 100) as page_size
+    least(greatest(coalesce(p_page_size, 50), 1), 100) as page_size,
+    case when lower(trim(coalesce(p_sort_dir, 'asc'))) = 'desc' then 'desc' else 'asc' end as sort_dir
 ),
 filtered as (
   select
@@ -139,7 +141,11 @@ total as (
 paged as (
   select f.*
   from filtered f
-  order by f.is_marked asc, f.order_date desc nulls last, f.order_id_clean desc
+  order by
+    f.is_marked asc,
+    case when (select sort_dir from params) = 'asc' then f.order_date end asc nulls last,
+    case when (select sort_dir from params) = 'desc' then f.order_date end desc nulls last,
+    f.order_id_clean asc
   offset (select (page - 1) * page_size from params)
   limit (select page_size from params)
 )
@@ -210,7 +216,11 @@ select jsonb_build_object(
         ,'ops_assigned_at', p.ops_assigned_at
         ,'ops_assigned_to_me', p.ops_assigned_to_me
       )
-      order by p.is_marked asc, p.order_date desc nulls last, p.order_id_clean desc
+      order by
+        p.is_marked asc,
+        case when (select sort_dir from params) = 'asc' then p.order_date end asc nulls last,
+        case when (select sort_dir from params) = 'desc' then p.order_date end desc nulls last,
+        p.order_id_clean asc
     )
     from paged p
   ), '[]'::jsonb)

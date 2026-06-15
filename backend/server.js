@@ -173,6 +173,8 @@ app.get("/ops-workspace.html", requirePageAuth, sendFrontendFile("ops-workspace.
 
 app.get("/cod-confirmation.html", requirePageAuth, sendFrontendFile("cod-confirmation.html"));
 
+app.get("/abc-workspace.html", requirePageAuth, sendFrontendFile("abc-workspace.html"));
+
 app.get("/report.html", requirePageAuth, sendFrontendFile("report.html"));
 
 app.get("/users.html", requirePageAuth, sendFrontendFile("users.html"));
@@ -416,7 +418,9 @@ function buildSyncSummary(type, text, ok) {
     ? parseFirstMatch(raw, /Final total orders:\s*(\d+)/i)
     : type === "DELHIVERY_SHIPMENT"
       ? parseFirstMatch(raw, /Delhivery shipment synced:\s*(\d+)\s+rows/i)
-      : parseFirstMatch(raw, /Shiprocket shipment synced:\s*(\d+)\s+rows/i);
+      : type === "SHIPROCKET_SHIPMENT"
+        ? parseFirstMatch(raw, /Shiprocket shipment synced:\s*(\d+)\s+rows/i)
+        : parseFirstMatch(raw, /ABC leads synced:\s*(\d+)\s+rows/i);
 
   const syncCompleted = syncCount !== null || /sync completed|data synced to supabase/i.test(raw);
   const functionStarted = /updateMasterOrders started/i.test(raw) || /updateOrderJourneyLogs started/i.test(raw);
@@ -428,7 +432,7 @@ function buildSyncSummary(type, text, ok) {
     syncCompleted: ok && syncCompleted,
     syncCount,
     functionStarted: ok ? functionStarted : functionStarted || syncCompleted,
-    functionCompleted: ok && functionCompleted,
+    functionCompleted: ok && (type === "ABC" ? syncCompleted : functionCompleted),
     functionFailed: !ok && functionFailed,
     syncFailed: !ok && !syncCompleted,
     raw
@@ -660,20 +664,21 @@ app.post("/api/admin/employees/:id/toggle-active", requireAuth, requireUserManag
 app.get("/api/sync-status", requireAuth, requireUploadAccess, async (_req, res) => {
   try {
     const sources = [
-      { source: "DELHIVERY_SHIPMENT", table: "delhivery" },
-      { source: "SHIPROCKET_SHIPMENT", table: "shiprocket" },
-      { source: "SHOPIFY_SYNC", table: "shopify" }
+      { source: "DELHIVERY_SHIPMENT", table: "delhivery", column: "synced_at" },
+      { source: "SHIPROCKET_SHIPMENT", table: "shiprocket", column: "synced_at" },
+      { source: "SHOPIFY_SYNC", table: "shopify", column: "synced_at" },
+      { source: "ABC", table: "abc_leads", column: "imported_at" }
     ];
 
     const statuses = await Promise.all(
-      sources.map(async ({ source, table }) => {
+      sources.map(async ({ source, table, column }) => {
         const { data, error } = await supabase
           .from(table)
-          .select("synced_at")
-          .order("synced_at", { ascending: false })
+          .select(column)
+          .order(column, { ascending: false })
           .limit(1);
         if (error) throw error;
-        return { source, last_run_at: data?.[0]?.synced_at || null };
+        return { source, last_run_at: data?.[0]?.[column] || null };
       })
     );
 
@@ -832,6 +837,12 @@ function mapOrder(row) {
 function normalizeAllowed(value, allowedValues, fallback) {
   const normalized = String(value || fallback).trim().toUpperCase();
   return allowedValues.includes(normalized) ? normalized : fallback;
+}
+
+// Order listing sort direction shared by every workspace. Defaults to oldest
+// first ('asc'); only 'desc' flips it to newest first.
+function parseSortDir(value) {
+  return String(value || "asc").trim().toLowerCase() === "desc" ? "desc" : "asc";
 }
 
 function normalizeStatusValue(value) {
@@ -1011,7 +1022,8 @@ async function getWorkspaceOrdersFallback(params) {
     transitionTag,
     currentUserId,
     page,
-    pageSize
+    pageSize,
+    sortDir
   } = params;
   const searchValue = search.toLowerCase();
   let rows = await fetchAllMasterOrders();
@@ -1132,14 +1144,17 @@ async function getWorkspaceOrdersFallback(params) {
     completedCount: rows.filter(isDoneToday).length
   };
 
+  // Mirror the SQL ordering: done-today rows sink, then by order date in the
+  // requested direction (oldest first by default), with id as a stable tiebreaker.
+  const dir = sortDir === "desc" ? -1 : 1;
   rows.sort((a, b) => {
     const doneCompare = Number(isDoneToday(a)) - Number(isDoneToday(b));
     if (doneCompare !== 0) return doneCompare;
 
-    const aUpdated = parseDbTimestamp(a.updated_at)?.getTime() || 0;
-    const bUpdated = parseDbTimestamp(b.updated_at)?.getTime() || 0;
-    if (aUpdated !== bUpdated) return bUpdated - aUpdated;
-    return Number(b.id || 0) - Number(a.id || 0);
+    const aDate = parseDbTimestamp(a.order_date)?.getTime() || 0;
+    const bDate = parseDbTimestamp(b.order_date)?.getTime() || 0;
+    if (aDate !== bDate) return (aDate - bDate) * dir;
+    return Number(a.id || 0) - Number(b.id || 0);
   });
 
   const from = (page - 1) * pageSize;
@@ -1190,8 +1205,9 @@ function resolveWorkspaceOrderFilters(query) {
   ], "ALL");
   const parsedTransitDays = parseInt(query.transitDays, 10);
   const transitDays = [5, 7, 10].includes(parsedTransitDays) ? parsedTransitDays : null;
+  const sortDir = parseSortDir(query.sortDir);
 
-  return { type, search, payment, transitDays, ndrFilter, rtoJourney, remark, remarks, transitionTag };
+  return { type, search, payment, transitDays, ndrFilter, rtoJourney, remark, remarks, transitionTag, sortDir };
 }
 
 async function getWorkspaceOrdersPage(filters, page, pageSize, currentUserId) {
@@ -1207,7 +1223,8 @@ async function getWorkspaceOrdersPage(filters, page, pageSize, currentUserId) {
     p_remarks: filters.remarks && filters.remarks.length ? filters.remarks : null,
     p_current_user_id: currentUserId || null,
     p_page: page,
-    p_page_size: pageSize
+    p_page_size: pageSize,
+    p_sort_dir: filters.sortDir || "asc"
   };
 
   const { data, error } = await supabase.rpc("get_workspace_orders_paginated", rpcParams);
@@ -1353,7 +1370,8 @@ function codQueryParams(query, pageSizeOverride, currentUser = null) {
     p_current_user_id: currentUser?.id || null,
     p_current_user_role: currentUser?.userRole || null,
     p_page: Math.max(parseInt(query.page, 10) || 1, 1),
-    p_page_size: pageSize
+    p_page_size: pageSize,
+    p_sort_dir: parseSortDir(query.sortDir)
   };
 }
 
@@ -1561,103 +1579,353 @@ async function deleteCodFields({ orderId, fields, systemPatch, req, queueType })
   return { deleted: true };
 }
 
-async function updateCodAssignment({ orderIds, req, workspaceView }) {
-  if (!orderIds.length) {
-    const err = new Error("order_id_clean missing");
-    err.statusCode = 400;
-    throw err;
-  }
-  if (!canEditCodWorkspace(req)) {
-    const err = new Error("Workspace edit access required");
-    err.statusCode = 403;
-    throw err;
-  }
+function assignmentError(message, statusCode) {
+  const err = new Error(message);
+  err.statusCode = statusCode;
+  return err;
+}
+
+// Shared assign/clear flow for the COD and ABC ticket workspaces. They run the
+// same logic against different tables/columns, so the only differences are
+// passed in via config. OPS keeps its own handler (different permission model
+// and response contract), so it is intentionally not routed through here.
+async function assignTickets({
+  ids, req, view, table, idCol, userCol, nameCol, viewCol, atCol, canEdit,
+  missingMessage, extraFields
+}) {
+  if (!ids.length) throw assignmentError(missingMessage, 400);
+  if (!canEdit(req)) throw assignmentError("Workspace edit access required", 403);
 
   const { data: rows, error: fetchError } = await supabase
-    .from("master_orders")
-    .select("order_id_clean, cod_assigned_to_user_id")
-    .in("order_id_clean", orderIds);
+    .from(table)
+    .select(`${idCol}, ${userCol}`)
+    .in(idCol, ids);
   if (fetchError) throw fetchError;
   const rowList = Array.isArray(rows) ? rows : [];
-  if (rowList.length !== orderIds.length) {
-    const err = new Error("One or more tickets could not be found.");
-    err.statusCode = 404;
-    throw err;
+  if (rowList.length !== ids.length) {
+    throw assignmentError("One or more tickets could not be found.", 404);
   }
-  const blocked = rowList.filter(row => row.cod_assigned_to_user_id);
-  if (blocked.length) {
-    const err = new Error("One or more tickets are already assigned.");
-    err.statusCode = 409;
-    throw err;
+  if (rowList.some(row => row[userCol])) {
+    throw assignmentError("One or more tickets are already assigned.", 409);
   }
 
   const now = new Date().toISOString();
   const { data, error } = await supabase
-    .from("master_orders")
+    .from(table)
     .update({
-      cod_assigned_to_user_id: req.user.id || null,
-      cod_assigned_to_name: req.user.employeeName || null,
-      cod_assigned_view: workspaceView,
-      cod_assigned_at: now
+      [userCol]: req.user.id || null,
+      [nameCol]: req.user.employeeName || null,
+      [viewCol]: view,
+      [atCol]: now,
+      ...(extraFields ? extraFields(now) : {})
     })
-    .in("order_id_clean", orderIds)
-    .is("cod_assigned_to_user_id", null)
-    .select("order_id_clean, cod_assigned_to_user_id, cod_assigned_to_name, cod_assigned_view, cod_assigned_at");
+    .in(idCol, ids)
+    .is(userCol, null)
+    .select(`${idCol}, ${userCol}, ${nameCol}, ${viewCol}, ${atCol}`);
 
   if (error) throw error;
   return Array.isArray(data) ? data : [];
 }
 
-async function clearCodAssignment({ orderIds, req }) {
-  if (!orderIds.length) {
-    const err = new Error("order_id_clean missing");
-    err.statusCode = 400;
-    throw err;
-  }
-  if (!canEditCodWorkspace(req)) {
-    const err = new Error("Workspace edit access required");
-    err.statusCode = 403;
-    throw err;
-  }
+async function clearTickets({
+  ids, req, table, idCol, userCol, nameCol, viewCol, atCol, canEdit,
+  missingMessage, extraFields
+}) {
+  if (!ids.length) throw assignmentError(missingMessage, 400);
+  if (!canEdit(req)) throw assignmentError("Workspace edit access required", 403);
 
   const { data: rows, error: fetchError } = await supabase
-    .from("master_orders")
-    .select("order_id_clean, cod_assigned_to_user_id")
-    .in("order_id_clean", orderIds);
+    .from(table)
+    .select(`${idCol}, ${userCol}`)
+    .in(idCol, ids);
   if (fetchError) throw fetchError;
   const rowList = Array.isArray(rows) ? rows : [];
-  if (rowList.length !== orderIds.length) {
-    const err = new Error("One or more tickets could not be found.");
-    err.statusCode = 404;
-    throw err;
+  if (rowList.length !== ids.length) {
+    throw assignmentError("One or more tickets could not be found.", 404);
   }
   if (!isAdminUser(req)) {
-    const blocked = rowList.filter(row => String(row.cod_assigned_to_user_id || "") !== String(req.user.id || ""));
+    const blocked = rowList.filter(row => String(row[userCol] || "") !== String(req.user.id || ""));
     if (blocked.length) {
-      const err = new Error("One or more tickets are not assigned to you.");
-      err.statusCode = 409;
-      throw err;
+      throw assignmentError("One or more tickets are not assigned to you.", 409);
     }
   }
 
   const updateQuery = supabase
-    .from("master_orders")
+    .from(table)
     .update({
-      cod_assigned_to_user_id: null,
-      cod_assigned_to_name: null,
-      cod_assigned_view: null,
-      cod_assigned_at: null
+      [userCol]: null,
+      [nameCol]: null,
+      [viewCol]: null,
+      [atCol]: null,
+      ...(extraFields ? extraFields(new Date().toISOString()) : {})
     })
-    .in("order_id_clean", orderIds)
-    .select("order_id_clean, cod_assigned_to_user_id, cod_assigned_to_name, cod_assigned_view, cod_assigned_at");
+    .in(idCol, ids)
+    .select(`${idCol}, ${userCol}, ${nameCol}, ${viewCol}, ${atCol}`);
 
   const { data, error } = isAdminUser(req)
     ? await updateQuery
-    : await updateQuery.eq("cod_assigned_to_user_id", req.user.id || null);
+    : await updateQuery.eq(userCol, req.user.id || null);
 
   if (error) throw error;
   return Array.isArray(data) ? data : [];
 }
+
+const COD_ASSIGNMENT_CONFIG = {
+  table: "master_orders",
+  idCol: "order_id_clean",
+  userCol: "cod_assigned_to_user_id",
+  nameCol: "cod_assigned_to_name",
+  viewCol: "cod_assigned_view",
+  atCol: "cod_assigned_at",
+  canEdit: canEditCodWorkspace,
+  missingMessage: "order_id_clean missing"
+};
+
+async function updateCodAssignment({ orderIds, req, workspaceView }) {
+  return assignTickets({ ...COD_ASSIGNMENT_CONFIG, ids: orderIds, req, view: workspaceView });
+}
+
+async function clearCodAssignment({ orderIds, req }) {
+  return clearTickets({ ...COD_ASSIGNMENT_CONFIG, ids: orderIds, req });
+}
+
+const ABC_REMARKS = [
+  "CONFIRM",
+  "CANCEL",
+  "ALREADY PLACED ORDER PREVIOUSLY",
+  "NO RESPONSE/DISCONNECTED",
+  "ANYTHING ELSE"
+];
+
+function canEditAbcWorkspace(req) {
+  return req.user?.userRole === "ADMIN" || req.user?.workspacePermission === "EDIT";
+}
+
+function abcQueryParams(query, currentUser = null) {
+  const requestedPageSize = parseInt(query.pageSize, 10) || 50;
+  const pageSize = Math.min(Math.max(requestedPageSize, 1), 100);
+  const rawTagStatus = normalizeAllowed(
+    query.tagStatus,
+    ["ALL", "ABC_TAGGED", "TAG_MISSING", "NO_ID", "SHOPIFY_MISMATCH", "CONFIRMED", "ORDER_NOT_FOUND", "NO_ORDERS"],
+    "ALL"
+  );
+  const tagStatus = rawTagStatus === "ABC_TAGGED"
+    ? "ABC_TAGGED"
+    : rawTagStatus === "CONFIRMED"
+      ? "ABC_TAGGED"
+      : rawTagStatus === "ORDER_NOT_FOUND"
+      ? "SHOPIFY_MISMATCH"
+      : rawTagStatus === "NO_ORDERS"
+        ? "NO_ID"
+        : rawTagStatus;
+  return {
+    p_search: cleanText(query.search),
+    p_date_from: parseIsoDateParam(query.dateFrom),
+    p_date_to: parseIsoDateParam(query.dateTo),
+    p_status: normalizeAllowed(query.status, ["ALL", "PENDING", "DONE"], "ALL"),
+    p_remark: normalizeAllowed(query.remark, ["ALL", ...ABC_REMARKS], "ALL"),
+    p_tag_status: tagStatus,
+    p_current_user_id: currentUser?.id || null,
+    p_current_user_role: currentUser?.userRole || null,
+    p_page: Math.max(parseInt(query.page, 10) || 1, 1),
+    p_page_size: pageSize,
+    p_sort_dir: parseSortDir(query.sortDir)
+  };
+}
+
+function normalizeAbcLeadIdList(body) {
+  const raw = Array.isArray(body?.lead_ids)
+    ? body.lead_ids
+    : Array.isArray(body?.leadIds)
+      ? body.leadIds
+      : body?.lead_id
+        ? [body.lead_id]
+        : [];
+  return [...new Set(raw.map(value => String(value || "").trim()).filter(Boolean))];
+}
+
+async function fetchAbcAssignmentRows(leadIds) {
+  if (!leadIds.length) return [];
+  const { data, error } = await supabase
+    .from("abc_leads")
+    .select("id, assigned_to_user_id, assigned_to_name")
+    .in("id", leadIds);
+  if (error) throw error;
+  return Array.isArray(data) ? data : [];
+}
+
+function requireAbcClaimOwnership(row, req) {
+  const currentUserId = req.user?.id || null;
+  const assignedTo = row?.assigned_to_user_id || null;
+  if (!assignedTo) {
+    const err = new Error("Assign this ticket to yourself before saving.");
+    err.statusCode = 409;
+    throw err;
+  }
+  if (!currentUserId || String(assignedTo) !== String(currentUserId)) {
+    const err = new Error("This ticket is assigned to another agent.");
+    err.statusCode = 409;
+    throw err;
+  }
+}
+
+const ABC_ASSIGNMENT_CONFIG = {
+  table: "abc_leads",
+  idCol: "id",
+  userCol: "assigned_to_user_id",
+  nameCol: "assigned_to_name",
+  viewCol: "assigned_view",
+  atCol: "assigned_at",
+  canEdit: canEditAbcWorkspace,
+  missingMessage: "lead_id missing",
+  extraFields: now => ({ updated_at: now })
+};
+
+async function updateAbcAssignment({ leadIds, req }) {
+  return assignTickets({ ...ABC_ASSIGNMENT_CONFIG, ids: leadIds, req, view: "ABC" });
+}
+
+async function clearAbcAssignment({ leadIds, req }) {
+  return clearTickets({ ...ABC_ASSIGNMENT_CONFIG, ids: leadIds, req });
+}
+
+app.get("/api/abc/orders", requireAuth, requireWorkspaceView, async (req, res) => {
+  try {
+    const params = abcQueryParams(req.query, req.user);
+    const { data, error } = await supabase.rpc("get_abc_workspace_orders_paginated", params);
+    if (error) throw new Error(`${error.message}. Ensure sql/get_abc_workspace_orders_paginated.sql has been run in Supabase.`);
+    const payload = normalizeRpcPayload(data);
+    res.json({
+      success: true,
+      page: Number(payload.page ?? params.p_page),
+      pageSize: Number(payload.pageSize ?? params.p_page_size),
+      totalCount: Number(payload.totalCount ?? 0),
+      totalPages: Number(payload.totalPages ?? 0),
+      summary: payload.summary || {},
+      data: Array.isArray(payload.data) ? payload.data : []
+    });
+  } catch (err) {
+    logServerError("abc/orders", err);
+    res.status(500).json({ success: false, error: err.message });
+  }
+});
+
+app.post("/api/abc/assign-ticket", requireAuth, async (req, res) => {
+  try {
+    const leadIds = normalizeAbcLeadIdList(req.body);
+    const data = await updateAbcAssignment({ leadIds, req });
+    if (!data.length) {
+      return res.status(409).json({ success: false, error: "This ticket is already assigned to another agent." });
+    }
+    if (data.length !== leadIds.length) {
+      return res.status(409).json({ success: false, error: "One or more tickets were already assigned." });
+    }
+    res.json({ success: true, updated: data.length, data });
+  } catch (err) {
+    logServerError("abc/assign-ticket", err);
+    res.status(err.statusCode || 500).json({ success: false, error: err.message });
+  }
+});
+
+app.post("/api/abc/unassign-ticket", requireAuth, async (req, res) => {
+  try {
+    const leadIds = normalizeAbcLeadIdList(req.body);
+    const data = await clearAbcAssignment({ leadIds, req });
+    if (!data.length) {
+      return res.status(409).json({ success: false, error: "This ticket is not assigned to you." });
+    }
+    if (data.length !== leadIds.length && !isAdminUser(req)) {
+      return res.status(409).json({ success: false, error: "One or more tickets are not assigned to you." });
+    }
+    res.json({ success: true, updated: data.length, data });
+  } catch (err) {
+    logServerError("abc/unassign-ticket", err);
+    res.status(err.statusCode || 500).json({ success: false, error: err.message });
+  }
+});
+
+app.post("/api/abc/save", requireAuth, async (req, res) => {
+  try {
+    if (!canEditAbcWorkspace(req)) {
+      return res.status(403).json({ success: false, error: "Workspace edit access required" });
+    }
+
+    const leadId = Number(req.body?.lead_id || req.body?.leadId || 0);
+    const remark = normalizeAllowed(req.body?.remark, ["", ...ABC_REMARKS], "");
+    const notes = cleanText(req.body?.notes);
+    const draftOrderId = cleanText(req.body?.draft_order_id || req.body?.draftOrderId);
+    const conversions = Array.isArray(req.body?.conversions) ? req.body.conversions : [];
+
+    if (!leadId) {
+      return res.status(400).json({ success: false, error: "lead_id missing" });
+    }
+    if (!remark) {
+      return res.status(400).json({ success: false, error: "Valid ABC remark is required" });
+    }
+
+    const sanitizedConversions = conversions
+      .map((row, index) => ({
+        sort_order: Number(row?.sort_order || index + 1),
+        shopify_order_id: cleanText(row?.shopify_order_id || row?.shopifyOrderId),
+        payment_method: cleanText(row?.payment_method || row?.paymentMethod),
+        order_value: (() => {
+          const raw = String(row?.order_value ?? row?.orderValue ?? "").trim();
+          return raw === "" ? NaN : Number(raw);
+        })()
+      }))
+      .filter(row => row.shopify_order_id);
+
+    for (const row of sanitizedConversions) {
+      if (!row.shopify_order_id) {
+        return res.status(400).json({ success: false, error: "Shopify order ID is required" });
+      }
+      if (!row.payment_method) {
+        return res.status(400).json({ success: false, error: "Payment method is required for confirmed Shopify orders" });
+      }
+      if (Number.isNaN(row.order_value)) {
+        return res.status(400).json({ success: false, error: "Order value is required for confirmed Shopify orders" });
+      }
+      row.payment_method = row.payment_method.toUpperCase();
+    }
+
+    const { data, error } = await supabase.rpc("save_abc_workspace_case", {
+      p_abc_lead_id: leadId,
+      p_agent_name: req.user.employeeName || null,
+      p_agent_user_id: req.user.id || null,
+      p_remark: remark,
+      p_notes: notes,
+      p_draft_order_id: draftOrderId,
+      p_conversions: sanitizedConversions
+    });
+
+    if (error) throw error;
+    res.json({ success: true, data });
+  } catch (err) {
+    logServerError("abc/save", err);
+    res.status(err.statusCode || 500).json({ success: false, error: err.message });
+  }
+});
+
+app.post("/api/abc/delete", requireAuth, requireAdminRemarkDeleteAccess, async (req, res) => {
+  try {
+    const leadId = Number(req.body?.lead_id || req.body?.leadId || 0);
+    if (!leadId) {
+      return res.status(400).json({ success: false, error: "lead_id missing" });
+    }
+
+    const { data, error } = await supabase.rpc("delete_abc_workspace_case", {
+      p_abc_lead_id: leadId,
+      p_agent_user_id: req.user.id || null,
+      p_agent_name: req.user.employeeName || null
+    });
+
+    if (error) throw error;
+    res.json({ success: true, data });
+  } catch (err) {
+    logServerError("abc/delete", err);
+    res.status(err.statusCode || 500).json({ success: false, error: err.message });
+  }
+});
 
 app.get("/api/cod-confirmation/orders", requireAuth, requireWorkspaceView, async (req, res) => {
   try {
@@ -1991,7 +2259,8 @@ app.get("/api/ops-workspace/orders", requireAuth, requireWorkspaceView, async (r
       p_current_user_id: req.user?.id || null,
       p_current_user_role: req.user?.userRole || null,
       p_page: page,
-      p_page_size: pageSize
+      p_page_size: pageSize,
+      p_sort_dir: parseSortDir(req.query.sortDir)
     };
 
     const { data, error } = await supabase.rpc("get_ops_workspace_orders_paginated", rpcParams);
@@ -2058,7 +2327,8 @@ app.get("/api/ops-workspace/export", requireAuth, requireWorkspaceView, async (r
         p_current_user_id: req.user?.id || null,
         p_current_user_role: req.user?.userRole || null,
         p_page: pageNo,
-        p_page_size: pageSize
+        p_page_size: pageSize,
+        p_sort_dir: parseSortDir(req.query.sortDir)
       });
       if (error) throw error;
 

@@ -5,6 +5,7 @@
   <meta name="viewport" content="width=device-width, initial-scale=1.0" />
   <title>NDR-OFD-RTO Workspace</title>
   <link rel="stylesheet" href="./css/premium-ux.css">
+  <link rel="stylesheet" href="./css/workspace-theme.css">
 
   <style>
     * { box-sizing: border-box; margin: 0; padding: 0; }
@@ -502,8 +503,9 @@
     .assign-ticket-btn {
       padding: 6px 10px;
       border-radius: 999px;
-      background: #0f172a;
-      color: white;
+      border: 1px solid #bae6fd;
+      background: #e0f2fe;
+      color: #075985;
       font-size: 11px;
       font-weight: 800;
     }
@@ -1663,6 +1665,7 @@
           <a href="/work.html">NDR/OFD/RTO</a>
           <a href="/ops-workspace.html">OPS</a>
           <a href="/cod-confirmation.html">COD Confirmation</a>
+          <a href="/abc-workspace.html">ABC Workspace</a>
           <a href="/report.html">Report</a>
           <a href="/users.html" class="users-link">User Management</a>
           <a href="#" class="logout-link">Logout</a>
@@ -1696,6 +1699,10 @@
           </div>
 
           <div class="filter-toolbar-actions">
+            <div class="sort-toggle" data-sort-toggle role="group" aria-label="Sort by order date">
+              <button type="button" data-sort-dir="asc">Oldest first</button>
+              <button type="button" data-sort-dir="desc">Newest first</button>
+            </div>
             <button type="button" id="resetFilters" class="toolbar-reset filter-action">Reset</button>
             <button type="button" id="exportCsvBtn" class="toolbar-reset filter-action" title="Download CSV" aria-label="Download CSV">&#8595;</button>
           </div>
@@ -1913,6 +1920,7 @@
 
 <script src="./js/config.js?v=20260610"></script>
 <script src="./js/premium-ux.js?v=20260610"></script>
+<script src="./js/helpers.js?v=20260615"></script>
 <script>
   const commonRemarks = [
     "CONFIRMED",
@@ -2617,6 +2625,8 @@
 
     const search = searchInput.value.trim();
     if (search) params.set("search", search);
+
+    params.set("sortDir", WorkspaceUtils.getSortDir());
 
     return params;
   }
@@ -3359,6 +3369,7 @@
     loadRows();
   });
   exportCsvBtn.addEventListener("click", exportWorkspaceCsv);
+  WorkspaceUtils.initSortToggle(() => { currentPage = 1; loadRows(); });
   previousPageBtn.addEventListener("click", () => {
     if (isLoadingRows || currentPage <= 1) return;
     currentPage--;

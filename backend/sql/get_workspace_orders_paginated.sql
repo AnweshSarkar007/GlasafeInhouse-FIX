@@ -2,6 +2,10 @@ drop function if exists public.get_workspace_orders_paginated(
   text, text, text, integer, text, text, text, text, text, uuid, integer, integer
 );
 
+drop function if exists public.get_workspace_orders_paginated(
+  text, text, text, integer, text, text, text, text, text, text[], uuid, integer, integer
+);
+
 create or replace function public.get_workspace_orders_paginated(
   p_type text default 'NDR',
   p_search text default '',
@@ -15,7 +19,8 @@ create or replace function public.get_workspace_orders_paginated(
   p_remarks text[] default null,
   p_current_user_id uuid default null,
   p_page integer default 1,
-  p_page_size integer default 50
+  p_page_size integer default 50,
+  p_sort_dir text default 'asc'
 )
 returns jsonb
 language sql
@@ -40,7 +45,8 @@ with params as (
     p_current_user_id as current_user_id,
     greatest(coalesce(p_page, 1), 1) as page,
     least(greatest(coalesce(p_page_size, 50), 1), 1000) as page_size,
-    ((now() at time zone 'Asia/Kolkata')::date) as today_india
+    ((now() at time zone 'Asia/Kolkata')::date) as today_india,
+    case when lower(trim(coalesce(p_sort_dir, 'asc'))) = 'desc' then 'desc' else 'asc' end as sort_dir
 ),
 base as (
   select
@@ -258,8 +264,9 @@ ordered as (
   from remark_filtered tf, params p
   order by
     tf.done_today asc,
-    tf.updated_at desc nulls last,
-    tf.id desc
+    case when p.sort_dir = 'asc' then tf.order_date end asc nulls last,
+    case when p.sort_dir = 'desc' then tf.order_date end desc nulls last,
+    tf.id asc
 ),
 paged as (
   select o.*
@@ -334,8 +341,9 @@ select jsonb_build_object(
         )
         order by
           p.done_today asc,
-          p.updated_at desc nulls last,
-          p.id desc
+          case when (select sort_dir from params) = 'asc' then p.order_date end asc nulls last,
+          case when (select sort_dir from params) = 'desc' then p.order_date end desc nulls last,
+          p.id asc
       )
       from paged p
     ),

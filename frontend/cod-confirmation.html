@@ -5,6 +5,7 @@
   <meta name="viewport" content="width=device-width, initial-scale=1.0" />
   <title>COD Confirmation</title>
   <link rel="stylesheet" href="./css/premium-ux.css">
+  <link rel="stylesheet" href="./css/workspace-theme.css">
   <style>
     * { box-sizing: border-box; margin: 0; padding: 0; }
     :root {
@@ -510,6 +511,7 @@
           <a href="/work.html">NDR/OFD/RTO</a>
           <a href="/ops-workspace.html">OPS</a>
           <a href="/cod-confirmation.html">COD Confirmation</a>
+          <a href="/abc-workspace.html">ABC Workspace</a>
           <a href="/report.html">Report</a>
           <a href="/users.html" class="users-link">User Management</a>
           <a href="#" class="logout-link">Logout</a>
@@ -562,6 +564,10 @@
       <option value="CREATED NEW ORDER">CREATED NEW ORDER</option>
       <option value="ON HOLD">ON HOLD</option>
     </select>
+    <div class="sort-toggle" data-sort-toggle role="group" aria-label="Sort by order date">
+      <button type="button" data-sort-dir="asc">Oldest first</button>
+      <button type="button" data-sort-dir="desc">Newest first</button>
+    </div>
     <button type="button" class="btn btn-ghost" id="resetFilters">Reset</button>
     <button type="button" class="btn btn-outline" id="refreshBtn">Refresh</button>
     <button type="button" class="btn btn-dark" id="exportCsv">Export</button>
@@ -713,6 +719,7 @@
 
 <script src="./js/config.js?v=20260611"></script>
 <script src="./js/premium-ux.js?v=20260611"></script>
+<script src="./js/helpers.js?v=20260615"></script>
 <script>
   const appMenu = document.getElementById("appMenu");
   const menuTrigger = document.getElementById("menuTrigger");
@@ -846,6 +853,7 @@
     params.set("confirmStatus", state.confirmStatus);
     if (state.search) params.set("search", state.search);
     if (state.remark !== "ALL") params.set("remark", state.remark);
+    params.set("sortDir", WorkspaceUtils.getSortDir());
     return params.toString();
   }
 
@@ -1600,6 +1608,8 @@
       document.getElementById(statusId).textContent = err.message;
     }
   });
+
+  WorkspaceUtils.initSortToggle(() => { page = 1; loadOrders(); });
 
   (async () => {
     const ok = await loadCurrentUser();
