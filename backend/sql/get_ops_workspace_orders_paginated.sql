@@ -17,6 +17,9 @@ drop function if exists public.get_ops_workspace_orders_paginated(
 drop function if exists public.get_ops_workspace_orders_paginated(
   text, date, date, text[], text[], text, text[], text[], text[], text, boolean, integer, integer
 );
+drop function if exists public.get_ops_workspace_orders_paginated(
+  text, date, date, text[], text[], text, text[], text[], text[], text, boolean, uuid, text, integer, integer
+);
 
 create or replace function public.get_ops_workspace_orders_paginated(
   p_search text default '',
@@ -30,6 +33,8 @@ create or replace function public.get_ops_workspace_orders_paginated(
   p_courier_statuses text[] default null,
   p_action_mark text default 'ALL',
   p_include_filters boolean default true,
+  p_current_user_id uuid default null,
+  p_current_user_role text default null,
   p_page integer default 1,
   p_page_size integer default 50
 )
@@ -50,6 +55,8 @@ with params as (
     nullif(p_courier_statuses, '{}') as courier_statuses,
     upper(trim(coalesce(p_action_mark, 'ALL'))) as action_mark,
     coalesce(p_include_filters, true) as include_filters,
+    upper(trim(coalesce(p_current_user_role, ''))) as current_user_role,
+    p_current_user_id as current_user_id,
     greatest(coalesce(p_page, 1), 1) as page,
     least(greatest(coalesce(p_page_size, 50), 1), 100) as page_size
 ),
@@ -74,6 +81,10 @@ filtered as (
     mo.cancelled_manually_at,
     mo.ops_remarks,
     mo.ops_notes,
+    mo.ops_assigned_to_user_id,
+    mo.ops_assigned_to_name,
+    mo.ops_assigned_at,
+    mo.ops_assigned_to_user_id = p.current_user_id as ops_assigned_to_me,
     (
       nullif(trim(coalesce(mo.quick_dispatch_status, '')), '') is not null
       or mo.cancelled_manually_at_shopify = true
@@ -101,6 +112,11 @@ filtered as (
     and (p.payment_methods is null or mo.payment_method = any (p.payment_methods))
     and (p.courier_names is null or mo.courier_service = any (p.courier_names))
     and (p.courier_statuses is null or mo.current_status = any (p.courier_statuses))
+    and (
+      p.current_user_role = 'ADMIN'
+      or mo.ops_assigned_to_user_id is null
+      or mo.ops_assigned_to_user_id = p.current_user_id
+    )
     and (
       p.action_mark = 'ALL'
       or (p.action_mark = 'QUICK_DISPATCHED'
@@ -166,7 +182,7 @@ select jsonb_build_object(
     )
     else '{}'::jsonb
   end,
-  'data', coalesce((
+      'data', coalesce((
     select jsonb_agg(
       jsonb_build_object(
         'id', p.id,
@@ -189,6 +205,10 @@ select jsonb_build_object(
         'cancelled_manually_at', p.cancelled_manually_at,
         'ops_remarks', p.ops_remarks,
         'ops_notes', p.ops_notes
+        ,'ops_assigned_to_user_id', p.ops_assigned_to_user_id
+        ,'ops_assigned_to_name', p.ops_assigned_to_name
+        ,'ops_assigned_at', p.ops_assigned_at
+        ,'ops_assigned_to_me', p.ops_assigned_to_me
       )
       order by p.is_marked asc, p.order_date desc nulls last, p.order_id_clean desc
     )

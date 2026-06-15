@@ -142,12 +142,16 @@
       border-radius: 12px;
     }
     .btn {
+      display: inline-flex;
+      align-items: center;
+      justify-content: center;
       border: none;
       border-radius: 10px;
       cursor: pointer;
       font-weight: 800;
       padding: 9px 14px;
       font-size: 13px;
+      line-height: 1.1;
       white-space: nowrap;
     }
     .btn-primary, .tab.active { background: linear-gradient(135deg, var(--sky), var(--green)); color: white; }
@@ -156,6 +160,10 @@
     .btn-outline { background: white; color: #0f172a; border: 1px solid #cbd5e1; }
     .btn-danger { background: #dc2626; color: white; }
     .btn-danger:hover { background: #b91c1c; }
+    .btn:disabled {
+      opacity: 0.6;
+      cursor: not-allowed;
+    }
     .btn-toggle.on { background: #dcfce7; color: #166534; border: 1px solid #86efac; }
     .btn-toggle.off { background: #fee2e2; color: #991b1b; border: 1px solid #fecaca; }
     .btn-toggle.cancelled { background: #fff7ed; color: #9a3412; border: 1px solid #fdba74; }
@@ -173,6 +181,54 @@
       overflow: auto;
       padding: 10px;
     }
+    .select-toolbar {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 10px;
+      padding: 8px 12px;
+      border-bottom: 1px solid var(--border);
+    }
+    .select-all {
+      display: flex;
+      align-items: center;
+      gap: 8px;
+      font-size: 13px;
+      font-weight: 800;
+      color: var(--text);
+      cursor: pointer;
+    }
+    .select-all input { width: auto; cursor: pointer; }
+    .select-count { font-size: 12px; font-weight: 800; color: var(--muted); }
+    .bulk-bar {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 10px;
+      flex-wrap: wrap;
+      padding: 12px 14px;
+      background: #0f172a;
+      color: white;
+      font-size: 13px;
+      font-weight: 800;
+      position: fixed;
+      left: 16px;
+      right: 16px;
+      bottom: 16px;
+      max-width: 1560px;
+      margin: 0 auto;
+      border-radius: 16px;
+      box-shadow: 0 18px 38px rgba(15, 23, 42, 0.24);
+      z-index: 60;
+    }
+    body.cod-bulk-visible .container { padding-bottom: 100px; }
+    .bulk-actions { display: flex; gap: 8px; flex-wrap: wrap; }
+    .btn-bulk {
+      background: linear-gradient(135deg, var(--sky), var(--green));
+      color: white;
+      padding: 9px 14px;
+      font-size: 13px;
+    }
     .order-card {
       border: 1px solid var(--border);
       border-radius: 12px;
@@ -180,10 +236,32 @@
       margin-bottom: 9px;
       cursor: pointer;
       background: #fff;
+      position: relative;
     }
+    .order-card.has-select { padding-left: 42px; }
     .order-card:hover, .order-card.active {
       border-color: var(--sky);
       box-shadow: 0 6px 18px rgba(56,189,248,0.18);
+    }
+    .order-card.selected {
+      border-color: var(--sky);
+      background: #f0f9ff;
+    }
+    .order-select {
+      position: absolute;
+      top: 14px;
+      left: 14px;
+      width: 18px;
+      height: 18px;
+      cursor: pointer;
+      z-index: 2;
+    }
+    .order-top-actions {
+      display: flex;
+      justify-content: flex-end;
+      gap: 6px;
+      flex-wrap: wrap;
+      align-items: center;
     }
     .order-top {
       display: flex;
@@ -247,6 +325,9 @@
     }
     .log-agent::before { content: "by "; color: #94a3b8; }
     .delete-action-btn {
+      display: inline-flex;
+      align-items: center;
+      justify-content: center;
       flex: 0 0 auto;
       border: 1px solid #fecaca;
       background: #fff5f5;
@@ -255,6 +336,7 @@
       padding: 6px 10px;
       font-size: 11px;
       font-weight: 800;
+      line-height: 1.1;
       cursor: pointer;
     }
     .delete-action-btn:hover {
@@ -269,11 +351,15 @@
       font-size: 13px;
     }
     .badge {
-      display: inline-block;
+      display: inline-flex;
+      align-items: center;
+      justify-content: center;
+      min-height: 24px;
       padding: 4px 8px;
       border-radius: 999px;
       font-size: 11px;
       font-weight: 800;
+      line-height: 1.1;
       background: #eef2ff;
       color: #3730a3;
       white-space: nowrap;
@@ -286,6 +372,25 @@
     .badge.cancelled-state { background: #fee2e2; color: #991b1b; }
     .badge.attempted { background: #dbeafe; color: #1d4ed8; }
     .badge.done { background: #dcfce7; color: #166534; }
+    .badge.assigned-self { background: #dbeafe; color: #1d4ed8; }
+    .badge.assigned-other { background: #f3e8ff; color: #6b21a8; }
+    .cod-assignment-btn {
+      display: inline-flex;
+      align-items: center;
+      justify-content: center;
+      border: 1px solid #cbd5e1;
+      background: white;
+      color: #0f172a;
+      border-radius: 999px;
+      padding: 6px 10px;
+      font-size: 11px;
+      font-weight: 800;
+      line-height: 1.1;
+      cursor: pointer;
+      white-space: nowrap;
+    }
+    .cod-assignment-btn.assign { background: #e0f2fe; border-color: #bae6fd; color: #075985; }
+    .cod-assignment-btn.release { background: #fee2e2; border-color: #fecaca; color: #b91c1c; }
     .details { padding: 18px; }
     .details-grid {
       display: grid;
@@ -356,6 +461,9 @@
     }
     .pagination-controls, .page-size-controls { display: flex; gap: 6px; align-items: center; flex-wrap: wrap; }
     .pagination-footer button {
+      display: inline-flex;
+      align-items: center;
+      justify-content: center;
       padding: 7px 9px;
       border: 1px solid #d5dee9;
       background: white;
@@ -364,6 +472,7 @@
       border-radius: 9px;
       cursor: pointer;
       font-weight: 800;
+      line-height: 1.1;
     }
     .pagination-footer button.active { background: #0f172a; color: white; border-color: #0f172a; }
     .pagination-footer button:disabled { opacity: .5; cursor: not-allowed; }
@@ -371,6 +480,7 @@
       .workspace { grid-template-columns: 1fr; }
       .order-list { max-height: none; }
       body { padding: 12px; }
+      .bulk-bar { left: 12px; right: 12px; bottom: 12px; }
       .log-row {
         flex-wrap: wrap;
         align-items: flex-start;
@@ -413,6 +523,7 @@
     <div class="stat-card"><span>COD Confirmed</span><strong id="confirmedCount">0</strong></div>
     <div class="stat-card"><span>Not Yet</span><strong id="notConfirmedCount">0</strong></div>
     <div class="stat-card"><span>Cancelled COD Confirmed</span><strong id="cancelledConfirmedCount">0</strong></div>
+    <div class="stat-card"><span>On Hold</span><strong id="onHoldCount">0</strong></div>
     <div class="stat-card"><span>C2P Converted</span><strong id="c2pCount">0</strong></div>
   </div>
 
@@ -449,6 +560,7 @@
       <option value="COD CONFIRMED">COD CONFIRMED</option>
       <option value="CANCELLED ON SHOPIFY">CANCELLED ON SHOPIFY</option>
       <option value="CREATED NEW ORDER">CREATED NEW ORDER</option>
+      <option value="ON HOLD">ON HOLD</option>
     </select>
     <button type="button" class="btn btn-ghost" id="resetFilters">Reset</button>
     <button type="button" class="btn btn-outline" id="refreshBtn">Refresh</button>
@@ -457,7 +569,23 @@
 
   <div class="workspace">
     <div class="panel">
+      <div class="select-toolbar">
+        <label class="select-all">
+          <input type="checkbox" id="selectAllPage">
+          <span>Select all on page</span>
+        </label>
+        <span class="select-count" id="selectCount">0 selected</span>
+      </div>
+
       <div class="order-list loading-shell stable-results" id="orderList"></div>
+      <div class="bulk-bar" id="bulkBar" style="display:none;">
+        <span id="bulkCount">0 selected</span>
+        <div class="bulk-actions">
+          <button type="button" class="btn btn-bulk" id="bulkAssignBtn">Assign selected</button>
+          <button type="button" class="btn btn-bulk" id="bulkUnassignBtn">Unassign selected</button>
+          <button type="button" class="btn btn-ghost" id="clearSelection">Clear</button>
+        </div>
+      </div>
       <div class="pagination-footer">
         <span id="pageRange">Showing 0 of 0</span>
         <div class="pagination-controls">
@@ -494,6 +622,8 @@
           <div class="info-box"><span>Last Remark</span><strong id="dLastRemark">-</strong></div>
           <div class="info-box"><span>Cancelled At</span><strong id="dCancelledAt">-</strong></div>
           <div class="info-box"><span>Attempted At</span><strong id="dAttemptedAt">-</strong></div>
+          <div class="info-box"><span>Claimed By</span><strong id="dAssignedTo">-</strong></div>
+          <div class="info-box"><span>Claimed At</span><strong id="dAssignedAt">-</strong></div>
           <div class="info-box"><span id="detailMetaLabel">COD Confirmed By</span><strong id="dConfirmedBy">-</strong></div>
           <div class="info-box" id="c2pStatusBox"><span>C2P Status</span><strong id="dC2pStatus">-</strong></div>
         </div>
@@ -507,6 +637,7 @@
               <option value="COD CONFIRMED">COD CONFIRMED</option>
               <option value="CANCELLED ON SHOPIFY">CANCELLED ON SHOPIFY</option>
               <option value="CREATED NEW ORDER">CREATED NEW ORDER</option>
+              <option value="ON HOLD">ON HOLD</option>
             </select>
           </div>
           <div class="field">
@@ -589,6 +720,12 @@
   const detailsPanel = document.getElementById("detailsPanel");
   const emptyState = document.getElementById("emptyState");
   const searchInput = document.getElementById("searchInput");
+  const selectAllPage = document.getElementById("selectAllPage");
+  const selectCount = document.getElementById("selectCount");
+  const bulkBar = document.getElementById("bulkBar");
+  const bulkCount = document.getElementById("bulkCount");
+  const bulkAssignBtn = document.getElementById("bulkAssignBtn");
+  const bulkUnassignBtn = document.getElementById("bulkUnassignBtn");
   const paymentFilter = document.getElementById("paymentFilter");
   const fulfillmentFilter = document.getElementById("fulfillmentFilter");
   const activeToggleGroup = document.getElementById("activeToggleGroup");
@@ -612,12 +749,17 @@
   const detailMetaLabel = document.getElementById("detailMetaLabel");
   const c2pStatusBox = document.getElementById("c2pStatusBox");
   const remarkHistory = document.getElementById("dRemarkDetails");
+  const saveConfirmBtn = document.getElementById("saveConfirm");
+  const saveRetryBtn = document.getElementById("saveRetry");
+  const dAssignedTo = document.getElementById("dAssignedTo");
+  const dAssignedAt = document.getElementById("dAssignedAt");
 
   const confirmationRemarkOptions = [
     { value: "", label: "Select remark" },
     { value: "COD CONFIRMED", label: "COD CONFIRMED" },
     { value: "CANCELLED ON SHOPIFY", label: "CANCELLED ON SHOPIFY" },
-    { value: "CREATED NEW ORDER", label: "CREATED NEW ORDER" }
+    { value: "CREATED NEW ORDER", label: "CREATED NEW ORDER" },
+    { value: "ON HOLD", label: "ON HOLD" }
   ];
 
   const conversionRemarkOptions = [
@@ -637,6 +779,7 @@
   let totalCount = 0;
   let totalPages = 1;
   let summary = {};
+  const selectedOrders = new Set();
   const state = {
     search: "",
     paymentFilter: "COD_ONLY",
@@ -739,6 +882,101 @@
     return { remark, note, agent, timestamp };
   }
 
+  function isAssignedToCurrentUser(row) {
+    return Boolean(row?.cod_assigned_to_user_id) && String(row.cod_assigned_to_user_id) === String(currentUser?.id || "");
+  }
+
+  function isAssignedToAnotherUser(row) {
+    return Boolean(row?.cod_assigned_to_user_id) && !isAssignedToCurrentUser(row);
+  }
+
+  function getAssignmentLabel(row) {
+    if (!row?.cod_assigned_to_user_id) return "Unassigned";
+    const name = row.cod_assigned_to_name || "Another agent";
+    const view = row.cod_assigned_view ? ` • ${row.cod_assigned_view}` : "";
+    return `${name}${view}`;
+  }
+
+  function getSelectedSaveMessage() {
+    if (!selectedRow) return "Select an order first.";
+    if (isAssignedToCurrentUser(selectedRow)) {
+      return state.view === "CONVERSION"
+        ? "Save RTO conversion details."
+        : state.view === "RETRY"
+          ? "Save cancelled retry details."
+          : "Save COD confirmation details.";
+    }
+    return "Assign this ticket to yourself before saving.";
+  }
+
+  function syncAssignmentControls() {
+    const owned = isAssignedToCurrentUser(selectedRow);
+    const visible = Boolean(selectedRow);
+    saveConfirmBtn.disabled = !owned || !visible;
+    saveRetryBtn.disabled = !owned || !visible;
+    document.getElementById("confirmStatus").textContent = getSelectedSaveMessage();
+    document.getElementById("retryStatus").textContent = getSelectedSaveMessage();
+    if (selectedRow) {
+      dAssignedTo.textContent = getAssignmentLabel(selectedRow);
+      dAssignedAt.textContent = selectedRow.cod_assigned_at ? formatDateTime(selectedRow.cod_assigned_at) : "-";
+    } else {
+      dAssignedTo.textContent = "-";
+      dAssignedAt.textContent = "-";
+    }
+  }
+
+  function pageKeys() {
+    return currentRows.map(row => row.order_id_clean || row.order_id || "").filter(Boolean);
+  }
+
+  function updateSelectionUI() {
+    const keys = pageKeys();
+    const selectedOnPage = keys.filter(key => selectedOrders.has(key)).length;
+    const allOnPage = keys.length > 0 && selectedOnPage === keys.length;
+    selectAllPage.checked = allOnPage;
+    selectAllPage.indeterminate = selectedOnPage > 0 && !allOnPage;
+    selectCount.textContent = `${selectedOrders.size} selected`;
+    bulkCount.textContent = `${selectedOrders.size} selected`;
+    bulkBar.style.display = selectedOrders.size > 0 ? "flex" : "none";
+    document.body.classList.toggle("cod-bulk-visible", selectedOrders.size > 0);
+  }
+
+  function clearSelectedOrders() {
+    selectedOrders.clear();
+    updateSelectionUI();
+  }
+
+  function getSelectedOrderIds() {
+    return [...selectedOrders];
+  }
+
+  async function runCodBulkAssignment(kind) {
+    const orderIds = getSelectedOrderIds();
+    if (!orderIds.length) return;
+    const endpoint = kind === "assign" ? "/api/cod-confirmation/assign-ticket" : "/api/cod-confirmation/unassign-ticket";
+    const label = kind === "assign" ? "Assign" : "Unassign";
+    const payload = kind === "assign"
+      ? { order_ids: orderIds, workspace_view: state.view === "CONVERSION" ? "COD_RTO_CONVERSION" : state.view === "RETRY" ? "COD_CANCELLED_RETRY" : "COD_CONFIRMATION" }
+      : { order_ids: orderIds };
+    try {
+      const btn = kind === "assign" ? bulkAssignBtn : bulkUnassignBtn;
+      PremiumUX.setButtonLoading(btn, true, `${label}ing...`);
+      const res = await apiFetch(endpoint, {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify(payload)
+      });
+      const result = await res.json();
+      if (!res.ok || !result.success) throw new Error(result.error || `${label} failed`);
+      PremiumUX.toast(`${label}ed ${result.updated || orderIds.length} ticket(s).`, "success");
+      clearSelectedOrders();
+      await loadOrders();
+    } catch (err) {
+      PremiumUX.setButtonLoading(kind === "assign" ? bulkAssignBtn : bulkUnassignBtn, false);
+      PremiumUX.toast(err.message, "error");
+    }
+  }
+
   function renderRemarkBlock(row) {
     const ctx = getRemarkContext(row);
     if (!ctx.remark && !ctx.note && !ctx.agent && !ctx.timestamp) {
@@ -804,17 +1042,38 @@
 
   function getCardTags(row) {
     const tags = [];
+    const assignedToMe = isAssignedToCurrentUser(row);
+    const assignedToOther = isAssignedToAnotherUser(row);
     tags.push(row.cancelled_at
       ? '<span class="badge cancelled-state">Cancelled</span>'
       : '<span class="badge active-state">Active</span>');
     if (row.done_today === true) tags.push('<span class="badge done">Done</span>');
+    if (String(row.cod_confirm_remark || "").trim().toUpperCase() === "ON HOLD") tags.push('<span class="badge warn">On Hold</span>');
     if (isRtoStatus(row.current_status)) tags.push('<span class="badge warn">RTO</span>');
     if (row.cancelled_retry_updated_at) tags.push('<span class="badge attempted">Attempted</span>');
     if (row.cod_confirmed_at) tags.push('<span class="badge success">COD Confirmed</span>');
     if (String(row.cod_rto_converted_at || "").trim()) tags.push('<span class="badge success">RTO Converted</span>');
     if (String(row.c2p_converted || "").toUpperCase() === "YES" && state.view !== "CONVERSION") tags.push('<span class="badge success">C2P Converted</span>');
     if (row.cancelled_at && row.cod_confirmed_at) tags.push('<span class="badge warn">Cancelled COD Confirmed</span>');
+    if (assignedToMe) tags.push('<span class="badge assigned-self">Assigned to me</span>');
+    else if (assignedToOther && currentUser?.userRole === "ADMIN") tags.push(`<span class="badge assigned-other">Assigned to ${escapeHtml(row.cod_assigned_to_name || "another agent")}</span>`);
     return tags.join("");
+  }
+
+  function getCardActions(row) {
+    const canEdit = currentUser?.workspacePermission === "EDIT" || currentUser?.userRole === "ADMIN";
+    const assignedToMe = isAssignedToCurrentUser(row);
+    const assignedToOther = isAssignedToAnotherUser(row);
+    const assignButton = !row.cod_assigned_to_user_id && canEdit
+      ? `<button type="button" class="cod-assignment-btn assign" data-assign-ticket="1" data-order-id="${escapeHtml(row.order_id_clean || row.order_id || "")}" data-view="${escapeHtml(state.view)}">Assign</button>`
+      : "";
+    const unassignButton = assignedToMe && canEdit
+      ? `<button type="button" class="cod-assignment-btn" data-unassign-ticket="1" data-order-id="${escapeHtml(row.order_id_clean || row.order_id || "")}">Unassign</button>`
+      : "";
+    const releaseButton = assignedToOther && currentUser?.userRole === "ADMIN"
+      ? `<button type="button" class="cod-assignment-btn release" data-release-ticket="1" data-order-id="${escapeHtml(row.order_id_clean || row.order_id || "")}">Release</button>`
+      : "";
+    return [assignButton, unassignButton, releaseButton].join("");
   }
 
   function applyViewDefaults(view) {
@@ -863,10 +1122,11 @@
     c2pNewOrderField.style.display = isConversion ? "none" : (c2pConverted.value === "YES" ? "flex" : "none");
     c2pOrderField.style.display = isConversion ? "none" : (c2pConverted.value === "YES" && c2pNewOrderCreated.value === "YES" ? "flex" : "none");
     c2pStatusBox.style.display = isConversion ? "none" : "block";
-    document.getElementById("saveConfirm").textContent = isConversion ? "Save RTO Conversion" : "Save Confirmation";
+    saveConfirmBtn.textContent = isConversion ? "Save RTO Conversion" : "Save Confirmation";
     document.getElementById("confirmStatus").textContent = isConversion
       ? "Save RTO conversion details."
       : "Save COD confirmation details.";
+    syncAssignmentControls();
   }
 
   menuTrigger.addEventListener("click", () => appMenu.classList.toggle("open"));
@@ -890,6 +1150,7 @@
     document.querySelectorAll('a[href="/index.html"]').forEach(el => el.style.display = currentUser.uploadPortalAccess ? "block" : "none");
     document.querySelectorAll('a[href="/report.html"]').forEach(el => el.style.display = ["VIEW", "FULL"].includes(currentUser.reportPermission) ? "block" : "none");
     document.querySelectorAll(".users-link").forEach(el => el.style.display = currentUser.userManagementAccess ? "block" : "none");
+    syncAssignmentControls();
     return true;
   }
 
@@ -930,6 +1191,7 @@
     document.getElementById("confirmedCount").textContent = Number(summary.codConfirmedCount || 0).toLocaleString("en-IN");
     document.getElementById("notConfirmedCount").textContent = Number(summary.notConfirmedCount || 0).toLocaleString("en-IN");
     document.getElementById("cancelledConfirmedCount").textContent = Number(summary.cancelledCodConfirmedCount || 0).toLocaleString("en-IN");
+    document.getElementById("onHoldCount").textContent = Number(summary.onHoldCount || 0).toLocaleString("en-IN");
     document.getElementById("c2pCount").textContent = Number(summary.c2pConvertedCount || 0).toLocaleString("en-IN");
     document.getElementById("pageRange").textContent = `Showing ${totalCount === 0 ? 0 : `${from}-${to}`} of ${totalCount.toLocaleString("en-IN")}`;
     document.getElementById("pageStatus").textContent = `Page ${page} of ${Math.max(totalPages, 1)}`;
@@ -942,14 +1204,22 @@
       orderList.innerHTML = '<div class="list-empty">No orders match these filters.</div>';
       emptyState.style.display = "block";
       detailsPanel.style.display = "none";
+      saveConfirmBtn.disabled = true;
+      saveRetryBtn.disabled = true;
+      document.getElementById("confirmStatus").textContent = "Select an order first.";
+      document.getElementById("retryStatus").textContent = "Select an order first.";
+      dAssignedTo.textContent = "-";
+      dAssignedAt.textContent = "-";
+      updateSelectionUI();
       return;
     }
 
     orderList.innerHTML = currentRows.map((row, index) => `
-      <div class="order-card ${selectedRow && selectedRow.order_id_clean === row.order_id_clean ? "active" : ""}" data-index="${index}">
+      <div class="order-card has-select ${selectedRow && selectedRow.order_id_clean === row.order_id_clean ? "active" : ""} ${selectedOrders.has(row.order_id_clean || row.order_id || "") ? "selected" : ""}" data-index="${index}">
+        <input type="checkbox" class="order-select" data-key="${escapeHtml(row.order_id_clean || row.order_id || "")}" ${selectedOrders.has(row.order_id_clean || row.order_id || "") ? "checked" : ""} aria-label="Select order">
         <div class="order-top">
           <strong>${escapeHtml(displayOrderId(row))}</strong>
-          <div class="card-tags">${getCardTags(row)}</div>
+          <div class="card-tags">${getCardTags(row)}${getCardActions(row)}</div>
         </div>
         <div class="muted">
           ${escapeHtml(row.customer_name || "-")} | ${escapeHtml(row.phone || "-")}<br>
@@ -961,6 +1231,88 @@
     orderList.querySelectorAll(".order-card").forEach(card => {
       card.addEventListener("click", () => selectOrder(Number(card.dataset.index)));
     });
+
+    orderList.querySelectorAll(".order-select").forEach(box => {
+      box.addEventListener("click", e => e.stopPropagation());
+      box.addEventListener("change", () => {
+        if (box.checked) selectedOrders.add(box.dataset.key);
+        else selectedOrders.delete(box.dataset.key);
+        box.closest(".order-card")?.classList.toggle("selected", box.checked);
+        updateSelectionUI();
+      });
+    });
+
+    document.querySelectorAll("[data-assign-ticket='1']").forEach(btn => {
+      btn.addEventListener("click", async event => {
+        event.stopPropagation();
+        const orderId = btn.dataset.orderId;
+        const workspaceView = btn.dataset.view || state.view;
+        if (!orderId || btn.disabled) return;
+        try {
+          PremiumUX.setButtonLoading(btn, true, "Assigning...");
+          const res = await apiFetch("/api/cod-confirmation/assign-ticket", {
+            method: "POST",
+            headers: { "Content-Type": "application/json" },
+            body: JSON.stringify({ order_id_clean: orderId, workspace_view: workspaceView })
+          });
+          const result = await res.json();
+          if (!res.ok || !result.success) throw new Error(result.error || "Assign failed");
+          PremiumUX.toast("Ticket assigned.", "success");
+          await loadOrders();
+        } catch (err) {
+          PremiumUX.setButtonLoading(btn, false);
+          PremiumUX.toast(err.message, "error");
+        }
+      });
+    });
+
+    document.querySelectorAll("[data-unassign-ticket='1']").forEach(btn => {
+      btn.addEventListener("click", async event => {
+        event.stopPropagation();
+        const orderId = btn.dataset.orderId;
+        if (!orderId || btn.disabled) return;
+        try {
+          PremiumUX.setButtonLoading(btn, true, "Unassigning...");
+          const res = await apiFetch("/api/cod-confirmation/unassign-ticket", {
+            method: "POST",
+            headers: { "Content-Type": "application/json" },
+            body: JSON.stringify({ order_id_clean: orderId })
+          });
+          const result = await res.json();
+          if (!res.ok || !result.success) throw new Error(result.error || "Unassign failed");
+          PremiumUX.toast("Ticket unassigned.", "success");
+          await loadOrders();
+        } catch (err) {
+          PremiumUX.setButtonLoading(btn, false);
+          PremiumUX.toast(err.message, "error");
+        }
+      });
+    });
+
+    document.querySelectorAll("[data-release-ticket='1']").forEach(btn => {
+      btn.addEventListener("click", async event => {
+        event.stopPropagation();
+        const orderId = btn.dataset.orderId;
+        if (!orderId || btn.disabled) return;
+        try {
+          PremiumUX.setButtonLoading(btn, true, "Releasing...");
+          const res = await apiFetch("/api/cod-confirmation/unassign-ticket", {
+            method: "POST",
+            headers: { "Content-Type": "application/json" },
+            body: JSON.stringify({ order_id_clean: orderId })
+          });
+          const result = await res.json();
+          if (!res.ok || !result.success) throw new Error(result.error || "Release failed");
+          PremiumUX.toast("Ticket released.", "success");
+          await loadOrders();
+        } catch (err) {
+          PremiumUX.setButtonLoading(btn, false);
+          PremiumUX.toast(err.message, "error");
+        }
+      });
+    });
+
+    updateSelectionUI();
   }
 
   function selectOrder(index) {
@@ -984,6 +1336,8 @@
     document.getElementById("dRemarkDetails").innerHTML = renderRemarkBlock(row);
     document.getElementById("dCancelledAt").textContent = row.cancelled_at ? formatDateTime(row.cancelled_at) : "-";
     document.getElementById("dAttemptedAt").textContent = row.cancelled_retry_updated_at ? formatDateTime(row.cancelled_retry_updated_at) : "-";
+    dAssignedTo.textContent = getAssignmentLabel(row);
+    dAssignedAt.textContent = row.cod_assigned_at ? formatDateTime(row.cod_assigned_at) : "-";
     const metaLabel = state.view === "CONVERSION" ? "cod_rto_converted_by" : "cod_confirmed_by";
     const metaTime = state.view === "CONVERSION" ? "cod_rto_converted_at" : "cod_confirmed_at";
     document.getElementById("dConfirmedBy").textContent = row[metaLabel]
@@ -1004,6 +1358,7 @@
     document.getElementById("retryOrderId").value = row.cancelled_retry_order_id || "";
     toggleConditionalFields();
     updateViewLabels();
+    syncAssignmentControls();
   }
 
   function toggleConditionalFields() {
@@ -1024,6 +1379,7 @@
   function applyFilters() {
     page = 1;
     selectedRow = null;
+    selectedOrders.clear();
     loadOrders();
   }
 
@@ -1128,10 +1484,28 @@
   c2pConverted.addEventListener("change", toggleConditionalFields);
   c2pNewOrderCreated.addEventListener("change", toggleConditionalFields);
   retryConverted.addEventListener("change", toggleConditionalFields);
+  selectAllPage.addEventListener("change", e => {
+    const keys = pageKeys();
+    if (e.target.checked) keys.forEach(key => selectedOrders.add(key));
+    else keys.forEach(key => selectedOrders.delete(key));
+    orderList.querySelectorAll(".order-select").forEach(box => {
+      box.checked = selectedOrders.has(box.dataset.key);
+      box.closest(".order-card")?.classList.toggle("selected", box.checked);
+    });
+    updateSelectionUI();
+  });
+  document.getElementById("clearSelection").addEventListener("click", clearSelectedOrders);
+  bulkAssignBtn.addEventListener("click", () => runCodBulkAssignment("assign"));
+  bulkUnassignBtn.addEventListener("click", () => runCodBulkAssignment("unassign"));
 
   confirmForm.addEventListener("submit", async e => {
     e.preventDefault();
     if (!selectedRow) return;
+    if (!isAssignedToCurrentUser(selectedRow)) {
+      PremiumUX.toast("Assign this ticket to yourself before saving.", "error");
+      document.getElementById("confirmStatus").textContent = "Assign this ticket to yourself before saving.";
+      return;
+    }
     const payload = {
       order_id_clean: selectedRow.order_id_clean,
       cod_confirm_remark: codRemark.value,
@@ -1162,6 +1536,11 @@
   retryForm.addEventListener("submit", async e => {
     e.preventDefault();
     if (!selectedRow) return;
+    if (!isAssignedToCurrentUser(selectedRow)) {
+      PremiumUX.toast("Assign this ticket to yourself before saving.", "error");
+      document.getElementById("retryStatus").textContent = "Assign this ticket to yourself before saving.";
+      return;
+    }
     const payload = {
       order_id_clean: selectedRow.order_id_clean,
       cancelled_retry_converted: retryConverted.value,
@@ -1188,6 +1567,11 @@
   remarkHistory.addEventListener("click", async e => {
     const deleteBtn = e.target.closest("[data-delete-remark='1']");
     if (!deleteBtn || !selectedRow) return;
+    if (!isAssignedToCurrentUser(selectedRow)) {
+      PremiumUX.toast("Assign this ticket to yourself before deleting.", "error");
+      document.getElementById(state.view === "RETRY" ? "retryStatus" : "confirmStatus").textContent = "Assign this ticket to yourself before deleting.";
+      return;
+    }
     const message = state.view === "RETRY"
       ? "Delete this saved retry remark from the database?"
       : "Delete this saved remark from the database?";

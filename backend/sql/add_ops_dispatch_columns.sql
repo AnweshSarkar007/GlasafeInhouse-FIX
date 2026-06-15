@@ -9,7 +9,10 @@ ALTER TABLE public.master_orders
   ADD COLUMN IF NOT EXISTS quick_dispatch_status text,
   ADD COLUMN IF NOT EXISTS quick_dispatch_at timestamptz,
   ADD COLUMN IF NOT EXISTS cancelled_manually_at_shopify boolean NOT NULL DEFAULT false,
-  ADD COLUMN IF NOT EXISTS cancelled_manually_at timestamptz;
+  ADD COLUMN IF NOT EXISTS cancelled_manually_at timestamptz,
+  ADD COLUMN IF NOT EXISTS ops_assigned_to_user_id uuid,
+  ADD COLUMN IF NOT EXISTS ops_assigned_to_name text,
+  ADD COLUMN IF NOT EXISTS ops_assigned_at timestamptz;
 
 -- Optional: speed up "show only quick-dispatched / manually-cancelled" filters.
 CREATE INDEX IF NOT EXISTS idx_master_orders_quick_dispatch_status
@@ -17,3 +20,6 @@ CREATE INDEX IF NOT EXISTS idx_master_orders_quick_dispatch_status
 
 CREATE INDEX IF NOT EXISTS idx_master_orders_cancelled_manually_at_shopify
   ON public.master_orders (cancelled_manually_at_shopify);
+
+CREATE INDEX IF NOT EXISTS idx_master_orders_ops_assigned_to_user_id
+  ON public.master_orders (ops_assigned_to_user_id);

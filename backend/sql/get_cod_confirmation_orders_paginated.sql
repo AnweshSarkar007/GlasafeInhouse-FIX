@@ -10,6 +10,10 @@ drop function if exists public.get_cod_confirmation_orders_paginated(
   text, text, text, text, text, integer, integer
 );
 
+drop function if exists public.get_cod_confirmation_orders_paginated(
+  text, text, text, text, text, text, text, integer, integer
+);
+
 create or replace function public.get_cod_confirmation_orders_paginated(
   p_search text default '',
   p_payment_filter text default 'COD_ONLY',
@@ -18,6 +22,8 @@ create or replace function public.get_cod_confirmation_orders_paginated(
   p_remark text default 'ALL',
   p_view text default 'CONFIRMATION',
   p_confirm_status text default 'ALL',
+  p_current_user_id uuid default null,
+  p_current_user_role text default null,
   p_page integer default 1,
   p_page_size integer default 50
 )
@@ -34,6 +40,8 @@ with params as (
     upper(trim(coalesce(p_remark, 'ALL'))) as remark,
     upper(trim(coalesce(p_view, 'CONFIRMATION'))) as view,
     upper(trim(coalesce(p_confirm_status, 'ALL'))) as confirm_status,
+    upper(trim(coalesce(p_current_user_role, ''))) as current_user_role,
+    p_current_user_id as current_user_id,
     greatest(coalesce(p_page, 1), 1) as page,
     least(greatest(coalesce(p_page_size, 50), 1), 1000) as page_size
 ),
@@ -76,6 +84,10 @@ base_filtered as (
     mo.cancelled_retry_agent_name,
     mo.cancelled_retry_agent_user_id,
     mo.cancelled_retry_updated_at,
+    mo.cod_assigned_to_user_id,
+    mo.cod_assigned_to_name,
+    mo.cod_assigned_view,
+    mo.cod_assigned_at,
     mo.normalized_current_status
   from normalized_orders mo
   cross join params p
@@ -116,6 +128,11 @@ base_filtered as (
       or p.active_filter = 'ALL'
       or (p.active_filter = 'ACTIVE' and mo.cancelled_at is null)
       or (p.active_filter = 'CANCELLED' and mo.cancelled_at is not null)
+    )
+    and (
+      p.current_user_role = 'ADMIN'
+      or mo.cod_assigned_to_user_id is null
+      or mo.cod_assigned_to_user_id = p.current_user_id
     )
     and (
       p.view <> 'RETRY'
@@ -193,11 +210,12 @@ ranked as (
 ),
 summary as (
   select
-    count(*)::int as base_total_count,
-    count(*) filter (where cod_confirmed_at is not null)::int as cod_confirmed_count,
-    count(*) filter (where cod_confirmed_at is null)::int as not_confirmed_count,
-    count(*) filter (where cod_confirmed_at is not null and cancelled_at is not null)::int as cancelled_cod_confirmed_count,
-    count(*) filter (where upper(trim(coalesce(c2p_converted, ''))) = 'YES')::int as c2p_converted_count
+  count(*)::int as base_total_count,
+  count(*) filter (where cod_confirmed_at is not null)::int as cod_confirmed_count,
+  count(*) filter (where cod_confirmed_at is null)::int as not_confirmed_count,
+  count(*) filter (where cod_confirmed_at is not null and cancelled_at is not null)::int as cancelled_cod_confirmed_count,
+  count(*) filter (where upper(trim(coalesce(cod_confirm_remark, ''))) = 'ON HOLD')::int as on_hold_count,
+  count(*) filter (where upper(trim(coalesce(c2p_converted, ''))) = 'YES')::int as c2p_converted_count
   from base_filtered
 ),
 total as (
@@ -220,6 +238,7 @@ select jsonb_build_object(
     'codConfirmedCount', (select cod_confirmed_count from summary),
     'notConfirmedCount', (select not_confirmed_count from summary),
     'cancelledCodConfirmedCount', (select cancelled_cod_confirmed_count from summary),
+    'onHoldCount', (select on_hold_count from summary),
     'c2pConvertedCount', (select c2p_converted_count from summary)
   ),
   'totalCount', (select total_count from total),
@@ -252,6 +271,11 @@ select jsonb_build_object(
         'cod_confirmed_by', p.cod_confirmed_by,
         'cod_confirmed_user_id', p.cod_confirmed_user_id,
         'cod_confirmed_at', p.cod_confirmed_at,
+        'cod_assigned_to_user_id', p.cod_assigned_to_user_id,
+        'cod_assigned_to_name', p.cod_assigned_to_name,
+        'cod_assigned_view', p.cod_assigned_view,
+        'cod_assigned_at', p.cod_assigned_at,
+        'cod_assigned_to_me', p.cod_assigned_to_user_id is not null and p.cod_assigned_to_user_id = (select current_user_id from params),
         'c2p_converted', p.c2p_converted,
         'c2p_new_order_created', p.c2p_new_order_created,
         'c2p_shopify_order_id', p.c2p_shopify_order_id,

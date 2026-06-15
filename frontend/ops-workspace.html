@@ -310,6 +310,15 @@
       color: white;
       font-size: 13px;
       font-weight: 800;
+      position: fixed;
+      left: 16px;
+      right: 16px;
+      bottom: 16px;
+      max-width: 1500px;
+      margin: 0 auto;
+      border-radius: 16px;
+      box-shadow: 0 18px 38px rgba(15, 23, 42, 0.24);
+      z-index: 60;
     }
 
     .bulk-actions { display: flex; gap: 8px; flex-wrap: wrap; }
@@ -392,6 +401,30 @@
     .badge.live { background: #dcfce7; color: #166534; }
     .badge.qd { background: #dcfce7; color: #166534; }
     .badge.mcancel { background: #fee2e2; color: #991b1b; }
+    .badge.assigned-self { background: #dbeafe; color: #1d4ed8; }
+    .badge.assigned-other { background: #f3e8ff; color: #6b21a8; }
+
+    .ops-assignment-btn {
+      display: inline-flex;
+      align-items: center;
+      justify-content: center;
+      min-height: 28px;
+      padding: 5px 10px;
+      border: 1px solid #cbd5e1;
+      border-radius: 999px;
+      background: white;
+      color: #0f172a;
+      cursor: pointer;
+      font-size: 12px;
+      font-weight: 800;
+      line-height: 1.1;
+      white-space: nowrap;
+    }
+
+    .ops-assignment-btn.assign { border-color: #93c5fd; color: #1d4ed8; }
+    .ops-assignment-btn.release { border-color: #fca5a5; color: #991b1b; }
+
+    body.ops-bulk-visible .container { padding-bottom: 100px; }
 
     .order-card.marked { opacity: .72; background: #f8fafc; }
 
@@ -641,6 +674,8 @@
       <div class="bulk-bar" id="bulkBar" style="display:none;">
         <span id="bulkCount">0 selected</span>
         <div class="bulk-actions">
+          <button type="button" class="btn btn-bulk" data-action="ASSIGN_SELECTED">Assign selected</button>
+          <button type="button" class="btn btn-bulk" data-action="UNASSIGN_SELECTED">Unassign selected</button>
           <button type="button" class="btn btn-bulk" data-action="QUICK_DISPATCH">Mark Quick Dispatched</button>
           <button type="button" class="btn btn-bulk" data-action="CANCEL_SHOPIFY">Mark Cancelled (manual)</button>
           <button type="button" class="btn btn-ghost" id="clearSelection">Clear</button>
@@ -797,6 +832,37 @@
     if (p === "PREPAID") return `<span class="badge prepaid">PREPAID</span>`;
     if (!p) return `<span class="badge">Undefined</span>`;
     return `<span class="badge neutral">${escapeHtml(payment)}</span>`;
+  }
+
+  function isOpsAssignedToCurrentUser(row) {
+    return Boolean(row?.ops_assigned_to_user_id) && String(row.ops_assigned_to_user_id) === String(currentUser?.id || "");
+  }
+
+  function isOpsAssignedToAnotherUser(row) {
+    return Boolean(row?.ops_assigned_to_user_id) && !isOpsAssignedToCurrentUser(row);
+  }
+
+  function getOpsAssignmentLabel(row) {
+    if (!row?.ops_assigned_to_user_id) return "Unassigned";
+    const name = row.ops_assigned_to_name || "Another agent";
+    return row.ops_assigned_at ? `${name} • ${formatDate(row.ops_assigned_at)}` : name;
+  }
+
+  function getOpsCardButtons(row) {
+    const canWrite = currentUser?.userRole === "ADMIN" || currentUser?.userRole === "OPS" || currentUser?.workspacePermission === "EDIT";
+    const assignedToMe = isOpsAssignedToCurrentUser(row);
+    const assignedToOther = isOpsAssignedToAnotherUser(row);
+    const orderId = row.order_id_clean || row.order_id || "";
+    const assign = !row.ops_assigned_to_user_id && canWrite
+      ? `<button type="button" class="ops-assignment-btn assign" data-ops-assign="1" data-order-id="${escapeHtml(orderId)}">Assign</button>`
+      : "";
+    const unassign = assignedToMe && canWrite
+      ? `<button type="button" class="ops-assignment-btn" data-ops-unassign="1" data-order-id="${escapeHtml(orderId)}">Unassign</button>`
+      : "";
+    const release = assignedToOther && currentUser?.userRole === "ADMIN"
+      ? `<button type="button" class="ops-assignment-btn release" data-ops-release="1" data-order-id="${escapeHtml(orderId)}">Release</button>`
+      : "";
+    return [assign, unassign, release].join("");
   }
 
   function currentFilterQuery() {
@@ -979,6 +1045,9 @@
       orderList.innerHTML = `<div class="list-empty">No orders match these filters.</div>`;
       detailsPanel.style.display = "none";
       emptyState.style.display = "block";
+      document.getElementById("saveRemark").disabled = true;
+      document.getElementById("remarkStatus").textContent = "Select an order first.";
+      updateSelectionUI();
       return;
     }
 
@@ -992,6 +1061,12 @@
       const mcancelBadge = row.cancelled_manually_at_shopify
         ? `<span class="badge mcancel">Cancelled (manual)</span>`
         : "";
+      const assignedSelfBadge = isOpsAssignedToCurrentUser(row)
+        ? `<span class="badge assigned-self">Assigned to me</span>`
+        : "";
+      const assignedOtherBadge = isOpsAssignedToAnotherUser(row) && currentUser?.userRole === "ADMIN"
+        ? `<span class="badge assigned-other">Assigned to ${escapeHtml(row.ops_assigned_to_name || "another agent")}</span>`
+        : "";
       const isMarked = Boolean(row.quick_dispatch_status) || row.cancelled_manually_at_shopify === true;
       const key = row.order_id_clean || row.order_id || "";
       const isSelected = selected.has(key);
@@ -1001,10 +1076,13 @@
           <div class="order-top">
             <strong>${escapeHtml(displayOrderId(row))}</strong>
             <div class="order-top-actions">
+              ${assignedSelfBadge}
+              ${assignedOtherBadge}
               ${qdBadge}
               ${mcancelBadge}
               ${cancelledBadge}
               <span class="badge ${statusClass(row.current_status)}">${escapeHtml(row.current_status || "-")}</span>
+              ${getOpsCardButtons(row)}
             </div>
           </div>
           <div class="muted">
@@ -1030,6 +1108,75 @@
       });
     });
 
+    document.querySelectorAll("[data-ops-assign='1']").forEach(btn => {
+      btn.addEventListener("click", async event => {
+        event.stopPropagation();
+        const orderId = btn.dataset.orderId;
+        if (!orderId || btn.disabled) return;
+        try {
+          PremiumUX.setButtonLoading(btn, true, "Assigning...");
+          const res = await apiFetch("/api/ops-workspace/assign-ticket", {
+            method: "POST",
+            headers: { "Content-Type": "application/json" },
+            body: JSON.stringify({ order_id_clean: orderId })
+          });
+          const result = await res.json();
+          if (!res.ok || !result.success) throw new Error(result.error || "Assign failed");
+          PremiumUX.toast("Ticket assigned.", "success");
+          await loadOrders();
+        } catch (err) {
+          PremiumUX.setButtonLoading(btn, false);
+          PremiumUX.toast(err.message, "error");
+        }
+      });
+    });
+
+    document.querySelectorAll("[data-ops-unassign='1']").forEach(btn => {
+      btn.addEventListener("click", async event => {
+        event.stopPropagation();
+        const orderId = btn.dataset.orderId;
+        if (!orderId || btn.disabled) return;
+        try {
+          PremiumUX.setButtonLoading(btn, true, "Unassigning...");
+          const res = await apiFetch("/api/ops-workspace/unassign-ticket", {
+            method: "POST",
+            headers: { "Content-Type": "application/json" },
+            body: JSON.stringify({ order_id_clean: orderId })
+          });
+          const result = await res.json();
+          if (!res.ok || !result.success) throw new Error(result.error || "Unassign failed");
+          PremiumUX.toast("Ticket unassigned.", "success");
+          await loadOrders();
+        } catch (err) {
+          PremiumUX.setButtonLoading(btn, false);
+          PremiumUX.toast(err.message, "error");
+        }
+      });
+    });
+
+    document.querySelectorAll("[data-ops-release='1']").forEach(btn => {
+      btn.addEventListener("click", async event => {
+        event.stopPropagation();
+        const orderId = btn.dataset.orderId;
+        if (!orderId || btn.disabled) return;
+        try {
+          PremiumUX.setButtonLoading(btn, true, "Releasing...");
+          const res = await apiFetch("/api/ops-workspace/unassign-ticket", {
+            method: "POST",
+            headers: { "Content-Type": "application/json" },
+            body: JSON.stringify({ order_id_clean: orderId })
+          });
+          const result = await res.json();
+          if (!res.ok || !result.success) throw new Error(result.error || "Release failed");
+          PremiumUX.toast("Ticket released.", "success");
+          await loadOrders();
+        } catch (err) {
+          PremiumUX.setButtonLoading(btn, false);
+          PremiumUX.toast(err.message, "error");
+        }
+      });
+    });
+
     updateSelectionUI();
   }
 
@@ -1051,6 +1198,7 @@
     const bulkBar = document.getElementById("bulkBar");
     bulkBar.style.display = selected.size > 0 ? "flex" : "none";
     document.getElementById("bulkCount").textContent = `${selected.size} selected`;
+    document.body.classList.toggle("ops-bulk-visible", selected.size > 0);
   }
 
   document.getElementById("selectAllPage").addEventListener("change", e => {
@@ -1076,9 +1224,33 @@
   document.querySelectorAll(".btn-bulk").forEach(btn => {
     btn.addEventListener("click", () => {
       if (!selected.size) return;
-      runBulkAction(btn.dataset.action, true, [...selected]);
+      if (btn.dataset.action === "ASSIGN_SELECTED") {
+        runBulkAssignment("/api/ops-workspace/assign-ticket", [...selected], "Assign");
+      } else if (btn.dataset.action === "UNASSIGN_SELECTED") {
+        runBulkAssignment("/api/ops-workspace/unassign-ticket", [...selected], "Unassign");
+      } else {
+        runBulkAction(btn.dataset.action, true, [...selected]);
+      }
     });
   });
+
+  async function runBulkAssignment(endpoint, orderIds, label) {
+    if (!orderIds || !orderIds.length) return;
+    try {
+      const res = await apiFetch(endpoint, {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ order_ids: orderIds })
+      });
+      const result = await res.json();
+      if (!res.ok || !result.success) throw new Error(result.error || `${label} failed`);
+      PremiumUX.toast(`${label}ed ${result.updated || orderIds.length} order(s).`, "success");
+      selected.clear();
+      await loadOrders();
+    } catch (err) {
+      PremiumUX.toast(err.message, "error");
+    }
+  }
 
   // Set (value=true) or clear (value=false) an OPS mark on the given orders,
   // then reload so marked orders re-sort to the bottom.
@@ -1138,7 +1310,11 @@
     document.getElementById("dAwb").textContent = row.awb || "-";
     document.getElementById("dCourierStatus").textContent = row.current_status || "-";
     document.getElementById("opsRemarkText").value = row.ops_notes || "";
-    document.getElementById("remarkStatus").textContent = "Free text, max 2000 characters.";
+    const saveOwned = isOpsAssignedToCurrentUser(row);
+    document.getElementById("saveRemark").disabled = !saveOwned;
+    document.getElementById("remarkStatus").textContent = saveOwned
+      ? "Free text, max 2000 characters."
+      : "Assign this ticket to yourself before saving.";
 
     renderMarkRow(row);
   }
@@ -1197,6 +1373,13 @@
     const textarea = document.getElementById("opsRemarkText");
     const status = document.getElementById("remarkStatus");
     const remark = textarea.value.trim();
+    const row = currentRows.find(r => (r.order_id_clean || r.order_id || "") === selectedKey);
+    if (!row || !isOpsAssignedToCurrentUser(row)) {
+      const msg = "Assign this ticket to yourself before saving.";
+      status.textContent = msg;
+      PremiumUX.toast(msg, "error");
+      return;
+    }
     try {
       status.textContent = "Saving...";
       const res = await apiFetch("/api/ops-workspace/remark", {

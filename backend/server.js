@@ -1270,7 +1270,8 @@ function parseIsoDateParam(value) {
 const COD_CONFIRM_REMARKS = [
   "COD CONFIRMED",
   "CANCELLED ON SHOPIFY",
-  "CREATED NEW ORDER"
+  "CREATED NEW ORDER",
+  "ON HOLD"
 ];
 
 const COD_RTO_CONVERSION_REMARKS = [
@@ -1319,7 +1320,22 @@ function canEditCodWorkspace(req) {
   return req.user?.userRole === "ADMIN" || req.user?.workspacePermission === "EDIT";
 }
 
-function codQueryParams(query, pageSizeOverride) {
+function requireCodClaimOwnership(row, req) {
+  const currentUserId = req.user?.id || null;
+  const assignedTo = row?.cod_assigned_to_user_id || null;
+  if (!assignedTo) {
+    const err = new Error("Assign this ticket to yourself before saving.");
+    err.statusCode = 409;
+    throw err;
+  }
+  if (!currentUserId || String(assignedTo) !== String(currentUserId)) {
+    const err = new Error("This ticket is assigned to another agent.");
+    err.statusCode = 409;
+    throw err;
+  }
+}
+
+function codQueryParams(query, pageSizeOverride, currentUser = null) {
   const requestedPageSize = parseInt(query.pageSize, 10) || 50;
   const pageSize = pageSizeOverride || Math.min(Math.max(requestedPageSize, 1), 100);
   return {
@@ -1334,9 +1350,51 @@ function codQueryParams(query, pageSizeOverride) {
       ["ALL", "COD_CONFIRMED", "NOT_CONFIRMED"],
       "ALL"
     ),
+    p_current_user_id: currentUser?.id || null,
+    p_current_user_role: currentUser?.userRole || null,
     p_page: Math.max(parseInt(query.page, 10) || 1, 1),
     p_page_size: pageSize
   };
+}
+
+function normalizeOrderIdList(body) {
+  const raw = Array.isArray(body?.order_ids)
+    ? body.order_ids
+    : Array.isArray(body?.orderIds)
+      ? body.orderIds
+      : body?.order_id_clean
+        ? [body.order_id_clean]
+        : [];
+  return [...new Set(raw.map(value => String(value || "").trim()).filter(Boolean))];
+}
+
+function isAdminUser(req) {
+  return req.user?.userRole === "ADMIN";
+}
+
+async function fetchOpsAssignmentRows(orderIds) {
+  if (!orderIds.length) return [];
+  const { data, error } = await supabase
+    .from("master_orders")
+    .select("order_id_clean, ops_assigned_to_user_id, ops_assigned_to_name")
+    .in("order_id_clean", orderIds);
+  if (error) throw error;
+  return Array.isArray(data) ? data : [];
+}
+
+function requireOpsClaimOwnership(row, req) {
+  const currentUserId = req.user?.id || null;
+  const assignedTo = row?.ops_assigned_to_user_id || null;
+  if (!assignedTo) {
+    const err = new Error("Assign this ticket to yourself before saving.");
+    err.statusCode = 409;
+    throw err;
+  }
+  if (!currentUserId || String(assignedTo) !== String(currentUserId)) {
+    const err = new Error("This ticket is assigned to another agent.");
+    err.statusCode = 409;
+    throw err;
+  }
 }
 
 function codCsvLine(row, view = "CONFIRMATION") {
@@ -1428,6 +1486,7 @@ async function saveCodFields({ orderId, fields, submitted, systemPatch, req, que
     .eq("order_id_clean", orderId)
     .single();
   if (fetchError) throw fetchError;
+  requireCodClaimOwnership(row, req);
 
   const changes = fields
     .filter(field => Object.prototype.hasOwnProperty.call(submitted, field))
@@ -1478,6 +1537,14 @@ async function saveCodFields({ orderId, fields, submitted, systemPatch, req, que
 }
 
 async function deleteCodFields({ orderId, fields, systemPatch, req, queueType }) {
+  const { data: row, error: fetchError } = await supabase
+    .from("master_orders")
+    .select("cod_assigned_to_user_id")
+    .eq("order_id_clean", orderId)
+    .single();
+  if (fetchError) throw fetchError;
+  requireCodClaimOwnership(row, req);
+
   const now = new Date().toISOString();
   const { error: updateError } = await supabase
     .from("master_orders")
@@ -1494,9 +1561,107 @@ async function deleteCodFields({ orderId, fields, systemPatch, req, queueType })
   return { deleted: true };
 }
 
+async function updateCodAssignment({ orderIds, req, workspaceView }) {
+  if (!orderIds.length) {
+    const err = new Error("order_id_clean missing");
+    err.statusCode = 400;
+    throw err;
+  }
+  if (!canEditCodWorkspace(req)) {
+    const err = new Error("Workspace edit access required");
+    err.statusCode = 403;
+    throw err;
+  }
+
+  const { data: rows, error: fetchError } = await supabase
+    .from("master_orders")
+    .select("order_id_clean, cod_assigned_to_user_id")
+    .in("order_id_clean", orderIds);
+  if (fetchError) throw fetchError;
+  const rowList = Array.isArray(rows) ? rows : [];
+  if (rowList.length !== orderIds.length) {
+    const err = new Error("One or more tickets could not be found.");
+    err.statusCode = 404;
+    throw err;
+  }
+  const blocked = rowList.filter(row => row.cod_assigned_to_user_id);
+  if (blocked.length) {
+    const err = new Error("One or more tickets are already assigned.");
+    err.statusCode = 409;
+    throw err;
+  }
+
+  const now = new Date().toISOString();
+  const { data, error } = await supabase
+    .from("master_orders")
+    .update({
+      cod_assigned_to_user_id: req.user.id || null,
+      cod_assigned_to_name: req.user.employeeName || null,
+      cod_assigned_view: workspaceView,
+      cod_assigned_at: now
+    })
+    .in("order_id_clean", orderIds)
+    .is("cod_assigned_to_user_id", null)
+    .select("order_id_clean, cod_assigned_to_user_id, cod_assigned_to_name, cod_assigned_view, cod_assigned_at");
+
+  if (error) throw error;
+  return Array.isArray(data) ? data : [];
+}
+
+async function clearCodAssignment({ orderIds, req }) {
+  if (!orderIds.length) {
+    const err = new Error("order_id_clean missing");
+    err.statusCode = 400;
+    throw err;
+  }
+  if (!canEditCodWorkspace(req)) {
+    const err = new Error("Workspace edit access required");
+    err.statusCode = 403;
+    throw err;
+  }
+
+  const { data: rows, error: fetchError } = await supabase
+    .from("master_orders")
+    .select("order_id_clean, cod_assigned_to_user_id")
+    .in("order_id_clean", orderIds);
+  if (fetchError) throw fetchError;
+  const rowList = Array.isArray(rows) ? rows : [];
+  if (rowList.length !== orderIds.length) {
+    const err = new Error("One or more tickets could not be found.");
+    err.statusCode = 404;
+    throw err;
+  }
+  if (!isAdminUser(req)) {
+    const blocked = rowList.filter(row => String(row.cod_assigned_to_user_id || "") !== String(req.user.id || ""));
+    if (blocked.length) {
+      const err = new Error("One or more tickets are not assigned to you.");
+      err.statusCode = 409;
+      throw err;
+    }
+  }
+
+  const updateQuery = supabase
+    .from("master_orders")
+    .update({
+      cod_assigned_to_user_id: null,
+      cod_assigned_to_name: null,
+      cod_assigned_view: null,
+      cod_assigned_at: null
+    })
+    .in("order_id_clean", orderIds)
+    .select("order_id_clean, cod_assigned_to_user_id, cod_assigned_to_name, cod_assigned_view, cod_assigned_at");
+
+  const { data, error } = isAdminUser(req)
+    ? await updateQuery
+    : await updateQuery.eq("cod_assigned_to_user_id", req.user.id || null);
+
+  if (error) throw error;
+  return Array.isArray(data) ? data : [];
+}
+
 app.get("/api/cod-confirmation/orders", requireAuth, requireWorkspaceView, async (req, res) => {
   try {
-    const params = codQueryParams(req.query);
+    const params = codQueryParams(req.query, undefined, req.user);
     const { data, error } = await supabase.rpc("get_cod_confirmation_orders_paginated", params);
     if (error) throw new Error(`${error.message}. Ensure sql/get_cod_confirmation_orders_paginated.sql has been run in Supabase.`);
     const payload = normalizeRpcPayload(data);
@@ -1532,7 +1697,7 @@ app.get("/api/cod-confirmation/export", requireAuth, requireWorkspaceView, async
     ).map(csvEscape).join(",") + "\r\n");
 
     while (pageNo <= 1000) {
-      const params = codQueryParams({ ...req.query, page: pageNo }, pageSize);
+      const params = codQueryParams({ ...req.query, page: pageNo }, pageSize, req.user);
       const { data, error } = await supabase.rpc("get_cod_confirmation_orders_paginated", params);
       if (error) throw error;
       const payload = normalizeRpcPayload(data);
@@ -1549,7 +1714,42 @@ app.get("/api/cod-confirmation/export", requireAuth, requireWorkspaceView, async
   }
 });
 
-app.post("/api/cod-confirmation/save", requireAuth, requireWorkspaceEdit, async (req, res) => {
+app.post("/api/cod-confirmation/assign-ticket", requireAuth, async (req, res) => {
+  try {
+    const orderIds = normalizeOrderIdList(req.body);
+    const workspaceView = normalizeAllowed(req.body?.workspace_view, ["COD_CONFIRMATION", "COD_RTO_CONVERSION", "COD_CANCELLED_RETRY"], "COD_CONFIRMATION");
+    const data = await updateCodAssignment({ orderIds, req, workspaceView });
+    if (!data.length) {
+      return res.status(409).json({ success: false, error: "This ticket is already assigned to another agent." });
+    }
+    if (data.length !== orderIds.length) {
+      return res.status(409).json({ success: false, error: "One or more tickets were already assigned." });
+    }
+    res.json({ success: true, updated: data.length, data });
+  } catch (err) {
+    logServerError("cod-confirmation/assign-ticket", err);
+    res.status(err.statusCode || 500).json({ success: false, error: err.message });
+  }
+});
+
+app.post("/api/cod-confirmation/unassign-ticket", requireAuth, async (req, res) => {
+  try {
+    const orderIds = normalizeOrderIdList(req.body);
+    const data = await clearCodAssignment({ orderIds, req });
+    if (!data.length) {
+      return res.status(409).json({ success: false, error: "This ticket is not assigned to you." });
+    }
+    if (data.length !== orderIds.length && !isAdminUser(req)) {
+      return res.status(409).json({ success: false, error: "One or more tickets are not assigned to you." });
+    }
+    res.json({ success: true, updated: data.length, data });
+  } catch (err) {
+    logServerError("cod-confirmation/unassign-ticket", err);
+    res.status(err.statusCode || 500).json({ success: false, error: err.message });
+  }
+});
+
+app.post("/api/cod-confirmation/save", requireAuth, async (req, res) => {
   try {
     if (!canEditCodWorkspace(req)) return res.status(403).json({ success: false, error: "Workspace edit access required" });
     const orderId = cleanText(req.body?.order_id_clean);
@@ -1628,7 +1828,7 @@ app.post("/api/cod-confirmation/save", requireAuth, requireWorkspaceEdit, async 
   }
 });
 
-app.post("/api/cod-confirmation/retry-save", requireAuth, requireWorkspaceEdit, async (req, res) => {
+app.post("/api/cod-confirmation/retry-save", requireAuth, async (req, res) => {
   try {
     if (!canEditCodWorkspace(req)) return res.status(403).json({ success: false, error: "Workspace edit access required" });
     const orderId = cleanText(req.body?.order_id_clean);
@@ -1788,6 +1988,8 @@ app.get("/api/ops-workspace/orders", requireAuth, requireWorkspaceView, async (r
       p_courier_statuses: toFilterArray(req.query.courierStatuses),
       p_action_mark: actionMark,
       p_include_filters: includeFilters,
+      p_current_user_id: req.user?.id || null,
+      p_current_user_role: req.user?.userRole || null,
       p_page: page,
       p_page_size: pageSize
     };
@@ -1853,6 +2055,8 @@ app.get("/api/ops-workspace/export", requireAuth, requireWorkspaceView, async (r
         p_courier_statuses: toFilterArray(req.query.courierStatuses),
         p_action_mark: actionMark,
         p_include_filters: false,
+        p_current_user_id: req.user?.id || null,
+        p_current_user_role: req.user?.userRole || null,
         p_page: pageNo,
         p_page_size: pageSize
       });
@@ -1899,6 +2103,16 @@ app.post("/api/ops-workspace/bulk-action", requireAuth, async (req, res) => {
     if (!orderIds.length) return res.status(400).json({ success: false, error: "No orders selected" });
     if (orderIds.length > 1000) return res.status(400).json({ success: false, error: "Too many orders in one action (max 1000)" });
 
+    const rows = await fetchOpsAssignmentRows(orderIds);
+    if (rows.length !== orderIds.length) {
+      return res.status(409).json({ success: false, error: "One or more orders could not be found." });
+    }
+
+    const notOwned = rows.find(row => String(row.ops_assigned_to_user_id || "") !== String(req.user.id || ""));
+    if (notOwned) {
+      return res.status(409).json({ success: false, error: "Assign this ticket to yourself before using OPS actions." });
+    }
+
     const now = new Date().toISOString();
     let patch;
     if (action === "QUICK_DISPATCH") {
@@ -1926,6 +2140,106 @@ app.post("/api/ops-workspace/bulk-action", requireAuth, async (req, res) => {
   }
 });
 
+app.post("/api/ops-workspace/assign-ticket", requireAuth, async (req, res) => {
+  try {
+    const role = req.user?.userRole;
+    const canWrite = role === "ADMIN" || role === "OPS" || req.user?.workspacePermission === "EDIT";
+    if (!canWrite) {
+      return res.status(403).json({ success: false, error: "Not allowed to assign orders" });
+    }
+
+    const orderIds = normalizeOrderIdList(req.body);
+    if (!orderIds.length) return res.status(400).json({ success: false, error: "No orders selected" });
+    if (orderIds.length > 1000) return res.status(400).json({ success: false, error: "Too many orders in one action (max 1000)" });
+
+    const rows = await fetchOpsAssignmentRows(orderIds);
+    if (rows.length !== orderIds.length) {
+      return res.status(404).json({ success: false, error: "One or more tickets could not be found." });
+    }
+    const blocked = rows.filter(row => row.ops_assigned_to_user_id);
+    if (blocked.length) {
+      return res.status(409).json({ success: false, error: "One or more tickets are already assigned." });
+    }
+
+    const now = new Date().toISOString();
+    const { data, error } = await supabase
+      .from("master_orders")
+      .update({
+        ops_assigned_to_user_id: req.user.id || null,
+        ops_assigned_to_name: req.user.employeeName || null,
+        ops_assigned_at: now
+      })
+      .in("order_id_clean", orderIds)
+      .is("ops_assigned_to_user_id", null)
+      .select("order_id_clean, ops_assigned_to_user_id, ops_assigned_to_name, ops_assigned_at");
+
+    if (error) throw error;
+    if (!Array.isArray(data) || data.length === 0) {
+      return res.status(409).json({ success: false, error: "One or more tickets are already assigned." });
+    }
+    if (data.length !== orderIds.length) {
+      return res.status(409).json({ success: false, error: "One or more tickets are already assigned." });
+    }
+
+    res.json({ success: true, updated: data.length, data });
+  } catch (err) {
+    logServerError("ops-workspace/assign-ticket", err);
+    res.status(err.statusCode || 500).json({ success: false, error: err.message });
+  }
+});
+
+app.post("/api/ops-workspace/unassign-ticket", requireAuth, async (req, res) => {
+  try {
+    const role = req.user?.userRole;
+    const canWrite = role === "ADMIN" || role === "OPS" || req.user?.workspacePermission === "EDIT";
+    if (!canWrite) {
+      return res.status(403).json({ success: false, error: "Not allowed to unassign orders" });
+    }
+
+    const orderIds = normalizeOrderIdList(req.body);
+    if (!orderIds.length) return res.status(400).json({ success: false, error: "No orders selected" });
+    if (orderIds.length > 1000) return res.status(400).json({ success: false, error: "Too many orders in one action (max 1000)" });
+
+    const rows = await fetchOpsAssignmentRows(orderIds);
+    if (rows.length !== orderIds.length) {
+      return res.status(404).json({ success: false, error: "One or more tickets could not be found." });
+    }
+    if (!isAdminUser(req)) {
+      const blocked = rows.filter(row => String(row.ops_assigned_to_user_id || "") !== String(req.user.id || ""));
+      if (blocked.length) {
+        return res.status(409).json({ success: false, error: "One or more tickets are not assigned to you." });
+      }
+    }
+
+    const updateQuery = supabase
+      .from("master_orders")
+      .update({
+        ops_assigned_to_user_id: null,
+        ops_assigned_to_name: null,
+        ops_assigned_at: null
+      })
+      .in("order_id_clean", orderIds)
+      .select("order_id_clean, ops_assigned_to_user_id, ops_assigned_to_name, ops_assigned_at");
+
+    const { data, error } = isAdminUser(req)
+      ? await updateQuery
+      : await updateQuery.eq("ops_assigned_to_user_id", req.user.id || null);
+    if (error) throw error;
+
+    if (!Array.isArray(data) || data.length === 0) {
+      return res.status(409).json({ success: false, error: "One or more tickets are not assigned to you." });
+    }
+    if (data.length !== orderIds.length && !isAdminUser(req)) {
+      return res.status(409).json({ success: false, error: "One or more tickets are not assigned to you." });
+    }
+
+    res.json({ success: true, updated: data.length, data });
+  } catch (err) {
+    logServerError("ops-workspace/unassign-ticket", err);
+    res.status(err.statusCode || 500).json({ success: false, error: err.message });
+  }
+});
+
 app.post("/api/ops-workspace/remark", requireAuth, async (req, res) => {
   try {
     const role = req.user?.userRole;
@@ -1938,6 +2252,14 @@ app.post("/api/ops-workspace/remark", requireAuth, async (req, res) => {
     const remark = String(req.body?.remark ?? "").trim();
     if (!orderId) return res.status(400).json({ success: false, error: "Order ID is required" });
     if (remark.length > 2000) return res.status(400).json({ success: false, error: "Remark is too long (max 2000 characters)" });
+
+    const { data: masterRow, error: fetchError } = await supabase
+      .from("master_orders")
+      .select("ops_assigned_to_user_id")
+      .eq("order_id_clean", orderId)
+      .single();
+    if (fetchError) throw fetchError;
+    requireOpsClaimOwnership(masterRow, req);
 
     const now = new Date().toISOString();
     const patch = {
