@@ -1,3 +1,5 @@
+drop function if exists public.update_master_orders();
+
 create or replace function public.update_master_orders(p_order_ids text[] default null)
 returns text[]
 language plpgsql

@@ -39,7 +39,7 @@ async function updateMasterOrders(orderIds = null) {
       console.log(`updateMasterOrders batch ${Math.floor(i / MASTER_UPDATE_BATCH_SIZE) + 1} completed | Orders: ${batch.length}`);
     }
   } else {
-    const { data, error } = await supabase.rpc("update_master_orders");
+    const { data, error } = await supabase.rpc("update_master_orders", { p_order_ids: null });
 
     if (error) {
       throw new Error(`update_master_orders failed. Run backend/sql/update_master_orders.sql in Supabase. ${error.message || error}`);
