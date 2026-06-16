@@ -535,6 +535,8 @@
       <button type="button" class="btn tab" data-view="RETRY">Cancelled Orders Retry</button>
       <button type="button" class="btn tab" data-view="CONVERSION">COD RTO Conversion</button>
     </div>
+    <input type="date" id="dateFrom" aria-label="Order date from">
+    <input type="date" id="dateTo" aria-label="Order date to">
     <input type="text" id="searchInput" placeholder="Search order / AWB / phone / customer">
     <select id="paymentFilter">
       <option value="COD_ONLY" selected>COD Only</option>
@@ -733,6 +735,8 @@
   const bulkCount = document.getElementById("bulkCount");
   const bulkAssignBtn = document.getElementById("bulkAssignBtn");
   const bulkUnassignBtn = document.getElementById("bulkUnassignBtn");
+  const dateFromInput = document.getElementById("dateFrom");
+  const dateToInput = document.getElementById("dateTo");
   const paymentFilter = document.getElementById("paymentFilter");
   const fulfillmentFilter = document.getElementById("fulfillmentFilter");
   const activeToggleGroup = document.getElementById("activeToggleGroup");
@@ -789,6 +793,8 @@
   const selectedOrders = new Set();
   const state = {
     search: "",
+    dateFrom: "",
+    dateTo: "",
     paymentFilter: "COD_ONLY",
     fulfillmentFilter: "UNFULFILLED",
     activeFilter: "ACTIVE",
@@ -847,6 +853,8 @@
     params.set("page", exportMode ? 1 : page);
     params.set("pageSize", exportMode ? 1000 : pageSize);
     params.set("view", state.view);
+    if (state.dateFrom) params.set("dateFrom", state.dateFrom);
+    if (state.dateTo) params.set("dateTo", state.dateTo);
     params.set("paymentFilter", state.view === "RETRY" ? "ALL" : state.paymentFilter);
     params.set("fulfillmentFilter", state.view === "RETRY" ? "ALL" : state.fulfillmentFilter);
     params.set("activeFilter", state.view === "RETRY" ? "ALL" : state.activeFilter);
@@ -1403,6 +1411,14 @@
     state.search = searchInput.value.trim();
     applyFilters();
   }, 350));
+  dateFromInput.addEventListener("change", () => {
+    state.dateFrom = dateFromInput.value;
+    applyFilters();
+  });
+  dateToInput.addEventListener("change", () => {
+    state.dateTo = dateToInput.value;
+    applyFilters();
+  });
   paymentFilter.addEventListener("change", () => {
     state.paymentFilter = paymentFilter.value;
     applyFilters();
@@ -1453,10 +1469,14 @@
   });
   document.getElementById("resetFilters").addEventListener("click", () => {
     state.search = "";
+    state.dateFrom = "";
+    state.dateTo = "";
     applyViewDefaults(state.view);
     state.confirmStatus = "ALL";
     state.remark = "ALL";
     searchInput.value = "";
+    dateFromInput.value = "";
+    dateToInput.value = "";
     confirmStatusFilter.value = "ALL";
     remarkFilter.value = "ALL";
     setRemarkOptions(state.view);

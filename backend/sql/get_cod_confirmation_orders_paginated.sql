@@ -1,25 +1,27 @@
 drop function if exists public.get_cod_confirmation_orders_paginated(
-  text, boolean, text, text, integer, integer
+  text, date, date, boolean, text, text, integer, integer
 );
 
 drop function if exists public.get_cod_confirmation_orders_paginated(
-  text, text, text, text, integer, integer
+  text, date, date, text, text, integer, integer
 );
 
 drop function if exists public.get_cod_confirmation_orders_paginated(
-  text, text, text, text, text, integer, integer
+  text, date, date, text, text, text, integer, integer
 );
 
 drop function if exists public.get_cod_confirmation_orders_paginated(
-  text, text, text, text, text, text, text, integer, integer
+  text, date, date, text, text, text, text, text, integer, integer
 );
 
 drop function if exists public.get_cod_confirmation_orders_paginated(
-  text, text, text, text, text, text, text, uuid, text, integer, integer
+  text, date, date, text, text, text, text, text, uuid, text, integer, integer
 );
 
 create or replace function public.get_cod_confirmation_orders_paginated(
   p_search text default '',
+  p_date_from date default null,
+  p_date_to date default null,
   p_payment_filter text default 'COD_ONLY',
   p_fulfillment_filter text default 'UNFULFILLED',
   p_active_filter text default 'ACTIVE',
@@ -39,6 +41,8 @@ as $$
 with params as (
   select
     trim(coalesce(p_search, '')) as search,
+    p_date_from as date_from,
+    p_date_to as date_to,
     upper(trim(coalesce(p_payment_filter, 'ALL'))) as payment_filter,
     upper(trim(coalesce(p_fulfillment_filter, 'UNFULFILLED'))) as fulfillment_filter,
     upper(trim(coalesce(p_active_filter, 'ACTIVE'))) as active_filter,
@@ -126,6 +130,14 @@ base_filtered as (
       )
     )
     and (
+      p.date_from is null
+      or (mo.order_date is not null and mo.order_date::timestamptz::date >= p.date_from)
+    )
+    and (
+      p.date_to is null
+      or (mo.order_date is not null and mo.order_date::timestamptz::date <= p.date_to)
+    )
+    and (
       p.fulfillment_filter = 'ALL'
       or upper(coalesce(mo.shopify_status, 'UNKNOWN')) = p.fulfillment_filter
     )
@@ -182,6 +194,93 @@ filtered as (
       else true
     end
 ),
+c2p_scope as (
+  select bf.*
+  from normalized_orders bf
+  cross join params p
+  where
+    (
+      p.search = ''
+      or coalesce(bf.order_id_clean, '') ilike '%' || p.search || '%'
+      or coalesce(bf.order_id, '') ilike '%' || p.search || '%'
+      or coalesce(bf.awb, '') ilike '%' || p.search || '%'
+      or coalesce(bf.phone, '') ilike '%' || p.search || '%'
+      or coalesce(bf.customer_name, '') ilike '%' || p.search || '%'
+    )
+    and (
+      p.payment_filter = 'ALL'
+      or (
+        p.payment_filter = 'COD_ONLY'
+        and upper(coalesce(bf.payment_method, 'UNKNOWN')) in ('COD', 'PARTIALLY PAID')
+      )
+      or (
+        p.payment_filter = 'COD'
+        and upper(coalesce(bf.payment_method, 'UNKNOWN')) = 'COD'
+      )
+      or (
+        p.payment_filter = 'PARTIALLY PAID'
+        and upper(coalesce(bf.payment_method, 'UNKNOWN')) = 'PARTIALLY PAID'
+      )
+      or (
+        p.payment_filter = 'UNKNOWN'
+        and upper(coalesce(bf.payment_method, 'UNKNOWN')) = 'UNKNOWN'
+      )
+    )
+    and (
+      p.date_from is null
+      or (bf.order_date is not null and bf.order_date::timestamptz::date >= p.date_from)
+    )
+    and (
+      p.date_to is null
+      or (bf.order_date is not null and bf.order_date::timestamptz::date <= p.date_to)
+    )
+    and (
+      p.fulfillment_filter = 'ALL'
+      or upper(coalesce(bf.shopify_status, 'UNKNOWN')) = p.fulfillment_filter
+    )
+    and (
+      p.current_user_role = 'ADMIN'
+      or bf.cod_assigned_to_user_id is null
+      or bf.cod_assigned_to_user_id = p.current_user_id
+    )
+    and (
+      p.view <> 'RETRY'
+      or upper(trim(coalesce(bf.cod_confirm_remark, ''))) = 'CANCELLED ON SHOPIFY'
+      or bf.cancelled_at is not null
+    )
+    and (
+      p.view <> 'CONFIRMATION'
+      or nullif(trim(coalesce(bf.awb, '')), '') is null
+    )
+    and (
+      p.view <> 'CONVERSION'
+      or (
+        bf.normalized_current_status = 'RTO'
+        or bf.normalized_current_status = 'RTO IN TRANSIT'
+        or bf.normalized_current_status = 'RETURNING_TO_ORIGIN'
+        or bf.normalized_current_status = 'RETURNED_TO_ORIGIN'
+        or bf.normalized_current_status = 'RTO DELIVERED'
+        or bf.normalized_current_status = 'RTO_DELIVERED'
+        or bf.normalized_current_status like '%RTO%'
+        or bf.normalized_current_status like '%RETURN%'
+        or bf.normalized_current_status like '%LOST%'
+        or bf.normalized_current_status like '%UNTRACEABLE%'
+        or bf.normalized_current_status like '%DAMAGED%'
+        or bf.normalized_current_status = 'REACHED BACK AT_SELLER_CITY'
+      )
+    )
+    and (
+      p.remark = 'ALL'
+      or upper(trim(coalesce(bf.cod_confirm_remark, ''))) = p.remark
+    )
+    and (
+      case p.confirm_status
+        when 'COD_CONFIRMED' then bf.cod_confirmed_at is not null
+        when 'NOT_CONFIRMED' then bf.cod_confirmed_at is null
+        else true
+      end
+    )
+),
 ranked as (
   select
     f.*,
@@ -225,7 +324,11 @@ summary as (
   count(*) filter (where cod_confirmed_at is null)::int as not_confirmed_count,
   count(*) filter (where cod_confirmed_at is not null and cancelled_at is not null)::int as cancelled_cod_confirmed_count,
   count(*) filter (where upper(trim(coalesce(cod_confirm_remark, ''))) = 'ON HOLD')::int as on_hold_count,
-  count(*) filter (where upper(trim(coalesce(c2p_converted, ''))) = 'YES')::int as c2p_converted_count
+  (
+    select count(*)::int
+    from c2p_scope c
+    where upper(trim(coalesce(c.c2p_converted, ''))) = 'YES'
+  ) as c2p_converted_count
   from ranked
 ),
 total as (

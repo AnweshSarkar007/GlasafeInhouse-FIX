@@ -1357,6 +1357,8 @@ function codQueryParams(query, pageSizeOverride, currentUser = null) {
   const pageSize = pageSizeOverride || Math.min(Math.max(requestedPageSize, 1), 100);
   return {
     p_search: cleanText(query.search),
+    p_date_from: parseIsoDateParam(query.dateFrom),
+    p_date_to: parseIsoDateParam(query.dateTo),
     p_payment_filter: normalizeAllowed(query.paymentFilter, ["COD_ONLY", "PREPAID", "UNKNOWN", "ALL"], "COD_ONLY"),
     p_fulfillment_filter: normalizeAllowed(query.fulfillmentFilter, ["UNFULFILLED", "FULFILLED", "ALL"], "UNFULFILLED"),
     p_active_filter: normalizeAllowed(query.activeFilter, ["ACTIVE", "ALL", "CANCELLED"], "ACTIVE"),

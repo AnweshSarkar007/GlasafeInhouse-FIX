@@ -1154,6 +1154,30 @@
     }).join("");
 
     orderList.querySelectorAll(".order-card").forEach(card => {
+      const row = currentRows[Number(card.dataset.index)];
+      if (!row) return;
+      const auditBadge = card.querySelector(".badge.qd");
+      if (auditBadge) {
+        auditBadge.textContent = row.punch_status ? "Punched" : "Quick Dispatched";
+      }
+      const muted = card.querySelector(".muted");
+      if (muted) {
+        const auditLine = row.punch_status
+          ? `Remark: Punched by ${row.punched_by_name || "Unknown"} on ${row.punched_at ? formatDateTime(row.punched_at) : "-"}`
+          : row.quick_dispatch_status
+            ? `Remark: Quick Dispatched by ${row.quick_dispatch_by_name || "Unknown"} on ${row.quick_dispatch_at ? formatDateTime(row.quick_dispatch_at) : "-"}`
+            : "";
+        muted.innerHTML = `
+          ${escapeHtml(row.customer_name || "-")} | ${escapeHtml(row.phone || "-")}<br>
+          ${paymentBadge(row.payment_method)} &nbsp; AWB: ${escapeHtml(row.awb || "-")}<br>
+          Courier: ${escapeHtml(row.courier_service || "-")} &nbsp;|&nbsp; ${escapeHtml(formatDate(row.order_date))}
+          ${auditLine ? `<br>${escapeHtml(auditLine)}` : ""}
+          ${row.ops_notes ? `<br>Remark: ${escapeHtml(row.ops_notes)}` : ""}
+        `;
+      }
+    });
+
+    orderList.querySelectorAll(".order-card").forEach(card => {
       card.addEventListener("click", () => selectOrder(Number(card.dataset.index)));
     });
 
