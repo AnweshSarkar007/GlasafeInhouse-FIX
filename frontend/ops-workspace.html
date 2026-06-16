@@ -623,9 +623,13 @@
         <label for="dateTo">Order Date To</label>
         <input type="date" id="dateTo">
       </div>
-      <div class="field" style="display:none;">
-        <label>Fulfillment Status</label>
-        <div class="multiselect" id="msFulfillment" data-key="fulfillmentStatuses"></div>
+      <div class="field">
+        <label for="fulfillmentFilter">Fulfillment</label>
+        <select id="fulfillmentFilter">
+          <option value="ALL">All</option>
+          <option value="UNFULFILLED">Unfulfilled</option>
+          <option value="FULFILLED">Fulfilled</option>
+        </select>
       </div>
       <div class="field">
         <label>Financial Status</label>
@@ -648,6 +652,13 @@
         </select>
       </div>
       <div class="field">
+        <label for="awbFilter">AWB</label>
+        <select id="awbFilter">
+          <option value="ALL">All</option>
+          <option value="AWB_NOT_GENERATED">AWB Not Generated</option>
+        </select>
+      </div>
+      <div class="field">
         <label>OPS Mark</label>
         <select id="actionMark">
           <option value="ALL">All</option>
@@ -659,7 +670,7 @@
     </div>
 
     <div class="filter-search-row">
-      <input type="text" id="searchInput" placeholder="Search order / AWB / phone / customer">
+      <input type="text" id="searchInput" placeholder="Search order / phone / customer">
       <div class="sort-toggle" data-sort-toggle role="group" aria-label="Sort by order date">
         <button type="button" data-sort-dir="asc">Oldest first</button>
         <button type="button" data-sort-dir="desc">Newest first</button>
@@ -760,6 +771,8 @@
   const emptyState = document.getElementById("emptyState");
   const searchInput = document.getElementById("searchInput");
   const cancelledFilter = document.getElementById("cancelledFilter");
+  const awbFilter = document.getElementById("awbFilter");
+  const fulfillmentFilter = document.getElementById("fulfillmentFilter");
 
   let currentUser = null;
   let currentRows = [];
@@ -768,22 +781,21 @@
   let totalCount = 0;
   let totalPages = 1;
   let summary = {};
-  let optionsLoaded = false;
 
   const state = {
     search: "",
     dateFrom: "",
     dateTo: "",
+    fulfillmentFilter: "ALL",
     cancelled: "NO",
+    awbFilter: "ALL",
     actionMark: "ALL",
-    fulfillmentStatuses: new Set(),
     financialStatuses: new Set(),
     paymentMethods: new Set(),
     courierStatuses: new Set()
   };
 
   const MULTISELECTS = [
-    { id: "msFulfillment", key: "fulfillmentStatuses" },
     { id: "msFinancial", key: "financialStatuses" },
     { id: "msPayment", key: "paymentMethods" },
     { id: "msCourierStatus", key: "courierStatuses" }
@@ -998,14 +1010,15 @@
     const params = new URLSearchParams();
     params.set("page", page);
     params.set("pageSize", pageSize);
-    params.set("includeFilters", optionsLoaded ? "0" : "1");
+    params.set("includeFilters", "1");
     if (state.search) params.set("search", state.search);
     if (state.dateFrom) params.set("dateFrom", state.dateFrom);
     if (state.dateTo) params.set("dateTo", state.dateTo);
+    if (state.fulfillmentFilter !== "ALL") params.set("fulfillmentFilter", state.fulfillmentFilter);
     if (state.cancelled !== "ALL") params.set("cancelled", state.cancelled);
+    if (state.awbFilter !== "ALL") params.set("awbFilter", state.awbFilter);
     if (state.actionMark !== "ALL") params.set("actionMark", state.actionMark);
     const addMulti = (name, set) => { if (set.size) params.set(name, [...set].join(",")); };
-    addMulti("fulfillmentStatuses", state.fulfillmentStatuses);
     addMulti("financialStatuses", state.financialStatuses);
     addMulti("paymentMethods", state.paymentMethods);
     addMulti("courierStatuses", state.courierStatuses);
@@ -1027,12 +1040,10 @@
       page = result.page || page;
       summary = result.summary || {};
 
-      if (!optionsLoaded && result.filters) {
-        buildMultiselect(document.getElementById("msFulfillment"), "fulfillmentStatuses", result.filters.fulfillmentStatuses || []);
+      if (result.filters) {
         buildMultiselect(document.getElementById("msFinancial"), "financialStatuses", result.filters.financialStatuses || []);
         buildMultiselect(document.getElementById("msPayment"), "paymentMethods", result.filters.paymentMethods || []);
         buildMultiselect(document.getElementById("msCourierStatus"), "courierStatuses", result.filters.courierStatuses || []);
-        optionsLoaded = true;
       }
 
       renderOrders();
@@ -1415,7 +1426,9 @@
 
   document.getElementById("dateFrom").addEventListener("change", e => { state.dateFrom = e.target.value; });
   document.getElementById("dateTo").addEventListener("change", e => { state.dateTo = e.target.value; });
+  fulfillmentFilter.addEventListener("change", e => { state.fulfillmentFilter = e.target.value; applyFilters(); });
   cancelledFilter.addEventListener("change", e => { state.cancelled = e.target.value; applyFilters(); });
+  awbFilter.addEventListener("change", e => { state.awbFilter = e.target.value; applyFilters(); });
   document.getElementById("actionMark").addEventListener("change", e => { state.actionMark = e.target.value; applyFilters(); });
 
   document.getElementById("applyFilters").addEventListener("click", applyFilters);
@@ -1462,13 +1475,17 @@
     state.search = "";
     state.dateFrom = "";
     state.dateTo = "";
+    state.fulfillmentFilter = "ALL";
     state.cancelled = "NO";
+    state.awbFilter = "ALL";
     state.actionMark = "ALL";
-    ["fulfillmentStatuses", "financialStatuses", "paymentMethods", "courierStatuses"].forEach(k => state[k].clear());
+    ["financialStatuses", "paymentMethods", "courierStatuses"].forEach(k => state[k].clear());
     searchInput.value = "";
     document.getElementById("dateFrom").value = "";
     document.getElementById("dateTo").value = "";
+    fulfillmentFilter.value = "ALL";
     cancelledFilter.value = "NO";
+    awbFilter.value = "ALL";
     document.getElementById("actionMark").value = "ALL";
     refreshAllToggles();
     applyFilters();
@@ -1489,7 +1506,9 @@
   document.getElementById("pageSize100Btn").addEventListener("click", e => setPageSize(100, e.currentTarget));
 
   /* ---------- init ---------- */
+  fulfillmentFilter.value = state.fulfillmentFilter;
   cancelledFilter.value = state.cancelled;
+  awbFilter.value = state.awbFilter;
   WorkspaceUtils.initSortToggle(() => applyFilters());
 
   (async () => {

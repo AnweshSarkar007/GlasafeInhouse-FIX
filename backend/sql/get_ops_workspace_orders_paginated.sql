@@ -20,11 +20,19 @@ drop function if exists public.get_ops_workspace_orders_paginated(
 drop function if exists public.get_ops_workspace_orders_paginated(
   text, date, date, text[], text[], text, text[], text[], text[], text, boolean, uuid, text, integer, integer
 );
+drop function if exists public.get_ops_workspace_orders_paginated(
+  text, date, date, text[], text[], text, text[], text[], text[], text, boolean, uuid, text, integer, integer, text
+);
+drop function if exists public.get_ops_workspace_orders_paginated(
+  text, date, date, text, text[], text[], text, text[], text[], text[], text, boolean, uuid, text, integer, integer, text
+);
 
 create or replace function public.get_ops_workspace_orders_paginated(
   p_search text default '',
   p_date_from date default null,
   p_date_to date default null,
+  p_awb_filter text default 'ALL',
+  p_fulfillment_filter text default 'ALL',
   p_fulfillment_statuses text[] default null,
   p_financial_statuses text[] default null,
   p_cancelled text default 'ALL',
@@ -48,6 +56,8 @@ with params as (
     trim(coalesce(p_search, '')) as search,
     p_date_from as date_from,
     p_date_to as date_to,
+    upper(trim(coalesce(p_awb_filter, 'ALL'))) as awb_filter,
+    upper(trim(coalesce(p_fulfillment_filter, 'ALL'))) as fulfillment_filter,
     nullif(p_fulfillment_statuses, '{}') as fulfillment_statuses,
     nullif(p_financial_statuses, '{}') as financial_statuses,
     upper(trim(coalesce(p_cancelled, 'ALL'))) as cancelled,
@@ -62,7 +72,7 @@ with params as (
     least(greatest(coalesce(p_page_size, 50), 1), 100) as page_size,
     case when lower(trim(coalesce(p_sort_dir, 'asc'))) = 'desc' then 'desc' else 'asc' end as sort_dir
 ),
-filtered as (
+base_scope as (
   select
     mo.id,
     mo.order_id_clean,
@@ -104,36 +114,51 @@ filtered as (
     )
     and (p.date_from is null or (mo.order_date is not null and mo.order_date::timestamptz::date >= p.date_from))
     and (p.date_to is null or (mo.order_date is not null and mo.order_date::timestamptz::date <= p.date_to))
-    and (p.fulfillment_statuses is null or mo.shopify_status = any (p.fulfillment_statuses))
-    and (p.financial_statuses is null or mo.shopify_financial_status = any (p.financial_statuses))
     and (
       p.cancelled = 'ALL'
       or (p.cancelled = 'YES' and mo.cancelled_at is not null)
       or (p.cancelled = 'NO' and mo.cancelled_at is null)
     )
-    and (p.payment_methods is null or mo.payment_method = any (p.payment_methods))
-    and (p.courier_names is null or mo.courier_service = any (p.courier_names))
-    and (p.courier_statuses is null or mo.current_status = any (p.courier_statuses))
-    and upper(trim(coalesce(mo.shopify_status, ''))) = 'UNFULFILLED'
-    and nullif(trim(coalesce(mo.awb, '')), '') is null
+    and (
+      p.fulfillment_filter = 'ALL'
+      or (p.fulfillment_filter = 'UNFULFILLED' and upper(trim(coalesce(mo.shopify_status, ''))) = 'UNFULFILLED')
+      or (p.fulfillment_filter = 'FULFILLED' and upper(trim(coalesce(mo.shopify_status, ''))) = 'FULFILLED')
+    )
+    and (
+      p.awb_filter = 'ALL'
+      or (p.awb_filter = 'AWB_NOT_GENERATED' and nullif(trim(coalesce(mo.awb, '')), '') is null)
+    )
     and (
       p.current_user_role = 'ADMIN'
       or mo.ops_assigned_to_user_id is null
       or mo.ops_assigned_to_user_id = p.current_user_id
     )
-    and (
+),
+filter_scoped as (
+  select b.*
+  from base_scope b
+  cross join params p
+  where
+    (p.financial_statuses is null or b.shopify_financial_status = any (p.financial_statuses))
+    and (p.payment_methods is null or b.payment_method = any (p.payment_methods))
+    and (p.courier_names is null or b.courier_service = any (p.courier_names))
+    and (p.courier_statuses is null or b.current_status = any (p.courier_statuses))
+),
+filtered as (
+  select f.*
+  from filter_scoped f
+  cross join params p
+  where
+    (
       p.action_mark = 'ALL'
       or (p.action_mark = 'QUICK_DISPATCHED'
-          and (
-            nullif(trim(coalesce(mo.quick_dispatch_status, '')), '') is not null
-            or mo.cancelled_manually_at_shopify = true
-          ))
+          and nullif(trim(coalesce(f.quick_dispatch_status, '')), '') is not null)
       or (p.action_mark = 'MANUALLY_CANCELLED'
-          and mo.cancelled_manually_at_shopify = true)
+          and f.cancelled_manually_at_shopify = true)
       or (p.action_mark = 'NOT_QUICK_DISPATCHED'
           and (
-            nullif(trim(coalesce(mo.quick_dispatch_status, '')), '') is null
-            and coalesce(mo.cancelled_manually_at_shopify, false) = false
+            nullif(trim(coalesce(f.quick_dispatch_status, '')), '') is null
+            and coalesce(f.cancelled_manually_at_shopify, false) = false
           ))
     )
 ),
@@ -149,7 +174,7 @@ summary as (
     count(*) filter (
       where coalesce(cancelled_manually_at_shopify, false) = true
     )::int as manual_cancelled_count
-  from filtered
+  from filter_scoped
 ),
 total as (
   select count(*)::int as total_count from filtered
@@ -183,27 +208,27 @@ select jsonb_build_object(
     when (select include_filters from params) then jsonb_build_object(
       'fulfillmentStatuses', coalesce((
         select jsonb_agg(distinct shopify_status order by shopify_status)
-        from public.master_orders
+        from base_scope
         where nullif(trim(coalesce(shopify_status, '')), '') is not null
       ), '[]'::jsonb),
       'financialStatuses', coalesce((
         select jsonb_agg(distinct shopify_financial_status order by shopify_financial_status)
-        from public.master_orders
+        from base_scope
         where nullif(trim(coalesce(shopify_financial_status, '')), '') is not null
       ), '[]'::jsonb),
       'paymentMethods', coalesce((
         select jsonb_agg(distinct payment_method order by payment_method)
-        from public.master_orders
+        from base_scope
         where nullif(trim(coalesce(payment_method, '')), '') is not null
       ), '[]'::jsonb),
       'courierNames', coalesce((
         select jsonb_agg(distinct courier_service order by courier_service)
-        from public.master_orders
+        from base_scope
         where nullif(trim(coalesce(courier_service, '')), '') is not null
       ), '[]'::jsonb),
       'courierStatuses', coalesce((
         select jsonb_agg(distinct current_status order by current_status)
-        from public.master_orders
+        from base_scope
         where nullif(trim(coalesce(current_status, '')), '') is not null
       ), '[]'::jsonb)
     )

@@ -409,7 +409,7 @@ function mapDelhiveryShipment(row, existingRow = {}) {
 async function syncDelhiveryShipment() {
   if (!exists(files.delhiveryShipment)) {
     console.log("Delhivery shipment.csv missing. Skipping...");
-    return;
+    return [];
   }
 
   console.log("Syncing Delhivery shipment...");
@@ -419,7 +419,7 @@ async function syncDelhiveryShipment() {
 
   if (!validRows.length) {
     console.log("No valid Delhivery shipment rows found.");
-    return;
+    return [];
   }
 
   const waybills = [...new Set(validRows.map(row => clean(row["Waybill"])))];
@@ -444,6 +444,9 @@ async function syncDelhiveryShipment() {
   if (error) throw error;
 
   console.log(`Delhivery shipment synced: ${dedupedRows.length} rows`);
+  return dedupedRows
+    .map(row => row.reference_no)
+    .filter(Boolean);
 }
 
 function mapShiprocketShipment(row) {
@@ -529,6 +532,7 @@ async function main() {
   try {
     console.log("Starting sync...");
     let shouldUpdateMasterOrders = true;
+    let changedOrderIds = [];
 
     if (uploadType && uploadedFilePath) {
       if (uploadType === "ABC") {
@@ -539,7 +543,7 @@ async function main() {
 
       if (uploadType === "DELHIVERY_SHIPMENT") {
         files.delhiveryShipment = uploadedFilePath;
-        await syncDelhiveryShipment();
+        changedOrderIds = await syncDelhiveryShipment();
       }
 
       else if (uploadType === "SHIPROCKET_SHIPMENT") {
@@ -559,7 +563,11 @@ async function main() {
     }
 
     if (shouldUpdateMasterOrders) {
-      await updateMasterOrders();
+      if (uploadType === "DELHIVERY_SHIPMENT" && Array.isArray(changedOrderIds) && changedOrderIds.length) {
+        await updateMasterOrders(changedOrderIds);
+      } else {
+        await updateMasterOrders();
+      }
     }
 
     console.log("Sync completed.");

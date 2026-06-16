@@ -1394,10 +1394,19 @@ async function fetchOpsAssignmentRows(orderIds) {
   if (!orderIds.length) return [];
   const { data, error } = await supabase
     .from("master_orders")
-    .select("order_id_clean, ops_assigned_to_user_id, ops_assigned_to_name")
+    .select("order_id_clean, ops_assigned_to_user_id, ops_assigned_to_name, shopify_status, awb")
     .in("order_id_clean", orderIds);
   if (error) throw error;
   return Array.isArray(data) ? data : [];
+}
+
+function requireOpsWorkspaceEligibility(row) {
+  const fulfillment = String(row?.shopify_status || "").trim().toUpperCase();
+  if (fulfillment !== "UNFULFILLED") {
+    const err = new Error("This order is no longer eligible for OPS actions.");
+    err.statusCode = 409;
+    throw err;
+  }
 }
 
 function requireOpsClaimOwnership(row, req) {
@@ -2243,11 +2252,15 @@ app.get("/api/ops-workspace/orders", requireAuth, requireWorkspaceView, async (r
       ["ALL", "QUICK_DISPATCHED", "NOT_QUICK_DISPATCHED", "MANUALLY_CANCELLED"],
       "ALL"
     );
+    const awbFilter = normalizeAllowed(req.query.awbFilter, ["ALL", "AWB_NOT_GENERATED"], "ALL");
+    const fulfillmentFilter = normalizeAllowed(req.query.fulfillmentFilter, ["ALL", "UNFULFILLED", "FULFILLED"], "ALL");
 
     const rpcParams = {
       p_search: String(req.query.search || "").trim(),
       p_date_from: parseIsoDateParam(req.query.dateFrom),
       p_date_to: parseIsoDateParam(req.query.dateTo),
+      p_awb_filter: awbFilter,
+      p_fulfillment_filter: fulfillmentFilter,
       p_fulfillment_statuses: toFilterArray(req.query.fulfillmentStatuses),
       p_financial_statuses: toFilterArray(req.query.financialStatuses),
       p_cancelled: cancelled,
@@ -2304,6 +2317,8 @@ app.get("/api/ops-workspace/export", requireAuth, requireWorkspaceView, async (r
       ["ALL", "QUICK_DISPATCHED", "NOT_QUICK_DISPATCHED", "MANUALLY_CANCELLED"],
       "ALL"
     );
+    const awbFilter = normalizeAllowed(req.query.awbFilter, ["ALL", "AWB_NOT_GENERATED"], "ALL");
+    const fulfillmentFilter = normalizeAllowed(req.query.fulfillmentFilter, ["ALL", "UNFULFILLED", "FULFILLED"], "ALL");
     const pageSize = 100;
     let pageNo = 1;
     let exported = 0;
@@ -2317,6 +2332,8 @@ app.get("/api/ops-workspace/export", requireAuth, requireWorkspaceView, async (r
         p_search: String(req.query.search || "").trim(),
         p_date_from: parseIsoDateParam(req.query.dateFrom),
         p_date_to: parseIsoDateParam(req.query.dateTo),
+        p_awb_filter: awbFilter,
+        p_fulfillment_filter: fulfillmentFilter,
         p_fulfillment_statuses: toFilterArray(req.query.fulfillmentStatuses),
         p_financial_statuses: toFilterArray(req.query.financialStatuses),
         p_cancelled: cancelled,
@@ -2378,6 +2395,7 @@ app.post("/api/ops-workspace/bulk-action", requireAuth, async (req, res) => {
     if (rows.length !== orderIds.length) {
       return res.status(409).json({ success: false, error: "One or more orders could not be found." });
     }
+    rows.forEach(requireOpsWorkspaceEligibility);
 
     const notOwned = rows.find(row => String(row.ops_assigned_to_user_id || "") !== String(req.user.id || ""));
     if (notOwned) {
@@ -2433,6 +2451,7 @@ app.post("/api/ops-workspace/assign-ticket", requireAuth, async (req, res) => {
     if (rows.length !== orderIds.length) {
       return res.status(404).json({ success: false, error: "One or more tickets could not be found." });
     }
+    rows.forEach(requireOpsWorkspaceEligibility);
     const blocked = rows.filter(row => row.ops_assigned_to_user_id);
     if (blocked.length) {
       return res.status(409).json({ success: false, error: "One or more tickets are already assigned." });
@@ -2481,6 +2500,7 @@ app.post("/api/ops-workspace/unassign-ticket", requireAuth, async (req, res) => 
     if (rows.length !== orderIds.length) {
       return res.status(404).json({ success: false, error: "One or more tickets could not be found." });
     }
+    rows.forEach(requireOpsWorkspaceEligibility);
     if (!isAdminUser(req)) {
       const blocked = rows.filter(row => String(row.ops_assigned_to_user_id || "") !== String(req.user.id || ""));
       if (blocked.length) {
@@ -2532,10 +2552,11 @@ app.post("/api/ops-workspace/remark", requireAuth, async (req, res) => {
 
     const { data: masterRow, error: fetchError } = await supabase
       .from("master_orders")
-      .select("ops_assigned_to_user_id")
+      .select("ops_assigned_to_user_id, shopify_status, awb")
       .eq("order_id_clean", orderId)
       .single();
     if (fetchError) throw fetchError;
+    requireOpsWorkspaceEligibility(masterRow);
     requireOpsClaimOwnership(masterRow, req);
 
     const now = new Date().toISOString();
