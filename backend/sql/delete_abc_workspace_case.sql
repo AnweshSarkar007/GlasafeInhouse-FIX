@@ -37,6 +37,10 @@ begin
     called_by_name = null,
     called_by_user_id = null,
     called_at = null,
+    assigned_to_user_id = null,
+    assigned_to_name = null,
+    assigned_view = null,
+    assigned_at = null,
     updated_at = v_now
   where id = p_abc_lead_id;
 
@@ -51,4 +55,3 @@ begin
   );
 end;
 $$;
-

@@ -1203,7 +1203,7 @@
   function renderStats() {
     const from = totalCount === 0 ? 0 : (page - 1) * pageSize + 1;
     const to = Math.min(page * pageSize, totalCount);
-    const teamTotalCount = Number(summary.teamTotalCount ?? summary.baseTotalCount ?? totalCount ?? 0);
+    const teamTotalCount = Number(summary.totalMatchingCount ?? 0);
     document.getElementById("totalCount").textContent = teamTotalCount.toLocaleString("en-IN");
     document.getElementById("confirmedCount").textContent = Number(summary.codConfirmedCount || 0).toLocaleString("en-IN");
     document.getElementById("notConfirmedCount").textContent = Number(summary.notConfirmedCount || 0).toLocaleString("en-IN");

@@ -155,9 +155,9 @@ base_scope as (
     or t.ops_assigned_to_user_id is null
     or t.ops_assigned_to_user_id = p.current_user_id
 ),
-filtered as (
+team_filtered as (
   select f.*
-  from base_scope f
+  from team_filter_scoped f
   cross join params p
   where
     (
@@ -176,6 +176,15 @@ filtered as (
           ))
   )
 ),
+filtered as (
+  select tf.*
+  from team_filtered tf
+  cross join params p
+  where
+    p.current_user_role = 'ADMIN'
+    or tf.ops_assigned_to_user_id is null
+    or tf.ops_assigned_to_user_id = p.current_user_id
+),
 summary as (
   select
     count(*)::int as team_total_count,
@@ -193,7 +202,7 @@ summary as (
     count(*) filter (
       where coalesce(cancelled_manually_at_shopify, false) = true
     )::int as manual_cancelled_count
-  from team_filter_scoped
+  from team_filtered
 ),
 total as (
   select count(*)::int as total_count from filtered
@@ -212,6 +221,7 @@ paged as (
 select jsonb_build_object(
   'totalCount', (select total_count from total),
     'summary', jsonb_build_object(
+    'totalMatchingCount', (select team_total_count from summary),
     'teamTotalCount', (select team_total_count from summary),
     'pendingDispatchCount', (select pending_dispatch_count from summary),
     'quickDispatchedCount', (select quick_dispatched_count from summary),

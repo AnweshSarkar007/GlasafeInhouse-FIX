@@ -18,6 +18,10 @@ drop function if exists public.get_cod_confirmation_orders_paginated(
   text, date, date, text, text, text, text, text, uuid, text, integer, integer
 );
 
+drop function if exists public.get_cod_confirmation_orders_paginated(
+  text, text, text, text, text, text, text, uuid, text, integer, integer, text
+);
+
 create or replace function public.get_cod_confirmation_orders_paginated(
   p_search text default '',
   p_date_from date default null,
@@ -239,6 +243,12 @@ summary_scope as (
       or upper(coalesce(mo.shopify_status, 'UNKNOWN')) = p.fulfillment_filter
     )
     and (
+      p.view = 'RETRY'
+      or p.active_filter = 'ALL'
+      or (p.active_filter = 'ACTIVE' and mo.cancelled_at is null)
+      or (p.active_filter = 'CANCELLED' and mo.cancelled_at is not null)
+    )
+    and (
       p.view <> 'RETRY'
       or upper(trim(coalesce(mo.cod_confirm_remark, ''))) = 'CANCELLED ON SHOPIFY'
       or mo.cancelled_at is not null
@@ -342,6 +352,7 @@ paged as (
 )
 select jsonb_build_object(
   'summary', jsonb_build_object(
+    'totalMatchingCount', (select team_total_count from summary),
     'baseTotalCount', (select team_total_count from summary),
     'teamTotalCount', (select team_total_count from summary),
     'codConfirmedCount', (select cod_confirmed_count from summary),

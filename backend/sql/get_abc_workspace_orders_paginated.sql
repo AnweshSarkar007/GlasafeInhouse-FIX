@@ -226,6 +226,7 @@ paged as (
 )
 select jsonb_build_object(
   'summary', jsonb_build_object(
+    'totalMatchingCount', (select team_total_count from summary),
     'totalCount', (select team_total_count from summary),
     'teamTotalCount', (select team_total_count from summary),
     'pendingCount', (select pending_count from summary),

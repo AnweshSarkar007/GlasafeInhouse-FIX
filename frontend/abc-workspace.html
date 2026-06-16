@@ -1018,7 +1018,7 @@
   }
 
   function updateStats(summary = {}) {
-    const teamTotalCount = Number(summary.teamTotalCount ?? summary.totalCount ?? 0);
+    const teamTotalCount = Number(summary.totalMatchingCount ?? 0);
     document.getElementById("totalCount").textContent = teamTotalCount.toLocaleString("en-IN");
     document.getElementById("pendingCount").textContent = Number(summary.pendingCount || 0).toLocaleString("en-IN");
     document.getElementById("doneCount").textContent = Number(summary.doneCount || 0).toLocaleString("en-IN");
@@ -1388,16 +1388,20 @@
     });
   });
 
+  function debounce(fn, delay = 350) {
+    let timer;
+    return (...args) => {
+      clearTimeout(timer);
+      timer = setTimeout(() => fn(...args), delay);
+    };
+  }
+
   refreshBtn.addEventListener("click", () => loadOrders({ preserveSelection: true }));
-  searchInput.addEventListener("change", () => { state.search = searchInput.value.trim(); state.page = 1; loadOrders(); });
-  searchInput.addEventListener("keydown", e => {
-    if (e.key === "Enter") {
-      e.preventDefault();
-      state.search = searchInput.value.trim();
-      state.page = 1;
-      loadOrders();
-    }
-  });
+  searchInput.addEventListener("input", debounce(() => {
+    state.search = searchInput.value.trim();
+    state.page = 1;
+    loadOrders();
+  }, 350));
   dateFromInput.addEventListener("change", () => { state.dateFrom = dateFromInput.value; state.page = 1; loadOrders(); });
   dateToInput.addEventListener("change", () => { state.dateTo = dateToInput.value; state.page = 1; loadOrders(); });
   statusFilter.addEventListener("change", () => { state.status = statusFilter.value; state.page = 1; loadOrders(); });

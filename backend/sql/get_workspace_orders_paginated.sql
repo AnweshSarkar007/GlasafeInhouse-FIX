@@ -289,6 +289,7 @@ paged as (
 select jsonb_build_object(
   'totalCount', (select total_count from total),
   'stats', jsonb_build_object(
+    'totalMatchingCount', s.team_visible_count,
     'visibleCount', s.team_visible_count,
     'teamVisibleCount', s.team_visible_count,
     'codCount', s.cod_count,

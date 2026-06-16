@@ -981,6 +981,7 @@
           if (input.checked) state[key].add(input.value);
           else state[key].delete(input.value);
           renderToggle();
+          applyFilters();
         });
       });
     }
@@ -1001,6 +1002,7 @@
           state[key].delete(x.dataset.val);
           renderToggle();
           renderOptions(search.value);
+          applyFilters();
         });
       });
     }
@@ -1081,7 +1083,7 @@
   }
 
   function renderStats() {
-    const teamTotalCount = Number(summary.teamTotalCount ?? totalCount ?? 0);
+    const teamTotalCount = Number(summary.totalMatchingCount ?? 0);
     document.getElementById("totalCount").textContent = teamTotalCount.toLocaleString("en-IN");
     document.getElementById("pendingDispatchCount").textContent = Number(summary.pendingDispatchCount || 0).toLocaleString("en-IN");
     document.getElementById("quickDispatchedCount").textContent = Number(summary.quickDispatchedCount || 0).toLocaleString("en-IN");
@@ -1523,8 +1525,8 @@
     applyFilters();
   }, 350));
 
-  document.getElementById("dateFrom").addEventListener("change", e => { state.dateFrom = e.target.value; });
-  document.getElementById("dateTo").addEventListener("change", e => { state.dateTo = e.target.value; });
+  document.getElementById("dateFrom").addEventListener("change", e => { state.dateFrom = e.target.value; applyFilters(); });
+  document.getElementById("dateTo").addEventListener("change", e => { state.dateTo = e.target.value; applyFilters(); });
   fulfillmentFilter.addEventListener("change", e => { state.fulfillmentFilter = e.target.value; applyFilters(); });
   cancelledFilter.addEventListener("change", e => { state.cancelled = e.target.value; applyFilters(); });
   awbFilter.addEventListener("change", e => { state.awbFilter = e.target.value; applyFilters(); });
@@ -1558,11 +1560,7 @@
       const result = await res.json();
       if (!res.ok || !result.success) throw new Error(result.error || "Remark save failed");
 
-      const row = currentRows.find(r => (r.order_id_clean || r.order_id || "") === selectedKey);
-      if (row) row.ops_notes = remark;
-      renderOrders();
-      const idx = currentRows.findIndex(r => (r.order_id_clean || r.order_id || "") === selectedKey);
-      if (idx >= 0) selectOrder(idx);
+      await loadOrders();
       PremiumUX.toast("Remark saved.", "success");
     } catch (err) {
       status.textContent = err.message;

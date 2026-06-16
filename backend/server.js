@@ -1143,6 +1143,7 @@ async function getWorkspaceOrdersFallback(params) {
 
   const totalCount = finalVisibleRows.length;
   const stats = {
+    totalMatchingCount: rows.length,
     visibleCount: rows.length,
     teamVisibleCount: rows.length,
     codCount: rows.filter(row => String(row.payment_method || "").trim().toUpperCase() === "COD").length,
@@ -1557,6 +1558,10 @@ async function saveCodFields({ orderId, fields, submitted, systemPatch, req, que
     .from("master_orders")
     .update({
       ...systemPatch,
+      cod_assigned_to_user_id: null,
+      cod_assigned_to_name: null,
+      cod_assigned_view: null,
+      cod_assigned_at: null,
       last_action_by: agentName || null,
       last_action_at: now,
       updated_at: now
@@ -1585,6 +1590,10 @@ async function deleteCodFields({ orderId, fields, systemPatch, req, queueType })
     .from("master_orders")
     .update({
       ...systemPatch,
+      cod_assigned_to_user_id: null,
+      cod_assigned_to_name: null,
+      cod_assigned_view: null,
+      cod_assigned_at: null,
       last_action_by: req.user?.employeeName || null,
       last_action_at: now,
       updated_at: now
@@ -2480,7 +2489,13 @@ app.post("/api/ops-workspace/bulk-action", requireAuth, async (req, res) => {
         return res.status(409).json({ success: false, error: ownershipError });
       }
       patch = value
-        ? { cancelled_manually_at_shopify: true, cancelled_manually_at: now }
+        ? {
+            cancelled_manually_at_shopify: true,
+            cancelled_manually_at: now,
+            ops_assigned_to_user_id: null,
+            ops_assigned_to_name: null,
+            ops_assigned_at: null
+          }
         : { cancelled_manually_at_shopify: false, cancelled_manually_at: null };
     } else {
       return res.status(400).json({ success: false, error: "Unknown action" });
@@ -2628,6 +2643,9 @@ app.post("/api/ops-workspace/remark", requireAuth, async (req, res) => {
       ops_notes: remark || null,
       ops_agent: req.user?.employeeName || null,
       ops_updated_at: now,
+      ops_assigned_to_user_id: null,
+      ops_assigned_to_name: null,
+      ops_assigned_at: null,
       last_action_by: req.user?.employeeName || null,
       last_action_at: now,
       updated_at: now
@@ -2662,6 +2680,7 @@ app.get("/api/workspace/orders", requireAuth, async (req, res) => {
     const totalCount = Number(payload.totalCount ?? payload.total_count ?? 0);
     const totalPages = totalCount > 0 ? Math.ceil(totalCount / pageSize) : 0;
     const stats = payload.stats || {};
+    const totalMatchingCount = Number(stats.totalMatchingCount ?? stats.total_matching_count ?? totalCount);
     const visibleCount = Number(stats.visibleCount ?? stats.visible_count ?? totalCount);
     const teamVisibleCount = Number(stats.teamVisibleCount ?? stats.team_visible_count ?? visibleCount);
     const codCount = Number(stats.codCount ?? stats.cod_count ?? 0);
@@ -2679,6 +2698,7 @@ app.get("/api/workspace/orders", requireAuth, async (req, res) => {
       hasPreviousPage: page > 1,
       hasNextPage: totalPages > 0 && page < totalPages,
       stats: {
+        totalMatchingCount,
         visibleCount,
         teamVisibleCount,
         codCount,
