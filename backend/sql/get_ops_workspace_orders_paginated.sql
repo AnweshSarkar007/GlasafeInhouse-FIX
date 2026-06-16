@@ -89,8 +89,14 @@ base_scope as (
     mo.phone,
     mo.quick_dispatch_status,
     mo.quick_dispatch_at,
+    mo.quick_dispatch_by_name,
+    mo.quick_dispatch_by_user_id,
     mo.cancelled_manually_at_shopify,
     mo.cancelled_manually_at,
+    mo.punch_status,
+    mo.punched_at,
+    mo.punched_by_name,
+    mo.punched_by_user_id,
     mo.ops_remarks,
     mo.ops_notes,
     mo.ops_assigned_to_user_id,
@@ -99,6 +105,7 @@ base_scope as (
     mo.ops_assigned_to_user_id = p.current_user_id as ops_assigned_to_me,
     (
       nullif(trim(coalesce(mo.quick_dispatch_status, '')), '') is not null
+      or nullif(trim(coalesce(mo.punch_status, '')), '') is not null
       or mo.cancelled_manually_at_shopify = true
     ) as is_marked
   from public.master_orders mo
@@ -150,27 +157,34 @@ filtered as (
   cross join params p
   where
     (
-      p.action_mark = 'ALL'
-      or (p.action_mark = 'QUICK_DISPATCHED'
+    p.action_mark = 'ALL'
+    or (p.action_mark = 'QUICK_DISPATCHED'
           and nullif(trim(coalesce(f.quick_dispatch_status, '')), '') is not null)
+      or (p.action_mark = 'PUNCH'
+          and nullif(trim(coalesce(f.punch_status, '')), '') is not null)
       or (p.action_mark = 'MANUALLY_CANCELLED'
           and f.cancelled_manually_at_shopify = true)
       or (p.action_mark = 'NOT_QUICK_DISPATCHED'
           and (
             nullif(trim(coalesce(f.quick_dispatch_status, '')), '') is null
+            and nullif(trim(coalesce(f.punch_status, '')), '') is null
             and coalesce(f.cancelled_manually_at_shopify, false) = false
           ))
-    )
+  )
 ),
 summary as (
   select
     count(*) filter (
       where nullif(trim(coalesce(quick_dispatch_status, '')), '') is null
+        and nullif(trim(coalesce(punch_status, '')), '') is null
         and coalesce(cancelled_manually_at_shopify, false) = false
     )::int as pending_dispatch_count,
     count(*) filter (
       where nullif(trim(coalesce(quick_dispatch_status, '')), '') is not null
     )::int as quick_dispatched_count,
+    count(*) filter (
+      where nullif(trim(coalesce(punch_status, '')), '') is not null
+    )::int as punch_count,
     count(*) filter (
       where coalesce(cancelled_manually_at_shopify, false) = true
     )::int as manual_cancelled_count
@@ -192,9 +206,10 @@ paged as (
 )
 select jsonb_build_object(
   'totalCount', (select total_count from total),
-  'summary', jsonb_build_object(
+    'summary', jsonb_build_object(
     'pendingDispatchCount', (select pending_dispatch_count from summary),
     'quickDispatchedCount', (select quick_dispatched_count from summary),
+    'punchCount', (select punch_count from summary),
     'manualCancelledCount', (select manual_cancelled_count from summary)
   ),
   'page', (select page from params),
@@ -253,8 +268,14 @@ select jsonb_build_object(
         'phone', p.phone,
         'quick_dispatch_status', p.quick_dispatch_status,
         'quick_dispatch_at', p.quick_dispatch_at,
+        'quick_dispatch_by_name', p.quick_dispatch_by_name,
+        'quick_dispatch_by_user_id', p.quick_dispatch_by_user_id,
         'cancelled_manually_at_shopify', p.cancelled_manually_at_shopify,
         'cancelled_manually_at', p.cancelled_manually_at,
+        'punch_status', p.punch_status,
+        'punched_at', p.punched_at,
+        'punched_by_name', p.punched_by_name,
+        'punched_by_user_id', p.punched_by_user_id,
         'ops_remarks', p.ops_remarks,
         'ops_notes', p.ops_notes
         ,'ops_assigned_to_user_id', p.ops_assigned_to_user_id

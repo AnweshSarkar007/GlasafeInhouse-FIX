@@ -1335,7 +1335,7 @@
     document.getElementById("detailSubText").textContent = `${row.customer_name || "-"} | ${row.phone || "-"}`;
     document.getElementById("detailState").textContent = row.cancelled_at ? "Cancelled" : "Active";
     document.getElementById("detailState").className = `badge ${row.cancelled_at ? "cancelled-state" : "active-state"}`;
-    document.getElementById("dOrderDate").textContent = formatDate(row.order_date);
+    document.getElementById("dOrderDate").textContent = formatDateTime(row.order_date);
     document.getElementById("dPayment").textContent = row.payment_method || "-";
     document.getElementById("dCourier").textContent = row.courier_service || "-";
     document.getElementById("dAwb").textContent = row.awb || "-";

@@ -54,6 +54,25 @@ begin
   where abc_lead_id = p_abc_lead_id;
 
   if jsonb_array_length(coalesce(p_conversions, '[]'::jsonb)) > 0 then
+    with normalized_conversions as (
+      select
+        conv.shopify_order_id,
+        conv.payment_method,
+        conv.order_value,
+        row_number() over (
+          order by
+            coalesce(nullif(conv.sort_order, 0), 2147483647),
+            conv.shopify_order_id,
+            conv.payment_method,
+            conv.order_value
+        ) as normalized_sort_order
+      from jsonb_to_recordset(coalesce(p_conversions, '[]'::jsonb)) as conv(
+        shopify_order_id text,
+        payment_method text,
+        order_value numeric,
+        sort_order integer
+      )
+    )
     insert into public.abc_converted_orders (
       abc_lead_id,
       sort_order,
@@ -77,7 +96,7 @@ begin
     )
     select
       p_abc_lead_id,
-      coalesce(nullif(conv.sort_order, 0), row_number() over ()),
+      conv.normalized_sort_order,
       conv.shopify_order_id,
       regexp_replace(trim(coalesce(conv.shopify_order_id, '')), '[#[:space:]]', '', 'g') as shopify_order_id_clean,
       nullif(trim(coalesce(conv.payment_method, '')), '') as payment_method,
@@ -100,12 +119,7 @@ begin
       p_agent_user_id,
       v_now,
       v_now
-    from jsonb_to_recordset(coalesce(p_conversions, '[]'::jsonb)) as conv(
-      shopify_order_id text,
-      payment_method text,
-      order_value numeric,
-      sort_order integer
-    )
+    from normalized_conversions conv
     left join public.shopify s
       on s.order_id_clean = regexp_replace(trim(coalesce(conv.shopify_order_id, '')), '[#[:space:]]', '', 'g')
     left join public.master_orders mo

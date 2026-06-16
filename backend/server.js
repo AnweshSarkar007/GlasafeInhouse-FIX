@@ -1394,7 +1394,7 @@ async function fetchOpsAssignmentRows(orderIds) {
   if (!orderIds.length) return [];
   const { data, error } = await supabase
     .from("master_orders")
-    .select("order_id_clean, ops_assigned_to_user_id, ops_assigned_to_name, shopify_status, awb")
+    .select("order_id_clean, ops_assigned_to_user_id, ops_assigned_to_name, quick_dispatch_status, quick_dispatch_by_user_id, punch_status, punched_by_user_id, shopify_status, awb")
     .in("order_id_clean", orderIds);
   if (error) throw error;
   return Array.isArray(data) ? data : [];
@@ -1701,6 +1701,7 @@ async function clearCodAssignment({ orderIds, req }) {
 const ABC_REMARKS = [
   "CONFIRM",
   "CANCEL",
+  "HOLD",
   "ALREADY PLACED ORDER PREVIOUSLY",
   "NO RESPONSE/DISCONNECTED",
   "ANYTHING ELSE"
@@ -1872,29 +1873,40 @@ app.post("/api/abc/save", requireAuth, async (req, res) => {
       return res.status(400).json({ success: false, error: "Valid ABC remark is required" });
     }
 
-    const sanitizedConversions = conversions
-      .map((row, index) => ({
-        sort_order: Number(row?.sort_order || index + 1),
-        shopify_order_id: cleanText(row?.shopify_order_id || row?.shopifyOrderId),
-        payment_method: cleanText(row?.payment_method || row?.paymentMethod),
-        order_value: (() => {
-          const raw = String(row?.order_value ?? row?.orderValue ?? "").trim();
-          return raw === "" ? NaN : Number(raw);
-        })()
-      }))
-      .filter(row => row.shopify_order_id);
+    const sanitizedConversions = remark === "CONFIRM"
+      ? conversions.map(row => ({
+          shopify_order_id: cleanText(row?.shopify_order_id || row?.shopifyOrderId),
+          payment_method: (() => {
+            const raw = cleanText(row?.payment_method || row?.paymentMethod);
+            return raw ? raw.toUpperCase() : "";
+          })(),
+          order_value: (() => {
+            const raw = String(row?.order_value ?? row?.orderValue ?? "").trim();
+            return raw === "" ? null : Number(raw);
+          })()
+        }))
+      : [];
 
-    for (const row of sanitizedConversions) {
-      if (!row.shopify_order_id) {
-        return res.status(400).json({ success: false, error: "Shopify order ID is required" });
+    if (remark === "CONFIRM") {
+      if (!sanitizedConversions.length) {
+        return res.status(400).json({ success: false, error: "Add at least one Shopify order ID for CONFIRM remarks" });
       }
-      if (!row.payment_method) {
-        return res.status(400).json({ success: false, error: "Payment method is required for confirmed Shopify orders" });
+      const seen = new Set();
+      const duplicateIds = [];
+      for (const row of sanitizedConversions) {
+        if (!row.shopify_order_id) {
+          return res.status(400).json({ success: false, error: "Shopify order ID is required for CONFIRM remarks" });
+        }
+        const normalized = row.shopify_order_id.replace(/[#\s]/g, "").trim().toUpperCase();
+        if (seen.has(normalized)) duplicateIds.push(row.shopify_order_id);
+        else seen.add(normalized);
       }
-      if (Number.isNaN(row.order_value)) {
-        return res.status(400).json({ success: false, error: "Order value is required for confirmed Shopify orders" });
+      if (duplicateIds.length) {
+        return res.status(400).json({
+          success: false,
+          error: `Duplicate Shopify order ID(s) in the same save: ${[...new Set(duplicateIds)].join(", ")}`
+        });
       }
-      row.payment_method = row.payment_method.toUpperCase();
     }
 
     const { data, error } = await supabase.rpc("save_abc_workspace_case", {
@@ -2249,7 +2261,7 @@ app.get("/api/ops-workspace/orders", requireAuth, requireWorkspaceView, async (r
     const cancelled = normalizeAllowed(req.query.cancelled, ["ALL", "YES", "NO"], "ALL");
     const actionMark = normalizeAllowed(
       req.query.actionMark,
-      ["ALL", "QUICK_DISPATCHED", "NOT_QUICK_DISPATCHED", "MANUALLY_CANCELLED"],
+      ["ALL", "QUICK_DISPATCHED", "NOT_QUICK_DISPATCHED", "MANUALLY_CANCELLED", "PUNCH"],
       "ALL"
     );
     const awbFilter = normalizeAllowed(req.query.awbFilter, ["ALL", "AWB_NOT_GENERATED"], "ALL");
@@ -2314,7 +2326,7 @@ app.get("/api/ops-workspace/export", requireAuth, requireWorkspaceView, async (r
     const cancelled = normalizeAllowed(req.query.cancelled, ["ALL", "YES", "NO"], "ALL");
     const actionMark = normalizeAllowed(
       req.query.actionMark,
-      ["ALL", "QUICK_DISPATCHED", "NOT_QUICK_DISPATCHED", "MANUALLY_CANCELLED"],
+      ["ALL", "QUICK_DISPATCHED", "NOT_QUICK_DISPATCHED", "MANUALLY_CANCELLED", "PUNCH"],
       "ALL"
     );
     const awbFilter = normalizeAllowed(req.query.awbFilter, ["ALL", "AWB_NOT_GENERATED"], "ALL");
@@ -2397,24 +2409,68 @@ app.post("/api/ops-workspace/bulk-action", requireAuth, async (req, res) => {
     }
     rows.forEach(requireOpsWorkspaceEligibility);
 
-    const notOwned = rows.find(row => String(row.ops_assigned_to_user_id || "") !== String(req.user.id || ""));
-    if (notOwned) {
-      return res.status(409).json({ success: false, error: "Assign this ticket to yourself before using OPS actions." });
-    }
+    const currentUserId = String(req.user.id || "");
+    const isAdmin = isAdminUser(req);
+    const requireSetOwnership = () => {
+      if (isAdmin) return "";
+      const notOwned = rows.find(row => String(row.ops_assigned_to_user_id || "") !== currentUserId);
+      return notOwned ? "Assign this ticket to yourself before using OPS actions." : "";
+    };
+    const requireClearOwnership = ownerField => {
+      if (isAdmin) return "";
+      const notOwned = rows.find(row => String(row[ownerField] || "") !== currentUserId);
+      return notOwned ? "One or more tickets are not assigned to you." : "";
+    };
 
     const now = new Date().toISOString();
     let patch;
     if (action === "QUICK_DISPATCH") {
+      const ownershipError = value ? requireSetOwnership() : requireClearOwnership("quick_dispatch_by_user_id");
+      if (ownershipError) {
+        return res.status(409).json({ success: false, error: ownershipError });
+      }
       patch = value
         ? {
             quick_dispatch_status: "DISPATCHED",
             quick_dispatch_at: now,
+            quick_dispatch_by_name: req.user.employeeName || null,
+            quick_dispatch_by_user_id: req.user.id || null,
             ops_assigned_to_user_id: null,
             ops_assigned_to_name: null,
             ops_assigned_at: null
           }
-        : { quick_dispatch_status: null, quick_dispatch_at: null };
+        : {
+            quick_dispatch_status: null,
+            quick_dispatch_at: null,
+            quick_dispatch_by_name: null,
+            quick_dispatch_by_user_id: null
+          };
+    } else if (action === "PUNCH") {
+      const ownershipError = value ? requireSetOwnership() : requireClearOwnership("punched_by_user_id");
+      if (ownershipError) {
+        return res.status(409).json({ success: false, error: ownershipError });
+      }
+      patch = value
+        ? {
+            punch_status: "PUNCHED",
+            punched_at: now,
+            punched_by_name: req.user.employeeName || null,
+            punched_by_user_id: req.user.id || null,
+            ops_assigned_to_user_id: null,
+            ops_assigned_to_name: null,
+            ops_assigned_at: null
+          }
+        : {
+            punch_status: null,
+            punched_at: null,
+            punched_by_name: null,
+            punched_by_user_id: null
+          };
     } else if (action === "CANCEL_SHOPIFY") {
+      const ownershipError = value ? requireSetOwnership() : requireClearOwnership("ops_assigned_to_user_id");
+      if (ownershipError) {
+        return res.status(409).json({ success: false, error: ownershipError });
+      }
       patch = value
         ? { cancelled_manually_at_shopify: true, cancelled_manually_at: now }
         : { cancelled_manually_at_shopify: false, cancelled_manually_at: null };
@@ -2431,7 +2487,7 @@ app.post("/api/ops-workspace/bulk-action", requireAuth, async (req, res) => {
     res.json({ success: true, updated: orderIds.length, action, value });
   } catch (err) {
     logServerError("ops-workspace/bulk-action", err);
-    res.status(500).json({ success: false, error: err.message });
+    res.status(err.statusCode || 500).json({ success: false, error: err.message });
   }
 });
 

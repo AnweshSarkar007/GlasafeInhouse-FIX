@@ -637,6 +637,7 @@
               <option value="">Select remark</option>
               <option value="CONFIRM">CONFIRM</option>
               <option value="CANCEL">CANCEL</option>
+              <option value="HOLD">HOLD</option>
               <option value="ALREADY PLACED ORDER PREVIOUSLY">Already placed order previously</option>
               <option value="NO RESPONSE/DISCONNECTED">No Response/Disconnected</option>
               <option value="ANYTHING ELSE">Anything else</option>
@@ -661,7 +662,7 @@
         <div id="confirmSection" style="display:none;">
           <div class="section-title">Confirmed Shopify Orders</div>
           <div class="conversion-toolbar">
-            <span class="select-count">Add Shopify order rows with payment method and order value.</span>
+            <span class="select-count">Add Shopify order rows. Payment method and order value are optional.</span>
             <button type="button" class="btn btn-outline" id="addConversionBtn">+ Add row</button>
           </div>
           <div class="conversion-list" id="conversionList"></div>
@@ -687,6 +688,7 @@
   const REMARKS = [
     { value: "CONFIRM", label: "CONFIRM" },
     { value: "CANCEL", label: "CANCEL" },
+    { value: "HOLD", label: "HOLD" },
     { value: "ALREADY PLACED ORDER PREVIOUSLY", label: "Already placed order previously" },
     { value: "NO RESPONSE/DISCONNECTED", label: "No Response/Disconnected" },
     { value: "ANYTHING ELSE", label: "Anything else" }
@@ -843,6 +845,7 @@
     if (!remark) return "";
     if (remark === "CONFIRM") return '<span class="badge confirm">CONFIRM</span>';
     if (remark === "CANCEL") return '<span class="badge cancel">CANCEL</span>';
+    if (remark === "HOLD") return '<span class="badge warn">HOLD</span>';
     return `<span class="badge neutral">${escapeHtml(row.remark)}</span>`;
   }
 
@@ -879,7 +882,7 @@
     }
     const canDelete = currentUser?.userRole === "ADMIN" && currentUser?.remarkDeleteAccess !== false;
     const parts = [
-      `<span class="badge ${row.remark === "CONFIRM" ? "confirm" : row.remark === "CANCEL" ? "cancel" : "neutral"}">Remark - ${escapeHtml(row.remark)}</span>`,
+      `<span class="badge ${row.remark === "CONFIRM" ? "confirm" : row.remark === "CANCEL" ? "cancel" : row.remark === "HOLD" ? "warn" : "neutral"}">Remark - ${escapeHtml(row.remark)}</span>`,
       `<span class="summary-text">Notes (If Any) - ${escapeHtml(row.notes || "-")}</span>`,
       `<span class="summary-text">Draft Order ID - ${escapeHtml(row.draft_order_id || "-")}</span>`,
       `<span class="summary-text">Agent Name - ${escapeHtml(row.called_by_name || "-")}</span>`,
@@ -1221,7 +1224,7 @@
   }
 
   function hasSaveableDetails() {
-    return Boolean(draftOrderId.value.trim()) || collectConversions().length > 0;
+    return true;
   }
 
   async function runBulkAssignment(endpoint, leadIds, label) {
@@ -1258,10 +1261,20 @@
     }
 
     const remark = remarkSelect.value;
-    const conversions = collectConversions();
-    if (!hasSaveableDetails()) {
-      PremiumUX.toast("Add a draft order ID or Shopify order ID before saving.", "error");
-      return;
+    const rawConversions = collectConversions();
+    let conversions = rawConversions;
+    if (remark === "CONFIRM") {
+      if (rawConversions.some(row => !row.shopify_order_id && (row.payment_method || row.order_value))) {
+        PremiumUX.toast("Shopify order ID is required for every CONFIRM row.", "error");
+        return;
+      }
+      conversions = rawConversions.filter(row => row.shopify_order_id);
+      if (!conversions.length) {
+        PremiumUX.toast("Add at least one Shopify order ID for CONFIRM.", "error");
+        return;
+      }
+    } else {
+      conversions = [];
     }
     const payload = {
       lead_id: Number(row.id),

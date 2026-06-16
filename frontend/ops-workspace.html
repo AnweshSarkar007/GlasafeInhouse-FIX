@@ -609,6 +609,7 @@
     <div class="stat-card"><span>Total Matching Orders</span><strong id="totalCount">0</strong></div>
     <div class="stat-card"><span>Left to Dispatch</span><strong id="pendingDispatchCount">0</strong></div>
     <div class="stat-card"><span>Quick Dispatched</span><strong id="quickDispatchedCount">0</strong></div>
+    <div class="stat-card"><span>Punched</span><strong id="punchCount">0</strong></div>
     <div class="stat-card"><span>Showing</span><strong id="showingRange">0</strong></div>
     <div class="stat-card"><span>Page</span><strong id="pageInfo">1 / 1</strong></div>
   </div>
@@ -663,6 +664,7 @@
         <select id="actionMark">
           <option value="ALL">All</option>
           <option value="QUICK_DISPATCHED">Quick Dispatched</option>
+          <option value="PUNCH">Punched</option>
           <option value="NOT_QUICK_DISPATCHED">Not Quick Dispatched</option>
           <option value="MANUALLY_CANCELLED">Cancelled (manual)</option>
         </select>
@@ -697,6 +699,7 @@
           <button type="button" class="btn btn-bulk" data-action="ASSIGN_SELECTED">Assign selected</button>
           <button type="button" class="btn btn-bulk" data-action="UNASSIGN_SELECTED">Unassign selected</button>
           <button type="button" class="btn btn-bulk" data-action="QUICK_DISPATCH">Mark Quick Dispatched</button>
+          <button type="button" class="btn btn-bulk" data-action="PUNCH">Mark Punched</button>
           <button type="button" class="btn btn-bulk" data-action="CANCEL_SHOPIFY">Mark Cancelled (manual)</button>
           <button type="button" class="btn btn-ghost" id="clearSelection">Clear</button>
         </div>
@@ -732,7 +735,7 @@
           <span class="badge" id="detailCourierStatus">-</span>
         </div>
 
-        <div class="details-grid">
+          <div class="details-grid">
           <div class="info-box"><span>Order ID</span><strong id="dOrderId">-</strong></div>
           <div class="info-box"><span>Order Date</span><strong id="dOrderDate">-</strong></div>
           <div class="info-box"><span>Fulfillment Status</span><strong id="dFulfillment">-</strong></div>
@@ -742,6 +745,10 @@
           <div class="info-box"><span>Courier Name</span><strong id="dCourier">-</strong></div>
           <div class="info-box"><span>AWB Number</span><strong id="dAwb">-</strong></div>
           <div class="info-box"><span>Courier Status</span><strong id="dCourierStatus">-</strong></div>
+          <div class="info-box"><span>Quick Dispatched By</span><strong id="dQuickDispatchBy">-</strong></div>
+          <div class="info-box"><span>Quick Dispatched At</span><strong id="dQuickDispatchAt">-</strong></div>
+          <div class="info-box"><span>Punched By</span><strong id="dPunchedBy">-</strong></div>
+          <div class="info-box"><span>Punched At</span><strong id="dPunchedAt">-</strong></div>
         </div>
 
         <div class="mark-row" id="markRow"></div>
@@ -836,6 +843,20 @@
     return `${get("day")}/${get("month")}/${get("year")}`;
   }
 
+  function formatDateTime(value) {
+    const date = parseTimestamp(value);
+    if (!date) return value ? String(value) : "-";
+    return new Intl.DateTimeFormat("en-IN", {
+      timeZone: "Asia/Kolkata",
+      day: "2-digit",
+      month: "short",
+      year: "numeric",
+      hour: "2-digit",
+      minute: "2-digit",
+      hour12: true
+    }).format(date);
+  }
+
   // Shopify order_id already carries a leading "#"; order_id_clean does not.
   function displayOrderId(row) {
     if (row.order_id) return row.order_id;
@@ -869,7 +890,7 @@
   function getOpsAssignmentLabel(row) {
     if (!row?.ops_assigned_to_user_id) return "Unassigned";
     const name = row.ops_assigned_to_name || "Another agent";
-    return row.ops_assigned_at ? `${name} • ${formatDate(row.ops_assigned_at)}` : name;
+    return row.ops_assigned_at ? `${name} • ${formatDateTime(row.ops_assigned_at)}` : name;
   }
 
   function getOpsCardButtons(row) {
@@ -883,13 +904,16 @@
     const unassign = assignedToMe && canWrite
       ? `<button type="button" class="ops-assignment-btn" data-ops-unassign="1" data-order-id="${escapeHtml(orderId)}">Unassign</button>`
       : "";
-    const quickDispatch = assignedToMe && canWrite && !row.quick_dispatch_status && !row.cancelled_manually_at_shopify
+    const quickDispatch = assignedToMe && canWrite && !row.quick_dispatch_status
       ? `<button type="button" class="ops-assignment-btn qd" data-ops-quick-dispatch="1" data-order-id="${escapeHtml(orderId)}">Quick Dispatch</button>`
+      : "";
+    const punch = assignedToMe && canWrite && !row.punch_status
+      ? `<button type="button" class="ops-assignment-btn qd" data-ops-punch="1" data-order-id="${escapeHtml(orderId)}">Punch</button>`
       : "";
     const release = assignedToOther && currentUser?.userRole === "ADMIN"
       ? `<button type="button" class="ops-assignment-btn release" data-ops-release="1" data-order-id="${escapeHtml(orderId)}">Release</button>`
       : "";
-    return [assign, unassign, quickDispatch, release].join("");
+    return [assign, unassign, quickDispatch, punch, release].join("");
   }
 
   function currentFilterQuery() {
@@ -1060,6 +1084,7 @@
     document.getElementById("totalCount").textContent = totalCount.toLocaleString("en-IN");
     document.getElementById("pendingDispatchCount").textContent = Number(summary.pendingDispatchCount || 0).toLocaleString("en-IN");
     document.getElementById("quickDispatchedCount").textContent = Number(summary.quickDispatchedCount || 0).toLocaleString("en-IN");
+    document.getElementById("punchCount").textContent = Number(summary.punchCount || 0).toLocaleString("en-IN");
     const from = totalCount === 0 ? 0 : (page - 1) * pageSize + 1;
     const to = Math.min(page * pageSize, totalCount);
     document.getElementById("showingRange").textContent = totalCount === 0 ? "0" : `${from}-${to}`;
@@ -1086,7 +1111,10 @@
         ? `<span class="badge cancelled">Cancelled</span>`
         : "";
       const qdBadge = row.quick_dispatch_status
-        ? `<span class="badge qd">Quick Dispatched</span>`
+        ? `<span class="badge qd">Quick Dispatched${row.quick_dispatch_by_name || row.quick_dispatch_at ? ` • ${escapeHtml(row.quick_dispatch_by_name || "Unknown")}${row.quick_dispatch_at ? ` • ${escapeHtml(formatDateTime(row.quick_dispatch_at))}` : ""}` : ""}</span>`
+        : "";
+      const punchBadge = row.punch_status
+        ? `<span class="badge qd">Punched${row.punched_by_name || row.punched_at ? ` • ${escapeHtml(row.punched_by_name || "Unknown")}${row.punched_at ? ` • ${escapeHtml(formatDateTime(row.punched_at))}` : ""}` : ""}</span>`
         : "";
       const mcancelBadge = row.cancelled_manually_at_shopify
         ? `<span class="badge mcancel">Cancelled (manual)</span>`
@@ -1097,7 +1125,7 @@
       const assignedOtherBadge = isOpsAssignedToAnotherUser(row) && currentUser?.userRole === "ADMIN"
         ? `<span class="badge assigned-other">Assigned to ${escapeHtml(row.ops_assigned_to_name || "another agent")}</span>`
         : "";
-      const isMarked = Boolean(row.quick_dispatch_status) || row.cancelled_manually_at_shopify === true;
+      const isMarked = Boolean(row.quick_dispatch_status) || Boolean(row.punch_status) || row.cancelled_manually_at_shopify === true;
       const key = row.order_id_clean || row.order_id || "";
       const isSelected = selected.has(key);
       return `
@@ -1109,6 +1137,7 @@
               ${assignedSelfBadge}
               ${assignedOtherBadge}
               ${qdBadge}
+              ${punchBadge}
               ${mcancelBadge}
               ${cancelledBadge}
               <span class="badge ${statusClass(row.current_status)}">${escapeHtml(row.current_status || "-")}</span>
@@ -1230,6 +1259,29 @@
       });
     });
 
+    document.querySelectorAll("[data-ops-punch='1']").forEach(btn => {
+      btn.addEventListener("click", async event => {
+        event.stopPropagation();
+        const orderId = btn.dataset.orderId;
+        if (!orderId || btn.disabled) return;
+        try {
+          PremiumUX.setButtonLoading(btn, true, "Punching...");
+          const res = await apiFetch("/api/ops-workspace/bulk-action", {
+            method: "POST",
+            headers: { "Content-Type": "application/json" },
+            body: JSON.stringify({ action: "PUNCH", value: true, orderIds: [orderId] })
+          });
+          const result = await res.json();
+          if (!res.ok || !result.success) throw new Error(result.error || "Punch failed");
+          PremiumUX.toast("Punch applied.", "success");
+          await loadOrders();
+        } catch (err) {
+          PremiumUX.setButtonLoading(btn, false);
+          PremiumUX.toast(err.message, "error");
+        }
+      });
+    });
+
     updateSelectionUI();
   }
 
@@ -1318,7 +1370,7 @@
       const result = await res.json();
       if (!res.ok || !result.success) throw new Error(result.error || "Action failed");
 
-      const label = action === "QUICK_DISPATCH" ? "Quick Dispatch" : "Manual cancel";
+      const label = action === "QUICK_DISPATCH" ? "Quick Dispatch" : action === "PUNCH" ? "Punch" : "Manual cancel";
       PremiumUX.toast(`${label} ${value ? "applied to" : "removed from"} ${result.updated} order(s).`, "success");
 
       if (value) selected.clear();
@@ -1362,6 +1414,10 @@
     document.getElementById("dCourier").textContent = row.courier_service || "-";
     document.getElementById("dAwb").textContent = row.awb || "-";
     document.getElementById("dCourierStatus").textContent = row.current_status || "-";
+    document.getElementById("dQuickDispatchBy").textContent = row.quick_dispatch_status ? (row.quick_dispatch_by_name || "Unknown") : "-";
+    document.getElementById("dQuickDispatchAt").textContent = row.quick_dispatch_at ? formatDateTime(row.quick_dispatch_at) : "-";
+    document.getElementById("dPunchedBy").textContent = row.punch_status ? (row.punched_by_name || "Unknown") : "-";
+    document.getElementById("dPunchedAt").textContent = row.punched_at ? formatDateTime(row.punched_at) : "-";
     document.getElementById("opsRemarkText").value = row.ops_notes || "";
     const saveOwned = isOpsAssignedToCurrentUser(row);
     document.getElementById("saveRemark").disabled = !saveOwned;
@@ -1376,12 +1432,16 @@
     const markRow = document.getElementById("markRow");
     const chips = [];
     if (row.quick_dispatch_status) {
-      chips.push(`<span class="mark-chip qd">Quick Dispatched${row.quick_dispatch_at ? ` · ${escapeHtml(formatDate(row.quick_dispatch_at))}` : ""}
+      chips.push(`<span class="mark-chip qd">Quick Dispatched${row.quick_dispatch_by_name || row.quick_dispatch_at ? ` · ${escapeHtml(row.quick_dispatch_by_name || "Unknown")}${row.quick_dispatch_at ? ` · ${escapeHtml(formatDateTime(row.quick_dispatch_at))}` : ""}` : ""}
         <button type="button" data-remove="QUICK_DISPATCH" title="Remove mark">&times;</button></span>`);
     }
     if (row.cancelled_manually_at_shopify) {
       chips.push(`<span class="mark-chip mcancel">Cancelled (manual)${row.cancelled_manually_at ? ` · ${escapeHtml(formatDate(row.cancelled_manually_at))}` : ""}
         <button type="button" data-remove="CANCEL_SHOPIFY" title="Remove mark">&times;</button></span>`);
+    }
+    if (row.punch_status) {
+      chips.push(`<span class="mark-chip qd">Punched${row.punched_by_name || row.punched_at ? ` · ${escapeHtml(row.punched_by_name || "Unknown")}${row.punched_at ? ` · ${escapeHtml(formatDateTime(row.punched_at))}` : ""}` : ""}
+        <button type="button" data-remove="PUNCH" title="Remove mark">&times;</button></span>`);
     }
     markRow.innerHTML = chips.length ? chips.join("") : `<span class="select-count">No OPS marks on this order.</span>`;
     if (isOpsAssignedToCurrentUser(row) && !row.quick_dispatch_status && !row.cancelled_manually_at_shopify) {
@@ -1397,6 +1457,20 @@
         await runBulkAction("QUICK_DISPATCH", true, [key]);
       });
       markRow.appendChild(quickBtn);
+    }
+    if (isOpsAssignedToCurrentUser(row) && !row.punch_status) {
+      const punchBtn = document.createElement("button");
+      punchBtn.type = "button";
+      punchBtn.className = "ops-assignment-btn qd";
+      punchBtn.dataset.orderId = row.order_id_clean || row.order_id || "";
+      punchBtn.textContent = "Punch";
+      punchBtn.addEventListener("click", async e => {
+        e.stopPropagation();
+        const key = punchBtn.dataset.orderId;
+        if (!key) return;
+        await runBulkAction("PUNCH", true, [key]);
+      });
+      markRow.appendChild(punchBtn);
     }
 
     markRow.querySelectorAll("button[data-remove]").forEach(btn => {
