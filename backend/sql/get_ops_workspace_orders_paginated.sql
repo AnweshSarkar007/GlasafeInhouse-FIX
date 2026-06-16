@@ -72,7 +72,7 @@ with params as (
     least(greatest(coalesce(p_page_size, 50), 1), 100) as page_size,
     case when lower(trim(coalesce(p_sort_dir, 'asc'))) = 'desc' then 'desc' else 'asc' end as sort_dir
 ),
-base_scope as (
+team_base as (
   select
     mo.id,
     mo.order_id_clean,
@@ -135,15 +135,10 @@ base_scope as (
       p.awb_filter = 'ALL'
       or (p.awb_filter = 'AWB_NOT_GENERATED' and nullif(trim(coalesce(mo.awb, '')), '') is null)
     )
-    and (
-      p.current_user_role = 'ADMIN'
-      or mo.ops_assigned_to_user_id is null
-      or mo.ops_assigned_to_user_id = p.current_user_id
-    )
 ),
-filter_scoped as (
+team_filter_scoped as (
   select b.*
-  from base_scope b
+  from team_base b
   cross join params p
   where
     (p.financial_statuses is null or b.shopify_financial_status = any (p.financial_statuses))
@@ -151,9 +146,18 @@ filter_scoped as (
     and (p.courier_names is null or b.courier_service = any (p.courier_names))
     and (p.courier_statuses is null or b.current_status = any (p.courier_statuses))
 ),
+base_scope as (
+  select t.*
+  from team_filter_scoped t
+  cross join params p
+  where
+    p.current_user_role = 'ADMIN'
+    or t.ops_assigned_to_user_id is null
+    or t.ops_assigned_to_user_id = p.current_user_id
+),
 filtered as (
   select f.*
-  from filter_scoped f
+  from base_scope f
   cross join params p
   where
     (
@@ -174,6 +178,7 @@ filtered as (
 ),
 summary as (
   select
+    count(*)::int as team_total_count,
     count(*) filter (
       where nullif(trim(coalesce(quick_dispatch_status, '')), '') is null
         and nullif(trim(coalesce(punch_status, '')), '') is null
@@ -188,7 +193,7 @@ summary as (
     count(*) filter (
       where coalesce(cancelled_manually_at_shopify, false) = true
     )::int as manual_cancelled_count
-  from filter_scoped
+  from team_filter_scoped
 ),
 total as (
   select count(*)::int as total_count from filtered
@@ -207,6 +212,7 @@ paged as (
 select jsonb_build_object(
   'totalCount', (select total_count from total),
     'summary', jsonb_build_object(
+    'teamTotalCount', (select team_total_count from summary),
     'pendingDispatchCount', (select pending_dispatch_count from summary),
     'quickDispatchedCount', (select quick_dispatched_count from summary),
     'punchCount', (select punch_count from summary),
@@ -223,27 +229,27 @@ select jsonb_build_object(
     when (select include_filters from params) then jsonb_build_object(
       'fulfillmentStatuses', coalesce((
         select jsonb_agg(distinct shopify_status order by shopify_status)
-        from base_scope
+        from team_filter_scoped
         where nullif(trim(coalesce(shopify_status, '')), '') is not null
       ), '[]'::jsonb),
       'financialStatuses', coalesce((
         select jsonb_agg(distinct shopify_financial_status order by shopify_financial_status)
-        from base_scope
+        from team_filter_scoped
         where nullif(trim(coalesce(shopify_financial_status, '')), '') is not null
       ), '[]'::jsonb),
       'paymentMethods', coalesce((
         select jsonb_agg(distinct payment_method order by payment_method)
-        from base_scope
+        from team_filter_scoped
         where nullif(trim(coalesce(payment_method, '')), '') is not null
       ), '[]'::jsonb),
       'courierNames', coalesce((
         select jsonb_agg(distinct courier_service order by courier_service)
-        from base_scope
+        from team_filter_scoped
         where nullif(trim(coalesce(courier_service, '')), '') is not null
       ), '[]'::jsonb),
       'courierStatuses', coalesce((
         select jsonb_agg(distinct current_status order by current_status)
-        from base_scope
+        from team_filter_scoped
         where nullif(trim(coalesce(current_status, '')), '') is not null
       ), '[]'::jsonb)
     )

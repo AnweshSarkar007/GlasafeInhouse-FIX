@@ -1018,7 +1018,8 @@
   }
 
   function updateStats(summary = {}) {
-    document.getElementById("totalCount").textContent = Number(summary.totalCount || 0).toLocaleString("en-IN");
+    const teamTotalCount = Number(summary.teamTotalCount ?? summary.totalCount ?? 0);
+    document.getElementById("totalCount").textContent = teamTotalCount.toLocaleString("en-IN");
     document.getElementById("pendingCount").textContent = Number(summary.pendingCount || 0).toLocaleString("en-IN");
     document.getElementById("doneCount").textContent = Number(summary.doneCount || 0).toLocaleString("en-IN");
     document.getElementById("abcTaggedCount").textContent = Number(summary.abcTaggedCount || 0).toLocaleString("en-IN");

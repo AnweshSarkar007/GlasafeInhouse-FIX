@@ -75,7 +75,7 @@ lead_rows as (
     coalesce(l.lead_created_at, public.parse_abc_created_at(l.lead_created_at_raw)) as effective_lead_created_at
   from public.abc_leads l
 ),
-base as (
+team_base as (
   select
     l.id,
     l.lead_key,
@@ -169,11 +169,6 @@ base as (
       or (p.status = 'DONE' and l.remark is not null and trim(coalesce(l.remark, '')) <> '')
     )
     and (
-      p.current_user_role = 'ADMIN'
-      or l.assigned_to_user_id is null
-      or l.assigned_to_user_id = p.current_user_id
-    )
-    and (
       p.remark = 'ALL'
       or upper(trim(coalesce(l.remark, ''))) = p.remark
     )
@@ -192,9 +187,18 @@ base as (
       )
     )
 ),
+base as (
+  select t.*
+  from team_base t
+  cross join params p
+  where
+    p.current_user_role = 'ADMIN'
+    or t.assigned_to_user_id is null
+    or t.assigned_to_user_id = p.current_user_id
+),
 summary as (
   select
-    count(*)::int as total_count,
+    count(*)::int as team_total_count,
     count(*) filter (where not is_done)::int as pending_count,
     count(*) filter (where is_done)::int as done_count,
     count(*) filter (where tag_status = 'ABC_TAGGED')::int as abc_tagged_count,
@@ -203,6 +207,10 @@ summary as (
     count(*) filter (where tag_status = 'SHOPIFY_MISMATCH')::int as mismatch_count,
     count(*) filter (where is_old_abc)::int as old_abc_count,
     count(*) filter (where upper(trim(coalesce(remark, ''))) = 'CANCEL')::int as cancel_count
+  from team_base
+),
+visible_total as (
+  select count(*)::int as total_count
   from base
 ),
 paged as (
@@ -218,7 +226,8 @@ paged as (
 )
 select jsonb_build_object(
   'summary', jsonb_build_object(
-    'totalCount', (select total_count from summary),
+    'totalCount', (select team_total_count from summary),
+    'teamTotalCount', (select team_total_count from summary),
     'pendingCount', (select pending_count from summary),
     'doneCount', (select done_count from summary),
     'abcTaggedCount', (select abc_tagged_count from summary),
@@ -228,12 +237,12 @@ select jsonb_build_object(
     'oldAbcCount', (select old_abc_count from summary),
     'cancelCount', (select cancel_count from summary)
   ),
-  'totalCount', (select total_count from summary),
+  'totalCount', (select total_count from visible_total),
   'page', (select page from params),
   'pageSize', (select page_size from params),
   'totalPages', case
     when (select page_size from params) > 0
-      then ceil((select total_count from summary)::numeric / (select page_size from params))::int
+      then ceil((select total_count from visible_total)::numeric / (select page_size from params))::int
     else 0
   end,
   'data', coalesce((

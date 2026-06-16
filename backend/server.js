@@ -1106,14 +1106,6 @@ async function getWorkspaceOrdersFallback(params) {
     });
   }
 
-  if (["NDR", "OFD"].includes(type)) {
-    const previousNdrSet = await getPreviousNdrSet(rows.map(row => row.order_id_clean));
-    rows = rows.map(row => ({
-      ...row,
-      had_previous_ndr: previousNdrSet.has(row.order_id_clean)
-    }));
-  }
-
   if (rtoJourney === "NDR_TO_RTO") {
     rows = rows.filter(row => Array.isArray(row.transition_tags) && row.transition_tags.includes("NDR_TO_RTO"));
   } else if (rtoJourney === "DIRECT_RTO") {
@@ -1136,9 +1128,23 @@ async function getWorkspaceOrdersFallback(params) {
     });
   }
 
-  const totalCount = rows.length;
+  const visibleRows = rows.filter(row =>
+    !row.assigned_to_user_id || !currentUserId || row.assigned_to_user_id === currentUserId
+  );
+
+  let finalVisibleRows = visibleRows;
+  if (["NDR", "OFD"].includes(type)) {
+    const previousNdrSet = await getPreviousNdrSet(finalVisibleRows.map(row => row.order_id_clean));
+    finalVisibleRows = finalVisibleRows.map(row => ({
+      ...row,
+      had_previous_ndr: previousNdrSet.has(row.order_id_clean)
+    }));
+  }
+
+  const totalCount = finalVisibleRows.length;
   const stats = {
-    visibleCount: totalCount,
+    visibleCount: rows.length,
+    teamVisibleCount: rows.length,
     codCount: rows.filter(row => String(row.payment_method || "").trim().toUpperCase() === "COD").length,
     prepaidCount: rows.filter(row => String(row.payment_method || "").trim().toUpperCase() === "PREPAID").length,
     completedCount: rows.filter(isDoneToday).length
@@ -1147,7 +1153,7 @@ async function getWorkspaceOrdersFallback(params) {
   // Mirror the SQL ordering: done-today rows sink, then by order date in the
   // requested direction (oldest first by default), with id as a stable tiebreaker.
   const dir = sortDir === "desc" ? -1 : 1;
-  rows.sort((a, b) => {
+  finalVisibleRows.sort((a, b) => {
     const doneCompare = Number(isDoneToday(a)) - Number(isDoneToday(b));
     if (doneCompare !== 0) return doneCompare;
 
@@ -1161,7 +1167,7 @@ async function getWorkspaceOrdersFallback(params) {
   return {
     totalCount,
     stats,
-    data: rows.slice(from, from + pageSize)
+    data: finalVisibleRows.slice(from, from + pageSize)
   };
 }
 
@@ -2657,6 +2663,7 @@ app.get("/api/workspace/orders", requireAuth, async (req, res) => {
     const totalPages = totalCount > 0 ? Math.ceil(totalCount / pageSize) : 0;
     const stats = payload.stats || {};
     const visibleCount = Number(stats.visibleCount ?? stats.visible_count ?? totalCount);
+    const teamVisibleCount = Number(stats.teamVisibleCount ?? stats.team_visible_count ?? visibleCount);
     const codCount = Number(stats.codCount ?? stats.cod_count ?? 0);
     const prepaidCount = Number(stats.prepaidCount ?? stats.prepaid_count ?? 0);
     const completedCount = Number(stats.completedCount ?? stats.completed_count ?? 0);
@@ -2673,6 +2680,7 @@ app.get("/api/workspace/orders", requireAuth, async (req, res) => {
       hasNextPage: totalPages > 0 && page < totalPages,
       stats: {
         visibleCount,
+        teamVisibleCount,
         codCount,
         prepaidCount,
         completedCount

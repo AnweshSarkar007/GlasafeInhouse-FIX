@@ -110,9 +110,7 @@ base as (
   cross join params p
   left join previous_ndr_orders pn on pn.order_id_clean = mo.order_id_clean
   where
-    mo.assigned_to_user_id is null
-    or p.current_user_id is null
-    or mo.assigned_to_user_id = p.current_user_id
+    true
 ),
 queue_filtered as (
   select b.*
@@ -253,22 +251,34 @@ remark_filtered as (
       )
     )
 ),
+visible_filtered as (
+  select rf.*
+  from remark_filtered rf, params p
+  where
+    p.current_user_id is null
+    or rf.assigned_to_user_id is null
+    or rf.assigned_to_user_id = p.current_user_id
+),
 stats as (
   select
-    count(*)::integer as total_count,
+    count(*)::integer as team_visible_count,
     count(*) filter (where upper(trim(coalesce(payment_method, ''))) = 'COD')::integer as cod_count,
     count(*) filter (where upper(trim(coalesce(payment_method, ''))) = 'PREPAID')::integer as prepaid_count,
     count(*) filter (where done_today)::integer as completed_count
   from remark_filtered
 ),
+total as (
+  select count(*)::integer as total_count
+  from visible_filtered
+),
 ordered as (
-  select tf.*
-  from remark_filtered tf, params p
+  select vf.*
+  from visible_filtered vf, params p
   order by
-    tf.done_today asc,
-    case when p.sort_dir = 'asc' then tf.order_date end asc nulls last,
-    case when p.sort_dir = 'desc' then tf.order_date end desc nulls last,
-    tf.id asc
+    vf.done_today asc,
+    case when p.sort_dir = 'asc' then vf.order_date end asc nulls last,
+    case when p.sort_dir = 'desc' then vf.order_date end desc nulls last,
+    vf.id asc
 ),
 paged as (
   select o.*
@@ -277,9 +287,10 @@ paged as (
   limit (select page_size from params)
 )
 select jsonb_build_object(
-  'totalCount', s.total_count,
+  'totalCount', (select total_count from total),
   'stats', jsonb_build_object(
-    'visibleCount', s.total_count,
+    'visibleCount', s.team_visible_count,
+    'teamVisibleCount', s.team_visible_count,
     'codCount', s.cod_count,
     'prepaidCount', s.prepaid_count,
     'completedCount', s.completed_count

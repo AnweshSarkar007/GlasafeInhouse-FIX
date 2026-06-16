@@ -2632,7 +2632,7 @@
   }
 
   function updateStats(stats = {}) {
-    const visibleCount = Number(stats.visibleCount ?? stats.visible_count ?? totalCount ?? 0);
+    const visibleCount = Number(stats.teamVisibleCount ?? stats.visibleCount ?? stats.visible_count ?? totalCount ?? 0);
     const completedCount = Number(stats.completedCount ?? stats.completed_count ?? 0);
     document.getElementById("visibleCount").textContent = visibleCount;
     document.getElementById("codCount").textContent = Number(stats.codCount ?? stats.cod_count ?? 0);
