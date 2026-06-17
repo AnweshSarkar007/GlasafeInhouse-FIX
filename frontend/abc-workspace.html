@@ -112,6 +112,9 @@
       flex-wrap: wrap;
       align-items: center;
     }
+    .agent-filter {
+      min-width: 190px;
+    }
     input, select, textarea {
       border: 1px solid #d1d5db;
       border-radius: 10px;
@@ -549,8 +552,13 @@
 
   <div class="filter-bar">
     <input type="text" id="searchInput" placeholder="Search name / phone / email / draft order / Shopify order">
-    <input type="date" id="dateFrom">
-    <input type="date" id="dateTo">
+    <span class="select-count">Agent</span>
+    <select id="agentFilter" class="agent-filter" aria-label="Agent filter">
+      <option value="ALL">All Agents</option>
+    </select>
+    <span class="select-count">Work date</span>
+    <input type="date" id="workDateFrom" aria-label="Work date from">
+    <input type="date" id="workDateTo" aria-label="Work date to">
     <select id="statusFilter">
       <option value="ALL">All</option>
       <option value="PENDING">Pending</option>
@@ -558,13 +566,6 @@
     </select>
     <select id="remarkFilter">
       <option value="ALL" selected>All Remarks</option>
-    </select>
-    <select id="tagStatusFilter">
-      <option value="ALL" selected>All</option>
-      <option value="ABC_TAGGED">ABC Tagged</option>
-      <option value="TAG_MISSING">Tag Missing</option>
-      <option value="NO_ID">No ID</option>
-      <option value="SHOPIFY_MISMATCH">Mismatch</option>
     </select>
     <div class="sort-toggle" data-sort-toggle role="group" aria-label="Sort by order date">
       <button type="button" data-sort-dir="asc">Oldest first</button>
@@ -699,11 +700,11 @@
     page: 1,
     pageSize: 50,
     search: "",
-    dateFrom: "",
-    dateTo: "",
+    agent: "ALL",
+    workDateFrom: "",
+    workDateTo: "",
     status: "ALL",
-    remark: "ALL",
-    tagStatus: "ALL"
+    remark: "ALL"
   };
 
   let currentUser = null;
@@ -712,6 +713,7 @@
   let totalPages = 1;
   let selectedIndex = -1;
   let selectedOrderKey = "";
+  let agentOptions = [];
   const selectedLeadIds = new Set();
 
   const orderList = document.getElementById("orderList");
@@ -725,11 +727,11 @@
   const bulkUnassignBtn = document.getElementById("bulkUnassignBtn");
   const clearSelectionBtn = document.getElementById("clearSelectionBtn");
   const searchInput = document.getElementById("searchInput");
-  const dateFromInput = document.getElementById("dateFrom");
-  const dateToInput = document.getElementById("dateTo");
+  const agentFilter = document.getElementById("agentFilter");
+  const workDateFromInput = document.getElementById("workDateFrom");
+  const workDateToInput = document.getElementById("workDateTo");
   const statusFilter = document.getElementById("statusFilter");
   const remarkFilter = document.getElementById("remarkFilter");
-  const tagStatusFilter = document.getElementById("tagStatusFilter");
   const refreshBtn = document.getElementById("refreshBtn");
   const prevPageBtn = document.getElementById("prevPageBtn");
   const nextPageBtn = document.getElementById("nextPageBtn");
@@ -814,6 +816,37 @@
     document.body.classList.toggle("abc-bulk-visible", selectedLeadIds.size > 0);
   }
 
+  function isDoneSelected() {
+    return state.status === "DONE";
+  }
+
+  function syncWorkDateInputs() {
+    const enabled = isDoneSelected();
+    [workDateFromInput, workDateToInput].forEach(input => {
+      input.disabled = !enabled;
+      input.style.opacity = enabled ? "1" : "0.65";
+    });
+  }
+
+  function renderAgentOptions(options = []) {
+    const currentValue = agentFilter.value || state.agent || "ALL";
+    const items = [{ value: "ALL", label: "All Agents" }];
+    const seen = new Set(["ALL"]);
+    options.forEach(option => {
+      const value = String(option?.value || "").trim();
+      const label = String(option?.label || option?.name || "").trim();
+      if (!value || !label) return;
+      const key = `${value}::${label}`.toLowerCase();
+      if (seen.has(key)) return;
+      seen.add(key);
+      items.push({ value, label });
+    });
+    agentOptions = items;
+    agentFilter.innerHTML = items.map(item => `<option value="${escapeHtml(item.value)}">${escapeHtml(item.label)}</option>`).join("");
+    agentFilter.value = items.some(item => item.value === currentValue) ? currentValue : "ALL";
+    state.agent = agentFilter.value;
+  }
+
   function isAssignedToCurrentUser(row) {
     return Boolean(currentUser?.id && row?.assigned_to_user_id && String(row.assigned_to_user_id) === String(currentUser.id));
   }
@@ -885,8 +918,8 @@
       `<span class="badge ${row.remark === "CONFIRM" ? "confirm" : row.remark === "CANCEL" ? "cancel" : row.remark === "HOLD" ? "warn" : "neutral"}">Remark - ${escapeHtml(row.remark)}</span>`,
       `<span class="summary-text">Notes (If Any) - ${escapeHtml(row.notes || "-")}</span>`,
       `<span class="summary-text">Draft Order ID - ${escapeHtml(row.draft_order_id || "-")}</span>`,
-      `<span class="summary-text">Agent Name - ${escapeHtml(row.called_by_name || "-")}</span>`,
-      `<span class="summary-text">Date and time - ${escapeHtml(row.called_at ? formatDateTime(row.called_at) : "-")}</span>`
+      `<span class="summary-text">Saved by - ${escapeHtml(row.called_by_name || "-")}</span>`,
+      `<span class="summary-text">Saved at - ${escapeHtml(row.called_at ? formatDateTime(row.called_at) : "-")}</span>`
     ].join(" ");
     return `
       <div class="remark-summary remark-summary-row">
@@ -1043,11 +1076,16 @@
     params.set("page", state.page);
     params.set("pageSize", state.pageSize);
     if (state.search) params.set("search", state.search);
-    if (state.dateFrom) params.set("dateFrom", state.dateFrom);
-    if (state.dateTo) params.set("dateTo", state.dateTo);
+    if (state.agent && state.agent !== "ALL") {
+      if (state.agent.startsWith("user:")) params.set("workedByUserId", state.agent.slice(5));
+      else if (state.agent.startsWith("name:")) params.set("workedByName", state.agent.slice(5));
+    }
+    if (isDoneSelected()) {
+      if (state.workDateFrom) params.set("workDateFrom", state.workDateFrom);
+      if (state.workDateTo) params.set("workDateTo", state.workDateTo);
+    }
     if (state.status !== "ALL") params.set("status", state.status);
     if (state.remark !== "ALL") params.set("remark", state.remark);
-    if (state.tagStatus !== "ALL") params.set("tagStatus", state.tagStatus);
     params.set("sortDir", WorkspaceUtils.getSortDir());
     return params.toString();
   }
@@ -1064,6 +1102,7 @@
       totalCount = result.totalCount || 0;
       totalPages = result.totalPages || (totalCount > 0 ? Math.ceil(totalCount / state.pageSize) : 1);
       state.page = result.page || state.page;
+      renderAgentOptions(result.agentOptions || agentOptions);
 
       updateStats(result.summary || {});
       renderPagination();
@@ -1100,7 +1139,9 @@
               Drop Stage: ${escapeHtml(row.drop_stage || "-")} | MRP: ${escapeHtml(row.mrp_total != null ? formatMoney(row.mrp_total) : "-")}<br>
               ${row.abandoned_cart_link ? `Cart Link: ${renderLink(row.abandoned_cart_link, "Open")}<br>` : ""}
               ${row.customer_address ? `Address: ${escapeHtml(row.customer_address)}<br>` : ""}
-              ${row.called_at ? `Called: ${escapeHtml(formatDateTime(row.called_at))}<br>` : ""}
+              ${row.worked_by_names ? `Worked by: ${escapeHtml(row.worked_by_names)}<br>` : ""}
+              ${row.last_worked_at ? `Last worked: ${escapeHtml(formatDateTime(row.last_worked_at))}<br>` : ""}
+              ${state.agent !== "ALL" && row.selected_last_worked_at ? `Selected agent work: ${escapeHtml(formatDateTime(row.selected_last_worked_at))}<br>` : ""}
               ${row.draft_order_id ? `Draft Order ID: ${escapeHtml(row.draft_order_id)}<br>` : ""}
             </div>
           </div>
@@ -1333,12 +1374,11 @@
     }
   }
 
-  function setDateDefaults() {
-    const today = formatDateInputValue();
-    if (!dateFromInput.value) dateFromInput.value = today;
-    if (!dateToInput.value) dateToInput.value = today;
-    state.dateFrom = dateFromInput.value;
-    state.dateTo = dateToInput.value;
+  function resetDateFilters() {
+    workDateFromInput.value = "";
+    workDateToInput.value = "";
+    state.workDateFrom = "";
+    state.workDateTo = "";
   }
 
   async function loadCurrentUser() {
@@ -1402,11 +1442,20 @@
     state.page = 1;
     loadOrders();
   }, 350));
-  dateFromInput.addEventListener("change", () => { state.dateFrom = dateFromInput.value; state.page = 1; loadOrders(); });
-  dateToInput.addEventListener("change", () => { state.dateTo = dateToInput.value; state.page = 1; loadOrders(); });
-  statusFilter.addEventListener("change", () => { state.status = statusFilter.value; state.page = 1; loadOrders(); });
+  agentFilter.addEventListener("change", () => {
+    state.agent = agentFilter.value;
+    state.page = 1;
+    loadOrders();
+  });
+  workDateFromInput.addEventListener("change", () => { state.workDateFrom = workDateFromInput.value; state.page = 1; loadOrders(); });
+  workDateToInput.addEventListener("change", () => { state.workDateTo = workDateToInput.value; state.page = 1; loadOrders(); });
+  statusFilter.addEventListener("change", () => {
+    state.status = statusFilter.value;
+    syncWorkDateInputs();
+    state.page = 1;
+    loadOrders();
+  });
   remarkFilter.addEventListener("change", () => { state.remark = remarkFilter.value; state.page = 1; loadOrders(); });
-  tagStatusFilter.addEventListener("change", () => { state.tagStatus = tagStatusFilter.value; state.page = 1; loadOrders(); });
   prevPageBtn.addEventListener("click", () => {
     if (state.page > 1) {
       state.page--;
@@ -1497,14 +1546,16 @@
   (async () => {
     const ok = await loadCurrentUser();
     if (!ok) return;
-    setDateDefaults();
+    resetDateFilters();
     state.search = "";
+    state.agent = "ALL";
+    state.status = "PENDING";
     state.remark = "ALL";
-    state.tagStatus = "ALL";
+    agentFilter.value = "ALL";
     remarkFilter.value = "ALL";
-    tagStatusFilter.value = "ALL";
     statusFilter.value = "PENDING";
     searchInput.value = "";
+    syncWorkDateInputs();
     await loadOrders();
   })();
 </script>

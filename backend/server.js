@@ -1291,6 +1291,21 @@ function parseIsoDateParam(value) {
   return /^\d{4}-\d{2}-\d{2}$/.test(raw) ? raw : null;
 }
 
+function parseUuidParam(value) {
+  const raw = String(value || "").trim();
+  return /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i.test(raw) ? raw : null;
+}
+
+function normalizeWorkScopeParam(value) {
+  const raw = cleanText(value);
+  if (!raw) return "EVERYTHING";
+  const upper = raw.toUpperCase();
+  if (upper === "ALL") return "EVERYTHING";
+  if (upper === "ME") return "MY_WORK";
+  if (["ALL_WORKED", "MY_WORK", "UNWORKED", "EVERYTHING"].includes(upper)) return upper;
+  return "EVERYTHING";
+}
+
 const COD_CONFIRM_REMARKS = [
   "COD CONFIRMED",
   "CANCELLED ON SHOPIFY",
@@ -1722,27 +1737,14 @@ function canEditAbcWorkspace(req) {
 function abcQueryParams(query, currentUser = null) {
   const requestedPageSize = parseInt(query.pageSize, 10) || 50;
   const pageSize = Math.min(Math.max(requestedPageSize, 1), 100);
-  const rawTagStatus = normalizeAllowed(
-    query.tagStatus,
-    ["ALL", "ABC_TAGGED", "TAG_MISSING", "NO_ID", "SHOPIFY_MISMATCH", "CONFIRMED", "ORDER_NOT_FOUND", "NO_ORDERS"],
-    "ALL"
-  );
-  const tagStatus = rawTagStatus === "ABC_TAGGED"
-    ? "ABC_TAGGED"
-    : rawTagStatus === "CONFIRMED"
-      ? "ABC_TAGGED"
-      : rawTagStatus === "ORDER_NOT_FOUND"
-      ? "SHOPIFY_MISMATCH"
-      : rawTagStatus === "NO_ORDERS"
-        ? "NO_ID"
-        : rawTagStatus;
   return {
     p_search: cleanText(query.search),
-    p_date_from: parseIsoDateParam(query.dateFrom),
-    p_date_to: parseIsoDateParam(query.dateTo),
     p_status: normalizeAllowed(query.status, ["ALL", "PENDING", "DONE"], "ALL"),
     p_remark: normalizeAllowed(query.remark, ["ALL", ...ABC_REMARKS], "ALL"),
-    p_tag_status: tagStatus,
+    p_worked_by_user_id: parseUuidParam(query.workedByUserId || query.agentUserId || query.workedBy),
+    p_worked_by_name: cleanText(query.workedByName || query.agentName || query.workedByNameFallback) || null,
+    p_work_date_from: parseIsoDateParam(query.workDateFrom || query.dateFrom),
+    p_work_date_to: parseIsoDateParam(query.workDateTo || query.dateTo),
     p_current_user_id: currentUser?.id || null,
     p_current_user_role: currentUser?.userRole || null,
     p_page: Math.max(parseInt(query.page, 10) || 1, 1),
@@ -1820,6 +1822,7 @@ app.get("/api/abc/orders", requireAuth, requireWorkspaceView, async (req, res) =
       totalCount: Number(payload.totalCount ?? 0),
       totalPages: Number(payload.totalPages ?? 0),
       summary: payload.summary || {},
+      agentOptions: Array.isArray(payload.agentOptions) ? payload.agentOptions : [],
       data: Array.isArray(payload.data) ? payload.data : []
     });
   } catch (err) {

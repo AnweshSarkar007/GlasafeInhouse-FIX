@@ -11,6 +11,7 @@ as $$
 declare
   v_lead public.abc_leads%rowtype;
   v_now timestamptz := now();
+  v_conversion_count integer := 0;
 begin
   select * into v_lead
   from public.abc_leads
@@ -28,6 +29,36 @@ begin
   if p_agent_user_id is null or v_lead.assigned_to_user_id <> p_agent_user_id then
     raise exception 'This ticket is assigned to another agent.';
   end if;
+
+  select count(*)::int
+  into v_conversion_count
+  from public.abc_converted_orders
+  where abc_lead_id = p_abc_lead_id;
+
+  insert into public.abc_lead_actions (
+    abc_lead_id,
+    action_type,
+    actor_user_id,
+    actor_name,
+    remark,
+    notes,
+    draft_order_id,
+    metadata,
+    worked_at,
+    created_at
+  )
+  values (
+    p_abc_lead_id,
+    'DELETE_OUTCOME',
+    p_agent_user_id,
+    p_agent_name,
+    v_lead.remark,
+    v_lead.notes,
+    v_lead.draft_order_id,
+    jsonb_build_object('conversion_count', v_conversion_count),
+    v_now,
+    v_now
+  );
 
   update public.abc_leads
   set

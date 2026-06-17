@@ -17,6 +17,8 @@ declare
   v_now timestamptz := now();
   v_remark text := upper(trim(coalesce(p_remark, '')));
   v_rows_inserted integer := 0;
+  v_clean_notes text := nullif(trim(coalesce(p_notes, '')), '');
+  v_clean_draft_order_id text := nullif(trim(coalesce(p_draft_order_id, '')), '');
 begin
   select * into v_lead
   from public.abc_leads
@@ -38,8 +40,8 @@ begin
   update public.abc_leads
   set
     remark = nullif(v_remark, ''),
-    notes = nullif(trim(coalesce(p_notes, '')), ''),
-    draft_order_id = nullif(trim(coalesce(p_draft_order_id, '')), ''),
+    notes = v_clean_notes,
+    draft_order_id = v_clean_draft_order_id,
     assigned_to_user_id = null,
     assigned_to_name = null,
     assigned_view = null,
@@ -49,6 +51,37 @@ begin
     called_at = v_now,
     updated_at = v_now
   where id = p_abc_lead_id;
+
+  insert into public.abc_lead_actions (
+    abc_lead_id,
+    action_type,
+    actor_user_id,
+    actor_name,
+    remark,
+    notes,
+    draft_order_id,
+    metadata,
+    worked_at,
+    created_at
+  )
+  values (
+    p_abc_lead_id,
+    'SAVE_OUTCOME',
+    p_agent_user_id,
+    p_agent_name,
+    nullif(v_remark, ''),
+    v_clean_notes,
+    v_clean_draft_order_id,
+    jsonb_build_object(
+      'conversion_count',
+      case
+        when jsonb_typeof(coalesce(p_conversions, '[]'::jsonb)) = 'array' then jsonb_array_length(coalesce(p_conversions, '[]'::jsonb))
+        else 0
+      end
+    ),
+    v_now,
+    v_now
+  );
 
   delete from public.abc_converted_orders
   where abc_lead_id = p_abc_lead_id;
@@ -131,7 +164,16 @@ begin
       case
         when s.order_id_clean is null then false
         else not (
-          'ABC' = any(string_to_array(replace(upper(coalesce(s.tags, '')), ' ', ''), ','))
+          exists (
+            select 1
+            from unnest(
+              string_to_array(
+                regexp_replace(replace(replace(replace(upper(coalesce(s.tags::text, '')), '{', ''), '}', ''), '"', ''), '\s+', '', 'g'),
+                ','
+              )
+            ) as tag_value
+            where tag_value like 'ABC\_%' escape '\'
+          )
         )
       end as tag_missing,
       s.order_id_clean is null as order_not_found,
