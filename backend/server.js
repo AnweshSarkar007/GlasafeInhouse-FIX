@@ -1409,15 +1409,6 @@ async function fetchOpsAssignmentRows(orderIds) {
   return Array.isArray(data) ? data : [];
 }
 
-function requireOpsWorkspaceEligibility(row) {
-  const fulfillment = String(row?.shopify_status || "").trim().toUpperCase();
-  if (fulfillment !== "UNFULFILLED") {
-    const err = new Error("This order is no longer eligible for OPS actions.");
-    err.statusCode = 409;
-    throw err;
-  }
-}
-
 function requireOpsClaimOwnership(row, req) {
   const currentUserId = req.user?.id || null;
   const assignedTo = row?.ops_assigned_to_user_id || null;
@@ -2424,8 +2415,6 @@ app.post("/api/ops-workspace/bulk-action", requireAuth, async (req, res) => {
     if (rows.length !== orderIds.length) {
       return res.status(409).json({ success: false, error: "One or more orders could not be found." });
     }
-    rows.forEach(requireOpsWorkspaceEligibility);
-
     const currentUserId = String(req.user.id || "");
     const isAdmin = isAdminUser(req);
     const requireSetOwnership = () => {
@@ -2530,7 +2519,6 @@ app.post("/api/ops-workspace/assign-ticket", requireAuth, async (req, res) => {
     if (rows.length !== orderIds.length) {
       return res.status(404).json({ success: false, error: "One or more tickets could not be found." });
     }
-    rows.forEach(requireOpsWorkspaceEligibility);
     const blocked = rows.filter(row => row.ops_assigned_to_user_id);
     if (blocked.length) {
       return res.status(409).json({ success: false, error: "One or more tickets are already assigned." });
@@ -2579,7 +2567,6 @@ app.post("/api/ops-workspace/unassign-ticket", requireAuth, async (req, res) => 
     if (rows.length !== orderIds.length) {
       return res.status(404).json({ success: false, error: "One or more tickets could not be found." });
     }
-    rows.forEach(requireOpsWorkspaceEligibility);
     if (!isAdminUser(req)) {
       const blocked = rows.filter(row => String(row.ops_assigned_to_user_id || "") !== String(req.user.id || ""));
       if (blocked.length) {
@@ -2635,7 +2622,6 @@ app.post("/api/ops-workspace/remark", requireAuth, async (req, res) => {
       .eq("order_id_clean", orderId)
       .single();
     if (fetchError) throw fetchError;
-    requireOpsWorkspaceEligibility(masterRow);
     requireOpsClaimOwnership(masterRow, req);
 
     const now = new Date().toISOString();
