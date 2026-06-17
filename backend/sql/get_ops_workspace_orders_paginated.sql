@@ -102,6 +102,8 @@ team_base as (
     mo.ops_assigned_to_user_id,
     mo.ops_assigned_to_name,
     mo.ops_assigned_at,
+    coalesce(mo.quick_dispatch_by_name, qd.employee_name) as quick_dispatch_actor_name,
+    coalesce(mo.punched_by_name, pu.employee_name) as punch_actor_name,
     mo.ops_assigned_to_user_id = p.current_user_id as ops_assigned_to_me,
     (
       nullif(trim(coalesce(mo.quick_dispatch_status, '')), '') is not null
@@ -109,6 +111,8 @@ team_base as (
       or mo.cancelled_manually_at_shopify = true
     ) as is_marked
   from public.master_orders mo
+  left join public.employee_users qd on qd.id = mo.quick_dispatch_by_user_id
+  left join public.employee_users pu on pu.id = mo.punched_by_user_id
   cross join params p
   where
     (
@@ -145,6 +149,33 @@ team_filter_scoped as (
     and (p.payment_methods is null or b.payment_method = any (p.payment_methods))
     and (p.courier_names is null or b.courier_service = any (p.courier_names))
     and (p.courier_statuses is null or b.current_status = any (p.courier_statuses))
+),
+financial_filter_options as (
+  select b.shopify_financial_status
+  from team_base b
+  cross join params p
+  where
+    (p.payment_methods is null or b.payment_method = any (p.payment_methods))
+    and (p.courier_names is null or b.courier_service = any (p.courier_names))
+    and (p.courier_statuses is null or b.current_status = any (p.courier_statuses))
+),
+payment_filter_options as (
+  select b.payment_method
+  from team_base b
+  cross join params p
+  where
+    (p.financial_statuses is null or b.shopify_financial_status = any (p.financial_statuses))
+    and (p.courier_names is null or b.courier_service = any (p.courier_names))
+    and (p.courier_statuses is null or b.current_status = any (p.courier_statuses))
+),
+courier_status_filter_options as (
+  select b.current_status
+  from team_base b
+  cross join params p
+  where
+    (p.financial_statuses is null or b.shopify_financial_status = any (p.financial_statuses))
+    and (p.payment_methods is null or b.payment_method = any (p.payment_methods))
+    and (p.courier_names is null or b.courier_service = any (p.courier_names))
 ),
 base_scope as (
   select t.*
@@ -244,12 +275,12 @@ select jsonb_build_object(
       ), '[]'::jsonb),
       'financialStatuses', coalesce((
         select jsonb_agg(distinct shopify_financial_status order by shopify_financial_status)
-        from team_filter_scoped
+        from financial_filter_options
         where nullif(trim(coalesce(shopify_financial_status, '')), '') is not null
       ), '[]'::jsonb),
       'paymentMethods', coalesce((
         select jsonb_agg(distinct payment_method order by payment_method)
-        from team_filter_scoped
+        from payment_filter_options
         where nullif(trim(coalesce(payment_method, '')), '') is not null
       ), '[]'::jsonb),
       'courierNames', coalesce((
@@ -259,7 +290,7 @@ select jsonb_build_object(
       ), '[]'::jsonb),
       'courierStatuses', coalesce((
         select jsonb_agg(distinct current_status order by current_status)
-        from team_filter_scoped
+        from courier_status_filter_options
         where nullif(trim(coalesce(current_status, '')), '') is not null
       ), '[]'::jsonb)
     )
@@ -286,12 +317,14 @@ select jsonb_build_object(
         'quick_dispatch_at', p.quick_dispatch_at,
         'quick_dispatch_by_name', p.quick_dispatch_by_name,
         'quick_dispatch_by_user_id', p.quick_dispatch_by_user_id,
+        'quick_dispatch_actor_name', p.quick_dispatch_actor_name,
         'cancelled_manually_at_shopify', p.cancelled_manually_at_shopify,
         'cancelled_manually_at', p.cancelled_manually_at,
         'punch_status', p.punch_status,
         'punched_at', p.punched_at,
         'punched_by_name', p.punched_by_name,
         'punched_by_user_id', p.punched_by_user_id,
+        'punch_actor_name', p.punch_actor_name,
         'ops_remarks', p.ops_remarks,
         'ops_notes', p.ops_notes
         ,'ops_assigned_to_user_id', p.ops_assigned_to_user_id

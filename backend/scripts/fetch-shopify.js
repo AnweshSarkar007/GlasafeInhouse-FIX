@@ -30,6 +30,14 @@ function money(obj) {
   return obj?.shopMoney?.amount || null;
 }
 
+function moneyAmount(obj) {
+  const raw = money(obj);
+  if (raw === null || raw === undefined || raw === "") return null;
+
+  const amount = Number(raw);
+  return Number.isNaN(amount) ? null : amount;
+}
+
 function addressText(a) {
   if (!a) return null;
   return [a.address1, a.city, a.province, a.zip, a.country]
@@ -135,6 +143,7 @@ function getTrackingDetails(fulfillments) {
 function getOriginalPaymentMethod(order) {
   const tags = order.tags || [];
   const gateways = order.paymentGatewayNames || [];
+  const shippingAmount = moneyAmount(order.totalShippingPriceSet);
 
   const tokens = [...tags, ...gateways]
     .map(x => String(x || "").trim().toLowerCase())
@@ -146,6 +155,10 @@ function getOriginalPaymentMethod(order) {
   );
 
   if (isPartiallyPaid) return "PARTIALLY PAID";
+
+  const isC2P = tokens.some(t => t.includes("c2p"));
+
+  if (isC2P) return "PREPAID";
 
   const isCOD = tokens.some(t =>
     t === "cod" ||
@@ -163,6 +176,7 @@ function getOriginalPaymentMethod(order) {
   if (isCOD) return "COD";
 
   const isPrepaid = tokens.some(t =>
+    t === "prepaid" ||
     t.includes("razorpay") ||
     t === "upi" ||
     t === "gokwik upi" ||
@@ -178,13 +192,15 @@ function getOriginalPaymentMethod(order) {
     t === "gokwik bnpl" ||
     t.includes("bnpl-lazypay") ||
     t.includes("shopify_store_credit") ||
-    t.includes("c2p-prepaid-order") ||
     t.includes("converted from cod")
   );
 
   if (isPrepaid) return "PREPAID";
 
-  return "UNKNOWN";
+  if (shippingAmount === null) return "UNKNOWN";
+  if (shippingAmount > 0) return "COD";
+
+  return "PREPAID";
 }
 
 async function shopifyPostWithRetry(payload, maxRetries = 6) {

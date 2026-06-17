@@ -431,39 +431,95 @@
     .order-card.marked { opacity: .72; background: #f8fafc; }
 
     .mark-row {
+      margin-top: 20px;
+      padding-top: 16px;
+      border-top: 1px solid var(--border);
       display: flex;
-      align-items: center;
-      gap: 8px;
-      flex-wrap: wrap;
-      margin-top: 14px;
-      padding-top: 14px;
-      border-top: 1px dashed var(--border);
+      flex-direction: column;
+      gap: 10px;
     }
 
-    .mark-chip {
-      display: inline-flex;
+    .ops-history-list {
+      display: flex;
+      flex-direction: column;
+      gap: 6px;
+    }
+
+    .log-row {
+      display: flex;
+      flex-wrap: nowrap;
       align-items: center;
       gap: 8px;
-      padding: 6px 10px;
+      padding: 7px 10px;
+      border: 1px solid #eef2f7;
+      border-radius: 8px;
+      background: #fff;
+      font-size: 12px;
+      line-height: 1.35;
+      min-width: 0;
+    }
+
+    .log-time {
+      flex: 0 0 auto;
+      color: #64748b;
+      font-weight: 600;
+      white-space: nowrap;
+      font-variant-numeric: tabular-nums;
+    }
+
+    .log-action {
+      flex: 1 1 auto;
+      min-width: 0;
+      overflow: hidden;
+      text-overflow: ellipsis;
+      white-space: nowrap;
+      color: #475569;
+      font-weight: 700;
+    }
+
+    .log-action::before {
+      content: "·";
+      margin: 0 7px;
+      color: #d1d5db;
+      font-weight: 900;
+    }
+
+    .log-agent {
+      flex: 0 0 auto;
+      color: #64748b;
+      white-space: nowrap;
+    }
+
+    .log-agent::before { content: "by "; color: #94a3b8; }
+
+    .log-remove {
+      border: 1px solid #cbd5e1;
+      background: white;
+      color: #0f172a;
+      width: 28px;
+      height: 28px;
       border-radius: 999px;
-      font-size: 12px;
-      font-weight: 800;
-    }
-
-    .mark-chip.qd { background: #dcfce7; color: #166534; }
-    .mark-chip.mcancel { background: #fee2e2; color: #991b1b; }
-
-    .mark-chip button {
-      border: none;
-      background: rgba(0,0,0,.12);
-      color: inherit;
-      width: 18px;
-      height: 18px;
-      border-radius: 50%;
       cursor: pointer;
-      font-size: 12px;
+      font-size: 16px;
       line-height: 1;
       font-weight: 900;
+      flex: 0 0 auto;
+    }
+
+    .history-empty {
+      background: #f9fafb;
+      border: 1px dashed #d1d5db;
+      padding: 14px;
+      border-radius: 12px;
+      color: var(--muted);
+      margin-top: 10px;
+      font-size: 13px;
+    }
+
+    .ops-history-actions {
+      display: flex;
+      gap: 8px;
+      flex-wrap: wrap;
     }
 
     .remark-box {
@@ -745,13 +801,7 @@
           <div class="info-box"><span>Courier Name</span><strong id="dCourier">-</strong></div>
           <div class="info-box"><span>AWB Number</span><strong id="dAwb">-</strong></div>
           <div class="info-box"><span>Courier Status</span><strong id="dCourierStatus">-</strong></div>
-          <div class="info-box"><span>Quick Dispatched By</span><strong id="dQuickDispatchBy">-</strong></div>
-          <div class="info-box"><span>Quick Dispatched At</span><strong id="dQuickDispatchAt">-</strong></div>
-          <div class="info-box"><span>Punched By</span><strong id="dPunchedBy">-</strong></div>
-          <div class="info-box"><span>Punched At</span><strong id="dPunchedAt">-</strong></div>
         </div>
-
-        <div class="mark-row" id="markRow"></div>
 
         <div class="remark-box">
           <label for="opsRemarkText">Remarks</label>
@@ -761,6 +811,8 @@
             <button type="button" class="btn btn-primary" id="saveRemark">Save Remark</button>
           </div>
         </div>
+
+        <div class="mark-row" id="markRow"></div>
       </div>
     </div>
   </div>
@@ -879,6 +931,79 @@
     return `<span class="badge neutral">${escapeHtml(payment)}</span>`;
   }
 
+  function normalizeActorName(value) {
+    const text = String(value || "").trim();
+    return text && text !== "Unknown" ? text : "";
+  }
+
+  function getOpsActorName(row, kind) {
+    if (kind === "PUNCH") {
+      return normalizeActorName(row?.punch_actor_name || row?.punched_by_name || "");
+    }
+    return normalizeActorName(row?.quick_dispatch_actor_name || row?.quick_dispatch_by_name || "");
+  }
+
+  function canClearOpsMark(row, kind) {
+    const actorId = kind === "PUNCH" ? row?.punched_by_user_id : row?.quick_dispatch_by_user_id;
+    if (currentUser?.userRole === "ADMIN") return true;
+    return Boolean(actorId) && String(actorId) === String(currentUser?.id || "");
+  }
+
+  function getOpsHistoryEntries(row) {
+    const entries = [];
+    if (row.quick_dispatch_status) {
+      entries.push({
+        timestamp: row.quick_dispatch_at,
+        action: "Quick Dispatched",
+        actor: getOpsActorName(row, "QUICK_DISPATCH"),
+        remove: "QUICK_DISPATCH",
+        canRemove: canClearOpsMark(row, "QUICK_DISPATCH")
+      });
+    }
+    if (row.punch_status) {
+      entries.push({
+        timestamp: row.punched_at,
+        action: "Punched",
+        actor: getOpsActorName(row, "PUNCH"),
+        remove: "PUNCH",
+        canRemove: canClearOpsMark(row, "PUNCH")
+      });
+    }
+    if (row.cancelled_manually_at_shopify) {
+      entries.push({
+        timestamp: row.cancelled_manually_at,
+        action: "Cancelled (manual)",
+        actor: "",
+        remove: "CANCEL_SHOPIFY",
+        canRemove: currentUser?.userRole === "ADMIN"
+      });
+    }
+    return entries.sort((a, b) => {
+      const aTime = a.timestamp ? new Date(a.timestamp).getTime() : 0;
+      const bTime = b.timestamp ? new Date(b.timestamp).getTime() : 0;
+      return bTime - aTime;
+    });
+  }
+
+  function renderOpsHistory(row) {
+    const entries = getOpsHistoryEntries(row);
+    if (!entries.length) {
+      return `<div class="history-empty">No OPS action history on this order.</div>`;
+    }
+    return `
+      <div class="ops-history-list">
+        ${entries.map(entry => `
+          <div class="log-row">
+            <span class="log-time">${escapeHtml(entry.timestamp ? formatDateTime(entry.timestamp) : "-")}</span>
+            <span class="log-action">${escapeHtml(entry.action)}</span>
+            <span class="log-agent">${escapeHtml(entry.actor || "-")}</span>
+            ${entry.canRemove ? `<button type="button" class="log-remove" data-remove="${escapeHtml(entry.remove)}" title="Remove mark">&times;</button>` : ""}
+          </div>
+        `).join("")}
+      </div>
+    `;
+  }
+
   function isOpsAssignedToCurrentUser(row) {
     return Boolean(row?.ops_assigned_to_user_id) && String(row.ops_assigned_to_user_id) === String(currentUser?.id || "");
   }
@@ -890,7 +1015,7 @@
   function getOpsAssignmentLabel(row) {
     if (!row?.ops_assigned_to_user_id) return "Unassigned";
     const name = row.ops_assigned_to_name || "Another agent";
-    return row.ops_assigned_at ? `${name} • ${formatDateTime(row.ops_assigned_at)}` : name;
+    return row.ops_assigned_at ? `${name} - ${formatDateTime(row.ops_assigned_at)}` : name;
   }
 
   function getOpsCardButtons(row) {
@@ -1075,7 +1200,7 @@
       renderOrders();
       renderStats();
     } catch (err) {
-      orderList.innerHTML = `<div class="list-empty">❌ ${escapeHtml(err.message)}</div>`;
+      orderList.innerHTML = `<div class="list-empty">Error: ${escapeHtml(err.message)}</div>`;
       PremiumUX.toast(err.message, "error");
     } finally {
       PremiumUX.setSectionLoading(orderList, false);
@@ -1113,12 +1238,8 @@
       const cancelledBadge = row.cancelled
         ? `<span class="badge cancelled">Cancelled</span>`
         : "";
-      const qdBadge = row.quick_dispatch_status
-        ? `<span class="badge qd">Quick Dispatched${row.quick_dispatch_by_name || row.quick_dispatch_at ? ` • ${escapeHtml(row.quick_dispatch_by_name || "Unknown")}${row.quick_dispatch_at ? ` • ${escapeHtml(formatDateTime(row.quick_dispatch_at))}` : ""}` : ""}</span>`
-        : "";
-      const punchBadge = row.punch_status
-        ? `<span class="badge qd">Punched${row.punched_by_name || row.punched_at ? ` • ${escapeHtml(row.punched_by_name || "Unknown")}${row.punched_at ? ` • ${escapeHtml(formatDateTime(row.punched_at))}` : ""}` : ""}</span>`
-        : "";
+      const opsStatusLabel = row.punch_status ? "Punched" : (row.quick_dispatch_status ? "Quick Dispatched" : "");
+      const opsStatusBadge = opsStatusLabel ? `<span class="badge qd">${escapeHtml(opsStatusLabel)}</span>` : "";
       const mcancelBadge = row.cancelled_manually_at_shopify
         ? `<span class="badge mcancel">Cancelled (manual)</span>`
         : "";
@@ -1139,8 +1260,7 @@
             <div class="order-top-actions">
               ${assignedSelfBadge}
               ${assignedOtherBadge}
-              ${qdBadge}
-              ${punchBadge}
+              ${opsStatusBadge}
               ${mcancelBadge}
               ${cancelledBadge}
               <span class="badge ${statusClass(row.current_status)}">${escapeHtml(row.current_status || "-")}</span>
@@ -1155,30 +1275,6 @@
           </div>
         </div>`;
     }).join("");
-
-    orderList.querySelectorAll(".order-card").forEach(card => {
-      const row = currentRows[Number(card.dataset.index)];
-      if (!row) return;
-      const auditBadge = card.querySelector(".badge.qd");
-      if (auditBadge) {
-        auditBadge.textContent = row.punch_status ? "Punched" : "Quick Dispatched";
-      }
-      const muted = card.querySelector(".muted");
-      if (muted) {
-        const auditLine = row.punch_status
-          ? `Remark: Punched by ${row.punched_by_name || "Unknown"} on ${row.punched_at ? formatDateTime(row.punched_at) : "-"}`
-          : row.quick_dispatch_status
-            ? `Remark: Quick Dispatched by ${row.quick_dispatch_by_name || "Unknown"} on ${row.quick_dispatch_at ? formatDateTime(row.quick_dispatch_at) : "-"}`
-            : "";
-        muted.innerHTML = `
-          ${escapeHtml(row.customer_name || "-")} | ${escapeHtml(row.phone || "-")}<br>
-          ${paymentBadge(row.payment_method)} &nbsp; AWB: ${escapeHtml(row.awb || "-")}<br>
-          Courier: ${escapeHtml(row.courier_service || "-")} &nbsp;|&nbsp; ${escapeHtml(formatDate(row.order_date))}
-          ${auditLine ? `<br>${escapeHtml(auditLine)}` : ""}
-          ${row.ops_notes ? `<br>Remark: ${escapeHtml(row.ops_notes)}` : ""}
-        `;
-      }
-    });
 
     orderList.querySelectorAll(".order-card").forEach(card => {
       card.addEventListener("click", () => selectOrder(Number(card.dataset.index)));
@@ -1441,10 +1537,6 @@
     document.getElementById("dCourier").textContent = row.courier_service || "-";
     document.getElementById("dAwb").textContent = row.awb || "-";
     document.getElementById("dCourierStatus").textContent = row.current_status || "-";
-    document.getElementById("dQuickDispatchBy").textContent = row.quick_dispatch_status ? (row.quick_dispatch_by_name || "Unknown") : "-";
-    document.getElementById("dQuickDispatchAt").textContent = row.quick_dispatch_at ? formatDateTime(row.quick_dispatch_at) : "-";
-    document.getElementById("dPunchedBy").textContent = row.punch_status ? (row.punched_by_name || "Unknown") : "-";
-    document.getElementById("dPunchedAt").textContent = row.punched_at ? formatDateTime(row.punched_at) : "-";
     document.getElementById("opsRemarkText").value = row.ops_notes || "";
     const saveOwned = isOpsAssignedToCurrentUser(row);
     document.getElementById("saveRemark").disabled = !saveOwned;
@@ -1457,20 +1549,9 @@
 
   function renderMarkRow(row) {
     const markRow = document.getElementById("markRow");
-    const chips = [];
-    if (row.quick_dispatch_status) {
-      chips.push(`<span class="mark-chip qd">Quick Dispatched${row.quick_dispatch_by_name || row.quick_dispatch_at ? ` · ${escapeHtml(row.quick_dispatch_by_name || "Unknown")}${row.quick_dispatch_at ? ` · ${escapeHtml(formatDateTime(row.quick_dispatch_at))}` : ""}` : ""}
-        <button type="button" data-remove="QUICK_DISPATCH" title="Remove mark">&times;</button></span>`);
-    }
-    if (row.cancelled_manually_at_shopify) {
-      chips.push(`<span class="mark-chip mcancel">Cancelled (manual)${row.cancelled_manually_at ? ` · ${escapeHtml(formatDate(row.cancelled_manually_at))}` : ""}
-        <button type="button" data-remove="CANCEL_SHOPIFY" title="Remove mark">&times;</button></span>`);
-    }
-    if (row.punch_status) {
-      chips.push(`<span class="mark-chip qd">Punched${row.punched_by_name || row.punched_at ? ` · ${escapeHtml(row.punched_by_name || "Unknown")}${row.punched_at ? ` · ${escapeHtml(formatDateTime(row.punched_at))}` : ""}` : ""}
-        <button type="button" data-remove="PUNCH" title="Remove mark">&times;</button></span>`);
-    }
-    markRow.innerHTML = chips.length ? chips.join("") : `<span class="select-count">No OPS marks on this order.</span>`;
+    const historyHtml = renderOpsHistory(row);
+    markRow.innerHTML = historyHtml + `<div class="ops-history-actions"></div>`;
+    const actionsRow = markRow.querySelector(".ops-history-actions");
     if (isOpsAssignedToCurrentUser(row) && !row.quick_dispatch_status && !row.cancelled_manually_at_shopify) {
       const quickBtn = document.createElement("button");
       quickBtn.type = "button";
@@ -1483,7 +1564,7 @@
         if (!key) return;
         await runBulkAction("QUICK_DISPATCH", true, [key]);
       });
-      markRow.appendChild(quickBtn);
+      actionsRow?.appendChild(quickBtn);
     }
     if (isOpsAssignedToCurrentUser(row) && !row.punch_status) {
       const punchBtn = document.createElement("button");
@@ -1497,7 +1578,7 @@
         if (!key) return;
         await runBulkAction("PUNCH", true, [key]);
       });
-      markRow.appendChild(punchBtn);
+      actionsRow?.appendChild(punchBtn);
     }
 
     markRow.querySelectorAll("button[data-remove]").forEach(btn => {

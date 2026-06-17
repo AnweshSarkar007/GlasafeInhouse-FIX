@@ -57,6 +57,7 @@ begin
     with normalized_conversions as (
       select
         conv.shopify_order_id,
+        regexp_replace(trim(coalesce(conv.shopify_order_id, '')), '[#[:space:]]', '', 'g') as shopify_order_id_clean,
         conv.payment_method,
         conv.order_value,
         row_number() over (
@@ -72,6 +73,25 @@ begin
         order_value numeric,
         sort_order integer
       )
+    ),
+    latest_shopify as (
+      select distinct on (s.order_id_clean)
+        s.order_id_clean,
+        s.name,
+        s.tags,
+        s.financial_status,
+        s.fulfillment_status
+      from public.shopify s
+      join (
+        select distinct nc.shopify_order_id_clean
+        from normalized_conversions nc
+        where nc.shopify_order_id_clean <> ''
+      ) ids on ids.shopify_order_id_clean = s.order_id_clean
+      order by
+        s.order_id_clean,
+        s.updated_at desc nulls last,
+        s.created_at desc nulls last,
+        s.auto_id desc
     )
     insert into public.abc_converted_orders (
       abc_lead_id,
@@ -98,7 +118,7 @@ begin
       p_abc_lead_id,
       conv.normalized_sort_order,
       conv.shopify_order_id,
-      regexp_replace(trim(coalesce(conv.shopify_order_id, '')), '[#[:space:]]', '', 'g') as shopify_order_id_clean,
+      conv.shopify_order_id_clean,
       nullif(trim(coalesce(conv.payment_method, '')), '') as payment_method,
       conv.order_value,
       s.name,
@@ -120,8 +140,8 @@ begin
       v_now,
       v_now
     from normalized_conversions conv
-    left join public.shopify s
-      on s.order_id_clean = regexp_replace(trim(coalesce(conv.shopify_order_id, '')), '[#[:space:]]', '', 'g')
+    left join latest_shopify s
+      on s.order_id_clean = conv.shopify_order_id_clean
     left join public.master_orders mo
       on mo.order_id_clean = s.order_id_clean;
 

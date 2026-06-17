@@ -102,6 +102,11 @@ base_filtered as (
     mo.cod_assigned_to_name,
     mo.cod_assigned_view,
     mo.cod_assigned_at,
+    case
+      when p.view = 'RETRY' then mo.cancelled_retry_updated_at is not null
+      when p.view = 'CONVERSION' then mo.cod_rto_converted_at is not null
+      else mo.cod_confirm_updated_at is not null
+    end as is_done_for_view,
     mo.normalized_current_status
   from normalized_orders mo
   cross join params p
@@ -193,13 +198,19 @@ filtered as (
   cross join params p
   where
     case p.confirm_status
-      when 'COD_CONFIRMED' then bf.cod_confirmed_at is not null
-      when 'NOT_CONFIRMED' then bf.cod_confirmed_at is null
+      when 'COD_CONFIRMED' then bf.is_done_for_view
+      when 'NOT_CONFIRMED' then not bf.is_done_for_view
       else true
     end
 ),
 summary_scope as (
-  select mo.*
+  select
+    mo.*,
+    case
+      when p.view = 'RETRY' then mo.cancelled_retry_updated_at is not null
+      when p.view = 'CONVERSION' then mo.cod_rto_converted_at is not null
+      else mo.cod_confirm_updated_at is not null
+    end as is_done_for_view
   from normalized_orders mo
   cross join params p
   where
@@ -280,8 +291,18 @@ summary_scope as (
     )
     and (
       case p.confirm_status
-        when 'COD_CONFIRMED' then mo.cod_confirmed_at is not null
-        when 'NOT_CONFIRMED' then mo.cod_confirmed_at is null
+        when 'COD_CONFIRMED' then
+          case
+            when p.view = 'RETRY' then mo.cancelled_retry_updated_at is not null
+            when p.view = 'CONVERSION' then mo.cod_rto_converted_at is not null
+            else mo.cod_confirm_updated_at is not null
+          end
+        when 'NOT_CONFIRMED' then
+          not case
+            when p.view = 'RETRY' then mo.cancelled_retry_updated_at is not null
+            when p.view = 'CONVERSION' then mo.cod_rto_converted_at is not null
+            else mo.cod_confirm_updated_at is not null
+          end
         else true
       end
     )
@@ -325,8 +346,8 @@ ranked as (
 summary as (
   select
   count(*)::int as team_total_count,
-  count(*) filter (where cod_confirmed_at is not null)::int as cod_confirmed_count,
-  count(*) filter (where cod_confirmed_at is null)::int as not_confirmed_count,
+  count(*) filter (where is_done_for_view)::int as cod_confirmed_count,
+  count(*) filter (where not is_done_for_view)::int as not_confirmed_count,
   count(*) filter (where cod_confirmed_at is not null and cancelled_at is not null)::int as cancelled_cod_confirmed_count,
   count(*) filter (where upper(trim(coalesce(cod_confirm_remark, ''))) = 'ON HOLD')::int as on_hold_count,
   (
