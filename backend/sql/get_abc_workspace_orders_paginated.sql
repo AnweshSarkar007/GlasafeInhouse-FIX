@@ -1,18 +1,15 @@
-drop function if exists public.get_abc_workspace_orders_paginated(
-  text, date, date, text, text, text, uuid, text, integer, integer
-);
-drop function if exists public.get_abc_workspace_orders_paginated(
-  text, date, date, text, text, text, uuid, text, integer, integer, text
-);
-drop function if exists public.get_abc_workspace_orders_paginated(
-  text, date, date, text, text, text, text, uuid, text, integer, integer, text
-);
-drop function if exists public.get_abc_workspace_orders_paginated(
-  text, date, date, text, text, text, text, uuid, text, text, integer, integer, text
-);
-drop function if exists public.get_abc_workspace_orders_paginated(
-  text, date, date, text, text, text, text, text, uuid, text, text, integer, integer, text
-);
+do $$
+declare r record;
+begin
+  for r in
+    select oid::regprocedure as sig
+    from pg_proc
+    where proname = 'get_abc_workspace_orders_paginated'
+      and pronamespace = 'public'::regnamespace
+  loop
+    execute 'drop function ' || r.sig::text;
+  end loop;
+end $$;
 
 create or replace function public.get_abc_workspace_orders_paginated(
   p_search text default '',

@@ -4,8 +4,8 @@
   <meta charset="UTF-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1.0" />
   <title>ABC Workspace</title>
-  <link rel="stylesheet" href="./css/premium-ux.css">
-  <link rel="stylesheet" href="./css/workspace-theme.css">
+  <link rel="stylesheet" href="./css/premium-ux.css?v=20260617">
+  <link rel="stylesheet" href="./css/workspace-theme.css?v=20260617">
   <style>
     * { box-sizing: border-box; margin: 0; padding: 0; }
     :root {
@@ -25,59 +25,16 @@
         radial-gradient(circle at top right, rgba(74,222,128,.16), transparent 35%),
         var(--bg);
       color: var(--text);
-      padding: 18px;
+      padding: 0;
     }
-    .container { max-width: 1600px; margin: auto; }
-    .topbar {
-      display: flex;
-      justify-content: space-between;
-      align-items: center;
-      gap: 16px;
-      background: white;
-      padding: 14px 18px;
-      border-radius: 16px;
-      box-shadow: var(--shadow);
+    .container { max-width: none; width: 100%; margin: 0; padding: var(--app-gutter); }
+
+    .page-head {
       margin-bottom: 14px;
-      position: relative;
-      z-index: 20;
     }
-    .topbar h1 { font-size: 22px; margin-bottom: 0; }
-    .topbar p { color: var(--muted); font-size: 13px; }
-    .nav-actions { display: flex; align-items: center; gap: 10px; flex-wrap: wrap; }
-    .app-menu { position: relative; z-index: 30; }
-    .menu-trigger {
-      width: 42px;
-      height: 42px;
-      border: none;
-      border-radius: 12px;
-      background: var(--dark);
-      color: white;
-      cursor: pointer;
-      font-size: 22px;
-      font-weight: 900;
-      line-height: 1;
-    }
-    .menu-panel {
-      display: none;
-      position: absolute;
-      top: calc(100% + 8px);
-      right: 0;
-      width: 230px;
-      padding: 8px;
-      border: 1px solid var(--border);
-      border-radius: 12px;
-      background: white;
-      box-shadow: var(--shadow);
-      z-index: 1000;
-    }
-    .app-menu.open .menu-panel { display: block; }
-    .menu-panel a {
-      display: block;
-      text-decoration: none;
-      padding: 10px 12px;
-      border-radius: 8px;
-      color: var(--text);
-      font-weight: 800;
+
+    .page-head h1 { font-size: 22px; margin-bottom: 0; }
+    .page-head p { color: var(--muted); font-size: 13px; }
       white-space: nowrap;
     }
     .menu-panel a:hover { background: #f1f5f9; }
@@ -513,30 +470,29 @@
   </style>
 </head>
 <body>
+
+<header class="app-nav">
+  <a class="app-nav__brand" href="/index.html">
+    <img class="brand-logo" src="./assets/glasafe-logo.png" alt="Glasafe Operations Portal">
+  </a>
+  <nav class="app-nav__links">
+    <a href="/index.html">Upload</a>
+    <a href="/work.html">NDR/OFD/RTO</a>
+    <a href="/ops-workspace.html">OPS</a>
+    <a href="/cod-confirmation.html">COD</a>
+    <a href="/abc-workspace.html">ABC</a>
+    <a href="/report.html">Report</a>
+    <a href="/users.html" class="users-link">Users</a>
+  </nav>
+  <div class="app-nav__account">
+    <a href="#" class="btn ghost logout-link">Logout</a>
+  </div>
+</header>
+
 <div class="container">
-  <div class="topbar">
-    <div class="brand-lockup">
-      <img class="brand-logo" src="./assets/glasafe-logo.png" alt="Glasafe Operations Portal">
-      <div class="brand-copy">
-        <h1>ABC Workspace</h1>
-        <p>Abandoned-cart calling with assignment, remark capture, and Shopify conversion linking.</p>
-      </div>
-    </div>
-    <div class="nav-actions">
-      <div class="app-menu" id="appMenu">
-        <button type="button" class="menu-trigger" id="menuTrigger" aria-label="Open menu">...</button>
-        <div class="menu-panel" id="menuPanel">
-          <a href="/index.html">Upload Portal</a>
-          <a href="/work.html">NDR/OFD/RTO</a>
-          <a href="/ops-workspace.html">OPS</a>
-          <a href="/cod-confirmation.html">COD Confirmation</a>
-          <a href="/abc-workspace.html">ABC Workspace</a>
-          <a href="/report.html">Report</a>
-          <a href="/users.html" class="users-link">User Management</a>
-          <a href="#" class="logout-link">Logout</a>
-        </div>
-      </div>
-    </div>
+  <div class="page-head">
+    <h1>ABC Workspace</h1>
+    <p>Abandoned-cart calling with assignment, remark capture, and Shopify conversion linking.</p>
   </div>
 
   <div class="stats">
@@ -682,9 +638,9 @@
   </div>
 </div>
 
-<script src="./js/config.js?v=20260611"></script>
-<script src="./js/premium-ux.js?v=20260611"></script>
-<script src="./js/helpers.js?v=20260615"></script>
+<script src="./js/config.js?v=20260617"></script>
+<script src="./js/premium-ux.js?v=20260617"></script>
+<script src="./js/helpers.js?v=20260617"></script>
 <script>
   const REMARKS = [
     { value: "CONFIRM", label: "CONFIRM" },
@@ -1391,9 +1347,9 @@
         location.href = "/login.html";
         return false;
       }
-      document.querySelectorAll('a[href="/index.html"]').forEach(el => el.style.display = currentUser.uploadPortalAccess ? "block" : "none");
-      document.querySelectorAll('a[href="/report.html"]').forEach(el => el.style.display = ["VIEW", "FULL"].includes(currentUser.reportPermission) ? "block" : "none");
-      document.querySelectorAll(".users-link").forEach(el => el.style.display = currentUser.userManagementAccess ? "block" : "none");
+      document.querySelectorAll('a[href="/index.html"]').forEach(el => el.style.display = currentUser.uploadPortalAccess ? "" : "none");
+      document.querySelectorAll('a[href="/report.html"]').forEach(el => el.style.display = ["VIEW", "FULL"].includes(currentUser.reportPermission) ? "" : "none");
+      document.querySelectorAll(".users-link").forEach(el => el.style.display = currentUser.userManagementAccess ? "" : "none");
       return true;
     } catch {
       location.href = "/login.html";
@@ -1416,10 +1372,6 @@
     ...REMARKS.map(option => `<option value="${escapeHtml(option.value)}">${escapeHtml(option.label)}</option>`)
   ].join("");
 
-  menuTrigger.addEventListener("click", () => appMenu.classList.toggle("open"));
-  document.addEventListener("click", e => {
-    if (!appMenu.contains(e.target)) appMenu.classList.remove("open");
-  });
   document.querySelectorAll(".logout-link").forEach(link => {
     link.addEventListener("click", async e => {
       e.preventDefault();

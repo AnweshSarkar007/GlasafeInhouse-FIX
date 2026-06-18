@@ -4,14 +4,15 @@
   <meta charset="UTF-8">
   <meta name="viewport" content="width=device-width, initial-scale=1.0">
   <title>User Management</title>
-  <link rel="stylesheet" href="./css/premium-ux.css">
+  <link rel="stylesheet" href="./css/premium-ux.css?v=20260617">
+  <link rel="stylesheet" href="./css/workspace-theme.css?v=20260617">
   <style>
     * { box-sizing: border-box; }
-    body { margin: 0; padding: 20px; font-family: Arial, sans-serif; background: #eef2f7; color: #0f172a; }
-    .topbar, .panel { background: white; border: 1px solid #dbe3ee; border-radius: 14px; box-shadow: 0 12px 30px rgba(15,23,42,.07); }
-    .topbar { display: flex; justify-content: space-between; gap: 12px; align-items: center; padding: 16px 18px; margin-bottom: 14px; }
+    body { margin: 0; padding: 0; font-family: Arial, sans-serif; background: #eef2f7; color: #0f172a; }
+    .panel { background: white; border: 1px solid #dbe3ee; border-radius: 14px; box-shadow: 0 12px 30px rgba(15,23,42,.07); }
     h1 { margin: 0; font-size: 24px; }
     .muted { color: #64748b; font-size: 13px; }
+    .page-actions { display: flex; gap: 6px; flex-wrap: wrap; }
     .panel { overflow: auto; }
     button { border: none; border-radius: 9px; padding: 9px 11px; font-weight: 900; cursor: pointer; background: #0f172a; color: white; }
     button.secondary { background: #e5e7eb; color: #111827; }
@@ -34,22 +35,39 @@
   </style>
 </head>
 <body>
-  <div class="topbar">
-    <div class="brand-lockup">
-      <img class="brand-logo" src="./assets/glasafe-logo.png" alt="Glasafe Operations Portal">
-      <div class="brand-copy">
+
+<header class="app-nav">
+  <a class="app-nav__brand" href="/index.html">
+    <img class="brand-logo" src="./assets/glasafe-logo.png" alt="Glasafe Operations Portal">
+  </a>
+  <nav class="app-nav__links">
+    <a href="/index.html">Upload</a>
+    <a href="/work.html">NDR/OFD/RTO</a>
+    <a href="/ops-workspace.html">OPS</a>
+    <a href="/cod-confirmation.html">COD</a>
+    <a href="/abc-workspace.html">ABC</a>
+    <a href="/report.html">Report</a>
+    <a href="/users.html" class="users-link">Users</a>
+  </nav>
+  <div class="app-nav__account">
+    <a href="#" class="btn ghost logout-link" id="logoutBtn">Logout</a>
+  </div>
+</header>
+
+<div style="padding: var(--app-gutter); max-width: 100%;">
+  <div class="panel" style="padding: 14px 16px; margin-bottom: 16px;">
+    <div style="display:flex; align-items:flex-start; justify-content:space-between; gap:12px; flex-wrap:wrap;">
+      <div>
         <h1>User Management</h1>
-        <div class="muted" id="userLine">Loading...</div>
+        <div class="muted" id="userLine">-</div>
+      </div>
+      <div class="muted" style="max-width: 520px; text-align:right;">
+        Manage employee access, report permissions, and account status from one place.
       </div>
     </div>
-    <div class="actions">
-      <button id="createBtn">Create Employee</button>
-      <button class="secondary" onclick="location.href='/work.html'">NDR/OFD/RTO</button>
-      <button class="secondary" onclick="location.href='/ops-workspace.html'">OPS</button>
-      <button class="secondary" onclick="location.href='/cod-confirmation.html'">COD Confirmation</button>
-      <button class="secondary" onclick="location.href='/abc-workspace.html'">ABC Workspace</button>
-      <button class="secondary" id="logoutBtn">Logout</button>
-    </div>
+  </div>
+  <div class="page-actions" style="margin-bottom: 20px;">
+    <button id="createBtn">Create Employee</button>
   </div>
   <div class="panel loading-shell" id="usersPanel">
     <table>
@@ -61,6 +79,7 @@
       <tbody id="employeeRows"></tbody>
     </table>
   </div>
+</div>
 
   <dialog id="employeeDialog">
     <form method="dialog" id="employeeForm">
@@ -102,8 +121,8 @@
     </form>
   </dialog>
 
-  <script src="./js/config.js?v=20260610"></script>
-  <script src="./js/premium-ux.js?v=20260610"></script>
+  <script src="./js/config.js?v=20260617"></script>
+  <script src="./js/premium-ux.js?v=20260617"></script>
   <script>
     let employees = [];
     let currentUser = null;
@@ -135,7 +154,10 @@
       const result = await api("/api/auth/me");
       currentUser = result.user;
       if (!currentUser.userManagementAccess) location.href = "/work.html";
-      document.getElementById("userLine").textContent = `${currentUser.employeeName} | ${currentUser.designation || "-"} | ${currentUser.userRole}`;
+      const userLine = document.getElementById("userLine");
+      if (userLine) {
+        userLine.textContent = `${currentUser.employeeName} | ${currentUser.designation || "-"} | ${currentUser.userRole}`;
+      }
     }
 
     async function loadEmployees() {

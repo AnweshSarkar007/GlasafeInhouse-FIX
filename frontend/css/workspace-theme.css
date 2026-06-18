@@ -2,6 +2,348 @@
    Loaded after premium-ux.css in every operational workspace so the same
    controls look identical everywhere (COD, OPS, ABC, NDR/OFD/RTO). */
 
+:root {
+  --app-gutter: clamp(16px, 3vw, 40px);
+  --ui-ink: #0f172a;
+  --ui-ink-soft: #334155;
+  --ui-border: rgba(148, 163, 184, 0.45);
+  --ui-border-strong: rgba(100, 116, 139, 0.6);
+  --ui-surface: #ffffff;
+  --ui-surface-soft: #f8fafc;
+  --ui-surface-warm: #eef2f7;
+  --ui-primary: linear-gradient(180deg, #17233a 0%, #0f172a 100%);
+  --ui-primary-hover: linear-gradient(180deg, #24324c 0%, #111b31 100%);
+  --ui-danger: linear-gradient(180deg, #dc2626 0%, #b91c1c 100%);
+  --ui-neutral: linear-gradient(180deg, #ffffff 0%, #f8fafc 100%);
+  --ui-shadow: 0 4px 12px rgba(15, 23, 42, 0.08);
+  --ui-shadow-hover: 0 8px 18px rgba(15, 23, 42, 0.12);
+}
+
+body button,
+body .btn {
+  font: inherit;
+  letter-spacing: 0;
+}
+
+body button.btn,
+body .btn,
+body .toolbar-reset,
+body .ghost-btn,
+body .danger-btn,
+body .primary-btn,
+body .assign-ticket-btn,
+body .link-btn,
+body .btn-bulk,
+body .btn.primary,
+body .btn.ghost,
+body .btn.green,
+body .btn.tab,
+body .btn-toggle,
+body .btn-primary,
+body .btn-dark,
+body .btn-ghost,
+body .btn-outline,
+body .btn-danger {
+  min-height: 36px;
+  min-width: 72px;
+  padding: 0 12px;
+  border-radius: 9px;
+  border: 1px solid var(--ui-border);
+  background: var(--ui-neutral);
+  color: var(--ui-ink);
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 6px;
+  font-weight: 700;
+  font-size: 12.5px;
+  line-height: 1;
+  text-decoration: none;
+  box-shadow: none;
+  transition:
+    transform 180ms ease,
+    box-shadow 180ms ease,
+    background-color 180ms ease,
+    border-color 180ms ease,
+    color 180ms ease;
+}
+
+body button.btn:hover,
+body .btn:hover,
+body .toolbar-reset:hover,
+body .ghost-btn:hover,
+body .danger-btn:hover,
+body .primary-btn:hover,
+body .assign-ticket-btn:hover,
+body .link-btn:hover,
+body .btn-bulk:hover,
+body .btn.primary:hover,
+body .btn.ghost:hover,
+body .btn.green:hover,
+body .btn.tab:hover,
+body .btn-toggle:hover,
+body .btn-primary:hover,
+body .btn-dark:hover,
+body .btn-ghost:hover,
+body .btn-outline:hover,
+body .btn-danger:hover {
+  transform: translateY(-1px);
+  box-shadow: var(--ui-shadow);
+}
+
+body button.btn:active,
+body .btn:active,
+body .toolbar-reset:active,
+body .ghost-btn:active,
+body .danger-btn:active,
+body .primary-btn:active,
+body .assign-ticket-btn:active,
+body .link-btn:active,
+body .btn-bulk:active,
+body .btn.primary:active,
+body .btn.ghost:active,
+body .btn.green:active,
+body .btn.tab:active,
+body .btn-toggle:active,
+body .btn-primary:active,
+body .btn-dark:active,
+body .btn-ghost:active,
+body .btn-outline:active,
+body .btn-danger:active {
+  transform: translateY(0);
+}
+
+body button.btn:focus-visible,
+body .btn:focus-visible,
+body .toolbar-reset:focus-visible,
+body .ghost-btn:focus-visible,
+body .danger-btn:focus-visible,
+body .primary-btn:focus-visible,
+body .assign-ticket-btn:focus-visible,
+body .link-btn:focus-visible,
+body .btn-bulk:focus-visible,
+body .btn.primary:focus-visible,
+body .btn.ghost:focus-visible,
+body .btn.green:focus-visible,
+body .btn.tab:focus-visible,
+body .btn-toggle:focus-visible,
+body .btn-primary:focus-visible,
+body .btn-dark:focus-visible,
+body .btn-ghost:focus-visible,
+body .btn-outline:focus-visible,
+body .btn-danger:focus-visible {
+  outline: none;
+  box-shadow: 0 0 0 4px rgba(14, 165, 233, 0.16), var(--ui-shadow-hover);
+}
+
+body button.btn:disabled,
+body .btn:disabled,
+body .toolbar-reset:disabled,
+body .ghost-btn:disabled,
+body .danger-btn:disabled,
+body .primary-btn:disabled,
+body .assign-ticket-btn:disabled,
+body .link-btn:disabled,
+body .btn-bulk:disabled,
+body .btn.primary:disabled,
+body .btn.ghost:disabled,
+body .btn.green:disabled,
+body .btn.tab:disabled,
+body .btn-toggle:disabled,
+body .btn-primary:disabled,
+body .btn-dark:disabled,
+body .btn-ghost:disabled,
+body .btn-outline:disabled,
+body .btn-danger:disabled {
+  opacity: 0.62;
+  cursor: not-allowed;
+  box-shadow: none;
+  transform: none;
+}
+
+body .btn-primary,
+body .btn.primary,
+body .primary-btn,
+body .assign-ticket-btn {
+  background: var(--ui-primary);
+  border-color: rgba(15, 23, 42, 0.55);
+  color: #fff;
+}
+
+body .btn-primary:hover,
+body .btn.primary:hover,
+body .primary-btn:hover,
+body .assign-ticket-btn:hover {
+  background: var(--ui-primary-hover);
+  box-shadow: var(--ui-shadow-hover);
+}
+
+body .btn-dark,
+body .btn.green,
+body .btn-danger,
+body .danger-btn {
+  color: #fff;
+  border-color: transparent;
+}
+
+body .btn-dark {
+  background: linear-gradient(180deg, #111827 0%, #0f172a 100%);
+  box-shadow: var(--ui-shadow);
+}
+
+body .btn-green,
+body .btn.green {
+  background: linear-gradient(180deg, #15803d 0%, #166534 100%);
+  box-shadow: var(--ui-shadow);
+}
+
+body .btn-danger,
+body .danger-btn {
+  background: var(--ui-danger);
+  box-shadow: var(--ui-shadow);
+}
+
+body .btn-ghost,
+body .btn.ghost,
+body .ghost-btn,
+body .toolbar-reset,
+body .btn-bulk {
+  background: linear-gradient(180deg, #ffffff 0%, #f8fafc 100%);
+  color: var(--ui-ink);
+}
+
+body .btn-outline,
+body .link-btn {
+  background: #ffffff;
+  color: var(--ui-ink);
+  border-color: var(--ui-border-strong);
+}
+
+body .btn.tab,
+body .tab,
+body .btn-toggle,
+body .tab-btn,
+body .seg-btn {
+  min-width: 0;
+  min-height: 34px;
+  padding: 0 11px;
+  background: #ffffff;
+  color: var(--ui-ink-soft);
+  border-color: var(--ui-border);
+  box-shadow: none;
+  font-size: 12.5px;
+}
+
+body .btn.tab.active,
+body .tab.active,
+body .btn-toggle.on,
+body .btn-toggle.off,
+body .btn-toggle.cancelled,
+body .tab-btn.active,
+body .seg-btn.active {
+  color: #fff;
+  border-color: transparent;
+  box-shadow: none;
+}
+
+body .btn.tab.active {
+  background: var(--ui-primary);
+}
+
+body .btn-toggle.on {
+  background: linear-gradient(180deg, #15803d 0%, #166534 100%);
+}
+
+body .btn-toggle.off {
+  background: linear-gradient(180deg, #475569 0%, #334155 100%);
+}
+
+body .btn-toggle.cancelled {
+  background: linear-gradient(180deg, #c2410c 0%, #9a3412 100%);
+}
+
+body .btn-bulk {
+  background: linear-gradient(180deg, #f8fafc 0%, #eef2f7 100%);
+}
+
+body .sort-toggle button,
+body .seg button {
+  min-width: 0;
+  min-height: 34px;
+  padding: 0 11px;
+  border-radius: 0;
+  box-shadow: none;
+  font-size: 12.5px;
+  font-weight: 700;
+}
+
+body .sort-toggle button:hover,
+body .seg button:hover {
+  transform: none;
+  box-shadow: none;
+}
+
+body .app-menu {
+  position: relative;
+  z-index: 30;
+}
+
+body .app-menu .menu-trigger {
+  width: 36px;
+  height: 36px;
+  min-width: 36px;
+  padding: 0;
+  border-radius: 9px;
+  border: 1px solid rgba(148, 163, 184, 0.55);
+  background: linear-gradient(180deg, #ffffff 0%, #f8fafc 100%);
+  color: var(--ui-ink);
+  font-size: 16px;
+  font-weight: 700;
+  line-height: 1;
+  box-shadow: none;
+  position: relative;
+  gap: 0;
+}
+
+body .app-menu .menu-trigger:hover {
+  background: linear-gradient(180deg, #ffffff 0%, #eef2f7 100%);
+  box-shadow: var(--ui-shadow);
+}
+
+body .app-menu .menu-panel {
+  display: none;
+  position: absolute;
+  top: calc(100% + 8px);
+  right: 0;
+  width: 220px;
+  padding: 8px;
+  border: 1px solid rgba(148, 163, 184, 0.28);
+  border-radius: 14px;
+  background: rgba(255, 255, 255, 0.98);
+  box-shadow: 0 14px 26px rgba(15, 23, 42, 0.12);
+  backdrop-filter: blur(10px);
+  z-index: 1000;
+}
+
+body .app-menu.open .menu-panel {
+  display: block;
+}
+
+body .menu-panel a {
+  display: block;
+  padding: 10px 12px;
+  border-radius: 8px;
+  text-decoration: none;
+  font-weight: 700;
+  font-size: 13px;
+  color: var(--ui-ink);
+  white-space: nowrap;
+}
+
+body .menu-panel a:hover {
+  background: #f8fafc;
+}
+
 /* Order-date sort direction toggle (Oldest first / Newest first). */
 .sort-toggle {
   display: inline-flex;
@@ -36,4 +378,88 @@
 .sort-toggle button:focus-visible {
   outline: 2px solid #38bdf8;
   outline-offset: -2px;
+}
+
+body .app-nav {
+  position: sticky;
+  top: 0;
+  z-index: 50;
+  width: 100%;
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 16px;
+  padding: 10px var(--app-gutter);
+  background: var(--ui-surface);
+  border-bottom: 1px solid var(--ui-border);
+  box-shadow: var(--ui-shadow);
+}
+
+body .app-nav__brand {
+  display: flex;
+  align-items: center;
+  flex: 0 0 auto;
+  text-decoration: none;
+}
+
+body .app-nav__links {
+  display: flex;
+  align-items: center;
+  gap: 4px;
+  flex: 1 1 auto;
+  overflow-x: auto;
+  overflow-y: hidden;
+  scrollbar-width: none;
+}
+
+body .app-nav__links::-webkit-scrollbar {
+  display: none;
+}
+
+body .app-nav__links a {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  min-height: 34px;
+  padding: 0 11px;
+  border-radius: 9px;
+  background: #ffffff;
+  color: var(--ui-ink-soft);
+  border: 1px solid var(--ui-border);
+  font-weight: 700;
+  font-size: 12.5px;
+  text-decoration: none;
+  white-space: nowrap;
+  box-shadow: none;
+  transition:
+    transform 180ms ease,
+    box-shadow 180ms ease,
+    background-color 180ms ease,
+    color 180ms ease,
+    border-color 180ms ease;
+}
+
+body .app-nav__links a:hover {
+  transform: translateY(-1px);
+  box-shadow: var(--ui-shadow);
+}
+
+body .app-nav__links a.active,
+body .app-nav__links a[aria-current="page"] {
+  background: var(--ui-primary);
+  color: #fff;
+  border-color: transparent;
+}
+
+body .app-nav__account {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  flex: 0 0 auto;
+  font-size: 12.5px;
+  font-weight: 700;
+}
+
+body .app-nav__account .logout-link {
+  margin: 0;
 }

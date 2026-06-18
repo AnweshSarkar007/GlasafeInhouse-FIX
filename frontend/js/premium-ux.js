@@ -118,4 +118,27 @@
 
   window.apiUrl = apiUrl;
   window.apiFetch = apiFetch;
+
+  if (document.readyState === "loading") {
+    document.addEventListener("DOMContentLoaded", highlightActiveNavLink);
+  } else {
+    highlightActiveNavLink();
+  }
+
+  function highlightActiveNavLink() {
+    const links = document.querySelectorAll(".app-nav__links a");
+    if (!links.length) return;
+    const currentPath = window.location.pathname;
+    links.forEach(link => {
+      const href = link.getAttribute("href");
+      const linkPath = href && href.startsWith("/") ? href : `/${href}`;
+      if (linkPath === currentPath || linkPath === currentPath + "/") {
+        link.classList.add("active");
+        link.setAttribute("aria-current", "page");
+      } else {
+        link.classList.remove("active");
+        link.removeAttribute("aria-current");
+      }
+    });
+  }
 })();

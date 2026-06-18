@@ -3,497 +3,2004 @@
 <head>
   <meta charset="UTF-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1.0" />
-  <title>Operations Performance Dashboard</title>
-  <link rel="stylesheet" href="./css/premium-ux.css">
+  <title>Report Workspace</title>
+  <link rel="stylesheet" href="./css/premium-ux.css?v=20260618">
+  <link rel="stylesheet" href="./css/workspace-theme.css?v=20260618">
   <style>
-    * { box-sizing: border-box; margin: 0; padding: 0; }
+    * { box-sizing: border-box; }
     :root {
-      --bg: #eef2f7; --card: #ffffff; --text: #0f172a; --muted: #64748b;
-      --border: #dbe3ee; --shadow: 0 10px 28px rgba(15,23,42,0.08);
-      --green: #16a34a; --amber: #f59e0b; --red: #dc2626; --navy: #1e3a8a; --sky: #0ea5e9;
+      --bg: #eef2f7;
+      --surface: rgba(255, 255, 255, 0.9);
+      --surface-strong: #ffffff;
+      --ink: #0f172a;
+      --muted: #64748b;
+      --border: rgba(148, 163, 184, 0.28);
+      --shadow: 0 18px 44px rgba(15, 23, 42, 0.10);
+      --blue: #2563eb;
+      --cyan: #0891b2;
+      --teal: #14b8a6;
+      --green: #16a34a;
+      --amber: #d97706;
+      --red: #dc2626;
+      --slate: #0f172a;
+      --pink: #db2777;
     }
-    body { min-height: 100vh; padding: 22px; font-family: -apple-system, Segoe UI, Roboto, Arial, sans-serif; color: var(--text); background: var(--bg); }
-    .container { max-width: 1240px; margin: auto; }
-    a { color: inherit; }
-
-    .topbar { display: flex; justify-content: space-between; align-items: center; gap: 14px; margin-bottom: 18px;
-      padding: 14px 20px; background: #fff; border: 1px solid var(--border); border-radius: 16px; box-shadow: var(--shadow); }
-    .topbar h1 { font-size: 22px; }
-    .topbar .sub { color: var(--muted); font-size: 12.5px; margin-top: 2px; }
-    .top-actions { display: flex; align-items: center; gap: 12px; flex-wrap: wrap; justify-content: flex-end; }
-    .who { text-align: right; font-size: 12px; color: var(--muted); line-height: 1.4; }
-    .who strong { color: var(--text); }
-    .perm-chip { display: inline-block; padding: 1px 8px; border-radius: 999px; font-size: 10px; font-weight: 800; background: #e0f2fe; color: #0369a1; }
-    .app-menu { position: relative; }
-    .menu-trigger { width: 40px; height: 40px; border: none; cursor: pointer; border-radius: 11px; background: #0f172a; color: #fff; font-size: 20px; }
-    .menu-panel { display: none; position: absolute; top: calc(100% + 8px); right: 0; width: 190px; padding: 8px; border: 1px solid var(--border); border-radius: 12px; background: #fff; box-shadow: var(--shadow); z-index: 20; }
-    .app-menu.open .menu-panel { display: block; }
-    .menu-panel a { display: block; padding: 9px 12px; border-radius: 8px; text-decoration: none; font-weight: 800; font-size: 13px; }
-    .menu-panel a:hover { background: #f1f5f9; }
-
-    .filterbar { display: flex; align-items: flex-end; gap: 12px; flex-wrap: wrap; padding: 14px 16px; background: #fff;
-      border: 1px solid var(--border); border-radius: 14px; box-shadow: var(--shadow); margin-bottom: 16px; }
-    .fb-group { display: flex; flex-direction: column; gap: 5px; }
-    .fb-group label { font-size: 11px; font-weight: 800; text-transform: uppercase; letter-spacing: .03em; color: var(--muted); }
-    .seg { display: inline-flex; border: 1px solid var(--border); border-radius: 10px; overflow: hidden; }
-    .seg button { border: none; background: #fff; padding: 8px 12px; font-weight: 700; font-size: 13px; cursor: pointer; color: var(--muted); }
-    .seg button.active { background: var(--navy); color: #fff; }
-    input[type="date"], select { padding: 8px 10px; border: 1px solid var(--border); border-radius: 10px; font: inherit; background: #fff; }
-    .fb-actions { display: flex; gap: 8px; margin-left: auto; }
-    .btn { border: none; border-radius: 10px; padding: 9px 16px; font-weight: 800; font-size: 13px; cursor: pointer; }
-    .btn.primary { background: var(--sky); color: #fff; }
-    .btn.ghost { background: #f1f5f9; color: #334155; }
-    .btn.green { background: var(--green); color: #fff; }
-    .btn:disabled { opacity: .55; cursor: default; }
-    #customRange { display: none; gap: 10px; }
-    #customRange.show { display: flex; }
-
-    .cards { display: grid; grid-template-columns: repeat(4, 1fr); gap: 12px; margin-bottom: 16px; }
-    .card { background: #fff; border: 1px solid var(--border); border-radius: 14px; padding: 16px; box-shadow: var(--shadow); position: relative; overflow: hidden; }
-    .card::before { content: ""; position: absolute; left: 0; top: 0; bottom: 0; width: 5px; background: var(--navy); }
-    .card.green::before { background: var(--green); } .card.amber::before { background: var(--amber); }
-    .card.red::before { background: var(--red); } .card.navy::before { background: var(--navy); }
-    .card .k-label { font-size: 12px; font-weight: 800; color: var(--muted); text-transform: uppercase; letter-spacing: .03em; }
-    .card .k-value { font-size: 30px; font-weight: 900; margin-top: 6px; }
-    .card .k-sub { font-size: 12px; color: var(--muted); margin-top: 2px; }
-    .card .k-pct { font-size: 13px; font-weight: 800; }
-    .pct.green { color: var(--green); } .pct.amber { color: var(--amber); } .pct.red { color: var(--red); } .pct.navy { color: var(--navy); }
-
-    .section-title { font-size: 14px; font-weight: 900; text-transform: uppercase; letter-spacing: .04em; color: #334155; margin: 18px 2px 10px; }
-    .tcards { display: grid; grid-template-columns: repeat(4, 1fr); gap: 12px; }
-    .tcard { background: #fff; border: 1px solid var(--border); border-radius: 12px; padding: 13px 14px; box-shadow: var(--shadow); }
-    .tcard .t-name { font-size: 12.5px; font-weight: 800; }
-    .tcard .t-row { display: flex; align-items: baseline; justify-content: space-between; margin-top: 8px; }
-    .tcard .t-count { font-size: 24px; font-weight: 900; }
-
-    .charts { display: grid; grid-template-columns: 1.1fr 1fr; gap: 14px; margin-top: 14px; }
-    .chart-box { background: #fff; border: 1px solid var(--border); border-radius: 14px; padding: 16px; box-shadow: var(--shadow); }
-    .chart-box h3 { font-size: 14px; margin-bottom: 10px; }
-    .chart-wrap { position: relative; height: 300px; }
-
-    .panel { background: #fff; border: 1px solid var(--border); border-radius: 14px; box-shadow: var(--shadow); margin-top: 14px; overflow: hidden; }
-    .panel-head { padding: 14px 16px; border-bottom: 1px solid var(--border); display: flex; justify-content: space-between; align-items: center; gap: 10px; flex-wrap: wrap; }
-    .panel-head h3 { font-size: 15px; }
-    .table-scroll { overflow-x: auto; }
-    table { width: 100%; border-collapse: collapse; font-size: 12.5px; }
-    th, td { padding: 9px 10px; text-align: left; white-space: nowrap; border-bottom: 1px solid #eef2f7; }
-    th { font-size: 10.5px; text-transform: uppercase; letter-spacing: .03em; color: var(--muted); background: #f8fafc; position: sticky; top: 0; }
-    td.num, th.num { text-align: right; font-variant-numeric: tabular-nums; }
-    tbody tr.clickable { cursor: pointer; }
-    tbody tr.clickable:hover { background: #f0f9ff; }
-    .role-chip { font-size: 10px; font-weight: 800; padding: 1px 7px; border-radius: 999px; background: #eef2f7; color: #475569; }
-    .inactive-chip { font-size: 9px; font-weight: 800; padding: 1px 6px; border-radius: 999px; background: #fee2e2; color: #b91c1c; margin-left: 5px; }
-    .tr-badge { font-size: 10px; font-weight: 800; padding: 2px 7px; border-radius: 999px; }
-    .tr-green { background: #dcfce7; color: #15803d; } .tr-amber { background: #fef3c7; color: #92400e; } .tr-red { background: #fee2e2; color: #b91c1c; }
-
-    .ndr-export { background: #fff; border: 1px solid var(--border); border-radius: 14px; box-shadow: var(--shadow); padding: 16px; margin-top: 18px; }
-    .ndr-export h3 { font-size: 15px; margin-bottom: 4px; }
-    .ndr-export p { color: var(--muted); font-size: 12.5px; margin-bottom: 12px; }
-    .ndr-row { display: flex; gap: 12px; align-items: flex-end; flex-wrap: wrap; }
-
-    .empty, .error { padding: 22px; text-align: center; color: var(--muted); font-size: 13px; }
-    .error { color: #b91c1c; }
-    .skeleton { background: linear-gradient(90deg, #eef2f7 25%, #e2e8f0 37%, #eef2f7 63%); background-size: 400% 100%; animation: sk 1.2s ease infinite; border-radius: 8px; color: transparent !important; }
-    @keyframes sk { 0% { background-position: 100% 50%; } 100% { background-position: 0 50%; } }
-    .toast { display: none; position: fixed; right: 22px; bottom: 22px; background: #0f172a; color: #fff; padding: 12px 16px; border-radius: 12px; font-weight: 800; z-index: 100; box-shadow: var(--shadow); }
-    .toast.show { display: block; }
-
-    @media (max-width: 1000px) { .charts { grid-template-columns: 1fr; } .cards, .tcards { grid-template-columns: repeat(2,1fr); } }
-    @media (max-width: 640px) { body { padding: 12px; } .cards, .tcards { grid-template-columns: 1fr; } .fb-actions { margin-left: 0; width: 100%; } .topbar { flex-direction: column; align-items: stretch; } .who { text-align: left; } }
+    body {
+      margin: 0;
+      color: var(--ink);
+      font-family: "Segoe UI", "Inter", Arial, sans-serif;
+      background:
+        radial-gradient(circle at top left, rgba(37, 99, 235, 0.12), transparent 28%),
+        radial-gradient(circle at top right, rgba(20, 184, 166, 0.10), transparent 24%),
+        linear-gradient(180deg, #f7fafc 0%, var(--bg) 100%);
+    }
+    .workspace-shell {
+      max-width: 1720px;
+      margin: 0 auto;
+      padding: clamp(14px, 2vw, 24px);
+      display: grid;
+      grid-template-columns: 264px minmax(0, 1fr);
+      gap: 16px;
+      align-items: start;
+    }
+    .report-sidebar {
+      position: sticky;
+      top: 16px;
+      border: 1px solid var(--border);
+      border-radius: 22px;
+      background: linear-gradient(180deg, rgba(15, 23, 42, 0.98), rgba(30, 41, 59, 0.96));
+      color: #e2e8f0;
+      box-shadow: var(--shadow);
+      overflow: hidden;
+    }
+    .sidebar-brand {
+      padding: 18px 18px 14px;
+      border-bottom: 1px solid rgba(255, 255, 255, 0.08);
+      background:
+        radial-gradient(circle at top right, rgba(56, 189, 248, 0.22), transparent 34%),
+        linear-gradient(135deg, rgba(15, 23, 42, 0.98), rgba(30, 41, 59, 0.96));
+    }
+    .sidebar-brand h2 {
+      margin: 0;
+      font-size: 18px;
+      line-height: 1.05;
+      letter-spacing: -0.03em;
+    }
+    .sidebar-brand p {
+      margin: 8px 0 0;
+      color: rgba(226, 232, 240, 0.76);
+      font-size: 12px;
+      line-height: 1.5;
+    }
+    .sidebar-nav {
+      display: grid;
+      gap: 8px;
+      padding: 14px;
+    }
+    .sidebar-link {
+      display: block;
+      text-decoration: none;
+      color: inherit;
+      border: 1px solid rgba(148, 163, 184, 0.14);
+      border-radius: 16px;
+      padding: 12px 13px;
+      background: rgba(255, 255, 255, 0.03);
+      transition: transform 150ms ease, border-color 150ms ease, background-color 150ms ease;
+    }
+    .sidebar-link:hover {
+      transform: translateY(-1px);
+      border-color: rgba(56, 189, 248, 0.44);
+      background: rgba(255, 255, 255, 0.07);
+    }
+    .sidebar-link.active {
+      background: linear-gradient(135deg, rgba(37, 99, 235, 0.22), rgba(20, 184, 166, 0.16));
+      border-color: rgba(56, 189, 248, 0.50);
+      box-shadow: inset 0 0 0 1px rgba(255, 255, 255, 0.05);
+    }
+    .sidebar-link strong {
+      display: block;
+      font-size: 14px;
+      letter-spacing: 0.01em;
+    }
+    .sidebar-link small {
+      display: block;
+      margin-top: 5px;
+      color: rgba(226, 232, 240, 0.70);
+      font-size: 11px;
+      line-height: 1.45;
+    }
+    .sidebar-footer {
+      padding: 0 14px 14px;
+    }
+    .sidebar-footer .hint {
+      padding: 12px 13px;
+      border-radius: 16px;
+      border: 1px solid rgba(148, 163, 184, 0.14);
+      background: rgba(255, 255, 255, 0.04);
+      color: rgba(226, 232, 240, 0.78);
+      font-size: 12px;
+      line-height: 1.55;
+    }
+    .report-main {
+      min-width: 0;
+      display: grid;
+      gap: 16px;
+    }
+    .hero {
+      position: relative;
+      overflow: hidden;
+      border: 1px solid var(--border);
+      border-radius: 24px;
+      background:
+        linear-gradient(135deg, rgba(15, 23, 42, 0.98), rgba(30, 41, 59, 0.96) 50%, rgba(8, 145, 178, 0.92));
+      color: #fff;
+      box-shadow: var(--shadow);
+      padding: 22px;
+    }
+    .hero::before,
+    .hero::after {
+      content: "";
+      position: absolute;
+      border-radius: 999px;
+      pointer-events: none;
+      background: radial-gradient(circle, rgba(255,255,255,0.18), transparent 64%);
+    }
+    .hero::before { width: 260px; height: 260px; top: -110px; right: -80px; }
+    .hero::after { width: 180px; height: 180px; bottom: -100px; left: 44%; }
+    .hero-grid {
+      position: relative;
+      z-index: 1;
+      display: grid;
+      grid-template-columns: minmax(0, 1.7fr) minmax(280px, 0.9fr);
+      gap: 18px;
+      align-items: end;
+    }
+    .hero h1 {
+      margin: 0 0 10px;
+      font-size: clamp(28px, 2.7vw, 44px);
+      line-height: 1.03;
+      letter-spacing: -0.04em;
+    }
+    .hero p {
+      margin: 0;
+      max-width: 760px;
+      font-size: 14px;
+      line-height: 1.6;
+      color: rgba(226, 232, 240, 0.90);
+    }
+    .hero-badges {
+      display: flex;
+      flex-wrap: wrap;
+      gap: 8px;
+      margin-top: 16px;
+    }
+    .pill {
+      display: inline-flex;
+      align-items: center;
+      gap: 8px;
+      min-height: 32px;
+      padding: 0 12px;
+      border-radius: 999px;
+      background: rgba(255, 255, 255, 0.10);
+      border: 1px solid rgba(255, 255, 255, 0.16);
+      color: #fff;
+      font-size: 12px;
+      font-weight: 700;
+      backdrop-filter: blur(8px);
+    }
+    .hero-meta {
+      display: grid;
+      gap: 10px;
+      justify-items: end;
+    }
+    .hero-meta-card {
+      width: 100%;
+      padding: 16px;
+      border-radius: 18px;
+      border: 1px solid rgba(255, 255, 255, 0.14);
+      background: rgba(255, 255, 255, 0.08);
+      backdrop-filter: blur(14px);
+    }
+    .hero-meta-card strong {
+      display: block;
+      margin-top: 5px;
+      font-size: 20px;
+      letter-spacing: -0.03em;
+    }
+    .hero-meta-grid {
+      display: grid;
+      grid-template-columns: repeat(2, minmax(0, 1fr));
+      gap: 10px;
+    }
+    .panel {
+      border: 1px solid var(--border);
+      border-radius: 20px;
+      background: var(--surface);
+      box-shadow: var(--shadow);
+      backdrop-filter: blur(10px);
+      overflow: hidden;
+    }
+    .panel-head {
+      display: flex;
+      align-items: flex-start;
+      justify-content: space-between;
+      gap: 12px;
+      padding: 16px 18px 0;
+    }
+    .panel-title {
+      font-size: 15px;
+      font-weight: 800;
+      letter-spacing: -0.01em;
+    }
+    .panel-sub {
+      margin-top: 4px;
+      color: var(--muted);
+      font-size: 12px;
+      line-height: 1.45;
+    }
+    .panel-body { padding: 16px 18px 18px; }
+    .filters {
+      display: grid;
+      gap: 12px;
+    }
+    .filter-row {
+      display: grid;
+      grid-template-columns: minmax(0, 1.15fr) minmax(280px, 0.85fr);
+      gap: 12px;
+      align-items: start;
+    }
+    .field-group {
+      display: grid;
+      gap: 8px;
+    }
+    .field-label {
+      color: var(--muted);
+      font-size: 12px;
+      font-weight: 800;
+      text-transform: uppercase;
+      letter-spacing: 0.05em;
+    }
+    .segmented {
+      display: inline-flex;
+      flex-wrap: wrap;
+      gap: 8px;
+      padding: 6px;
+      border-radius: 16px;
+      background: rgba(15, 23, 42, 0.04);
+      border: 1px solid rgba(148, 163, 184, 0.22);
+    }
+    .segmented button,
+    .btn {
+      min-height: 38px;
+      padding: 0 14px;
+      border-radius: 12px;
+      border: 1px solid transparent;
+      font-weight: 800;
+      cursor: pointer;
+      transition: transform 150ms ease, background-color 150ms ease, color 150ms ease, box-shadow 150ms ease;
+      white-space: nowrap;
+    }
+    .segmented button {
+      background: transparent;
+      color: var(--muted);
+    }
+    .segmented button:hover,
+    .btn:hover { transform: translateY(-1px); }
+    .segmented button.active {
+      background: linear-gradient(180deg, #111827 0%, #0f172a 100%);
+      color: #fff;
+      box-shadow: 0 10px 22px rgba(15, 23, 42, 0.16);
+    }
+    input, select {
+      border: 1px solid #cbd5e1;
+      border-radius: 10px;
+      padding: 9px 10px;
+      font-size: 13px;
+      outline: none;
+      background: #fff;
+      font-family: inherit;
+      min-width: 0;
+    }
+    input:focus, select:focus {
+      border-color: var(--blue);
+      box-shadow: 0 0 0 4px rgba(37, 99, 235, 0.12);
+    }
+    .date-range-inputs {
+      display: none;
+      gap: 10px;
+      flex-wrap: wrap;
+    }
+    .date-range-inputs.visible { display: flex; }
+    .field-inline {
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+      gap: 12px;
+      flex-wrap: wrap;
+    }
+    .actions {
+      display: flex;
+      gap: 8px;
+      flex-wrap: wrap;
+      justify-content: flex-end;
+    }
+    .btn-primary { background: linear-gradient(135deg, var(--blue), var(--cyan)); color: #fff; }
+    .btn-ghost { background: #e2e8f0; color: #0f172a; }
+    .btn-refresh { background: #0f172a; color: #fff; }
+    .btn:disabled { opacity: 0.65; cursor: not-allowed; }
+    .metric-grid {
+      display: grid;
+      grid-template-columns: repeat(6, minmax(0, 1fr));
+      gap: 12px;
+    }
+    .metric-card {
+      position: relative;
+      overflow: hidden;
+      border-radius: 18px;
+      border: 1px solid var(--border);
+      background: var(--surface);
+      box-shadow: var(--shadow);
+      padding: 16px;
+      min-height: 116px;
+    }
+    .metric-card::before {
+      content: "";
+      position: absolute;
+      inset: 0 auto 0 0;
+      width: 4px;
+      background: linear-gradient(180deg, var(--cyan), var(--teal));
+    }
+    .metric-card.total::before { background: linear-gradient(180deg, var(--slate), #334155); }
+    .metric-card.rto::before { background: linear-gradient(180deg, var(--amber), #f59e0b); }
+    .metric-card.cancelled::before { background: linear-gradient(180deg, var(--red), #f97316); }
+    .metric-card.net::before { background: linear-gradient(180deg, var(--green), #22c55e); }
+    .metric-card.percent::before { background: linear-gradient(180deg, var(--blue), #06b6d4); }
+    .metric-card.c2p::before { background: linear-gradient(180deg, var(--teal), #10b981); }
+    .metric-card.quick::before { background: linear-gradient(180deg, var(--blue), #60a5fa); }
+    .metric-card.pickup::before { background: linear-gradient(180deg, var(--teal), #2dd4bf); }
+    .metric-card.range::before { background: linear-gradient(180deg, var(--pink), #f472b6); }
+    .metric-label {
+      color: var(--muted);
+      font-size: 12px;
+      font-weight: 800;
+      letter-spacing: 0.02em;
+      text-transform: uppercase;
+    }
+    .metric-value {
+      margin-top: 10px;
+      font-size: clamp(24px, 2vw, 34px);
+      line-height: 1;
+      font-weight: 800;
+      letter-spacing: -0.03em;
+    }
+    .metric-sub {
+      margin-top: 8px;
+      color: var(--muted);
+      font-size: 12px;
+      line-height: 1.4;
+    }
+    .view-stack {
+      display: grid;
+      gap: 16px;
+    }
+    .summary-grid {
+      display: grid;
+      grid-template-columns: minmax(280px, 0.9fr) minmax(0, 1.1fr);
+      gap: 16px;
+      align-items: start;
+    }
+    .ops-metric-grid {
+      grid-template-columns: repeat(4, minmax(0, 1fr));
+    }
+    .report-table-wrap {
+      overflow: hidden;
+    }
+    .report-table {
+      width: 100%;
+      border-collapse: collapse;
+      font-size: 13px;
+    }
+    .report-table th,
+    .report-table td {
+      padding: 11px 12px;
+      border-bottom: 1px solid rgba(148,163,184,0.18);
+      text-align: left;
+      white-space: nowrap;
+    }
+    .report-table th {
+      position: sticky;
+      top: 0;
+      z-index: 1;
+      background: rgba(248,250,252,0.96);
+      color: var(--muted);
+      font-size: 11px;
+      font-weight: 800;
+      text-transform: uppercase;
+      letter-spacing: 0.05em;
+    }
+    .report-table td.num,
+    .report-table th.num {
+      text-align: right;
+    }
+    .report-table tbody tr:hover {
+      background: rgba(37,99,235,0.04);
+    }
+    .donut-wrap {
+      display: grid;
+      grid-template-columns: minmax(0, 220px) minmax(0, 1fr);
+      gap: 14px;
+      align-items: center;
+    }
+    .donut {
+      position: relative;
+      width: 196px;
+      aspect-ratio: 1;
+      border-radius: 50%;
+      margin: 0 auto;
+      background: conic-gradient(var(--green) 0 70%, var(--amber) 70% 85%, var(--red) 85% 100%);
+      box-shadow: inset 0 0 0 1px rgba(255,255,255,0.70), 0 12px 30px rgba(15,23,42,0.08);
+    }
+    .donut-center {
+      position: absolute;
+      inset: 26px;
+      border-radius: 50%;
+      background: #fff;
+      display: grid;
+      place-items: center;
+      text-align: center;
+      box-shadow: inset 0 0 0 1px rgba(148,163,184,0.16);
+    }
+    .donut-center strong {
+      display: block;
+      font-size: 34px;
+      line-height: 1;
+      letter-spacing: -0.04em;
+    }
+    .donut-center span {
+      display: block;
+      margin-top: 6px;
+      color: var(--muted);
+      font-size: 12px;
+      font-weight: 700;
+      text-transform: uppercase;
+      letter-spacing: 0.08em;
+    }
+    .legend {
+      display: grid;
+      gap: 10px;
+    }
+    .legend-item {
+      display: flex;
+      justify-content: space-between;
+      gap: 12px;
+      align-items: center;
+      border-radius: 14px;
+      border: 1px solid rgba(148,163,184,0.18);
+      background: rgba(15,23,42,0.03);
+      padding: 10px 12px;
+      font-size: 13px;
+    }
+    .legend-item .left {
+      display: flex;
+      align-items: center;
+      gap: 8px;
+    }
+    .legend-item small {
+      font-size: 12px;
+      color: var(--muted);
+      font-weight: 700;
+    }
+    .swatch {
+      width: 10px;
+      height: 10px;
+      border-radius: 50%;
+      flex: 0 0 auto;
+    }
+    .legend-pill {
+      display: inline-flex;
+      align-items: center;
+      gap: 8px;
+      padding: 7px 10px;
+      border-radius: 999px;
+      border: 1px solid rgba(148,163,184,0.20);
+      background: rgba(255,255,255,0.66);
+      font-size: 12px;
+      font-weight: 700;
+      color: var(--slate);
+    }
+    .trend-legend {
+      display: flex;
+      flex-wrap: wrap;
+      gap: 8px;
+    }
+    .chart-shell {
+      position: relative;
+      min-height: 330px;
+      border-radius: 18px;
+      border: 1px solid rgba(148,163,184,0.20);
+      background:
+        linear-gradient(180deg, rgba(15,23,42,0.02), rgba(15,23,42,0.00)),
+        #fff;
+      overflow: hidden;
+    }
+    .chart-frame {
+      position: relative;
+      min-height: 330px;
+    }
+    .chart-svg {
+      width: 100%;
+      height: 330px;
+      display: block;
+    }
+    .chart-tooltip {
+      position: absolute;
+      z-index: 30;
+      transform: translate(12px, 12px);
+      pointer-events: none;
+      opacity: 0;
+      transition: opacity 120ms ease;
+      border-radius: 14px;
+      background: linear-gradient(180deg, rgba(15, 23, 42, 0.96), rgba(30, 41, 59, 0.94));
+      color: #fff;
+      padding: 10px 12px;
+      font-size: 12px;
+      line-height: 1.45;
+      max-width: 280px;
+      box-shadow: 0 18px 44px rgba(15,23,42,0.24);
+      backdrop-filter: blur(10px);
+      border: 1px solid rgba(255,255,255,0.12);
+    }
+    .chart-tooltip.visible { opacity: 1; }
+    .chart-tooltip strong {
+      display: block;
+      font-size: 13px;
+      margin-bottom: 4px;
+    }
+    .chart-dot {
+      transition: transform 120ms ease, r 120ms ease;
+    }
+    .chart-dot:hover {
+      transform: scale(1.15);
+    }
+    .empty-state {
+      display: grid;
+      place-items: center;
+      min-height: 330px;
+      padding: 28px;
+      color: var(--muted);
+      text-align: center;
+      font-size: 14px;
+      line-height: 1.55;
+    }
+    .abc-groups {
+      display: grid;
+      grid-template-columns: repeat(3, minmax(0, 1fr));
+      gap: 12px;
+    }
+    .ops-table-shell {
+      max-height: 388px;
+      overflow: auto;
+      border-top: 1px solid rgba(148,163,184,0.16);
+    }
+    .journey-table-shell {
+      max-height: 438px;
+      overflow: auto;
+      border-top: 1px solid rgba(148,163,184,0.16);
+    }
+    .journey-details {
+      min-width: 240px;
+      white-space: normal;
+      line-height: 1.45;
+    }
+    .journey-details strong {
+      display: block;
+      font-size: 13px;
+    }
+    .journey-details small {
+      display: block;
+      margin-top: 3px;
+      color: var(--muted);
+      font-size: 11px;
+    }
+    .journey-flag {
+      display: inline-flex;
+      align-items: center;
+      justify-content: center;
+      min-width: 42px;
+      min-height: 24px;
+      padding: 0 9px;
+      border-radius: 999px;
+      background: rgba(22, 163, 74, 0.12);
+      color: #166534;
+      border: 1px solid rgba(22, 163, 74, 0.18);
+      font-size: 11px;
+      font-weight: 800;
+      letter-spacing: 0.02em;
+    }
+    .bucket-card {
+      border-radius: 18px;
+      border: 1px solid rgba(148,163,184,0.20);
+      background: linear-gradient(180deg, #fff, rgba(248,250,252,0.95));
+      box-shadow: 0 12px 28px rgba(15, 23, 42, 0.07);
+      overflow: hidden;
+    }
+    .bucket-head {
+      padding: 14px 15px 0;
+    }
+    .bucket-title {
+      font-size: 14px;
+      font-weight: 800;
+      letter-spacing: 0.02em;
+    }
+    .bucket-sub {
+      margin-top: 4px;
+      color: var(--muted);
+      font-size: 12px;
+      line-height: 1.45;
+    }
+    .bucket-grid {
+      display: grid;
+      grid-template-columns: repeat(2, minmax(0, 1fr));
+      gap: 10px;
+      padding: 14px 15px 15px;
+    }
+    .bucket-metric {
+      border-radius: 14px;
+      border: 1px solid rgba(148,163,184,0.18);
+      background: rgba(15,23,42,0.03);
+      padding: 12px 12px 11px;
+      min-height: 86px;
+    }
+    .bucket-metric span {
+      display: block;
+      color: var(--muted);
+      font-size: 11px;
+      font-weight: 800;
+      text-transform: uppercase;
+      letter-spacing: 0.05em;
+    }
+    .bucket-metric strong {
+      display: block;
+      margin-top: 8px;
+      font-size: 24px;
+      line-height: 1;
+      letter-spacing: -0.03em;
+    }
+    .bucket-metric small {
+      display: block;
+      margin-top: 6px;
+      color: var(--muted);
+      font-size: 12px;
+      font-weight: 700;
+    }
+    .is-hidden { display: none !important; }
+    .footer-note {
+      color: var(--muted);
+      font-size: 12px;
+      line-height: 1.5;
+      padding: 0 4px 8px;
+    }
+    @media (max-width: 1260px) {
+      .workspace-shell { grid-template-columns: 1fr; }
+      .report-sidebar { position: static; }
+      .hero-grid,
+      .filter-row,
+      .summary-grid,
+      .donut-wrap,
+      .abc-groups {
+        grid-template-columns: 1fr;
+      }
+      .metric-grid { grid-template-columns: repeat(3, minmax(0, 1fr)); }
+    }
+    @media (max-width: 760px) {
+      .workspace-shell { padding: 12px; }
+      .metric-grid { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+      .chart-svg { height: 300px; }
+      .chart-shell, .chart-frame, .empty-state { min-height: 300px; }
+      .bucket-grid { grid-template-columns: 1fr; }
+      .hero { padding: 18px; }
+    }
   </style>
 </head>
 <body>
-  <div class="container">
-    <div class="topbar">
-      <div class="brand-lockup">
-        <img class="brand-logo" src="./assets/glasafe-logo.png" alt="Glasafe Operations Portal">
-        <div class="brand-copy">
-          <h1>Performance Dashboard</h1>
-          <div class="sub">NDR / OFD / RTO transitions &middot; Asia/Kolkata</div>
-        </div>
+  <header class="app-nav">
+    <a class="app-nav__brand" href="/index.html">
+      <img class="brand-logo" src="./assets/glasafe-logo.png" alt="Glasafe Operations Portal">
+    </a>
+    <nav class="app-nav__links">
+      <a href="/index.html">Upload</a>
+      <a href="/work.html">NDR/OFD/RTO</a>
+      <a href="/ops-workspace.html">OPS</a>
+      <a href="/cod-confirmation.html">COD</a>
+      <a href="/abc-workspace.html">ABC</a>
+      <a href="/report.html?view=cod">Report</a>
+      <a href="/users.html" class="users-link">Users</a>
+    </nav>
+    <div class="app-nav__account">
+      <a href="#" class="btn ghost logout-link">Logout</a>
+    </div>
+  </header>
+
+  <main class="workspace-shell">
+    <aside class="report-sidebar">
+      <div class="sidebar-brand">
+        <h2>Report Workspace</h2>
+        <p>One place to switch between COD, ABC, OFD/NDR/RTO, and OPS without losing context.</p>
       </div>
-      <div class="top-actions">
-        <div class="who" id="whoBox"></div>
-        <button class="btn ghost logout-link" type="button">Logout</button>
-        <div class="app-menu" id="appMenu">
-          <button type="button" class="menu-trigger" id="menuTrigger" aria-label="Open menu">&#9776;</button>
-          <div class="menu-panel">
-            <a href="/index.html" class="upload-link">Upload Portal</a>
-            <a href="/work.html">NDR/OFD/RTO</a>
-            <a href="/ops-workspace.html">OPS</a>
-            <a href="/cod-confirmation.html">COD Confirmation</a>
-            <a href="/abc-workspace.html">ABC Workspace</a>
-            <a href="/report.html">Report</a>
-            <a href="/users.html" class="users-link">User Management</a>
-            <a href="#" class="logout-link">Logout</a>
+      <nav class="sidebar-nav" aria-label="Report sections">
+        <a class="sidebar-link" data-report-link="cod" href="?view=cod">
+          <strong>COD</strong>
+          <small>Agent-tag performance, daily status trend, and C2P.</small>
+        </a>
+        <a class="sidebar-link" data-report-link="abc" href="?view=abc">
+          <strong>ABC</strong>
+          <small>COD vs PREPAID breakdown with values, cancellations, and RTO.</small>
+        </a>
+        <a class="sidebar-link" data-report-link="ops" href="?view=ops">
+          <strong>OPS</strong>
+          <small>Punch and quick-dispatch timing by agent and punched date.</small>
+        </a>
+        <a class="sidebar-link" data-report-link="journey" href="?view=journey">
+          <strong>OFD / NDR / RTO</strong>
+          <small>One-row journey rollup with OFD, NDR, RTO, and delivery outcomes.</small>
+        </a>
+      </nav>
+      <div class="sidebar-footer">
+        <div class="hint" id="sidebarHint">Use the view buttons above to switch report context. Filters stay inside each report session.</div>
+      </div>
+    </aside>
+
+    <section class="report-main">
+      <section class="hero">
+        <div class="hero-grid">
+          <div>
+            <h1 id="heroTitle">COD Team Report</h1>
+            <p id="heroSubtitle">Operational KPI view for COD-tagged orders, filtered by date and agent.</p>
+            <div class="hero-badges">
+              <span class="pill" id="heroRange">Range: Today</span>
+              <span class="pill" id="heroAgent">Agent: All Agents</span>
+              <span class="pill" id="heroTag">Tag: COD_</span>
+              <span class="pill" id="heroSource">Source: Shopify tags + Master Orders</span>
+            </div>
+          </div>
+          <div class="hero-meta">
+            <div class="hero-meta-card">
+              <span class="metric-label" style="color: rgba(226,232,240,0.74);">Last refresh</span>
+              <strong id="lastRefresh">-</strong>
+            </div>
+            <div class="hero-meta-grid">
+              <div class="hero-meta-card">
+                <span class="metric-label" style="color: rgba(226,232,240,0.74);">Window</span>
+                <strong id="windowDays">1 day</strong>
+              </div>
+              <div class="hero-meta-card">
+                <span class="metric-label" style="color: rgba(226,232,240,0.74);">Query</span>
+                <strong id="queryState">Ready</strong>
+              </div>
+            </div>
           </div>
         </div>
-      </div>
-    </div>
+      </section>
 
-    <!-- Filter bar -->
-    <div class="filterbar">
-      <div class="fb-group">
-        <label>Date</label>
-        <div class="seg" id="rangeSeg">
-          <button type="button" data-range="today" class="active">Today</button>
-          <button type="button" data-range="yesterday">Yesterday</button>
-          <button type="button" data-range="custom">Custom</button>
+      <section class="panel">
+        <div class="panel-head">
+          <div>
+            <div class="panel-title">Filters</div>
+            <div class="panel-sub" id="filtersSubtitle">Select the reporting window and the agent whose Shopify tag should be used for the match.</div>
+          </div>
         </div>
+        <div class="panel-body">
+          <div class="filters">
+            <div class="filter-row">
+              <div class="field-group">
+                <div class="field-label">Date Range</div>
+                <div class="segmented" id="rangeButtons" role="tablist" aria-label="Date range">
+                  <button type="button" data-range="today" class="active">Today</button>
+                  <button type="button" data-range="yesterday">Yesterday</button>
+                  <button type="button" data-range="custom">Custom</button>
+                </div>
+                <div class="date-range-inputs" id="customDates">
+                  <input type="date" id="fromDate" aria-label="From date">
+                  <input type="date" id="toDate" aria-label="To date">
+                </div>
+              </div>
+              <div class="field-group">
+                <div class="field-label">Agent Name</div>
+                <select id="agentSelect" aria-label="Agent name">
+                  <option value="ALL">All Agents</option>
+                </select>
+              </div>
+            </div>
+            <div class="field-inline">
+              <div class="footer-note" id="filterHint">Today is using the current IST date.</div>
+              <div class="actions">
+                <button type="button" class="btn btn-ghost" id="resetBtn">Reset</button>
+                <button type="button" class="btn btn-refresh" id="refreshBtn">Refresh</button>
+                <button type="button" class="btn btn-primary" id="applyBtn">Apply</button>
+              </div>
+            </div>
+          </div>
+        </div>
+      </section>
+
+      <section id="codView" class="view-stack">
+        <section class="metric-grid" id="codMetricGrid">
+          <div class="metric-card total">
+            <div class="metric-label">TOTAL COD Confirmed</div>
+            <div class="metric-value" id="totalCodConfirmed">0</div>
+            <div class="metric-sub">All COD-tagged orders that matched the selected filter.</div>
+          </div>
+          <div class="metric-card rto">
+            <div class="metric-label">RTO</div>
+            <div class="metric-value" id="totalRto">0</div>
+            <div class="metric-sub">Orders marked as RTO, including transit and seller return statuses.</div>
+          </div>
+          <div class="metric-card cancelled">
+            <div class="metric-label">CANCELLED</div>
+            <div class="metric-value" id="totalCancelled">0</div>
+            <div class="metric-sub">Cancelled Shopify orders that were still unfulfilled.</div>
+          </div>
+          <div class="metric-card net">
+            <div class="metric-label">NET DELIVERED</div>
+            <div class="metric-value" id="netDelivered">0</div>
+            <div class="metric-sub">Computed as total minus RTO minus cancelled.</div>
+          </div>
+          <div class="metric-card percent">
+            <div class="metric-label">RTO%</div>
+            <div class="metric-value" id="rtoPct">0%</div>
+            <div class="metric-sub">RTO over the non-cancelled base.</div>
+          </div>
+          <div class="metric-card c2p">
+            <div class="metric-label">C2P</div>
+            <div class="metric-value" id="totalC2p">0</div>
+            <div class="metric-sub">Orders with the matching `_C2P` Shopify tag.</div>
+          </div>
+        </section>
+
+        <section class="summary-grid">
+          <article class="panel">
+            <div class="panel-head">
+              <div>
+                <div class="panel-title">Status Mix</div>
+                <div class="panel-sub">Overall composition for the selected window.</div>
+              </div>
+            </div>
+            <div class="panel-body">
+              <div class="donut-wrap">
+                <div style="position: relative; width: 196px; margin: 0 auto;">
+                  <div class="donut" id="donutChart">
+                    <div class="donut-center">
+                      <div>
+                        <strong id="donutValue">0</strong>
+                        <span>Confirmed</span>
+                      </div>
+                    </div>
+                  </div>
+                </div>
+                <div class="legend">
+                  <div class="legend-item">
+                    <div class="left"><span class="swatch" style="background: var(--green);"></span>Net Delivered</div>
+                    <small id="legendDelivered">0</small>
+                  </div>
+                  <div class="legend-item">
+                    <div class="left"><span class="swatch" style="background: var(--amber);"></span>RTO</div>
+                    <small id="legendRto">0</small>
+                  </div>
+                  <div class="legend-item">
+                    <div class="left"><span class="swatch" style="background: var(--red);"></span>Cancelled</div>
+                    <small id="legendCancelled">0</small>
+                  </div>
+                  <div class="legend-item">
+                    <div class="left"><span class="swatch" style="background: var(--cyan);"></span>C2P</div>
+                    <small id="legendC2p">0</small>
+                  </div>
+                </div>
+              </div>
+            </div>
+          </article>
+
+          <article class="panel">
+            <div class="panel-head">
+              <div>
+                <div class="panel-title">Daily Trend</div>
+                <div class="panel-sub">Daily line chart for trend comparison with hover details on every point.</div>
+              </div>
+            </div>
+            <div class="panel-body">
+              <div class="chart-shell" id="codChartShell">
+                <div class="empty-state" id="codChartEmpty">Run the report to load the chart.</div>
+                <div class="chart-frame is-hidden" id="codChartFrame">
+                  <svg class="chart-svg" id="codChartSvg" viewBox="0 0 960 330" preserveAspectRatio="none" aria-label="Daily trend chart" role="img"></svg>
+                  <div class="chart-tooltip" id="codChartTooltip"></div>
+                </div>
+              </div>
+              <div class="trend-legend" style="margin-top: 12px;">
+                <span class="legend-pill"><span class="swatch" style="background: var(--blue);"></span>Total Confirmed</span>
+                <span class="legend-pill"><span class="swatch" style="background: var(--green);"></span>Net Delivered</span>
+                <span class="legend-pill"><span class="swatch" style="background: var(--amber);"></span>RTO</span>
+                <span class="legend-pill"><span class="swatch" style="background: var(--red);"></span>Cancelled</span>
+              </div>
+            </div>
+          </article>
+        </section>
+      </section>
+
+      <section id="abcView" class="view-stack is-hidden">
+        <section class="abc-groups">
+          <article class="bucket-card">
+            <div class="bucket-head">
+              <div class="bucket-title">COD</div>
+              <div class="bucket-sub">COD orders matched to the selected ABC tag and date window.</div>
+            </div>
+            <div class="bucket-grid">
+              <div class="bucket-metric">
+                <span>Orders</span>
+                <strong id="abcCodOrders">0</strong>
+                <small id="abcCodTotalValue">0</small>
+              </div>
+              <div class="bucket-metric">
+                <span>Cancelled</span>
+                <strong id="abcCodCancelled">0</strong>
+                <small id="abcCodCancelledValue">0</small>
+              </div>
+              <div class="bucket-metric">
+                <span>RTO</span>
+                <strong id="abcCodRto">0</strong>
+                <small id="abcCodRtoValue">0</small>
+                <small id="abcCodRtoPct">RTO %: 0%</small>
+              </div>
+              <div class="bucket-metric">
+                <span>Net COD</span>
+                <strong id="abcCodNetOrders">0</strong>
+                <small id="abcCodNetValue">0</small>
+              </div>
+            </div>
+          </article>
+
+          <article class="bucket-card">
+            <div class="bucket-head">
+              <div class="bucket-title">PREPAID</div>
+              <div class="bucket-sub">Prepaid orders in the same window using the same agent filter.</div>
+            </div>
+            <div class="bucket-grid">
+              <div class="bucket-metric">
+                <span>Orders</span>
+                <strong id="abcPrepaidOrders">0</strong>
+                <small id="abcPrepaidTotalValue">0</small>
+              </div>
+              <div class="bucket-metric">
+                <span>Cancelled</span>
+                <strong id="abcPrepaidCancelled">0</strong>
+                <small id="abcPrepaidCancelledValue">0</small>
+              </div>
+              <div class="bucket-metric">
+                <span>RTO</span>
+                <strong id="abcPrepaidRto">0</strong>
+                <small id="abcPrepaidRtoValue">0</small>
+                <small id="abcPrepaidRtoPct">RTO %: 0%</small>
+              </div>
+              <div class="bucket-metric">
+                <span>Net PREPAID</span>
+                <strong id="abcPrepaidNetOrders">0</strong>
+                <small id="abcPrepaidNetValue">0</small>
+              </div>
+            </div>
+          </article>
+
+          <article class="bucket-card">
+            <div class="bucket-head">
+              <div class="bucket-title">TOTAL</div>
+              <div class="bucket-sub">Combined orders, values, and status outcomes across COD and PREPAID.</div>
+            </div>
+            <div class="bucket-grid">
+              <div class="bucket-metric">
+                <span>Orders</span>
+                <strong id="abcTotalOrders">0</strong>
+                <small id="abcTotalValue">0</small>
+              </div>
+              <div class="bucket-metric">
+                <span>Cancelled</span>
+                <strong id="abcTotalCancelled">0</strong>
+                <small id="abcTotalCancelledValue">0</small>
+              </div>
+              <div class="bucket-metric">
+                <span>RTO</span>
+                <strong id="abcTotalRto">0</strong>
+                <small id="abcTotalRtoValue">0</small>
+                <small id="abcTotalRtoPct">RTO %: 0%</small>
+              </div>
+              <div class="bucket-metric">
+                <span>Net Total</span>
+                <strong id="abcTotalNetOrders">0</strong>
+                <small id="abcTotalNetValue">0</small>
+              </div>
+            </div>
+          </article>
+        </section>
+
+        <section class="summary-grid">
+          <article class="panel">
+              <div class="panel-head">
+              <div>
+                <div class="panel-title">Payment Value Trend</div>
+                <div class="panel-sub">Daily line chart for COD, PREPAID, and TOTAL trend comparison.</div>
+              </div>
+            </div>
+            <div class="panel-body">
+              <div class="chart-shell" id="abcChartShell">
+                <div class="empty-state" id="abcChartEmpty">Run the report to load the ABC trend chart.</div>
+                <div class="chart-frame is-hidden" id="abcChartFrame">
+                  <svg class="chart-svg" id="abcChartSvg" viewBox="0 0 960 330" preserveAspectRatio="none" aria-label="ABC trend chart" role="img"></svg>
+                  <div class="chart-tooltip" id="abcChartTooltip"></div>
+                </div>
+              </div>
+              <div class="trend-legend" style="margin-top: 12px;">
+                <span class="legend-pill"><span class="swatch" style="background: var(--blue);"></span>COD Value</span>
+                <span class="legend-pill"><span class="swatch" style="background: var(--teal);"></span>PREPAID Value</span>
+                <span class="legend-pill"><span class="swatch" style="background: var(--pink);"></span>Net Total Value</span>
+              </div>
+            </div>
+          </article>
+
+          <article class="panel">
+            <div class="panel-head">
+              <div>
+                <div class="panel-title">Report Notes</div>
+                <div class="panel-sub">ABC data is grouped by payment method, then sliced by status and value.</div>
+              </div>
+            </div>
+            <div class="panel-body">
+              <div class="footer-note" id="abcNote">
+                The query uses the selected agent's ABC tag, matches Shopify order tags, and aggregates counts plus values for COD, PREPAID, and TOTAL.
+              </div>
+            </div>
+          </article>
+        </section>
+      </section>
+
+      <section id="journeyView" class="view-stack is-hidden">
+        <section class="metric-grid" id="journeyMetricGrid">
+          <div class="metric-card total">
+            <div class="metric-label">JOURNEY ORDERS</div>
+            <div class="metric-value" id="journeyTotalOrders">0</div>
+            <div class="metric-sub">One row per order rolled up from journey logs inside the selected date range.</div>
+          </div>
+          <div class="metric-card net">
+            <div class="metric-label">DELIVERED %</div>
+            <div class="metric-value" id="journeyDeliveredPct">0.00%</div>
+            <div class="metric-sub" id="journeyDeliveredSub">Delivered orders: 0</div>
+          </div>
+          <div class="metric-card quick">
+            <div class="metric-label">NDR TO DELIVERED %</div>
+            <div class="metric-value" id="journeyNdrDeliveredPct">0.00%</div>
+            <div class="metric-sub" id="journeyNdrDeliveredSub">NDR resolved to delivered: 0</div>
+          </div>
+          <div class="metric-card rto">
+            <div class="metric-label">NDR TO RTO %</div>
+            <div class="metric-value" id="journeyNdrRtoPct">0.00%</div>
+            <div class="metric-sub" id="journeyNdrRtoSub">NDR resolved to RTO: 0</div>
+          </div>
+          <div class="metric-card pickup">
+            <div class="metric-label">OFD TO DELIVERED %</div>
+            <div class="metric-value" id="journeyOfdDeliveredPct">0.00%</div>
+            <div class="metric-sub" id="journeyOfdDeliveredSub">OFD converted to delivered: 0</div>
+          </div>
+          <div class="metric-card percent">
+            <div class="metric-label">RTO RECOVERY %</div>
+            <div class="metric-value" id="journeyRtoRecoveryPct">0.00%</div>
+            <div class="metric-sub" id="journeyRtoRecoverySub">RTO manual dispatch / new order created: 0</div>
+          </div>
+        </section>
+
+        <section class="summary-grid">
+          <article class="panel">
+            <div class="panel-head">
+              <div>
+                <div class="panel-title">Journey Trend</div>
+                <div class="panel-sub">Daily KPI trend by order date for the core OFD, NDR, RTO, and delivery outcomes.</div>
+              </div>
+            </div>
+            <div class="panel-body">
+              <div class="chart-shell" id="journeyChartShell">
+                <div class="empty-state" id="journeyChartEmpty">Run the report to load the journey trend chart.</div>
+                <div class="chart-frame is-hidden" id="journeyChartFrame">
+                  <svg class="chart-svg" id="journeyChartSvg" viewBox="0 0 960 330" preserveAspectRatio="none" aria-label="Journey trend chart" role="img"></svg>
+                  <div class="chart-tooltip" id="journeyChartTooltip"></div>
+                </div>
+              </div>
+              <div class="trend-legend" style="margin-top: 12px;">
+                <span class="legend-pill"><span class="swatch" style="background: var(--blue);"></span>Delivered %</span>
+                <span class="legend-pill"><span class="swatch" style="background: var(--green);"></span>NDR to Delivered %</span>
+                <span class="legend-pill"><span class="swatch" style="background: var(--amber);"></span>NDR to RTO %</span>
+                <span class="legend-pill"><span class="swatch" style="background: var(--teal);"></span>OFD to Delivered %</span>
+                <span class="legend-pill"><span class="swatch" style="background: var(--pink);"></span>RTO Recovery %</span>
+              </div>
+            </div>
+          </article>
+
+          <article class="panel">
+            <div class="panel-head">
+              <div>
+                <div class="panel-title">Order Journey Rollup</div>
+                <div class="panel-sub">One row per order with the core journey flags needed for OFD, NDR, RTO, and recovery tracking.</div>
+              </div>
+            </div>
+            <div class="panel-body report-table-wrap">
+              <div class="journey-table-shell">
+                <table class="report-table">
+                  <thead>
+                    <tr>
+                      <th>Order Details</th>
+                      <th class="num">Current Status</th>
+                      <th class="num">OFD</th>
+                      <th class="num">NDR1</th>
+                      <th class="num">NDR2</th>
+                      <th class="num">NDR3</th>
+                      <th class="num">NDR4</th>
+                      <th class="num">RTO</th>
+                      <th class="num">Delivered</th>
+                      <th class="num">RTO Manual Dispatch</th>
+                      <th class="num">RTO New Order Created</th>
+                      <th class="num">Resolved</th>
+                    </tr>
+                  </thead>
+                  <tbody id="journeyTableBody">
+                    <tr><td colspan="12" style="color: var(--muted);">Run the report to load journey data.</td></tr>
+                  </tbody>
+                </table>
+              </div>
+            </div>
+          </article>
+        </section>
+      </section>
+
+      <section id="opsView" class="view-stack is-hidden">
+        <section class="metric-grid ops-metric-grid" id="opsMetricGrid">
+          <div class="metric-card total">
+            <div class="metric-label">PUNCHED ORDERS</div>
+            <div class="metric-value" id="opsPunchedOrders">0</div>
+            <div class="metric-sub">Punched orders within the selected date range, excluding cancelled rows.</div>
+          </div>
+          <div class="metric-card quick">
+            <div class="metric-label">QUICK DISPATCHED ORDERS</div>
+            <div class="metric-value" id="opsQuickDispatchedOrders">0</div>
+            <div class="metric-sub">Orders with a quick dispatch timestamp recorded.</div>
+          </div>
+          <div class="metric-card pickup">
+            <div class="metric-label">ORDERS PICKED UP</div>
+            <div class="metric-value" id="opsOrdersPickedUp">0</div>
+            <div class="metric-sub">Orders picked up within 24 hours of punch time, excluding Sundays.</div>
+          </div>
+          <div class="metric-card percent">
+            <div class="metric-label">24 HRS PICK UP RATE</div>
+            <div class="metric-value" id="opsPickup24hRate">0.00%</div>
+            <div class="metric-sub">Orders picked up within 24 hours as a share of punched orders, excluding Sundays.</div>
+          </div>
+        </section>
+
+        <section class="summary-grid">
+          <article class="panel">
+            <div class="panel-head">
+              <div>
+                <div class="panel-title">OPS Trend</div>
+                <div class="panel-sub">Daily line chart for total punch volume, quick-dispatched orders, and orders picked up.</div>
+              </div>
+            </div>
+            <div class="panel-body">
+              <div class="chart-shell" id="opsChartShell">
+                <div class="empty-state" id="opsChartEmpty">Run the report to load the OPS trend chart.</div>
+                <div class="chart-frame is-hidden" id="opsChartFrame">
+                  <svg class="chart-svg" id="opsChartSvg" viewBox="0 0 960 330" preserveAspectRatio="none" aria-label="OPS trend chart" role="img"></svg>
+                  <div class="chart-tooltip" id="opsChartTooltip"></div>
+                </div>
+              </div>
+              <div class="trend-legend" style="margin-top: 12px;">
+                <span class="legend-pill"><span class="swatch" style="background: var(--blue);"></span>Punched Orders</span>
+                <span class="legend-pill"><span class="swatch" style="background: var(--green);"></span>Quick Dispatched Orders</span>
+                <span class="legend-pill"><span class="swatch" style="background: var(--teal);"></span>Orders Picked Up</span>
+              </div>
+            </div>
+          </article>
+
+          <article class="panel">
+            <div class="panel-head">
+              <div>
+                <div class="panel-title">Daily Breakdown</div>
+                <div class="panel-sub">Date-wise punch activity with counts and 24-hour pickup performance.</div>
+              </div>
+            </div>
+            <div class="panel-body report-table-wrap">
+              <div class="ops-table-shell">
+                <table class="report-table">
+                  <thead>
+                    <tr>
+                      <th>Date</th>
+                      <th class="num">Punched Orders</th>
+                      <th class="num">Quick Dispatched Orders</th>
+                      <th class="num">Orders Picked Up</th>
+                      <th class="num">24 Hours Pick Up Rate</th>
+                    </tr>
+                  </thead>
+                  <tbody id="opsTableBody">
+                    <tr><td colspan="5" style="color: var(--muted);">Run the report to load daily OPS data.</td></tr>
+                  </tbody>
+                </table>
+              </div>
+            </div>
+          </article>
+        </section>
+      </section>
+
+      <div class="footer-note" id="dataNote">
+        Report values are derived from the underlying operational tables for the active view. If no rows match the selected window or agent, the dashboard stays stable and shows zeros.
       </div>
-      <div id="customRange">
-        <div class="fb-group"><label for="fromDate">From</label><input type="date" id="fromDate"></div>
-        <div class="fb-group"><label for="toDate">To</label><input type="date" id="toDate"></div>
-      </div>
-      <div class="fb-group">
-        <label for="agentFilter">Agent</label>
-        <select id="agentFilter"><option value="ALL">All Agents</option></select>
-      </div>
-      <div class="fb-actions">
-        <button class="btn primary" id="applyBtn">Apply</button>
-        <button class="btn ghost" id="resetBtn">Reset</button>
-        <button class="btn ghost" id="refreshBtn">Refresh</button>
-      </div>
-    </div>
+    </section>
+  </main>
 
-    <div id="statusLine"></div>
-
-    <!-- Summary cards -->
-    <div class="cards loading-shell stable-results" id="summaryCards"></div>
-
-    <div class="section-title">Transitions</div>
-    <div class="tcards loading-shell stable-results" id="transitionCards"></div>
-
-    <div class="charts">
-      <div class="chart-box loading-shell" id="conversionBox"><h3>Conversion Performance (%)</h3><div class="chart-wrap loading-fade-target"><canvas id="conversionChart"></canvas></div></div>
-      <div class="chart-box loading-shell" id="trendBox"><h3>Daily Trend</h3><div class="chart-wrap loading-fade-target"><canvas id="trendChart"></canvas></div></div>
-    </div>
-
-    <div class="panel loading-shell" id="agentPanel">
-      <div class="panel-head"><h3>Agent Performance</h3><span class="sub" id="agentHint" style="color:var(--muted);font-size:12px;">Click a row to filter by that agent</span></div>
-      <div class="table-scroll"><table id="agentTable"><thead></thead><tbody></tbody></table></div>
-    </div>
-
-    <div class="panel loading-shell" id="recentPanel">
-      <div class="panel-head"><h3>Recent Transitions</h3><span class="sub" style="color:var(--muted);font-size:12px;">Latest 50</span></div>
-      <div class="table-scroll"><table id="recentTable"><thead></thead><tbody></tbody></table></div>
-    </div>
-
-    <!-- Daily NDR Work Report -->
-    <div class="ndr-export" id="ndrExportSection" style="display:none;">
-      <h3>Daily NDR Work Report</h3>
-      <p>Exports NDR work saved on the selected India date (work-save date), Excel-compatible CSV.</p>
-      <div class="ndr-row">
-        <div class="fb-group"><label for="ndrDate">Report Date</label><input type="date" id="ndrDate"></div>
-        <div class="fb-group"><label for="ndrAgent">Agent</label><select id="ndrAgent"><option value="ALL">All Agents</option></select></div>
-        <button class="btn green" id="downloadNdrBtn">Download NDR Report</button>
-      </div>
-      <div id="ndrExportMsg" class="sub" style="color:var(--muted);font-size:12px;margin-top:10px;"></div>
-    </div>
-  </div>
-
-  <div id="toast" class="toast"></div>
-  <script src="https://cdn.jsdelivr.net/npm/chart.js@4.4.1/dist/chart.umd.min.js"></script>
-  <script src="./js/config.js?v=20260610"></script>
-  <script src="./js/premium-ux.js?v=20260610"></script>
+  <script src="./js/config.js?v=20260618"></script>
+  <script src="./js/premium-ux.js?v=20260618"></script>
+  <script src="./js/helpers.js?v=20260618"></script>
   <script>
-    const TRANSITION_META = {
-      NDR_TO_DELIVERED: { label: "NDR → Delivered", tone: "green" },
-      NDR_TO_RTO: { label: "NDR → RTO", tone: "red" },
-      OFD_TO_DELIVERED: { label: "OFD → Delivered", tone: "green" },
-      OFD_TO_NDR: { label: "OFD → NDR", tone: "amber" },
-      OFD_TO_RTO: { label: "OFD → RTO", tone: "red" },
-      RTO_TO_MANUAL_DISPATCH: { label: "RTO → Manual Dispatch", tone: "green" },
-      RTO_TO_NEW_ORDER_CREATED: { label: "RTO → New Order", tone: "green" }
+    const REPORT_CONFIG = {
+      cod: {
+        title: "COD Team Report",
+        subtitle: "Operational KPI view for COD-tagged orders, filtered by date and agent.",
+        prefix: "COD_",
+        endpoint: "/api/reports/cod-team",
+        heroTagLabel: "Tag",
+        heroSource: "Source: Shopify tags + Master Orders",
+        emptyMessage: "Run the report to load the chart.",
+        filtersSubtitle: "Select the reporting window and the COD agent whose Shopify tag should be used for the match.",
+        sidebarHint: "COD matches the COD_ Shopify tag pattern."
+      },
+      abc: {
+        title: "ABC Team Report",
+        subtitle: "Agent-wise COD and PREPAID value breakdown with cancellation and RTO totals.",
+        prefix: "ABC_",
+        endpoint: "/api/reports/abc-team",
+        heroTagLabel: "Tag",
+        heroSource: "Source: Shopify tags + Master Orders",
+        emptyMessage: "Run the report to load the ABC trend chart.",
+        filtersSubtitle: "Select the reporting window and the ABC agent whose Shopify tag should be used for the match.",
+        sidebarHint: "ABC matches the ABC_ Shopify tag pattern."
+      },
+      ops: {
+        title: "OPS Report",
+        subtitle: "Punch and dispatch timing dashboard derived from master_orders.",
+        prefix: "punched_by_name",
+        endpoint: "/api/reports/ops-team",
+        heroTagLabel: "Filter",
+        heroSource: "Source: master_orders punch and dispatch timestamps",
+        emptyMessage: "Run the report to load the OPS trend chart.",
+        filtersSubtitle: "Select the reporting window and the OPS agent whose punched name should be used for the match.",
+        sidebarHint: "OPS matches the punched_by_name field in master_orders."
+      },
+      journey: {
+        title: "OFD / NDR / RTO Report",
+        subtitle: "One-row journey rollup with delivery, NDR, OFD, and RTO recovery outcomes.",
+        prefix: "All Journey Orders",
+        endpoint: "/api/reports/ofd-ndr-rto",
+        heroTagLabel: "Scope",
+        heroSource: "Source: order_journey_logs + master_orders",
+        emptyMessage: "Run the report to load the journey trend chart.",
+        filtersSubtitle: "Select the reporting window and the journey agent whose latest attributed event should be used for the match.",
+        sidebarHint: "The view rolls journey logs up to one row per order."
+      }
     };
-    const TRANSITION_ORDER = Object.keys(TRANSITION_META);
 
-    let currentUser = null;
-    let currentRange = "today";
-    let conversionChart = null, trendChart = null;
-    let loading = false;
+    const state = {
+      view: getViewFromUrl(),
+      range: "today",
+      fromDate: "",
+      toDate: "",
+      agent: "ALL",
+      report: null,
+      agentsLoaded: false
+    };
 
-    const $ = id => document.getElementById(id);
-    const esc = v => String(v ?? "").replace(/[&<>"']/g, c => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#039;" }[c]));
-    function toast(msg, type = "info") { PremiumUX.toast(msg, type); }
+    const el = {
+      heroTitle: document.getElementById("heroTitle"),
+      heroSubtitle: document.getElementById("heroSubtitle"),
+      heroRange: document.getElementById("heroRange"),
+      heroAgent: document.getElementById("heroAgent"),
+      heroTag: document.getElementById("heroTag"),
+      heroSource: document.getElementById("heroSource"),
+      lastRefresh: document.getElementById("lastRefresh"),
+      windowDays: document.getElementById("windowDays"),
+      queryState: document.getElementById("queryState"),
+      filtersSubtitle: document.getElementById("filtersSubtitle"),
+      filterHint: document.getElementById("filterHint"),
+      sidebarHint: document.getElementById("sidebarHint"),
+      rangeButtons: document.getElementById("rangeButtons"),
+      customDates: document.getElementById("customDates"),
+      fromDateInput: document.getElementById("fromDate"),
+      toDateInput: document.getElementById("toDate"),
+      agentSelect: document.getElementById("agentSelect"),
+      applyBtn: document.getElementById("applyBtn"),
+      refreshBtn: document.getElementById("refreshBtn"),
+      resetBtn: document.getElementById("resetBtn"),
+      codView: document.getElementById("codView"),
+      abcView: document.getElementById("abcView"),
+      journeyView: document.getElementById("journeyView"),
+      codChartShell: document.getElementById("codChartShell"),
+      codChartEmpty: document.getElementById("codChartEmpty"),
+      codChartFrame: document.getElementById("codChartFrame"),
+      codChartSvg: document.getElementById("codChartSvg"),
+      codChartTooltip: document.getElementById("codChartTooltip"),
+      abcChartShell: document.getElementById("abcChartShell"),
+      abcChartEmpty: document.getElementById("abcChartEmpty"),
+      abcChartFrame: document.getElementById("abcChartFrame"),
+      abcChartSvg: document.getElementById("abcChartSvg"),
+      abcChartTooltip: document.getElementById("abcChartTooltip"),
+      opsView: document.getElementById("opsView"),
+      opsChartShell: document.getElementById("opsChartShell"),
+      opsChartEmpty: document.getElementById("opsChartEmpty"),
+      opsChartFrame: document.getElementById("opsChartFrame"),
+      opsChartSvg: document.getElementById("opsChartSvg"),
+      opsChartTooltip: document.getElementById("opsChartTooltip"),
+      opsTableBody: document.getElementById("opsTableBody"),
+      journeyChartShell: document.getElementById("journeyChartShell"),
+      journeyChartEmpty: document.getElementById("journeyChartEmpty"),
+      journeyChartFrame: document.getElementById("journeyChartFrame"),
+      journeyChartSvg: document.getElementById("journeyChartSvg"),
+      journeyChartTooltip: document.getElementById("journeyChartTooltip"),
+      journeyTableBody: document.getElementById("journeyTableBody")
+    };
+    const escapeHtml = window.WorkspaceUtils?.escapeHtml || (value => String(value ?? "").replace(/[&<>"']/g, ch => ({
+      "&": "&amp;",
+      "<": "&lt;",
+      ">": "&gt;",
+      "\"": "&quot;",
+      "'": "&#39;"
+    }[ch])));
 
-    function istToday() {
-      const parts = new Intl.DateTimeFormat("en-CA", { timeZone: "Asia/Kolkata", year: "numeric", month: "2-digit", day: "2-digit" }).formatToParts(new Date());
-      const g = t => parts.find(p => p.type === t).value;
-      return `${g("year")}-${g("month")}-${g("day")}`;
+    function getViewFromUrl() {
+      const view = new URLSearchParams(window.location.search).get("view");
+      if (view === "abc" || view === "ops" || view === "journey") return view;
+      return "cod";
     }
 
-    async function loadCurrentUser() {
-      try {
-        const res = await apiFetch("/api/auth/me");
-        const result = await res.json();
-        if (!res.ok || !result.success) throw new Error("Login required");
-        currentUser = result.user;
-        if (!["VIEW", "FULL"].includes(currentUser.reportPermission)) { location.href = "/work.html"; return false; }
-        $("whoBox").innerHTML = `<strong>${esc(currentUser.employeeName)}</strong> &middot; ${esc(currentUser.userRole)}<br>Report: <span class="perm-chip">${esc(currentUser.reportPermission)}</span>`;
-        document.querySelectorAll(".upload-link").forEach(el => el.style.display = currentUser.uploadPortalAccess ? "block" : "none");
-        document.querySelectorAll(".users-link").forEach(el => el.style.display = currentUser.userManagementAccess ? "block" : "none");
-        // Only FULL can export.
-        $("ndrExportSection").style.display = currentUser.reportPermission === "FULL" ? "block" : "none";
-        return true;
-      } catch { location.href = "/login.html"; return false; }
+    function getIstDateKey(date = new Date()) {
+      const parts = new Intl.DateTimeFormat("en-CA", {
+        timeZone: "Asia/Kolkata",
+        year: "numeric",
+        month: "2-digit",
+        day: "2-digit"
+      }).formatToParts(date);
+      const value = type => parts.find(part => part.type === type)?.value || "";
+      return `${value("year")}-${value("month")}-${value("day")}`;
+    }
+
+    function shiftIstDate(dateKey, deltaDays) {
+      const [year, month, day] = dateKey.split("-").map(Number);
+      const date = new Date(Date.UTC(year, month - 1, day));
+      date.setUTCDate(date.getUTCDate() + deltaDays);
+      return getIstDateKey(date);
+    }
+
+    function formatLocalStamp() {
+      return new Intl.DateTimeFormat("en-IN", {
+        dateStyle: "medium",
+        timeStyle: "medium",
+        timeZone: "Asia/Kolkata"
+      }).format(new Date());
+    }
+
+    function formatNumber(value) {
+      const num = Number(value || 0);
+      return num.toLocaleString("en-IN", { maximumFractionDigits: 2 });
+    }
+
+    function formatCount(value) {
+      return Number(value || 0).toLocaleString("en-IN", { maximumFractionDigits: 0 });
+    }
+
+    function formatDateLabel(dateKey) {
+      const date = new Date(`${dateKey}T00:00:00Z`);
+      if (Number.isNaN(date.getTime())) return String(dateKey || "");
+      return new Intl.DateTimeFormat("en-IN", {
+        day: "2-digit",
+        month: "short"
+      }).format(date);
+    }
+
+    function countInclusiveDays(fromDate, toDate) {
+      if (!fromDate || !toDate) return 0;
+      const start = new Date(`${fromDate}T00:00:00Z`);
+      const end = new Date(`${toDate}T00:00:00Z`);
+      if (Number.isNaN(start.getTime()) || Number.isNaN(end.getTime())) return 0;
+      return Math.max(Math.round((end - start) / 86400000) + 1, 0);
+    }
+
+    function setActiveView(view) {
+      state.view = view === "abc" ? "abc" : (view === "ops" ? "ops" : (view === "journey" ? "journey" : "cod"));
+      const cfg = REPORT_CONFIG[state.view];
+      document.title = cfg.title;
+      el.heroTitle.textContent = cfg.title;
+      el.heroSubtitle.textContent = cfg.subtitle;
+      el.heroSource.textContent = cfg.heroSource;
+      el.filtersSubtitle.textContent = cfg.filtersSubtitle;
+      el.sidebarHint.textContent = cfg.sidebarHint;
+      document.querySelectorAll("[data-report-link]").forEach(link => {
+        link.classList.toggle("active", link.dataset.reportLink === state.view);
+        link.href = `/report.html?view=${link.dataset.reportLink}`;
+      });
+      el.codView.classList.toggle("is-hidden", state.view !== "cod");
+      el.abcView.classList.toggle("is-hidden", state.view !== "abc");
+      el.journeyView.classList.toggle("is-hidden", state.view !== "journey");
+      el.opsView.classList.toggle("is-hidden", state.view !== "ops");
+      syncLabels();
+    }
+
+    function syncLabels() {
+      const cfg = REPORT_CONFIG[state.view];
+      const rangeLabel = state.range === "custom"
+        ? `${state.fromDate || "-"} to ${state.toDate || "-"}`
+        : state.range.charAt(0).toUpperCase() + state.range.slice(1);
+      el.heroRange.textContent = `Range: ${rangeLabel}`;
+      const agentLabel = el.agentSelect.options[el.agentSelect.selectedIndex]?.textContent || "All Agents";
+      el.heroAgent.textContent = `Agent: ${agentLabel}`;
+      const selectedTag = state.report?.selectedAgent?.tag || cfg.prefix;
+      el.heroTag.textContent = `${cfg.heroTagLabel}: ${selectedTag || "-"}`;
+      const windowLabel = state.range === "custom"
+        ? `${countInclusiveDays(state.fromDate, state.toDate)} days`
+        : "1 day";
+      el.windowDays.textContent = windowLabel;
+      el.filterHint.textContent = `Range ${state.range}${state.range === "custom" ? ` (${state.fromDate} to ${state.toDate})` : ""} is calculated in IST.`;
+    }
+
+    function setRange(range, syncInputs = true) {
+      state.range = range;
+      [...el.rangeButtons.querySelectorAll("button")].forEach(btn => {
+        btn.classList.toggle("active", btn.dataset.range === range);
+      });
+      el.customDates.classList.toggle("visible", range === "custom");
+
+      if (syncInputs) {
+        const today = getIstDateKey();
+        if (range === "today") {
+          state.fromDate = today;
+          state.toDate = today;
+        } else if (range === "yesterday") {
+          const yesterday = shiftIstDate(today, -1);
+          state.fromDate = yesterday;
+          state.toDate = yesterday;
+        } else {
+          if (!state.fromDate) state.fromDate = today;
+          if (!state.toDate) state.toDate = today;
+        }
+        el.fromDateInput.value = state.fromDate;
+        el.toDateInput.value = state.toDate;
+      }
+
+      syncLabels();
+    }
+
+    function buildQuery(refresh = false) {
+      const params = new URLSearchParams();
+      params.set("range", state.range);
+      if (state.range === "custom") {
+        params.set("from", state.fromDate);
+        params.set("to", state.toDate);
+      }
+      params.set("agent", state.agent);
+      if (refresh) params.set("refresh", "1");
+      return `${REPORT_CONFIG[state.view].endpoint}?${params.toString()}`;
     }
 
     async function loadAgents() {
-      try {
-        const res = await apiFetch("/api/reports/agents");
-        const result = await res.json();
-        if (!res.ok || !result.success) return;
-        const selectedAgent = $("agentFilter").value || "ALL";
-        const selectedNdrAgent = $("ndrAgent").value || "ALL";
-        const opts = [`<option value="ALL">All Agents</option>`];
-        const validAgentIds = new Set(["ALL", "UNASSIGNED"]);
-        (result.agents || []).filter(a => a.isActive).forEach(a => {
-          validAgentIds.add(String(a.id));
-          const label = `${a.name} — ${a.role}${a.isActive ? "" : " (inactive)"}`;
-          opts.push(`<option value="${esc(a.id)}">${esc(label)}</option>`);
-        });
-        opts.push(`<option value="UNASSIGNED">Unassigned / System</option>`);
-        $("agentFilter").innerHTML = opts.join("");
-        $("ndrAgent").innerHTML = opts.join("");
-        $("agentFilter").value = validAgentIds.has(String(selectedAgent)) ? selectedAgent : "ALL";
-        $("ndrAgent").value = validAgentIds.has(String(selectedNdrAgent)) ? selectedNdrAgent : "ALL";
-      } catch {}
-    }
+      if (state.agentsLoaded) return;
+      const res = await apiFetch("/api/reports/agents");
+      const data = await res.json();
+      if (!res.ok || !data.success) throw new Error(data.error || "Failed to load agents");
 
-    function setRange(range) {
-      currentRange = range;
-      document.querySelectorAll("#rangeSeg button").forEach(b => b.classList.toggle("active", b.dataset.range === range));
-      $("customRange").classList.toggle("show", range === "custom");
-    }
-
-    function buildQuery(forceRefresh = false) {
-      const params = new URLSearchParams();
-      params.set("range", currentRange);
-      if (currentRange === "custom") { params.set("from", $("fromDate").value); params.set("to", $("toDate").value); }
-      params.set("agent", $("agentFilter").value || "ALL");
-      params.set("page", "1");
-      params.set("pageSize", "50");
-      if (forceRefresh) params.set("refresh", "1");
-      return params.toString();
-    }
-
-    function setLoading(on) {
-      loading = on;
-      $("applyBtn").disabled = on; $("refreshBtn").disabled = on; $("resetBtn").disabled = on;
-      $("agentFilter").disabled = on;
-      $("downloadNdrBtn") && ($("downloadNdrBtn").disabled = on);
-      PremiumUX.setSectionLoading($("summaryCards"), on, "Refreshing summary...");
-      PremiumUX.setSectionLoading($("transitionCards"), on, "Refreshing transitions...");
-      PremiumUX.setSectionLoading($("agentPanel"), on, "Refreshing agent performance...");
-      PremiumUX.setSectionLoading($("recentPanel"), on, "Refreshing transitions...");
-      PremiumUX.setSectionLoading($("conversionBox"), on, "Refreshing chart...");
-      PremiumUX.setSectionLoading($("trendBox"), on, "Refreshing chart...");
-      $("statusLine").innerHTML = on ? `<div class="empty">Refreshing report...</div>` : "";
-    }
-
-    async function fetchReportJson(url, fallbackMessage) {
-      const res = await apiFetch(url);
-      const result = await res.json();
-      if (!res.ok || !result.success) {
-        const detail = result.supabase_error ? ` ${JSON.stringify(result.supabase_error)}` : "";
-        throw new Error((result.error || fallbackMessage) + detail);
-      }
-      return result;
-    }
-
-    async function loadReport(forceRefresh = false) {
-      if (loading) return;
-      if (currentRange === "custom") {
-        if (!$("fromDate").value || !$("toDate").value) { toast("Select both From and To dates"); return; }
-        if ($("fromDate").value > $("toDate").value) { toast("From date cannot be after To date"); return; }
-      }
-      const firstLoad = !$("summaryCards").children.length;
-      setLoading(true);
-      if (firstLoad) {
-        $("summaryCards").innerHTML = `<div class="card skeleton skeleton-card"></div><div class="card skeleton skeleton-card"></div><div class="card skeleton skeleton-card"></div><div class="card skeleton skeleton-card"></div>`;
-        $("transitionCards").innerHTML = `<div class="tcard skeleton skeleton-card"></div><div class="tcard skeleton skeleton-card"></div><div class="tcard skeleton skeleton-card"></div><div class="tcard skeleton skeleton-card"></div>`;
-        $("agentTable").querySelector("tbody").innerHTML = `<tr><td colspan="14" class="empty skeleton">Loading agent performance</td></tr>`;
-        $("recentTable").querySelector("tbody").innerHTML = `<tr><td colspan="8" class="empty skeleton">Loading recent transitions</td></tr>`;
-      }
-      const query = buildQuery(forceRefresh);
-      try {
-        const summaryPromise = fetchReportJson(`/api/reports/operations-summary?${query}`, "Failed to load summary")
-          .then(result => {
-            renderSummaryReport(result.report || {});
-            $("statusLine").innerHTML = "";
-          });
-        const agentPromise = fetchReportJson(`/api/reports/agent-performance?${query}`, "Failed to load agent performance")
-          .then(result => renderAgentTable(result.rows || []));
-        const recentPromise = fetchReportJson(`/api/reports/recent-transitions?${query}`, "Failed to load recent transitions")
-          .then(result => renderRecentTable(result.rows || []));
-
-        const results = await Promise.allSettled([summaryPromise, agentPromise, recentPromise]);
-        const errors = results.filter(r => r.status === "rejected").map(r => r.reason?.message || String(r.reason));
-        if (errors.length) {
-          $("statusLine").innerHTML = `<div class="error-state-card">${esc(errors.join(" | "))}</div>`;
-          toast(errors[0], "error");
-        }
-      } catch (err) {
-        $("statusLine").innerHTML = `<div class="error-state-card">${esc(err.message)}</div>`;
-        toast(err.message, "error");
-      } finally { setLoading(false); }
-    }
-
-    function clearVisuals() {
-      $("summaryCards").innerHTML = ""; $("transitionCards").innerHTML = "";
-      $("agentTable").querySelector("tbody").innerHTML = ""; $("recentTable").querySelector("tbody").innerHTML = "";
-      if (conversionChart) { conversionChart.destroy(); conversionChart = null; }
-      if (trendChart) { trendChart.destroy(); trendChart = null; }
-    }
-
-    function renderSummaryReport(report) {
-      const s = report.summary || {};
-      const t = report.transitions || {};
-      const hasData = (s.totalNdr || s.totalOfd || s.totalRto);
-
-      $("summaryCards").innerHTML = [
-        summaryCard("Total NDR", s.totalNdr || 0, "amber", "Distinct NDR orders"),
-        summaryCard("Total OFD", s.totalOfd || 0, "navy", "Distinct OFD orders"),
-        summaryCard("Total RTO", s.totalRto || 0, "red", "Distinct RTO orders"),
-        summaryCard("RTO Recovery", (s.rtoRecovery && s.rtoRecovery.orders) || 0, "green", `${(s.rtoRecovery && s.rtoRecovery.pct) || 0}% recovered`)
-      ].join("");
-
-      $("transitionCards").innerHTML = TRANSITION_ORDER.map(code => {
-        const meta = TRANSITION_META[code]; const d = t[code] || { orders: 0, pct: 0 };
-        return `<div class="tcard"><div class="t-name">${meta.label}</div>
-          <div class="t-row"><span class="t-count">${d.orders}</span><span class="k-pct pct ${meta.tone}">${d.pct}%</span></div></div>`;
-      }).join("");
-
-      renderConversionChart(report);
-      renderTrendChart(report);
-
-      if (!hasData) {
-        $("statusLine").innerHTML = `<div class="empty">No operational events found for the selected filters.</div>`;
-      }
-    }
-
-    function summaryCard(label, value, tone, sub) {
-      return `<div class="card ${tone}"><div class="k-label">${label}</div><div class="k-value">${value}</div><div class="k-sub">${esc(sub)}</div></div>`;
-    }
-
-    function renderConversionChart(report) {
-      const t = report.transitions || {};
-      const labels = TRANSITION_ORDER.map(c => TRANSITION_META[c].label).concat(["RTO Recovery"]);
-      const values = TRANSITION_ORDER.map(c => (t[c] || {}).pct || 0).concat([(report.summary.rtoRecovery || {}).pct || 0]);
-      const colors = TRANSITION_ORDER.map(c => toneColor(TRANSITION_META[c].tone)).concat([toneColor("green")]);
-      if (conversionChart) conversionChart.destroy();
-      conversionChart = new Chart($("conversionChart"), {
-        type: "bar",
-        data: { labels, datasets: [{ label: "%", data: values, backgroundColor: colors, borderRadius: 4 }] },
-        options: { indexAxis: "y", responsive: true, maintainAspectRatio: false,
-          plugins: { legend: { display: false } }, scales: { x: { beginAtZero: true, max: 100, ticks: { callback: v => v + "%" } } } }
+      const agents = (data.agents || []).filter(agent => agent && agent.name);
+      agents.forEach(agent => {
+        const option = document.createElement("option");
+        option.value = agent.id;
+        option.textContent = agent.name;
+        el.agentSelect.appendChild(option);
       });
+      state.agentsLoaded = true;
+      syncLabels();
     }
 
-    function renderTrendChart(report) {
-      const trend = report.dailyTrend || [];
-      const labels = trend.map(d => d.date.slice(5));
-      const mk = (key, color) => ({ label: key, data: trend.map(d => d[key] || 0), borderColor: color, backgroundColor: color, tension: .3, fill: false });
-      if (trendChart) trendChart.destroy();
-      trendChart = new Chart($("trendChart"), {
-        type: "line",
-        data: { labels, datasets: [
-          mk("ndrToDelivered", toneColor("green")),
-          mk("ndrToRto", toneColor("red")),
-          mk("ofdToDelivered", "#0ea5e9"),
-          mk("ofdToNdr", toneColor("amber")),
-          mk("rtoRecovery", toneColor("navy"))
-        ] },
-        options: { responsive: true, maintainAspectRatio: false, interaction: { mode: "index", intersect: false },
-          plugins: { legend: { position: "bottom", labels: { boxWidth: 12, font: { size: 10 } } } },
-          scales: { y: { beginAtZero: true, ticks: { precision: 0 } } } }
-      });
+    function setTooltipPosition(node, x, y, container) {
+      if (!node) return;
+      const pad = 14;
+      const rect = container ? container.getBoundingClientRect() : { left: 0, top: 0, width: 0, height: 0 };
+      const localX = x - rect.left;
+      const localY = y - rect.top;
+      const maxX = Math.max(rect.width - pad - 320, pad);
+      const maxY = Math.max(rect.height - pad - 180, pad);
+      node.style.left = `${Math.max(pad, Math.min(localX + 14, maxX))}px`;
+      node.style.top = `${Math.max(pad, Math.min(localY + 14, maxY))}px`;
     }
 
-    function toneColor(tone) { return { green: "#16a34a", amber: "#f59e0b", red: "#dc2626", navy: "#1e3a8a" }[tone] || "#1e3a8a"; }
+    function showTooltip(node, html, x, y, container) {
+      if (!node) return;
+      node.innerHTML = html;
+      node.classList.add("visible");
+      setTooltipPosition(node, x, y, container);
+    }
 
-    function renderAgentTable(rows) {
-      const head = ["Agent", "Role", "Total NDR", "NDR Del", "NDR RTO", "Total OFD", "OFD Del", "OFD NDR", "OFD RTO", "Total RTO", "RTO Manual", "RTO New", "RTO Recovery", "Recovery %"];
-      $("agentTable").querySelector("thead").innerHTML = `<tr>${head.map((h, i) => `<th class="${i >= 2 ? "num" : ""}">${h}</th>`).join("")}</tr>`;
-      const tbody = $("agentTable").querySelector("tbody");
-      if (!rows.length) { tbody.innerHTML = `<tr><td colspan="14" class="empty">No agent activity.</td></tr>`; return; }
-      tbody.innerHTML = rows.map(r => {
-        const filterable = r.agentId && r.agentId !== "UNASSIGNED";
-        const cls = (filterable || r.agentId === "UNASSIGNED") ? "clickable" : "";
-        const fid = r.agentId === "UNASSIGNED" ? "UNASSIGNED" : (filterable ? r.agentId : "");
-        return `<tr class="${cls}" ${fid ? `data-agent="${esc(fid)}"` : ""}>
-          <td>${esc(r.agentName)}${r.inactive ? `<span class="inactive-chip">inactive</span>` : ""}</td>
-          <td><span class="role-chip">${esc(r.role || "-")}</span></td>
-          <td class="num">${r.totalNdr}</td><td class="num">${r.ndrDelivered}</td><td class="num">${r.ndrRto}</td>
-          <td class="num">${r.totalOfd}</td><td class="num">${r.ofdDelivered}</td><td class="num">${r.ofdNdr}</td><td class="num">${r.ofdRto}</td>
-          <td class="num">${r.totalRto}</td><td class="num">${r.rtoManualDispatch}</td><td class="num">${r.rtoNewOrder}</td>
-          <td class="num">${r.rtoRecovery}</td><td class="num">${r.recoveryPct}%</td></tr>`;
-      }).join("");
-      tbody.querySelectorAll("tr[data-agent]").forEach(tr => tr.addEventListener("click", () => {
-        $("agentFilter").value = tr.dataset.agent; loadReport();
+    function hideTooltip(node) {
+      if (!node) return;
+      node.classList.remove("visible");
+    }
+
+    function renderLineChart(target, rows, series, tooltipBuilder, emptyMessage) {
+      if (!Array.isArray(rows) || rows.length === 0) {
+        target.empty.textContent = emptyMessage;
+        target.empty.classList.remove("is-hidden");
+        target.frame.classList.add("is-hidden");
+        target.svg.innerHTML = "";
+        hideTooltip(target.tooltip);
+        return;
+      }
+
+      const width = 960;
+      const height = 330;
+      const margin = { top: 20, right: 20, bottom: 48, left: 58 };
+      const plotW = width - margin.left - margin.right;
+      const plotH = height - margin.top - margin.bottom;
+      const maxValue = Math.max(1, ...rows.flatMap(row => series.map(s => Number(row[s.key] || 0))));
+      const step = plotW / Math.max(rows.length - 1, 1);
+      const ticks = [0, 0.25, 0.5, 0.75, 1].map(ratio => ({
+        value: Math.round(maxValue * ratio),
+        y: margin.top + plotH - (plotH * ratio)
       }));
+
+      const visibleLabels = new Set(
+        rows.map((_, index) => index).filter(index => index === 0 || index === rows.length - 1 || index % Math.ceil(rows.length / 6) === 0)
+      );
+
+      const points = series.map(s => ({
+        ...s,
+        rows: rows.map((row, index) => {
+          const value = Math.max(0, Number(row[s.key] || 0));
+          const x = margin.left + (step * index);
+          const y = margin.top + plotH - ((value / maxValue) * plotH);
+          return { row, index, value, x, y };
+        })
+      }));
+
+      const pathD = pts => pts.length
+        ? pts.map((p, i) => `${i === 0 ? "M" : "L"} ${p.x.toFixed(2)} ${p.y.toFixed(2)}`).join(" ")
+        : "";
+
+      target.empty.classList.add("is-hidden");
+      target.frame.classList.remove("is-hidden");
+      hideTooltip(target.tooltip);
+      target.svg.innerHTML = `
+        ${ticks.map(tick => `
+          <g>
+            <line x1="${margin.left}" y1="${tick.y.toFixed(2)}" x2="${width - margin.right}" y2="${tick.y.toFixed(2)}" stroke="rgba(148,163,184,0.24)" stroke-dasharray="4 4"></line>
+            <text x="${margin.left - 10}" y="${(tick.y + 4).toFixed(2)}" text-anchor="end" font-size="11" fill="#64748b">${formatNumber(tick.value)}</text>
+          </g>
+        `).join("")}
+        ${points.map(s => `
+          <path d="${pathD(s.rows)}" fill="none" stroke="${s.color}" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round"></path>
+          ${s.rows.map(pt => `
+            <circle class="chart-dot" cx="${pt.x.toFixed(2)}" cy="${pt.y.toFixed(2)}" r="4.2" fill="${s.color}" stroke="#fff" stroke-width="2"></circle>
+          `).join("")}
+        `).join("")}
+        ${rows.map((row, index) => visibleLabels.has(index)
+          ? `<text x="${(margin.left + (step * index)).toFixed(2)}" y="${height - 18}" text-anchor="middle" font-size="11" fill="#64748b">${formatDateLabel(row.date)}</text>`
+          : "").join("")}
+        ${rows.map((row, index) => `
+          <rect data-row-index="${index}" x="${(margin.left + (step * index) - 14).toFixed(2)}" y="${margin.top.toFixed(2)}" width="28" height="${plotH.toFixed(2)}" fill="transparent" pointer-events="all" tabindex="0"></rect>
+        `).join("")}
+        <line x1="${margin.left}" y1="${height - margin.bottom}" x2="${width - margin.right}" y2="${height - margin.bottom}" stroke="rgba(15,23,42,0.25)" stroke-width="1.2"></line>
+      `;
+
+      const hitRects = target.svg.querySelectorAll("[data-row-index]");
+      hitRects.forEach(hit => {
+        const index = Number(hit.dataset.rowIndex);
+        const row = rows[index];
+        const payload = tooltipBuilder(row, index);
+        const enter = event => {
+          showTooltip(target.tooltip, payload, event.clientX, event.clientY, target.frame);
+        };
+        const move = event => setTooltipPosition(target.tooltip, event.clientX, event.clientY, target.frame);
+        const leave = () => {
+          hideTooltip(target.tooltip);
+        };
+        hit.addEventListener("mouseenter", enter);
+        hit.addEventListener("mousemove", move);
+        hit.addEventListener("mouseleave", leave);
+        hit.addEventListener("focus", enter);
+        hit.addEventListener("blur", leave);
+      });
     }
 
-    function renderRecentTable(rows) {
-      const head = ["Date", "Order ID", "Agent", "Previous Stage", "Current Stage", "Transition", "AWB", "Order Value"];
-      $("recentTable").querySelector("thead").innerHTML = `<tr>${head.map(h => `<th>${h}</th>`).join("")}</tr>`;
-      const tbody = $("recentTable").querySelector("tbody");
-      if (!rows.length) { tbody.innerHTML = `<tr><td colspan="8" class="empty">No transitions for the selected filters.</td></tr>`; return; }
-      tbody.innerHTML = rows.map(r => {
-        const code = Object.keys(TRANSITION_META).find(c => TRANSITION_META[c].label === r.transition);
-        const tone = code ? TRANSITION_META[code].tone : "navy";
-        return `<tr><td>${esc(fmtDate(r.date))}</td><td>${esc(r.orderId)}</td><td>${esc(r.agent)}</td>
-          <td>${esc(r.previousStage)}</td><td>${esc(r.currentStage)}</td>
-          <td><span class="tr-badge tr-${tone}">${esc(r.transition)}</span></td>
-          <td>${esc(r.awb || "-")}</td><td class="num">${r.orderValue != null ? esc(r.orderValue) : "-"}</td></tr>`;
-      }).join("");
+    function renderCodChart(rows) {
+      renderLineChart(
+        {
+          empty: el.codChartEmpty,
+          frame: el.codChartFrame,
+          svg: el.codChartSvg,
+          tooltip: el.codChartTooltip,
+          hover: el.codChartHover
+        },
+        rows,
+        [
+          { key: "totalCodConfirmed", color: "#2563eb", label: "Total Confirmed" },
+          { key: "netDelivered", color: "#16a34a", label: "Net Delivered" },
+          { key: "rto", color: "#d97706", label: "RTO" },
+          { key: "cancelled", color: "#dc2626", label: "Cancelled" }
+        ],
+        row => `
+          <strong>${formatDateLabel(row.date)}</strong>
+          Total confirmed: ${formatCount(row.totalCodConfirmed)}<br>
+          Net delivered: ${formatCount(row.netDelivered)}<br>
+          RTO: ${formatCount(row.rto)}<br>
+          Cancelled: ${formatCount(row.cancelled)}<br>
+          C2P: ${formatCount(row.c2p)}
+        `,
+        REPORT_CONFIG.cod.emptyMessage
+      );
     }
 
-    function fmtDate(iso) { if (!/^\d{4}-\d{2}-\d{2}$/.test(iso || "")) return iso || "-"; const [y, m, d] = iso.split("-"); return `${d}-${m}-${y}`; }
+    function renderAbcChart(rows) {
+      renderLineChart(
+        {
+          empty: el.abcChartEmpty,
+          frame: el.abcChartFrame,
+          svg: el.abcChartSvg,
+          tooltip: el.abcChartTooltip,
+          hover: el.abcChartHover
+        },
+        rows,
+        [
+          { key: "codOrders", color: "#2563eb", label: "COD Orders" },
+          { key: "prepaidOrders", color: "#14b8a6", label: "PREPAID Orders" },
+          { key: "totalOrders", color: "#db2777", label: "Total Orders" }
+        ],
+        row => `
+          <strong>${formatDateLabel(row.date)}</strong>
+          COD orders: ${formatCount(row.codOrders)}<br>
+          PREPAID orders: ${formatCount(row.prepaidOrders)}<br>
+          Total orders: ${formatCount(row.totalOrders)}<br>
+          COD value: ${formatNumber(row.codTotalValue)}<br>
+          PREPAID value: ${formatNumber(row.prepaidTotalValue)}<br>
+          Net total value: ${formatNumber(row.totalNetValue)}
+        `,
+        REPORT_CONFIG.abc.emptyMessage
+      );
+    }
 
-    async function downloadNdr() {
-      const date = $("ndrDate").value || istToday();
-      const agent = $("ndrAgent").value || "ALL";
-      PremiumUX.setButtonLoading($("downloadNdrBtn"), true, "Preparing...");
-      $("ndrExportMsg").textContent = "Preparing report…";
+    function renderOpsSummary(summary) {
+      document.getElementById("opsPunchedOrders").textContent = formatCount(summary.punchedOrders);
+      document.getElementById("opsQuickDispatchedOrders").textContent = formatCount(summary.quickDispatchedOrders);
+      document.getElementById("opsOrdersPickedUp").textContent = formatCount(summary.ordersPickedUp);
+      document.getElementById("opsPickup24hRate").textContent = `${Number(summary.pickup24hRate || 0).toFixed(2)}%`;
+    }
+
+    function renderOpsTable(rows) {
+      if (!Array.isArray(rows) || rows.length === 0) {
+        el.opsTableBody.innerHTML = `<tr><td colspan="5" style="color: var(--muted);">No OPS data matched the selected filters.</td></tr>`;
+        return;
+      }
+      el.opsTableBody.innerHTML = rows.map(row => `
+        <tr>
+          <td>${formatDateLabel(row.date)}</td>
+          <td class="num">${formatCount(row.punchedOrders)}</td>
+          <td class="num">${formatCount(row.quickDispatchedOrders)}</td>
+          <td class="num">${formatCount(row.ordersPickedUp)}</td>
+          <td class="num">${Number(row.pickup24hRate || 0).toFixed(2)}%</td>
+        </tr>
+      `).join("");
+    }
+
+    function renderOpsChart(rows) {
+      renderLineChart(
+        {
+          empty: el.opsChartEmpty,
+          frame: el.opsChartFrame,
+          svg: el.opsChartSvg,
+          tooltip: el.opsChartTooltip
+        },
+        rows,
+        [
+          { key: "punchedOrders", color: "#2563eb", label: "Punched Orders" },
+          { key: "quickDispatchedOrders", color: "#16a34a", label: "Quick Dispatched Orders" },
+          { key: "ordersPickedUp", color: "#14b8a6", label: "Orders Picked Up" }
+        ],
+        row => `
+          <strong>${formatDateLabel(row.date)}</strong>
+          Punched orders: ${formatCount(row.punchedOrders)}<br>
+          Quick dispatched orders: ${formatCount(row.quickDispatchedOrders)}<br>
+          Orders picked up: ${formatCount(row.ordersPickedUp)}<br>
+          24h pickup rate: ${Number(row.pickup24hRate || 0).toFixed(2)}%
+        `,
+        REPORT_CONFIG.ops.emptyMessage
+      );
+    }
+
+    function renderJourneySummary(summary) {
+      const total = Number(summary.totalJourneyOrders || 0);
+      const delivered = Number(summary.deliveredOrders || 0);
+      const ofd = Number(summary.ofdOrders || 0);
+      const ndr = Number(summary.ndrOrders || 0);
+      const rto = Number(summary.rtoOrders || 0);
+      const recovery = Number(summary.rtoRecoveryOrders || 0);
+      const ndrDelivered = Number(summary.ndrDeliveredOrders || 0);
+      const ndrRto = Number(summary.ndrRtoOrders || 0);
+      const ofdDelivered = Number(summary.ofdDeliveredOrders || 0);
+
+      document.getElementById("journeyTotalOrders").textContent = formatCount(total);
+      document.getElementById("journeyDeliveredPct").textContent = `${Number(summary.deliveredPct || 0).toFixed(2)}%`;
+      document.getElementById("journeyDeliveredSub").textContent = `Delivered orders: ${formatCount(delivered)} of ${formatCount(total)}`;
+      document.getElementById("journeyNdrDeliveredPct").textContent = `${Number(summary.ndrToDeliveredPct || 0).toFixed(2)}%`;
+      document.getElementById("journeyNdrDeliveredSub").textContent = `NDR resolved to delivered: ${formatCount(ndrDelivered)} of ${formatCount(ndr)}`;
+      document.getElementById("journeyNdrRtoPct").textContent = `${Number(summary.ndrToRtoPct || 0).toFixed(2)}%`;
+      document.getElementById("journeyNdrRtoSub").textContent = `NDR resolved to RTO: ${formatCount(ndrRto)} of ${formatCount(ndr)}`;
+      document.getElementById("journeyOfdDeliveredPct").textContent = `${Number(summary.ofdToDeliveredPct || 0).toFixed(2)}%`;
+      document.getElementById("journeyOfdDeliveredSub").textContent = `OFD converted to delivered: ${formatCount(ofdDelivered)} of ${formatCount(ofd)}`;
+      document.getElementById("journeyRtoRecoveryPct").textContent = `${Number(summary.rtoRecoveryPct || 0).toFixed(2)}%`;
+      document.getElementById("journeyRtoRecoverySub").textContent = `RTO recovery: ${formatCount(recovery)} of ${formatCount(rto)}`;
+    }
+
+    function renderJourneyTable(rows) {
+      const yesFlag = value => value ? '<span class="journey-flag">Yes</span>' : "";
+      if (!Array.isArray(rows) || rows.length === 0) {
+        el.journeyTableBody.innerHTML = `<tr><td colspan="12" style="color: var(--muted);">No journey data matched the selected filters.</td></tr>`;
+        return;
+      }
+      el.journeyTableBody.innerHTML = rows.map(row => `
+        <tr>
+          <td class="journey-details">
+            <strong>${escapeHtml(row.orderId || row.orderIdClean || "-")}</strong>
+            <small>${formatDateLabel(row.orderDate)}${row.customerName ? ` - ${escapeHtml(row.customerName)}` : ""}</small>
+            ${row.awb ? `<small>AWB: ${escapeHtml(row.awb)}</small>` : ""}
+          </td>
+          <td>${escapeHtml(row.currentStatus || "-")}</td>
+          <td class="num">${yesFlag(row.ofd)}</td>
+          <td class="num">${yesFlag(row.ndr1)}</td>
+          <td class="num">${yesFlag(row.ndr2)}</td>
+          <td class="num">${yesFlag(row.ndr3)}</td>
+          <td class="num">${yesFlag(row.ndr4)}</td>
+          <td class="num">${yesFlag(row.rto)}</td>
+          <td class="num">${yesFlag(row.delivered)}</td>
+          <td class="num">${yesFlag(row.rtoManualDispatch)}</td>
+          <td class="num">${yesFlag(row.rtoNewOrderCreated)}</td>
+          <td class="num">${yesFlag(row.resolved)}</td>
+        </tr>
+      `).join("");
+    }
+
+    function renderJourneyChart(rows) {
+      renderLineChart(
+        {
+          empty: el.journeyChartEmpty,
+          frame: el.journeyChartFrame,
+          svg: el.journeyChartSvg,
+          tooltip: el.journeyChartTooltip
+        },
+        rows,
+        [
+          { key: "deliveredPct", color: "#2563eb", label: "Delivered %" },
+          { key: "ndrToDeliveredPct", color: "#16a34a", label: "NDR to Delivered %" },
+          { key: "ndrToRtoPct", color: "#d97706", label: "NDR to RTO %" },
+          { key: "ofdToDeliveredPct", color: "#14b8a6", label: "OFD to Delivered %" },
+          { key: "rtoRecoveryPct", color: "#db2777", label: "RTO Recovery %" }
+        ],
+        row => `
+          <strong>${formatDateLabel(row.date)}</strong>
+          Journey orders: ${formatCount(row.totalJourneyOrders)}<br>
+          Delivered: ${formatCount(row.deliveredOrders)} (${Number(row.deliveredPct || 0).toFixed(2)}%)<br>
+          NDR to Delivered: ${formatCount(row.ndrDeliveredOrders)} (${Number(row.ndrToDeliveredPct || 0).toFixed(2)}%)<br>
+          NDR to RTO: ${formatCount(row.ndrRtoOrders)} (${Number(row.ndrToRtoPct || 0).toFixed(2)}%)<br>
+          OFD to Delivered: ${formatCount(row.ofdDeliveredOrders)} (${Number(row.ofdToDeliveredPct || 0).toFixed(2)}%)<br>
+          RTO Recovery: ${formatCount(row.rtoRecoveryOrders)} (${Number(row.rtoRecoveryPct || 0).toFixed(2)}%)
+        `,
+        REPORT_CONFIG.journey.emptyMessage
+      );
+    }
+
+    function renderCodSummary(summary) {
+      const total = Number(summary.totalCodConfirmed || 0);
+      const rto = Number(summary.rto || 0);
+      const cancelled = Number(summary.cancelled || 0);
+      const netDelivered = Number(summary.netDelivered || 0);
+      const c2p = Number(summary.c2p || 0);
+      const rtoPct = Number(summary.rtoPct || 0);
+
+      document.getElementById("totalCodConfirmed").textContent = formatCount(total);
+      document.getElementById("totalRto").textContent = formatCount(rto);
+      document.getElementById("totalCancelled").textContent = formatCount(cancelled);
+      document.getElementById("netDelivered").textContent = formatCount(netDelivered);
+      document.getElementById("rtoPct").textContent = `${rtoPct.toFixed(2)}%`;
+      document.getElementById("totalC2p").textContent = formatCount(c2p);
+      document.getElementById("donutValue").textContent = formatCount(total);
+      document.getElementById("legendDelivered").textContent = formatCount(netDelivered);
+      document.getElementById("legendRto").textContent = formatCount(rto);
+      document.getElementById("legendCancelled").textContent = formatCount(cancelled);
+      document.getElementById("legendC2p").textContent = formatCount(c2p);
+
+      const deliveredRatio = total > 0 ? Math.max(netDelivered / total, 0) : 0;
+      const rtoRatio = total > 0 ? Math.max(rto / total, 0) : 0;
+      const cancelledRatio = total > 0 ? Math.max(cancelled / total, 0) : 0;
+      document.getElementById("donutChart").style.background = `conic-gradient(var(--green) 0 ${deliveredRatio * 100}%, var(--amber) ${deliveredRatio * 100}% ${(deliveredRatio + rtoRatio) * 100}%, var(--red) ${(deliveredRatio + rtoRatio) * 100}% 100%)`;
+    }
+
+    function renderAbcSummary(summary) {
+      const setMoney = (id, value) => { document.getElementById(id).textContent = formatNumber(value); };
+      const setCount = (id, value) => { document.getElementById(id).textContent = formatCount(value); };
+
+      setCount("abcCodOrders", summary.codOrders);
+      setMoney("abcCodTotalValue", summary.codTotalValue);
+      setCount("abcCodCancelled", summary.codCancelled);
+      setMoney("abcCodCancelledValue", summary.codCancelledValue);
+      setCount("abcCodRto", summary.codRto);
+      setMoney("abcCodRtoValue", summary.codRtoValue);
+      document.getElementById("abcCodRtoPct").textContent = `RTO %: ${Number(summary.codRtoPct || 0).toFixed(2)}%`;
+      setCount("abcCodNetOrders", summary.codNetOrders);
+      setMoney("abcCodNetValue", summary.codNetValue);
+
+      setCount("abcPrepaidOrders", summary.prepaidOrders);
+      setMoney("abcPrepaidTotalValue", summary.prepaidTotalValue);
+      setCount("abcPrepaidCancelled", summary.prepaidCancelled);
+      setMoney("abcPrepaidCancelledValue", summary.prepaidCancelledValue);
+      setCount("abcPrepaidRto", summary.prepaidRto);
+      setMoney("abcPrepaidRtoValue", summary.prepaidRtoValue);
+      document.getElementById("abcPrepaidRtoPct").textContent = `RTO %: ${Number(summary.prepaidRtoPct || 0).toFixed(2)}%`;
+      setCount("abcPrepaidNetOrders", summary.prepaidNetOrders);
+      setMoney("abcPrepaidNetValue", summary.prepaidNetValue);
+
+      setCount("abcTotalOrders", summary.totalOrders);
+      setMoney("abcTotalValue", summary.totalValue);
+      setCount("abcTotalCancelled", summary.totalCancelled);
+      setMoney("abcTotalCancelledValue", summary.totalCancelledValue);
+      setCount("abcTotalRto", summary.totalRto);
+      setMoney("abcTotalRtoValue", summary.totalRtoValue);
+      document.getElementById("abcTotalRtoPct").textContent = `RTO %: ${Number(summary.totalRtoPct || 0).toFixed(2)}%`;
+      setCount("abcTotalNetOrders", summary.totalNetOrders);
+      setMoney("abcTotalNetValue", summary.totalNetValue);
+    }
+
+    function renderReport(report) {
+      const summary = report?.summary || {};
+      const selectedAgent = report?.selectedAgent || {};
+      const dailyTrend = Array.isArray(report?.dailyTrend) ? report.dailyTrend : [];
+
+      const agentLabel = selectedAgent.name || (state.agent === "ALL" ? "All Agents" : el.agentSelect.options[el.agentSelect.selectedIndex]?.textContent || "Selected Agent");
+      el.heroAgent.textContent = `Agent: ${agentLabel}`;
+      el.lastRefresh.textContent = formatLocalStamp();
+      el.queryState.textContent = "Loaded";
+      syncLabels();
+
+      if (state.view === "cod") {
+        renderCodSummary(summary);
+        renderCodChart(dailyTrend);
+      } else if (state.view === "abc") {
+        renderAbcSummary(summary);
+        renderAbcChart(dailyTrend);
+      } else if (state.view === "journey") {
+        renderJourneySummary(summary);
+        renderJourneyChart(dailyTrend);
+        renderJourneyTable(report.rows || []);
+      } else if (state.view === "ops") {
+        renderOpsSummary(summary);
+        renderOpsChart(dailyTrend);
+        renderOpsTable(dailyTrend);
+      }
+    }
+
+    async function runReport(refresh = false) {
+      if (state.range === "custom" && (!state.fromDate || !state.toDate)) {
+        PremiumUX.toast("Select both from and to dates.", "error");
+        return;
+      }
+
+      el.queryState.textContent = "Loading";
+      PremiumUX.setButtonLoading(el.applyBtn, true, "Loading...");
+      PremiumUX.setButtonLoading(el.refreshBtn, true, "Loading...");
       try {
-        const res = await apiFetch(`/api/reports/ndr-work-export?date=${encodeURIComponent(date)}&agent=${encodeURIComponent(agent)}`);
-        if (!res.ok) {
-          const j = await res.json().catch(() => ({}));
-          const detail = j.supabase_error ? ` ${JSON.stringify(j.supabase_error)}` : "";
-          throw new Error((j.error || "Export failed") + detail);
+        const res = await apiFetch(buildQuery(refresh));
+        const result = await res.json();
+        if (!res.ok || !result.success) throw new Error(result.error || "Failed to load report");
+        state.report = result.report || {};
+        renderReport(state.report);
+      } catch (err) {
+        el.queryState.textContent = "Error";
+        PremiumUX.toast(err.message || "Failed to load report", "error");
+        if (state.view === "cod") {
+          el.codChartSvg.innerHTML = "";
+          hideTooltip(el.codChartTooltip);
+          el.codChartEmpty.classList.remove("is-hidden");
+          el.codChartFrame.classList.add("is-hidden");
+          el.codChartEmpty.textContent = err.message || "Failed to load report";
+        } else if (state.view === "abc") {
+          el.abcChartSvg.innerHTML = "";
+          hideTooltip(el.abcChartTooltip);
+          el.abcChartEmpty.classList.remove("is-hidden");
+          el.abcChartFrame.classList.add("is-hidden");
+          el.abcChartEmpty.textContent = err.message || "Failed to load report";
+        } else if (state.view === "journey") {
+          el.journeyChartSvg.innerHTML = "";
+          hideTooltip(el.journeyChartTooltip);
+          el.journeyChartEmpty.classList.remove("is-hidden");
+          el.journeyChartFrame.classList.add("is-hidden");
+          el.journeyChartEmpty.textContent = err.message || "Failed to load report";
+          el.journeyTableBody.innerHTML = `<tr><td colspan="12" style="color: var(--muted);">${err.message || "Failed to load report"}</td></tr>`;
+        } else {
+          el.opsChartSvg.innerHTML = "";
+          hideTooltip(el.opsChartTooltip);
+          el.opsChartEmpty.classList.remove("is-hidden");
+          el.opsChartFrame.classList.add("is-hidden");
+          el.opsChartEmpty.textContent = err.message || "Failed to load report";
+          el.opsTableBody.innerHTML = `<tr><td colspan="5" style="color: var(--muted);">${err.message || "Failed to load report"}</td></tr>`;
         }
-        const blob = await res.blob();
-        const url = URL.createObjectURL(blob);
-        const a = document.createElement("a");
-        a.href = url; a.download = `NDR_Work_Report_${date}.csv`;
-        document.body.appendChild(a); a.click(); a.remove(); URL.revokeObjectURL(url);
-        $("ndrExportMsg").textContent = `Downloaded NDR_Work_Report_${date}.csv`;
-        toast("NDR report downloaded.", "success");
-      } catch (err) { $("ndrExportMsg").textContent = "Error: " + err.message; toast(err.message, "error"); }
-      finally { PremiumUX.setButtonLoading($("downloadNdrBtn"), false); }
+      } finally {
+        PremiumUX.setButtonLoading(el.applyBtn, false);
+        PremiumUX.setButtonLoading(el.refreshBtn, false);
+      }
     }
 
-    // ---- wiring ----
-    document.querySelectorAll("#rangeSeg button").forEach(b => b.addEventListener("click", () => setRange(b.dataset.range)));
-    $("agentFilter").addEventListener("change", () => loadReport());
-    $("applyBtn").addEventListener("click", loadReport);
-    $("refreshBtn").addEventListener("click", () => loadReport(true));
-    $("resetBtn").addEventListener("click", () => { setRange("today"); $("agentFilter").value = "ALL"; loadReport(); });
-    const dlBtn = $("downloadNdrBtn"); if (dlBtn) dlBtn.addEventListener("click", downloadNdr);
-    $("menuTrigger").addEventListener("click", () => $("appMenu").classList.toggle("open"));
-    document.addEventListener("click", e => { if (!$("appMenu").contains(e.target)) $("appMenu").classList.remove("open"); });
-    document.querySelectorAll(".logout-link").forEach(l => l.addEventListener("click", async e => { e.preventDefault(); await apiFetch("/api/auth/logout", { method: "POST" }); location.href = "/login.html"; }));
-
-    (async () => {
-      const ok = await loadCurrentUser();
-      if (!ok) return;
-      const today = istToday();
-      $("fromDate").value = today; $("toDate").value = today; $("ndrDate").value = today;
+    function resetFilters() {
+      state.agent = "ALL";
+      el.agentSelect.value = "ALL";
+      const today = getIstDateKey();
+      state.fromDate = today;
+      state.toDate = today;
+      el.fromDateInput.value = today;
+      el.toDateInput.value = today;
       setRange("today");
-      loadReport();
-      loadAgents();
+    }
+
+    el.rangeButtons.addEventListener("click", event => {
+      const button = event.target.closest("button[data-range]");
+      if (!button) return;
+      setRange(button.dataset.range);
+    });
+
+    el.agentSelect.addEventListener("change", () => {
+      state.agent = el.agentSelect.value || "ALL";
+      syncLabels();
+    });
+
+    el.fromDateInput.addEventListener("change", () => {
+      state.fromDate = el.fromDateInput.value;
+      if (state.range === "custom") syncLabels();
+    });
+    el.toDateInput.addEventListener("change", () => {
+      state.toDate = el.toDateInput.value;
+      if (state.range === "custom") syncLabels();
+    });
+
+    el.applyBtn.addEventListener("click", () => runReport(false));
+    el.refreshBtn.addEventListener("click", () => runReport(true));
+    el.resetBtn.addEventListener("click", async () => {
+      resetFilters();
+      await runReport(true);
+    });
+
+    document.querySelectorAll(".logout-link").forEach(link => {
+      link.addEventListener("click", async event => {
+        event.preventDefault();
+        await apiFetch("/api/auth/logout", { method: "POST" });
+        location.href = "/login.html";
+      });
+    });
+
+    (async function init() {
+      try {
+        setActiveView(state.view);
+        const today = getIstDateKey();
+        state.fromDate = today;
+        state.toDate = today;
+        el.fromDateInput.value = today;
+        el.toDateInput.value = today;
+        setRange("today");
+        await loadAgents();
+        syncLabels();
+        await runReport(false);
+      } catch (err) {
+        el.queryState.textContent = "Error";
+        PremiumUX.toast(err.message || "Failed to initialize report", "error");
+      }
     })();
   </script>
 </body>

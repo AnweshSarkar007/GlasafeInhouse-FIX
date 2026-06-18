@@ -3453,6 +3453,174 @@ app.get("/api/reports/operations", requireAuth, requireReportView, async (req, r
   }
 });
 
+app.get("/api/reports/cod-team", requireAuth, requireReportView, async (req, res) => {
+  const startedAt = Date.now();
+  let queryMs = 0;
+  let rowCount = 0;
+  try {
+    const { fromDate, toDate } = resolveReportRange(req.query);
+    const { agentMode, agentUserId } = resolveAgentFilter(req.query.agent);
+
+    const queryStartedAt = Date.now();
+    const { data, error } = await supabase.rpc("get_cod_team_report", {
+      p_from_date: fromDate,
+      p_to_date: toDate,
+      p_agent_user_id: agentMode === "AGENT" ? agentUserId : null,
+      p_agent_mode: agentMode
+    });
+    queryMs = Date.now() - queryStartedAt;
+
+    if (error) {
+      console.error("get_cod_team_report failed", error);
+      return res.status(500).json({
+        success: false,
+        error: error.message || "Failed to load COD team report",
+        supabase_error: error
+      });
+    }
+
+    const report = typeof data === "string" ? JSON.parse(data) : (data || {});
+    rowCount = Array.isArray(report.dailyTrend) ? report.dailyTrend.length : 0;
+    applyReportCache(req, res);
+    res.json({
+      success: true,
+      range: { from: fromDate, to: toDate },
+      agent: { mode: agentMode, id: agentUserId },
+      report
+    });
+  } catch (err) {
+    res.status(err.statusCode || 500).json({ success: false, error: err.message });
+  } finally {
+    logReportTiming("cod-team", startedAt, queryMs, rowCount);
+  }
+});
+
+app.get("/api/reports/abc-team", requireAuth, requireReportView, async (req, res) => {
+  const startedAt = Date.now();
+  let queryMs = 0;
+  let rowCount = 0;
+  try {
+    const { fromDate, toDate } = resolveReportRange(req.query);
+    const { agentMode, agentUserId } = resolveAgentFilter(req.query.agent);
+
+    const queryStartedAt = Date.now();
+    const { data, error } = await supabase.rpc("get_abc_team_report", {
+      p_from_date: fromDate,
+      p_to_date: toDate,
+      p_agent_user_id: agentMode === "AGENT" ? agentUserId : null,
+      p_agent_mode: agentMode
+    });
+    queryMs = Date.now() - queryStartedAt;
+
+    if (error) {
+      console.error("get_abc_team_report failed", error);
+      return res.status(500).json({
+        success: false,
+        error: error.message || "Failed to load ABC team report",
+        supabase_error: error
+      });
+    }
+
+    const report = typeof data === "string" ? JSON.parse(data) : (data || {});
+    rowCount = Array.isArray(report.dailyTrend) ? report.dailyTrend.length : 0;
+    applyReportCache(req, res);
+    res.json({
+      success: true,
+      range: { from: fromDate, to: toDate },
+      agent: { mode: agentMode, id: agentUserId },
+      report
+    });
+  } catch (err) {
+    res.status(err.statusCode || 500).json({ success: false, error: err.message });
+  } finally {
+    logReportTiming("abc-team", startedAt, queryMs, rowCount);
+  }
+});
+
+app.get("/api/reports/ops-team", requireAuth, requireReportView, async (req, res) => {
+  const startedAt = Date.now();
+  let queryMs = 0;
+  let rowCount = 0;
+  try {
+    const { fromDate, toDate } = resolveReportRange(req.query);
+    const { agentMode, agentUserId } = resolveAgentFilter(req.query.agent);
+
+    const queryStartedAt = Date.now();
+    const { data, error } = await supabase.rpc("get_ops_team_report", {
+      p_from_date: fromDate,
+      p_to_date: toDate,
+      p_agent_user_id: agentMode === "AGENT" ? agentUserId : null,
+      p_agent_mode: agentMode
+    });
+    queryMs = Date.now() - queryStartedAt;
+
+    if (error) {
+      console.error("get_ops_team_report failed", error);
+      return res.status(500).json({
+        success: false,
+        error: error.message || "Failed to load OPS report",
+        supabase_error: error
+      });
+    }
+
+    const report = typeof data === "string" ? JSON.parse(data) : (data || {});
+    rowCount = Array.isArray(report.dailyTrend) ? report.dailyTrend.length : 0;
+    applyReportCache(req, res);
+    res.json({
+      success: true,
+      range: { from: fromDate, to: toDate },
+      agent: { mode: agentMode, id: agentUserId },
+      report
+    });
+  } catch (err) {
+    res.status(err.statusCode || 500).json({ success: false, error: err.message });
+  } finally {
+    logReportTiming("ops-team", startedAt, queryMs, rowCount);
+  }
+});
+
+app.get("/api/reports/ofd-ndr-rto", requireAuth, requireReportView, async (req, res) => {
+  const startedAt = Date.now();
+  let queryMs = 0;
+  let rowCount = 0;
+  try {
+    const { fromDate, toDate } = resolveReportRange(req.query);
+    const { agentMode, agentUserId } = resolveAgentFilter(req.query.agent);
+
+    const queryStartedAt = Date.now();
+    const { data, error } = await supabase.rpc("get_ofd_ndr_rto_report", {
+      p_from_date: fromDate,
+      p_to_date: toDate,
+      p_agent_user_id: agentMode === "AGENT" ? agentUserId : null,
+      p_agent_mode: agentMode
+    });
+    queryMs = Date.now() - queryStartedAt;
+
+    if (error) {
+      console.error("get_ofd_ndr_rto_report failed", error);
+      return res.status(500).json({
+        success: false,
+        error: error.message || "Failed to load OFD/NDR/RTO report",
+        supabase_error: error
+      });
+    }
+
+    const report = typeof data === "string" ? JSON.parse(data) : (data || {});
+    rowCount = Array.isArray(report.rows) ? report.rows.length : 0;
+    applyReportCache(req, res);
+    res.json({
+      success: true,
+      range: { from: fromDate, to: toDate },
+      agent: { mode: agentMode, id: agentUserId },
+      report
+    });
+  } catch (err) {
+    res.status(err.statusCode || 500).json({ success: false, error: err.message });
+  } finally {
+    logReportTiming("ofd-ndr-rto", startedAt, queryMs, rowCount);
+  }
+});
+
 // ---- Daily NDR Work Report (CSV export, FULL permission) ----
 
 const NDR_CSV_COLUMNS = ["Date", "Order ID", "AWB", "Current Status", "Remarks", "Notes"];
