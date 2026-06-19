@@ -32,88 +32,36 @@ active_targets as (
   where p.agent_mode = 'ALL'
      or (p.agent_mode = 'AGENT' and et.id = p.agent_user_id)
 ),
-shopify_agg as (
-  select distinct on (replace(s.name, '#', ''))
-    replace(s.name, '#', '') as order_id_clean,
-    s.tags
-  from public.shopify s
-  where nullif(trim(coalesce(s.name, '')), '') is not null
-  order by
-    replace(s.name, '#', ''),
-    s.updated_at desc nulls last,
-    s.created_at desc nulls last,
-    s.auto_id desc
-),
 base_orders as (
-  select
-    mo.order_id_clean,
-    mo.order_id as shopify_order_id,
-    mo.order_date,
-    mo.payment_method,
-    mo.shopify_status,
-    mo.cancelled_at,
-    mo.current_status,
-    sa.tags,
-    case
-      when mo.cancelled_at is not null
-        and trim(coalesce(mo.cancelled_at::text, '')) <> ''
-        and upper(trim(coalesce(mo.shopify_status, ''))) = 'UNFULFILLED'
-      then 'Cancelled'
-      when upper(trim(coalesce(mo.current_status, ''))) in (
-        'RTO',
-        'RTO IN TRANSIT',
-        'REACHED BACK AT_SELLER_CITY',
-        'REACHED BACK AT SELLER CITY',
-        'DESTROYED'
-      )
-      then 'RTO'
-      when upper(trim(coalesce(mo.current_status, ''))) = 'DELIVERED'
-      then 'Delivered'
-      else 'Not RTO'
-    end as final_status
-  from public.master_orders mo
-  left join shopify_agg sa
-    on sa.order_id_clean = mo.order_id_clean
+  select f.*
+  from public.report_order_facts f
   cross join params p
-  where mo.order_date::timestamptz::date between p.from_date and p.to_date
-    and upper(trim(coalesce(mo.payment_method, ''))) = 'COD'
-    and exists (
-      select 1
-      from active_targets t
-      where sa.tags ilike '%' || t.base_tag || '%'
+  where f.order_date_ist between p.from_date and p.to_date
+    and upper(trim(coalesce(f.payment_method, ''))) = 'COD'
+    and (
+      p.agent_mode = 'ALL'
+      or (p.agent_mode = 'AGENT' and p.agent_user_id is not null and f.cod_agent_user_ids @> array[p.agent_user_id]::uuid[])
     )
 ),
 summary as (
   select
     count(*)::int as total_cod_confirmed,
-    count(*) filter (where final_status = 'RTO')::int as total_rto,
-    count(*) filter (where final_status = 'Cancelled')::int as total_cancelled,
-    count(*) filter (where final_status = 'Delivered')::int as total_delivered,
-    count(*) filter (
-      where exists (
-        select 1
-        from active_targets t
-        where coalesce(tags, '') ilike '%' || t.base_tag || '_C2P%'
-      )
-    )::int as total_c2p
+    count(*) filter (where current_is_rto)::int as total_rto,
+    count(*) filter (where current_is_cancelled and not current_is_rto and not is_c2p)::int as total_cancelled,
+    count(*) filter (where current_is_delivered)::int as total_delivered,
+    count(*) filter (where is_c2p)::int as total_c2p
   from base_orders
 ),
 daily as (
   select
-    mo.order_date::timestamptz::date as day,
+    bo.order_date_ist as day,
     count(*)::int as total_cod_confirmed,
-    count(*) filter (where mo.final_status = 'RTO')::int as total_rto,
-    count(*) filter (where mo.final_status = 'Cancelled')::int as total_cancelled,
-    count(*) filter (where mo.final_status = 'Delivered')::int as total_delivered,
-    count(*) filter (
-      where exists (
-        select 1
-        from active_targets t
-        where coalesce(mo.tags, '') ilike '%' || t.base_tag || '_C2P%'
-      )
-    )::int as total_c2p
-  from base_orders mo
-  group by mo.order_date::timestamptz::date
+    count(*) filter (where bo.current_is_rto)::int as total_rto,
+    count(*) filter (where bo.current_is_cancelled and not bo.current_is_rto and not bo.is_c2p)::int as total_cancelled,
+    count(*) filter (where bo.current_is_delivered)::int as total_delivered,
+    count(*) filter (where bo.is_c2p)::int as total_c2p
+  from base_orders bo
+  group by bo.order_date_ist
 )
 select jsonb_build_object(
   'summary', jsonb_build_object(
@@ -123,17 +71,14 @@ select jsonb_build_object(
     'netDelivered',
       coalesce((select total_cod_confirmed from summary), 0)
       - coalesce((select total_rto from summary), 0)
-      - coalesce((select total_cancelled from summary), 0),
+      - coalesce((select total_cancelled from summary), 0)
+      - coalesce((select total_c2p from summary), 0),
     'rtoPct',
       case
-        when coalesce((select total_cod_confirmed from summary), 0) - coalesce((select total_cancelled from summary), 0) = 0 then 0
+        when coalesce((select total_cod_confirmed from summary), 0) = 0 then 0
         else round(
           coalesce((select total_rto from summary), 0)::numeric * 100
-          /
-          nullif(
-            coalesce((select total_cod_confirmed from summary), 0) - coalesce((select total_cancelled from summary), 0),
-            0
-          ),
+          / nullif(coalesce((select total_cod_confirmed from summary), 0), 0),
           2
         )
       end,
@@ -151,7 +96,8 @@ select jsonb_build_object(
         'netDelivered',
           coalesce(d.total_cod_confirmed, 0)
           - coalesce(d.total_rto, 0)
-          - coalesce(d.total_cancelled, 0),
+          - coalesce(d.total_cancelled, 0)
+          - coalesce(d.total_c2p, 0),
         'c2p', coalesce(d.total_c2p, 0)
       )
       order by d.day
@@ -183,5 +129,6 @@ select jsonb_build_object(
       limit 1
     ) t on true
   )
-);
+)
+from params p;
 $$;

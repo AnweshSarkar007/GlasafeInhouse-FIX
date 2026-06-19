@@ -72,6 +72,9 @@
     .agent-filter {
       min-width: 190px;
     }
+    .date-mode {
+      min-width: 160px;
+    }
     input, select, textarea {
       border: 1px solid #d1d5db;
       border-radius: 10px;
@@ -512,9 +515,13 @@
     <select id="agentFilter" class="agent-filter" aria-label="Agent filter">
       <option value="ALL">All Agents</option>
     </select>
-    <span class="select-count">Work date</span>
-    <input type="date" id="workDateFrom" aria-label="Work date from">
-    <input type="date" id="workDateTo" aria-label="Work date to">
+    <span class="select-count" id="dateRangeLabel">Lead date (IST)</span>
+    <select id="dateMode" class="date-mode" aria-label="Date type">
+      <option value="LEAD">Lead Date</option>
+      <option value="WORK">Work Date</option>
+    </select>
+    <input type="date" id="workDateFrom" aria-label="Date from">
+    <input type="date" id="workDateTo" aria-label="Date to">
     <select id="statusFilter">
       <option value="ALL">All</option>
       <option value="PENDING">Pending</option>
@@ -563,7 +570,7 @@
     <div class="panel">
       <div class="details" id="detailsPanel" style="display:none;">
         <div class="details-grid">
-          <div class="info-box"><span>Created At</span><strong id="dCreatedAt">-</strong></div>
+          <div class="info-box"><span>Lead Date (IST)</span><strong id="dCreatedAt">-</strong></div>
           <div class="info-box"><span>Customer</span><strong id="dCustomerName">-</strong></div>
           <div class="info-box"><span>Phone</span><strong id="dPhone">-</strong></div>
           <div class="info-box"><span>Email</span><strong id="dEmail">-</strong></div>
@@ -657,6 +664,9 @@
     pageSize: 50,
     search: "",
     agent: "ALL",
+    dateMode: "LEAD",
+    dateFrom: "",
+    dateTo: "",
     workDateFrom: "",
     workDateTo: "",
     status: "ALL",
@@ -684,6 +694,8 @@
   const clearSelectionBtn = document.getElementById("clearSelectionBtn");
   const searchInput = document.getElementById("searchInput");
   const agentFilter = document.getElementById("agentFilter");
+  const dateMode = document.getElementById("dateMode");
+  const dateRangeLabel = document.getElementById("dateRangeLabel");
   const workDateFromInput = document.getElementById("workDateFrom");
   const workDateToInput = document.getElementById("workDateTo");
   const statusFilter = document.getElementById("statusFilter");
@@ -736,6 +748,12 @@
     return `${map.year}-${map.month}-${map.day}`;
   }
 
+  function shiftDateKey(dateKey, days) {
+    const d = new Date(`${dateKey}T00:00:00Z`);
+    d.setUTCDate(d.getUTCDate() + days);
+    return d.toISOString().slice(0, 10);
+  }
+
   function formatMoney(value) {
     const num = Number(value);
     if (Number.isNaN(num)) return "-";
@@ -772,15 +790,17 @@
     document.body.classList.toggle("abc-bulk-visible", selectedLeadIds.size > 0);
   }
 
-  function isDoneSelected() {
-    return state.status === "DONE";
-  }
-
-  function syncWorkDateInputs() {
-    const enabled = isDoneSelected();
+  function syncDateInputs() {
+    const isWorkMode = state.dateMode === "WORK";
+    dateRangeLabel.textContent = isWorkMode ? "Work date (IST)" : "Lead date (IST)";
+    statusFilter.disabled = isWorkMode;
+    if (isWorkMode) {
+      state.status = "DONE";
+      statusFilter.value = "DONE";
+    }
     [workDateFromInput, workDateToInput].forEach(input => {
-      input.disabled = !enabled;
-      input.style.opacity = enabled ? "1" : "0.65";
+      input.disabled = false;
+      input.style.opacity = "1";
     });
   }
 
@@ -1031,14 +1051,13 @@
     const params = new URLSearchParams();
     params.set("page", state.page);
     params.set("pageSize", state.pageSize);
+    params.set("dateMode", state.dateMode);
+    if (state.dateFrom) params.set("dateFrom", state.dateFrom);
+    if (state.dateTo) params.set("dateTo", state.dateTo);
     if (state.search) params.set("search", state.search);
     if (state.agent && state.agent !== "ALL") {
       if (state.agent.startsWith("user:")) params.set("workedByUserId", state.agent.slice(5));
       else if (state.agent.startsWith("name:")) params.set("workedByName", state.agent.slice(5));
-    }
-    if (isDoneSelected()) {
-      if (state.workDateFrom) params.set("workDateFrom", state.workDateFrom);
-      if (state.workDateTo) params.set("workDateTo", state.workDateTo);
     }
     if (state.status !== "ALL") params.set("status", state.status);
     if (state.remark !== "ALL") params.set("remark", state.remark);
@@ -1090,7 +1109,7 @@
               </div>
             </div>
             <div class="muted">
-              Created: ${escapeHtml(row.lead_created_at ? formatDateTime(row.lead_created_at) : (row.lead_created_at_raw || "-"))}<br>
+              Lead Date (IST): ${escapeHtml(row.lead_created_at ? formatDateTime(row.lead_created_at) : (row.lead_created_at_raw || "-"))}<br>
               Phone: ${escapeHtml(row.phone_number || "-")} | Email: ${escapeHtml(row.email_id || "-")}<br>
               Drop Stage: ${escapeHtml(row.drop_stage || "-")} | MRP: ${escapeHtml(row.mrp_total != null ? formatMoney(row.mrp_total) : "-")}<br>
               ${row.abandoned_cart_link ? `Cart Link: ${renderLink(row.abandoned_cart_link, "Open")}<br>` : ""}
@@ -1331,10 +1350,14 @@
   }
 
   function resetDateFilters() {
-    workDateFromInput.value = "";
-    workDateToInput.value = "";
-    state.workDateFrom = "";
-    state.workDateTo = "";
+    const today = formatDateInputValue();
+    const from = shiftDateKey(today, -2);
+    workDateFromInput.value = from;
+    workDateToInput.value = today;
+    state.dateFrom = from;
+    state.dateTo = today;
+    state.workDateFrom = from;
+    state.workDateTo = today;
   }
 
   async function loadCurrentUser() {
@@ -1399,11 +1422,32 @@
     state.page = 1;
     loadOrders();
   });
-  workDateFromInput.addEventListener("change", () => { state.workDateFrom = workDateFromInput.value; state.page = 1; loadOrders(); });
-  workDateToInput.addEventListener("change", () => { state.workDateTo = workDateToInput.value; state.page = 1; loadOrders(); });
+  dateMode.addEventListener("change", () => {
+    state.dateMode = dateMode.value;
+    if (state.dateMode === "WORK") {
+      state.status = "DONE";
+      statusFilter.value = "DONE";
+    } else {
+      state.status = statusFilter.value = "PENDING";
+    }
+    syncDateInputs();
+    state.page = 1;
+    loadOrders();
+  });
+  workDateFromInput.addEventListener("change", () => {
+    state.dateFrom = workDateFromInput.value;
+    state.workDateFrom = workDateFromInput.value;
+    state.page = 1;
+    loadOrders();
+  });
+  workDateToInput.addEventListener("change", () => {
+    state.dateTo = workDateToInput.value;
+    state.workDateTo = workDateToInput.value;
+    state.page = 1;
+    loadOrders();
+  });
   statusFilter.addEventListener("change", () => {
     state.status = statusFilter.value;
-    syncWorkDateInputs();
     state.page = 1;
     loadOrders();
   });
@@ -1501,13 +1545,15 @@
     resetDateFilters();
     state.search = "";
     state.agent = "ALL";
+    state.dateMode = "LEAD";
     state.status = "PENDING";
     state.remark = "ALL";
     agentFilter.value = "ALL";
+    dateMode.value = "LEAD";
     remarkFilter.value = "ALL";
     statusFilter.value = "PENDING";
     searchInput.value = "";
-    syncWorkDateInputs();
+    syncDateInputs();
     await loadOrders();
   })();
 </script>

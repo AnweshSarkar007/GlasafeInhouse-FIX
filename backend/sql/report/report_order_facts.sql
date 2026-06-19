@@ -1,0 +1,449 @@
+drop function if exists public.refresh_report_order_facts(text[], date, date);
+
+create table if not exists public.report_order_facts (
+  order_id_clean text primary key,
+  order_id text not null,
+  order_date timestamptz not null,
+  order_date_ist date not null,
+  customer_name text,
+  phone text,
+  payment_method text,
+  payment_group text not null,
+  city text,
+  state text,
+  pincode text,
+  order_total numeric(14,2),
+  courier_service text,
+  awb text,
+  shopify_status text,
+  current_status text,
+  cancelled_at timestamptz,
+  current_is_cancelled boolean not null default false,
+  current_is_rto boolean not null default false,
+  current_is_delivered boolean not null default false,
+  current_final_status text not null,
+  is_c2p boolean not null default false,
+  cod_agent_user_ids uuid[] not null default '{}'::uuid[],
+  abc_agent_user_ids uuid[] not null default '{}'::uuid[],
+  punched_by_name text,
+  punched_by_user_id uuid,
+  punched_at timestamptz,
+  punched_date date,
+  punched_isodow smallint,
+  quick_dispatch_by_name text,
+  quick_dispatch_by_user_id uuid,
+  quick_dispatch_at timestamptz,
+  quick_dispatch_days numeric(12,4),
+  pickup_date text,
+  pickup_dt date,
+  pickup_date_gap_days integer,
+  journey_ofd boolean not null default false,
+  journey_ndr1 boolean not null default false,
+  journey_ndr2 boolean not null default false,
+  journey_ndr3 boolean not null default false,
+  journey_ndr4 boolean not null default false,
+  journey_ofd_to_ndr boolean not null default false,
+  journey_rto boolean not null default false,
+  journey_delivered boolean not null default false,
+  journey_rto_manual_dispatch boolean not null default false,
+  journey_rto_new_order_created boolean not null default false,
+  journey_rto_recovery boolean not null default false,
+  journey_resolved boolean not null default false,
+  journey_event_count integer not null default 0,
+  ofd_date date,
+  ofd_ts timestamptz,
+  ofd_agent_user_id uuid,
+  ofd_agent_name text,
+  ofd_agent_role text,
+  latest_event_type text,
+  latest_event_status text,
+  latest_event_at timestamptz,
+  latest_agent_user_id uuid,
+  latest_agent_name text,
+  latest_agent_role text,
+  refreshed_at timestamptz not null default now()
+);
+
+create index if not exists idx_report_order_facts_order_date_ist
+  on public.report_order_facts (order_date_ist desc);
+
+create index if not exists idx_report_order_facts_payment_group
+  on public.report_order_facts (payment_group);
+
+create index if not exists idx_report_order_facts_current_status
+  on public.report_order_facts (current_status);
+
+create index if not exists idx_report_order_facts_cod_agent_user_ids
+  on public.report_order_facts using gin (cod_agent_user_ids);
+
+create index if not exists idx_report_order_facts_abc_agent_user_ids
+  on public.report_order_facts using gin (abc_agent_user_ids);
+
+create index if not exists idx_report_order_facts_punched_date
+  on public.report_order_facts (punched_date desc);
+
+create index if not exists idx_report_order_facts_punched_by_user_id
+  on public.report_order_facts (punched_by_user_id);
+
+create index if not exists idx_report_order_facts_ofd_date
+  on public.report_order_facts (ofd_date desc);
+
+create index if not exists idx_report_order_facts_ofd_agent_user_id
+  on public.report_order_facts (ofd_agent_user_id);
+
+create or replace function public.refresh_report_order_facts(
+  p_order_ids text[] default null,
+  p_from_date date default null,
+  p_to_date date default null
+)
+returns void
+language plpgsql
+security definer
+as $$
+begin
+  if p_order_ids is null and p_from_date is null and p_to_date is null then
+    truncate table public.report_order_facts;
+  else
+    delete from public.report_order_facts rof
+    where (p_order_ids is not null and rof.order_id_clean = any (p_order_ids))
+       or (
+         p_order_ids is null
+         and (p_from_date is null or rof.order_date_ist >= p_from_date)
+         and (p_to_date is null or rof.order_date_ist <= p_to_date)
+       );
+  end if;
+
+  insert into public.report_order_facts (
+    order_id_clean,
+    order_id,
+    order_date,
+    order_date_ist,
+    customer_name,
+    phone,
+    payment_method,
+    payment_group,
+    city,
+    state,
+    pincode,
+    order_total,
+    courier_service,
+    awb,
+    shopify_status,
+    current_status,
+    cancelled_at,
+    current_is_cancelled,
+    current_is_rto,
+    current_is_delivered,
+    current_final_status,
+    is_c2p,
+    cod_agent_user_ids,
+    abc_agent_user_ids,
+    punched_by_name,
+    punched_by_user_id,
+    punched_at,
+    punched_date,
+    punched_isodow,
+    quick_dispatch_by_name,
+    quick_dispatch_by_user_id,
+    quick_dispatch_at,
+    quick_dispatch_days,
+    pickup_date,
+    pickup_dt,
+    pickup_date_gap_days,
+    journey_ofd,
+    journey_ndr1,
+    journey_ndr2,
+    journey_ndr3,
+    journey_ndr4,
+    journey_ofd_to_ndr,
+    journey_rto,
+    journey_delivered,
+    journey_rto_manual_dispatch,
+    journey_rto_new_order_created,
+    journey_rto_recovery,
+    journey_resolved,
+    journey_event_count,
+    ofd_date,
+    ofd_ts,
+    ofd_agent_user_id,
+    ofd_agent_name,
+    ofd_agent_role,
+    latest_event_type,
+    latest_event_status,
+    latest_event_at,
+    latest_agent_user_id,
+    latest_agent_name,
+    latest_agent_role,
+    refreshed_at
+  )
+  with candidate_orders as (
+    select
+      mo.order_id_clean,
+      mo.order_id,
+      mo.order_date,
+      (mo.order_date at time zone 'Asia/Kolkata')::date as order_date_ist,
+      mo.customer_name,
+      mo.phone,
+      mo.payment_method,
+      upper(trim(coalesce(mo.payment_method, ''))) as payment_group,
+      mo.city,
+      mo.state,
+      mo.pincode,
+      mo.order_total::numeric(14,2) as order_total,
+      mo.courier_service,
+      mo.awb,
+      mo.shopify_status,
+      mo.current_status,
+      mo.cancelled_at,
+      mo.punched_by_name,
+      mo.punched_by_user_id,
+      mo.punched_at,
+      (mo.punched_at at time zone 'Asia/Kolkata')::date as punched_date,
+      extract(isodow from (mo.punched_at at time zone 'Asia/Kolkata'))::int as punched_isodow,
+      mo.quick_dispatch_by_name,
+      mo.quick_dispatch_by_user_id,
+      mo.quick_dispatch_at,
+      extract(epoch from (mo.quick_dispatch_at - mo.punched_at)) / 86400 as quick_dispatch_days,
+      mo.pickup_date,
+      case
+        when mo.pickup_date ~ '^\d{2}-\d{2}-\d{4}$'
+        then to_date(mo.pickup_date, 'DD-MM-YYYY')
+      end as pickup_dt,
+      case
+        when mo.cancelled_at is not null
+          and trim(coalesce(mo.cancelled_at::text, '')) <> ''
+          and upper(trim(coalesce(mo.shopify_status, ''))) = 'UNFULFILLED'
+        then true
+        else false
+      end as current_is_cancelled,
+      case
+        when upper(trim(coalesce(mo.current_status, ''))) in (
+          'RTO',
+          'RTO IN TRANSIT',
+          'REACHED BACK AT_SELLER_CITY',
+          'REACHED BACK AT SELLER CITY',
+          'DESTROYED'
+        )
+        then true
+        else false
+      end as current_is_rto,
+      upper(trim(coalesce(mo.current_status, ''))) = 'DELIVERED' as current_is_delivered,
+      case
+        when mo.cancelled_at is not null
+          and trim(coalesce(mo.cancelled_at::text, '')) <> ''
+          and upper(trim(coalesce(mo.shopify_status, ''))) = 'UNFULFILLED'
+        then 'Cancelled'
+        when upper(trim(coalesce(mo.current_status, ''))) in (
+          'RTO',
+          'RTO IN TRANSIT',
+          'REACHED BACK AT_SELLER_CITY',
+          'REACHED BACK AT SELLER CITY',
+          'DESTROYED'
+        )
+        then 'RTO'
+        when upper(trim(coalesce(mo.current_status, ''))) = 'DELIVERED'
+        then 'Delivered'
+        else 'Not RTO'
+      end as current_final_status
+    from public.master_orders mo
+    where (
+      p_order_ids is null
+      or mo.order_id_clean = any (p_order_ids)
+    )
+      and (
+        p_order_ids is not null
+        or p_from_date is null
+        or (mo.order_date at time zone 'Asia/Kolkata')::date >= p_from_date
+      )
+      and (
+        p_order_ids is not null
+        or p_to_date is null
+        or (mo.order_date at time zone 'Asia/Kolkata')::date <= p_to_date
+      )
+  ),
+  shopify_latest as (
+    select distinct on (replace(s.name, '#', ''))
+      replace(s.name, '#', '') as order_id_clean,
+      s.tags,
+      s.payment_method
+    from public.shopify s
+    join candidate_orders co
+      on co.order_id_clean = replace(s.name, '#', '')
+    where nullif(trim(coalesce(s.name, '')), '') is not null
+    order by
+      replace(s.name, '#', ''),
+      s.updated_at desc nulls last,
+      s.created_at desc nulls last,
+      s.auto_id desc
+  ),
+  journey_base as (
+    select
+      jr.order_id_clean,
+      jr.ofd,
+      jr.ndr1,
+      jr.ndr2,
+      jr.ndr3,
+      jr.ndr4,
+      jr.ofd_to_ndr,
+      jr.rto,
+      jr.delivered as journey_delivered,
+      jr.rto_manual_dispatch,
+      jr.rto_new_order_created,
+      jr.rto_recovery,
+      jr.resolved,
+      jr.journey_event_count,
+      jr.latest_event_type,
+      jr.latest_event_status,
+      jr.latest_event_at,
+      jr.latest_agent_user_id,
+      jr.latest_agent_name,
+      jr.latest_agent_role
+    from public.order_journey_rollup_view jr
+    join candidate_orders co
+      on co.order_id_clean = jr.order_id_clean
+  ),
+  journey_ofd as (
+    select
+      co.order_id_clean,
+      ofd.first_ofd_date as ofd_date,
+      ofd.first_ofd_ts as ofd_ts,
+      ofd.resolved_agent_user_id as ofd_agent_user_id,
+      ofd.resolved_agent_name as ofd_agent_name,
+      ofd.resolved_agent_role as ofd_agent_role
+    from candidate_orders co
+    left join lateral (
+      select
+        first_ofd.ofd_date as first_ofd_date,
+        first_ofd.ofd_ts as first_ofd_ts,
+        resolved.id as resolved_agent_user_id,
+        coalesce(first_ofd.attributed_agent_name, resolved.employee_name) as resolved_agent_name,
+        coalesce(first_ofd.attributed_agent_role, resolved.user_role) as resolved_agent_role
+      from (
+        select
+          jl.attributed_agent_user_id,
+          jl.attributed_agent_name,
+          jl.attributed_agent_role,
+          coalesce(jl.transition_at, jl.created_at, jl.event_date::timestamp) as ofd_ts,
+          jl.event_date as ofd_date
+        from public.order_journey_logs jl
+        where jl.order_id_clean = co.order_id_clean
+          and jl.event_type = 'OFD'
+          and not exists (
+            select 1
+            from public.deleted_journey_events dje
+            where dje.order_id_clean = jl.order_id_clean
+              and dje.event_date = jl.event_date
+              and dje.event_type = jl.event_type
+              and coalesce(dje.transition_code, '') = coalesce(jl.transition_code, '')
+          )
+        order by coalesce(jl.transition_at, jl.created_at, jl.event_date::timestamp), jl.id
+        limit 1
+      ) first_ofd
+      left join lateral (
+        select eu.*
+        from public.employee_users eu
+        where eu.is_active = true
+          and (
+            eu.id = first_ofd.attributed_agent_user_id
+            or lower(trim(coalesce(eu.employee_name, ''))) = lower(trim(coalesce(first_ofd.attributed_agent_name, '')))
+            or lower(trim(coalesce(eu.email, ''))) = lower(trim(coalesce(first_ofd.attributed_agent_name, '')))
+          )
+        order by case when eu.id = first_ofd.attributed_agent_user_id then 0 else 1 end, eu.employee_name
+        limit 1
+      ) resolved on true
+    ) ofd on true
+  )
+  select
+    co.order_id_clean,
+    co.order_id,
+    co.order_date,
+    co.order_date_ist,
+    co.customer_name,
+    co.phone,
+    co.payment_method,
+    co.payment_group,
+    co.city,
+    co.state,
+    co.pincode,
+    co.order_total,
+    co.courier_service,
+    co.awb,
+    co.shopify_status,
+    co.current_status,
+    co.cancelled_at,
+    co.current_is_cancelled,
+    co.current_is_rto,
+    co.current_is_delivered,
+    co.current_final_status,
+    exists (
+      select 1
+      from public.employee_users eu
+      where eu.is_active = true
+        and nullif(trim(coalesce(eu.employee_name, '')), '') is not null
+        and coalesce(sl.tags, '') ilike '%' || public.agent_tag_from_name('COD_', eu.employee_name) || '_C2P%'
+    ) as is_c2p,
+    coalesce(cod_match.agent_ids, '{}'::uuid[]) as cod_agent_user_ids,
+    coalesce(abc_match.agent_ids, '{}'::uuid[]) as abc_agent_user_ids,
+    co.punched_by_name,
+    co.punched_by_user_id,
+    co.punched_at,
+    co.punched_date,
+    co.punched_isodow,
+    co.quick_dispatch_by_name,
+    co.quick_dispatch_by_user_id,
+    co.quick_dispatch_at,
+    co.quick_dispatch_days,
+    co.pickup_date,
+    co.pickup_dt,
+    case
+      when co.punched_at is not null and co.pickup_dt is not null
+      then co.pickup_dt - (co.punched_at at time zone 'Asia/Kolkata')::date
+    end as pickup_date_gap_days,
+    coalesce(jb.ofd, false) as journey_ofd,
+    coalesce(jb.ndr1, false) as journey_ndr1,
+    coalesce(jb.ndr2, false) as journey_ndr2,
+    coalesce(jb.ndr3, false) as journey_ndr3,
+    coalesce(jb.ndr4, false) as journey_ndr4,
+    coalesce(jb.ofd_to_ndr, false) as journey_ofd_to_ndr,
+    coalesce(jb.rto, false) as journey_rto,
+    coalesce(jb.journey_delivered, false) as journey_delivered,
+    coalesce(jb.rto_manual_dispatch, false) as journey_rto_manual_dispatch,
+    coalesce(jb.rto_new_order_created, false) as journey_rto_new_order_created,
+    coalesce(jb.rto_recovery, false) as journey_rto_recovery,
+    coalesce(jb.resolved, false) as journey_resolved,
+    coalesce(jb.journey_event_count, 0) as journey_event_count,
+    jo.ofd_date,
+    jo.ofd_ts,
+    jo.ofd_agent_user_id,
+    jo.ofd_agent_name,
+    jo.ofd_agent_role,
+    jb.latest_event_type,
+    jb.latest_event_status,
+    jb.latest_event_at,
+    jb.latest_agent_user_id,
+    jb.latest_agent_name,
+    jb.latest_agent_role,
+    now() as refreshed_at
+  from candidate_orders co
+  left join shopify_latest sl
+    on sl.order_id_clean = co.order_id_clean
+  left join journey_base jb
+    on jb.order_id_clean = co.order_id_clean
+  left join journey_ofd jo
+    on jo.order_id_clean = co.order_id_clean
+  left join lateral (
+    select coalesce(array_agg(eu.id order by eu.employee_name), '{}'::uuid[]) as agent_ids
+    from public.employee_users eu
+    where eu.is_active = true
+      and nullif(trim(coalesce(eu.employee_name, '')), '') is not null
+      and coalesce(sl.tags, '') ilike '%' || public.agent_tag_from_name('COD_', eu.employee_name) || '%'
+  ) cod_match on true
+  left join lateral (
+    select coalesce(array_agg(eu.id order by eu.employee_name), '{}'::uuid[]) as agent_ids
+    from public.employee_users eu
+    where eu.is_active = true
+      and nullif(trim(coalesce(eu.employee_name, '')), '') is not null
+      and coalesce(sl.tags, '') ilike '%' || public.agent_tag_from_name('ABC_', eu.employee_name) || '%'
+  ) abc_match on true;
+end;
+$$;

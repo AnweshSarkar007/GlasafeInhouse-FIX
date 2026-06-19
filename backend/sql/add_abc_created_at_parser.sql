@@ -18,11 +18,13 @@ begin
     return null;
   end if;
 
-  begin
-    return v_raw::timestamptz;
-  exception when others then
-    null;
-  end;
+  if v_raw ~* '([zZ]|[+-]\d{2}:?\d{2})$' then
+    begin
+      return v_raw::timestamptz;
+    exception when others then
+      null;
+    end;
+  end if;
 
   v_match := regexp_match(
     v_raw,
@@ -44,7 +46,7 @@ begin
       v_hour := 0;
     end if;
 
-    return timezone('UTC', make_timestamp(v_year, v_month, v_day, v_hour, v_minute, v_second));
+    return timezone('Asia/Kolkata', make_timestamp(v_year, v_month, v_day, v_hour, v_minute, v_second));
   end if;
 
   v_match := regexp_match(
@@ -73,7 +75,7 @@ begin
       v_hour := 0;
     end if;
 
-    return timezone('UTC', make_timestamp(v_year, v_month, v_day, v_hour, v_minute, v_second));
+    return timezone('Asia/Kolkata', make_timestamp(v_year, v_month, v_day, v_hour, v_minute, v_second));
   end if;
 
   return null;
@@ -84,7 +86,7 @@ update public.abc_leads
 set
   lead_created_at = public.parse_abc_created_at(lead_created_at_raw),
   updated_at = now()
-where lead_created_at is null
-  and nullif(btrim(coalesce(lead_created_at_raw, '')), '') is not null;
+where nullif(btrim(coalesce(lead_created_at_raw, '')), '') is not null
+  and lead_created_at is distinct from public.parse_abc_created_at(lead_created_at_raw);
 
 notify pgrst, 'reload schema';

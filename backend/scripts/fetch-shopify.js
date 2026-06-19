@@ -560,6 +560,8 @@ async function main() {
 
   await updateMasterOrders([...syncedOrderIds]);
 
+  console.log(`SYNCED_ORDER_IDS_JSON:${JSON.stringify([...syncedOrderIds])}`);
+
 console.log(`Done. Shopify last ${backfillDays} days data synced to Supabase.`);
 console.log(`Final total orders: ${totalOrders}`);
 console.log(`Final total rows: ${totalRows}`);

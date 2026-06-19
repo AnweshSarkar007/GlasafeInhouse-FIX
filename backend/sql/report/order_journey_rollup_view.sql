@@ -7,6 +7,7 @@ with event_base as (
     jl.event_type,
     upper(trim(coalesce(jl.event_status, jl.event_type, ''))) as event_status_norm,
     jl.ndr_attempt_count,
+    jl.previous_event_type,
     sum(case when jl.event_type = 'NDR' then 1 else 0 end) over (
       partition by jl.order_id_clean
       order by coalesce(jl.transition_at, jl.created_at, jl.event_date::timestamp), jl.id
@@ -48,6 +49,10 @@ agg as (
     bool_or(event_type = 'NDR' and coalesce(ndr_attempt_count, ndr_sequence_no) = 2) as ndr2,
     bool_or(event_type = 'NDR' and coalesce(ndr_attempt_count, ndr_sequence_no) = 3) as ndr3,
     bool_or(event_type = 'NDR' and coalesce(ndr_attempt_count, ndr_sequence_no) >= 4) as ndr4,
+    bool_or(
+      transition_code = 'OFD_TO_NDR'
+      or (event_type = 'NDR' and previous_event_type = 'OFD')
+    ) as ofd_to_ndr,
     bool_or(event_type = 'RTO') as rto,
     bool_or(event_type = 'DELIVERED' or event_status_norm in ('DELIVERED', 'FULFILLED')) as delivered,
     bool_or(event_type = 'RTO_MANUAL_DISPATCH') as rto_manual_dispatch,
@@ -88,7 +93,8 @@ select
   le.latest_event_at,
   le.latest_agent_user_id,
   le.latest_agent_name,
-  le.latest_agent_role
+  le.latest_agent_role,
+  coalesce(a.ofd_to_ndr, false) as ofd_to_ndr
 from public.master_orders mo
 join agg a
   on a.order_id_clean = mo.order_id_clean

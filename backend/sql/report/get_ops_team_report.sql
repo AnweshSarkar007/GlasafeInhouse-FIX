@@ -32,39 +32,29 @@ active_targets as (
      or (p.agent_mode = 'AGENT' and et.id = p.agent_user_id)
 ),
 base_orders as (
-  select
-    mo.order_id_clean,
-    mo.order_id as shopify_order_id,
-    mo.punched_by_name,
-    mo.punched_at,
-    mo.quick_dispatch_by_name,
-    mo.quick_dispatch_at,
-    mo.pickup_date,
-    case
-      when mo.pickup_date ~ '^\d{2}-\d{2}-\d{4}$'
-      then to_date(mo.pickup_date, 'DD-MM-YYYY')
-    end as pickup_dt
-  from public.master_orders mo
+  select f.*
+  from public.report_order_facts f
   cross join params p
-  where mo.punched_at is not null
-    and (mo.punched_at at time zone 'Asia/Kolkata')::date between p.from_date and p.to_date
-    and not (
-      mo.cancelled_at is not null
-      and nullif(trim(coalesce(mo.cancelled_at::text, '')), '') is not null
-      and upper(trim(coalesce(mo.shopify_status, ''))) = 'UNFULFILLED'
-    )
+  where f.punched_at is not null
+    and f.punched_isodow <> 7
+    and f.punched_date between p.from_date and p.to_date
+    and not f.current_is_cancelled
     and (
       p.agent_mode = 'ALL'
       or (
         p.agent_mode = 'UNASSIGNED'
-        and nullif(trim(coalesce(mo.punched_by_name, '')), '') is null
+        and f.punched_by_user_id is null
+        and nullif(trim(coalesce(f.punched_by_name, '')), '') is null
       )
       or (
         p.agent_mode = 'AGENT'
-        and exists (
-          select 1
-          from active_targets t
-          where upper(trim(coalesce(mo.punched_by_name, ''))) = upper(trim(t.employee_name))
+        and (
+          f.punched_by_user_id = p.agent_user_id
+          or exists (
+            select 1
+            from active_targets t
+            where upper(trim(coalesce(f.punched_by_name, ''))) = upper(trim(t.employee_name))
+          )
         )
       )
     )
@@ -72,12 +62,12 @@ base_orders as (
 calc as (
   select
     bo.order_id_clean,
-    bo.shopify_order_id,
+    bo.order_id,
     bo.punched_by_name,
-    (bo.punched_at at time zone 'Asia/Kolkata')::date as punched_date,
-    extract(isodow from (bo.punched_at at time zone 'Asia/Kolkata'))::int as punched_isodow,
-    extract(epoch from (bo.quick_dispatch_at - bo.punched_at)) / 86400 as quick_dispatch_days,
-    (bo.pickup_dt - (bo.punched_at at time zone 'Asia/Kolkata')::date) as pickup_date_gap_days
+    bo.punched_date,
+    bo.punched_isodow,
+    bo.quick_dispatch_days,
+    bo.pickup_date_gap_days
   from base_orders bo
 ),
 summary as (

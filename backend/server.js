@@ -704,6 +704,10 @@ app.post("/api/upload", requireAuth, requireUploadAccess, upload.single("csvFile
       uploadedFilePath
     ]);
 
+    if (["DELHIVERY_SHIPMENT", "SHIPROCKET_SHIPMENT"].includes(uploadType)) {
+      await refreshReportFacts();
+    }
+
     res.json({
       success: true,
       uploadType,
@@ -726,12 +730,29 @@ function getShopifyBackfillDays(value) {
   return [1, 7, 15].includes(days) ? days : 1;
 }
 
+function extractJsonMarker(stdout, prefix) {
+  const lines = String(stdout || "").split(/\r?\n/);
+  const markerLine = [...lines].reverse().find(line => line.startsWith(prefix));
+  if (!markerLine) return null;
+
+  const raw = markerLine.slice(prefix.length).trim();
+  if (!raw) return null;
+
+  try {
+    const parsed = JSON.parse(raw);
+    return Array.isArray(parsed) ? parsed.map(value => String(value || "").trim()).filter(Boolean) : null;
+  } catch {
+    return null;
+  }
+}
+
 app.post("/api/sync-shopify", requireAuth, requireUploadAccess, async (req, res) => {
   const backfillDays = getShopifyBackfillDays(req.body?.backfillDays);
   try {
     const scriptPath = path.join(__dirname, "scripts", "fetch-shopify.js");
 
     const result = await runNodeScriptDetailed(scriptPath, [`--days=${backfillDays}`]);
+    const syncedOrderIds = extractJsonMarker(result.stdout, "SYNCED_ORDER_IDS_JSON:");
 
     res.json({
       success: true,
@@ -742,6 +763,17 @@ app.post("/api/sync-shopify", requireAuth, requireUploadAccess, async (req, res)
         backfillDays
       }
     });
+
+    if (syncedOrderIds && syncedOrderIds.length > 0) {
+      setImmediate(() => {
+        refreshReportFacts({ orderIds: syncedOrderIds }).catch(err => {
+          logServerError("sync-shopify-report-refresh", err, {
+            backfillDays,
+            orderCount: syncedOrderIds.length
+          });
+        });
+      });
+    }
 
   } catch (err) {
     res.status(500).json({
@@ -1737,14 +1769,18 @@ function canEditAbcWorkspace(req) {
 function abcQueryParams(query, currentUser = null) {
   const requestedPageSize = parseInt(query.pageSize, 10) || 50;
   const pageSize = Math.min(Math.max(requestedPageSize, 1), 100);
+  const dateMode = normalizeAllowed(query.dateMode, ["LEAD", "WORK"], "LEAD");
+  const dateFrom = parseIsoDateParam(query.dateFrom || query.workDateFrom || query.leadDateFrom || query.from);
+  const dateTo = parseIsoDateParam(query.dateTo || query.workDateTo || query.leadDateTo || query.to);
   return {
     p_search: cleanText(query.search),
+    p_date_mode: dateMode,
+    p_date_from: dateFrom,
+    p_date_to: dateTo,
     p_status: normalizeAllowed(query.status, ["ALL", "PENDING", "DONE"], "ALL"),
     p_remark: normalizeAllowed(query.remark, ["ALL", ...ABC_REMARKS], "ALL"),
     p_worked_by_user_id: parseUuidParam(query.workedByUserId || query.agentUserId || query.workedBy),
     p_worked_by_name: cleanText(query.workedByName || query.agentName || query.workedByNameFallback) || null,
-    p_work_date_from: parseIsoDateParam(query.workDateFrom || query.dateFrom),
-    p_work_date_to: parseIsoDateParam(query.workDateTo || query.dateTo),
     p_current_user_id: currentUser?.id || null,
     p_current_user_role: currentUser?.userRole || null,
     p_page: Math.max(parseInt(query.page, 10) || 1, 1),
@@ -2256,6 +2292,9 @@ app.post("/api/cod-confirmation/delete", requireAuth, requireAdminRemarkDeleteAc
       req,
       queueType: workspaceView
     });
+    await refreshReportFacts({ orderIds: [orderId] }).catch(err => {
+      logServerError("report-facts/refresh", err);
+    });
     res.json({ success: true, ...result });
   } catch (err) {
     logServerError("cod-confirmation/delete", err);
@@ -2498,6 +2537,10 @@ app.post("/api/ops-workspace/bulk-action", requireAuth, async (req, res) => {
       .update(patch)
       .in("order_id_clean", orderIds);
     if (error) throw error;
+
+    await refreshReportFacts({ orderIds }).catch(err => {
+      logServerError("report-facts/refresh", err);
+    });
 
     res.json({ success: true, updated: orderIds.length, action, value });
   } catch (err) {
@@ -3124,6 +3167,10 @@ app.post("/api/workspace/save", requireAuth, requireWorkspaceEdit, async (req, r
       if (journeyError) journeyWarning = journeyError.message;
     }
 
+    await refreshReportFacts({ orderIds: [order_id_clean] }).catch(err => {
+      logServerError("report-facts/refresh", err);
+    });
+
     res.json({
       success: true,
       message: "Case saved successfully",
@@ -3182,6 +3229,10 @@ app.delete("/api/workspace/actions/:actionId", requireAuth, requireAdminRemarkDe
     });
 
     if (error) throw error;
+
+    await refreshReportFacts({ orderIds: [orderId] }).catch(err => {
+      logServerError("report-facts/refresh", err);
+    });
 
     res.json({
       success: true,
@@ -3259,6 +3310,50 @@ function applyReportCache(req, res) {
   } else {
     res.setHeader("Cache-Control", "private, max-age=30");
   }
+}
+
+const REPORT_CACHE_TTL_MS = 2 * 60 * 1000;
+const REPORT_CACHE_MAX = 25;
+const reportCache = new Map();
+
+function buildReportCacheKey(reportName, { fromDate, toDate, agentMode, agentUserId }) {
+  return [reportName, fromDate, toDate, agentMode, agentUserId || ""].join("|");
+}
+
+function readReportCache(key) {
+  const entry = reportCache.get(key);
+  if (!entry) return null;
+  if (entry.expiresAt <= Date.now()) {
+    reportCache.delete(key);
+    return null;
+  }
+  return entry.value;
+}
+
+function writeReportCache(key, value) {
+  reportCache.set(key, {
+    value,
+    expiresAt: Date.now() + REPORT_CACHE_TTL_MS
+  });
+
+  if (reportCache.size <= REPORT_CACHE_MAX) return;
+  const oldestKey = reportCache.keys().next().value;
+  if (oldestKey) reportCache.delete(oldestKey);
+}
+
+function clearReportCache() {
+  reportCache.clear();
+}
+
+async function refreshReportFacts({ orderIds = null, fromDate = null, toDate = null } = {}) {
+  const normalizedOrderIds = Array.isArray(orderIds) && orderIds.length ? orderIds : null;
+  const { error } = await supabase.rpc("refresh_report_order_facts", {
+    p_order_ids: normalizedOrderIds,
+    p_from_date: fromDate || null,
+    p_to_date: toDate || null
+  });
+  if (error) throw error;
+  clearReportCache();
 }
 
 app.get("/api/reports/agents", requireAuth, requireReportView, async (req, res) => {
@@ -3460,6 +3555,18 @@ app.get("/api/reports/cod-team", requireAuth, requireReportView, async (req, res
   try {
     const { fromDate, toDate } = resolveReportRange(req.query);
     const { agentMode, agentUserId } = resolveAgentFilter(req.query.agent);
+    const cacheKey = buildReportCacheKey("cod-team", { fromDate, toDate, agentMode, agentUserId });
+    const canUseCache = String(req.query.refresh || "") !== "1";
+
+    if (canUseCache) {
+      const cached = readReportCache(cacheKey);
+      if (cached) {
+        rowCount = Array.isArray(cached.report?.dailyTrend) ? cached.report.dailyTrend.length : 0;
+        applyReportCache(req, res);
+        res.setHeader("X-Report-Cache", "HIT");
+        return res.json(cached);
+      }
+    }
 
     const queryStartedAt = Date.now();
     const { data, error } = await supabase.rpc("get_cod_team_report", {
@@ -3481,13 +3588,18 @@ app.get("/api/reports/cod-team", requireAuth, requireReportView, async (req, res
 
     const report = typeof data === "string" ? JSON.parse(data) : (data || {});
     rowCount = Array.isArray(report.dailyTrend) ? report.dailyTrend.length : 0;
-    applyReportCache(req, res);
-    res.json({
+    const responseBody = {
       success: true,
       range: { from: fromDate, to: toDate },
       agent: { mode: agentMode, id: agentUserId },
       report
-    });
+    };
+    applyReportCache(req, res);
+    if (canUseCache) {
+      writeReportCache(cacheKey, responseBody);
+      res.setHeader("X-Report-Cache", "MISS");
+    }
+    res.json(responseBody);
   } catch (err) {
     res.status(err.statusCode || 500).json({ success: false, error: err.message });
   } finally {
@@ -3502,6 +3614,18 @@ app.get("/api/reports/abc-team", requireAuth, requireReportView, async (req, res
   try {
     const { fromDate, toDate } = resolveReportRange(req.query);
     const { agentMode, agentUserId } = resolveAgentFilter(req.query.agent);
+    const cacheKey = buildReportCacheKey("abc-team", { fromDate, toDate, agentMode, agentUserId });
+    const canUseCache = String(req.query.refresh || "") !== "1";
+
+    if (canUseCache) {
+      const cached = readReportCache(cacheKey);
+      if (cached) {
+        rowCount = Array.isArray(cached.report?.dailyTrend) ? cached.report.dailyTrend.length : 0;
+        applyReportCache(req, res);
+        res.setHeader("X-Report-Cache", "HIT");
+        return res.json(cached);
+      }
+    }
 
     const queryStartedAt = Date.now();
     const { data, error } = await supabase.rpc("get_abc_team_report", {
@@ -3523,13 +3647,18 @@ app.get("/api/reports/abc-team", requireAuth, requireReportView, async (req, res
 
     const report = typeof data === "string" ? JSON.parse(data) : (data || {});
     rowCount = Array.isArray(report.dailyTrend) ? report.dailyTrend.length : 0;
-    applyReportCache(req, res);
-    res.json({
+    const responseBody = {
       success: true,
       range: { from: fromDate, to: toDate },
       agent: { mode: agentMode, id: agentUserId },
       report
-    });
+    };
+    applyReportCache(req, res);
+    if (canUseCache) {
+      writeReportCache(cacheKey, responseBody);
+      res.setHeader("X-Report-Cache", "MISS");
+    }
+    res.json(responseBody);
   } catch (err) {
     res.status(err.statusCode || 500).json({ success: false, error: err.message });
   } finally {
@@ -3544,6 +3673,18 @@ app.get("/api/reports/ops-team", requireAuth, requireReportView, async (req, res
   try {
     const { fromDate, toDate } = resolveReportRange(req.query);
     const { agentMode, agentUserId } = resolveAgentFilter(req.query.agent);
+    const cacheKey = buildReportCacheKey("ops-team", { fromDate, toDate, agentMode, agentUserId });
+    const canUseCache = String(req.query.refresh || "") !== "1";
+
+    if (canUseCache) {
+      const cached = readReportCache(cacheKey);
+      if (cached) {
+        rowCount = Array.isArray(cached.report?.dailyTrend) ? cached.report.dailyTrend.length : 0;
+        applyReportCache(req, res);
+        res.setHeader("X-Report-Cache", "HIT");
+        return res.json(cached);
+      }
+    }
 
     const queryStartedAt = Date.now();
     const { data, error } = await supabase.rpc("get_ops_team_report", {
@@ -3565,13 +3706,18 @@ app.get("/api/reports/ops-team", requireAuth, requireReportView, async (req, res
 
     const report = typeof data === "string" ? JSON.parse(data) : (data || {});
     rowCount = Array.isArray(report.dailyTrend) ? report.dailyTrend.length : 0;
-    applyReportCache(req, res);
-    res.json({
+    const responseBody = {
       success: true,
       range: { from: fromDate, to: toDate },
       agent: { mode: agentMode, id: agentUserId },
       report
-    });
+    };
+    applyReportCache(req, res);
+    if (canUseCache) {
+      writeReportCache(cacheKey, responseBody);
+      res.setHeader("X-Report-Cache", "MISS");
+    }
+    res.json(responseBody);
   } catch (err) {
     res.status(err.statusCode || 500).json({ success: false, error: err.message });
   } finally {
@@ -3586,13 +3732,26 @@ app.get("/api/reports/ofd-ndr-rto", requireAuth, requireReportView, async (req, 
   try {
     const { fromDate, toDate } = resolveReportRange(req.query);
     const { agentMode, agentUserId } = resolveAgentFilter(req.query.agent);
+    const cacheKey = buildReportCacheKey("ofd-ndr-rto", { fromDate, toDate, agentMode, agentUserId });
+    const canUseCache = String(req.query.refresh || "") !== "1";
+
+    if (canUseCache) {
+      const cached = readReportCache(cacheKey);
+      if (cached) {
+        rowCount = Array.isArray(cached.report?.rows) ? cached.report.rows.length : 0;
+        applyReportCache(req, res);
+        res.setHeader("X-Report-Cache", "HIT");
+        return res.json(cached);
+      }
+    }
 
     const queryStartedAt = Date.now();
     const { data, error } = await supabase.rpc("get_ofd_ndr_rto_report", {
       p_from_date: fromDate,
       p_to_date: toDate,
       p_agent_user_id: agentMode === "AGENT" ? agentUserId : null,
-      p_agent_mode: agentMode
+      p_agent_mode: agentMode,
+      p_row_limit: 500
     });
     queryMs = Date.now() - queryStartedAt;
 
@@ -3607,13 +3766,18 @@ app.get("/api/reports/ofd-ndr-rto", requireAuth, requireReportView, async (req, 
 
     const report = typeof data === "string" ? JSON.parse(data) : (data || {});
     rowCount = Array.isArray(report.rows) ? report.rows.length : 0;
-    applyReportCache(req, res);
-    res.json({
+    const responseBody = {
       success: true,
       range: { from: fromDate, to: toDate },
       agent: { mode: agentMode, id: agentUserId },
       report
-    });
+    };
+    applyReportCache(req, res);
+    if (canUseCache) {
+      writeReportCache(cacheKey, responseBody);
+      res.setHeader("X-Report-Cache", "MISS");
+    }
+    res.json(responseBody);
   } catch (err) {
     res.status(err.statusCode || 500).json({ success: false, error: err.message });
   } finally {

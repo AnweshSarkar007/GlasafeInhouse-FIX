@@ -59,8 +59,17 @@ function parseCsvDateTime(value) {
   const raw = clean(value);
   if (!raw) return null;
 
-  const direct = new Date(raw);
-  if (!Number.isNaN(direct.getTime())) return direct.toISOString();
+  const explicitTimezone = /([zZ]|[+-]\d{2}:?\d{2})$/.test(raw);
+  if (explicitTimezone) {
+    const direct = new Date(raw);
+    if (!Number.isNaN(direct.getTime())) return direct.toISOString();
+  }
+
+  const toIstIso = (year, month, day, hour = 0, minute = 0, second = 0) => {
+    const utcMillis = Date.UTC(year, month - 1, day, hour, minute, second) - (5.5 * 60 * 60 * 1000);
+    const dt = new Date(utcMillis);
+    return Number.isNaN(dt.getTime()) ? null : dt.toISOString();
+  };
 
   const ymd = raw.match(/^(\d{4})-(\d{1,2})-(\d{1,2})(?:[ T](\d{1,2}):(\d{2})(?::(\d{2}))?\s*(AM|PM)?)?$/i);
   if (ymd) {
@@ -69,8 +78,7 @@ function parseCsvDateTime(value) {
     const ampm = String(meridian || "").toUpperCase();
     if (ampm === "PM" && hour < 12) hour += 12;
     if (ampm === "AM" && hour === 12) hour = 0;
-    const utc = new Date(Date.UTC(Number(y), Number(m) - 1, Number(d), hour, Number(mm), Number(ss)));
-    return Number.isNaN(utc.getTime()) ? null : utc.toISOString();
+    return toIstIso(Number(y), Number(m), Number(d), hour, Number(mm), Number(ss));
   }
 
   const slashDateTime = raw.match(/^(\d{1,2})[\/-](\d{1,2})[\/-](\d{4})(?:[ T](\d{1,2}):(\d{2})(?::(\d{2}))?\s*(AM|PM)?)?$/i);
@@ -86,8 +94,7 @@ function parseCsvDateTime(value) {
     const ampm = String(meridian || "").toUpperCase();
     if (ampm === "PM" && hour < 12) hour += 12;
     if (ampm === "AM" && hour === 12) hour = 0;
-    const utc = new Date(Date.UTC(year, month - 1, day, hour, Number(mm), Number(ss)));
-    if (!Number.isNaN(utc.getTime())) return utc.toISOString();
+    return toIstIso(year, month, day, hour, Number(mm), Number(ss));
   }
 
   return null;
@@ -219,6 +226,20 @@ function parseCSV(filePath) {
       .on("end", () => resolve(rows))
       .on("error", reject);
   });
+}
+
+async function upsertRowsInChunks(table, rows, onConflict, chunkSize = 250) {
+  const totalChunks = Math.max(Math.ceil(rows.length / chunkSize), 1);
+  for (let i = 0; i < rows.length; i += chunkSize) {
+    const chunk = rows.slice(i, i + chunkSize);
+    const chunkNumber = Math.floor(i / chunkSize) + 1;
+    console.log(`Upserting ${table} batch ${chunkNumber}/${totalChunks} (${chunk.length} rows)...`);
+    const { error } = await supabase
+      .from(table)
+      .upsert(chunk, { onConflict });
+
+    if (error) throw error;
+  }
 }
 
 async function getExistingDelhiveryRows(waybills) {
@@ -353,11 +374,9 @@ async function syncAbcLeads() {
     }, {})
   );
 
-  const { error } = await supabase
-    .from("abc_leads")
-    .upsert(dedupedRows, { onConflict: "lead_key" });
-
-  if (error) throw error;
+  console.log(`ABC leads parsed: ${validRows.length} rows`);
+  console.log(`ABC leads deduped: ${dedupedRows.length} rows`);
+  await upsertRowsInChunks("abc_leads", dedupedRows, "lead_key", 250);
 
   console.log(`ABC leads synced: ${dedupedRows.length} rows`);
 }

@@ -359,6 +359,7 @@
     .metric-card.quick::before { background: linear-gradient(180deg, var(--blue), #60a5fa); }
     .metric-card.pickup::before { background: linear-gradient(180deg, var(--teal), #2dd4bf); }
     .metric-card.range::before { background: linear-gradient(180deg, var(--pink), #f472b6); }
+    .metric-card.transfer::before { background: linear-gradient(180deg, #f97316, #fb7185); }
     .metric-label {
       color: var(--muted);
       font-size: 12px;
@@ -391,6 +392,9 @@
     }
     .ops-metric-grid {
       grid-template-columns: repeat(4, minmax(0, 1fr));
+    }
+    .journey-metric-grid {
+      grid-template-columns: repeat(7, minmax(0, 1fr));
     }
     .report-table-wrap {
       overflow: hidden;
@@ -836,9 +840,9 @@
             <div class="metric-sub">Orders marked as RTO, including transit and seller return statuses.</div>
           </div>
           <div class="metric-card cancelled">
-            <div class="metric-label">CANCELLED</div>
+            <div class="metric-label">ACTUAL CANCELLED</div>
             <div class="metric-value" id="totalCancelled">0</div>
-            <div class="metric-sub">Cancelled Shopify orders that were still unfulfilled.</div>
+            <div class="metric-sub">Cancelled orders after excluding RTO and C2P overlaps.</div>
           </div>
           <div class="metric-card net">
             <div class="metric-label">NET DELIVERED</div>
@@ -848,7 +852,7 @@
           <div class="metric-card percent">
             <div class="metric-label">RTO%</div>
             <div class="metric-value" id="rtoPct">0%</div>
-            <div class="metric-sub">RTO over the non-cancelled base.</div>
+            <div class="metric-sub">RTO as a share of total COD confirmed orders.</div>
           </div>
           <div class="metric-card c2p">
             <div class="metric-label">C2P</div>
@@ -886,8 +890,8 @@
                     <div class="left"><span class="swatch" style="background: var(--amber);"></span>RTO</div>
                     <small id="legendRto">0</small>
                   </div>
-                  <div class="legend-item">
-                    <div class="left"><span class="swatch" style="background: var(--red);"></span>Cancelled</div>
+                <div class="legend-item">
+                    <div class="left"><span class="swatch" style="background: var(--red);"></span>Actual Cancelled</div>
                     <small id="legendCancelled">0</small>
                   </div>
                   <div class="legend-item">
@@ -918,7 +922,7 @@
                 <span class="legend-pill"><span class="swatch" style="background: var(--blue);"></span>Total Confirmed</span>
                 <span class="legend-pill"><span class="swatch" style="background: var(--green);"></span>Net Delivered</span>
                 <span class="legend-pill"><span class="swatch" style="background: var(--amber);"></span>RTO</span>
-                <span class="legend-pill"><span class="swatch" style="background: var(--red);"></span>Cancelled</span>
+                <span class="legend-pill"><span class="swatch" style="background: var(--red);"></span>Actual Cancelled</span>
               </div>
             </div>
           </article>
@@ -1059,31 +1063,36 @@
       </section>
 
       <section id="journeyView" class="view-stack is-hidden">
-        <section class="metric-grid" id="journeyMetricGrid">
+        <section class="metric-grid journey-metric-grid" id="journeyMetricGrid">
           <div class="metric-card total">
-            <div class="metric-label">JOURNEY ORDERS</div>
-            <div class="metric-value" id="journeyTotalOrders">0</div>
-            <div class="metric-sub">One row per order rolled up from journey logs inside the selected date range.</div>
+            <div class="metric-label">OFD ORDERS</div>
+            <div class="metric-value" id="journeyOfdOrders">0</div>
+            <div class="metric-sub">Orders that first hit OFD inside the selected date range.</div>
           </div>
           <div class="metric-card net">
-            <div class="metric-label">DELIVERED %</div>
-            <div class="metric-value" id="journeyDeliveredPct">0.00%</div>
-            <div class="metric-sub" id="journeyDeliveredSub">Delivered orders: 0</div>
+            <div class="metric-label">DELIVERED</div>
+            <div class="metric-value" id="journeyDeliveredOrders">0</div>
+            <div class="metric-sub" id="journeyDeliveredSub">Share of OFD cohort: 0%</div>
+          </div>
+          <div class="metric-card transfer">
+            <div class="metric-label">NDR</div>
+            <div class="metric-value" id="journeyNdrOrders">0</div>
+            <div class="metric-sub" id="journeyNdrSub">Share of OFD cohort: 0%</div>
           </div>
           <div class="metric-card quick">
-            <div class="metric-label">NDR TO DELIVERED %</div>
-            <div class="metric-value" id="journeyNdrDeliveredPct">0.00%</div>
-            <div class="metric-sub" id="journeyNdrDeliveredSub">NDR resolved to delivered: 0</div>
+            <div class="metric-label">RTO</div>
+            <div class="metric-value" id="journeyRtoOrders">0</div>
+            <div class="metric-sub" id="journeyRtoSub">Share of OFD cohort: 0%</div>
           </div>
           <div class="metric-card rto">
-            <div class="metric-label">NDR TO RTO %</div>
-            <div class="metric-value" id="journeyNdrRtoPct">0.00%</div>
-            <div class="metric-sub" id="journeyNdrRtoSub">NDR resolved to RTO: 0</div>
+            <div class="metric-label">CURRENT OFD</div>
+            <div class="metric-value" id="journeyCurrentOfdOrders">0</div>
+            <div class="metric-sub" id="journeyCurrentOfdSub">Still open after the selected OFD window.</div>
           </div>
           <div class="metric-card pickup">
-            <div class="metric-label">OFD TO DELIVERED %</div>
-            <div class="metric-value" id="journeyOfdDeliveredPct">0.00%</div>
-            <div class="metric-sub" id="journeyOfdDeliveredSub">OFD converted to delivered: 0</div>
+            <div class="metric-label">DELIVERED %</div>
+            <div class="metric-value" id="journeyDeliveredPct">0.00%</div>
+            <div class="metric-sub">Delivered orders as a share of OFD cohort.</div>
           </div>
           <div class="metric-card percent">
             <div class="metric-label">RTO RECOVERY %</div>
@@ -1096,24 +1105,24 @@
           <article class="panel">
             <div class="panel-head">
               <div>
-                <div class="panel-title">Journey Trend</div>
-                <div class="panel-sub">Daily KPI trend by order date for the core OFD, NDR, RTO, and delivery outcomes.</div>
+                <div class="panel-title">OFD Cohort Trend</div>
+                <div class="panel-sub">Daily OFD cohorts with their final outcomes tracked forward from the OFD event date.</div>
               </div>
             </div>
             <div class="panel-body">
               <div class="chart-shell" id="journeyChartShell">
-                <div class="empty-state" id="journeyChartEmpty">Run the report to load the journey trend chart.</div>
+                <div class="empty-state" id="journeyChartEmpty">Run the report to load the OFD cohort chart.</div>
                 <div class="chart-frame is-hidden" id="journeyChartFrame">
-                  <svg class="chart-svg" id="journeyChartSvg" viewBox="0 0 960 330" preserveAspectRatio="none" aria-label="Journey trend chart" role="img"></svg>
+                  <svg class="chart-svg" id="journeyChartSvg" viewBox="0 0 960 330" preserveAspectRatio="none" aria-label="OFD cohort trend chart" role="img"></svg>
                   <div class="chart-tooltip" id="journeyChartTooltip"></div>
                 </div>
               </div>
               <div class="trend-legend" style="margin-top: 12px;">
-                <span class="legend-pill"><span class="swatch" style="background: var(--blue);"></span>Delivered %</span>
-                <span class="legend-pill"><span class="swatch" style="background: var(--green);"></span>NDR to Delivered %</span>
-                <span class="legend-pill"><span class="swatch" style="background: var(--amber);"></span>NDR to RTO %</span>
-                <span class="legend-pill"><span class="swatch" style="background: var(--teal);"></span>OFD to Delivered %</span>
-                <span class="legend-pill"><span class="swatch" style="background: var(--pink);"></span>RTO Recovery %</span>
+                <span class="legend-pill"><span class="swatch" style="background: var(--blue);"></span>OFD Orders</span>
+                <span class="legend-pill"><span class="swatch" style="background: var(--green);"></span>Delivered</span>
+                <span class="legend-pill"><span class="swatch" style="background: var(--amber);"></span>NDR</span>
+                <span class="legend-pill"><span class="swatch" style="background: #dc2626;"></span>RTO</span>
+                <span class="legend-pill"><span class="swatch" style="background: var(--teal);"></span>Current OFD</span>
               </div>
             </div>
           </article>
@@ -1121,8 +1130,8 @@
           <article class="panel">
             <div class="panel-head">
               <div>
-                <div class="panel-title">Order Journey Rollup</div>
-                <div class="panel-sub">One row per order with the core journey flags needed for OFD, NDR, RTO, and recovery tracking.</div>
+                <div class="panel-title">OFD Cohort Rollup</div>
+                <div class="panel-sub">One row per OFD cohort order with the outcome that matters for operations follow-up.</div>
               </div>
             </div>
             <div class="panel-body report-table-wrap">
@@ -1131,23 +1140,22 @@
                   <thead>
                     <tr>
                       <th>Order Details</th>
+                      <th class="num">OFD Date</th>
                       <th class="num">Current Status</th>
-                      <th class="num">OFD</th>
-                      <th class="num">NDR1</th>
-                      <th class="num">NDR2</th>
-                      <th class="num">NDR3</th>
-                      <th class="num">NDR4</th>
-                      <th class="num">RTO</th>
+                      <th class="num">Outcome</th>
                       <th class="num">Delivered</th>
-                      <th class="num">RTO Manual Dispatch</th>
-                      <th class="num">RTO New Order Created</th>
-                      <th class="num">Resolved</th>
+                      <th class="num">NDR</th>
+                      <th class="num">RTO</th>
+                      <th class="num">Recovery</th>
                     </tr>
                   </thead>
                   <tbody id="journeyTableBody">
-                    <tr><td colspan="12" style="color: var(--muted);">Run the report to load journey data.</td></tr>
+                    <tr><td colspan="8" style="color: var(--muted);">Run the report to load journey data.</td></tr>
                   </tbody>
                 </table>
+              </div>
+              <div class="footer-note" id="journeyRowsNote" style="margin-top: 12px;">
+                The table will show the latest cohort rows for the selected range.
               </div>
             </div>
           </article>
@@ -1277,14 +1285,14 @@
       },
       journey: {
         title: "OFD / NDR / RTO Report",
-        subtitle: "One-row journey rollup with delivery, NDR, OFD, and RTO recovery outcomes.",
-        prefix: "All Journey Orders",
+        subtitle: "OFD cohort dashboard that tracks each order from the OFD event to its final outcome.",
+        prefix: "All OFD Cohort Orders",
         endpoint: "/api/reports/ofd-ndr-rto",
-        heroTagLabel: "Scope",
-        heroSource: "Source: order_journey_logs + master_orders",
-        emptyMessage: "Run the report to load the journey trend chart.",
-        filtersSubtitle: "Select the reporting window and the journey agent whose latest attributed event should be used for the match.",
-        sidebarHint: "The view rolls journey logs up to one row per order."
+        heroTagLabel: "Cohort",
+        heroSource: "Source: order_journey_logs OFD events + downstream journey states",
+        emptyMessage: "Run the report to load the OFD cohort chart.",
+        filtersSubtitle: "Select the reporting window and the OFD agent whose cohort should be tracked.",
+        sidebarHint: "The view counts orders that first hit OFD in the selected range."
       }
     };
 
@@ -1344,7 +1352,8 @@
       journeyChartFrame: document.getElementById("journeyChartFrame"),
       journeyChartSvg: document.getElementById("journeyChartSvg"),
       journeyChartTooltip: document.getElementById("journeyChartTooltip"),
-      journeyTableBody: document.getElementById("journeyTableBody")
+      journeyTableBody: document.getElementById("journeyTableBody"),
+      journeyRowsNote: document.getElementById("journeyRowsNote")
     };
     const escapeHtml = window.WorkspaceUtils?.escapeHtml || (value => String(value ?? "").replace(/[&<>"']/g, ch => ({
       "&": "&amp;",
@@ -1628,14 +1637,14 @@
           { key: "totalCodConfirmed", color: "#2563eb", label: "Total Confirmed" },
           { key: "netDelivered", color: "#16a34a", label: "Net Delivered" },
           { key: "rto", color: "#d97706", label: "RTO" },
-          { key: "cancelled", color: "#dc2626", label: "Cancelled" }
+          { key: "cancelled", color: "#dc2626", label: "Actual Cancelled" }
         ],
         row => `
           <strong>${formatDateLabel(row.date)}</strong>
           Total confirmed: ${formatCount(row.totalCodConfirmed)}<br>
           Net delivered: ${formatCount(row.netDelivered)}<br>
           RTO: ${formatCount(row.rto)}<br>
-          Cancelled: ${formatCount(row.cancelled)}<br>
+          Actual cancelled: ${formatCount(row.cancelled)}<br>
           C2P: ${formatCount(row.c2p)}
         `,
         REPORT_CONFIG.cod.emptyMessage
@@ -1719,53 +1728,57 @@
     }
 
     function renderJourneySummary(summary) {
-      const total = Number(summary.totalJourneyOrders || 0);
-      const delivered = Number(summary.deliveredOrders || 0);
       const ofd = Number(summary.ofdOrders || 0);
+      const delivered = Number(summary.deliveredOrders || 0);
       const ndr = Number(summary.ndrOrders || 0);
       const rto = Number(summary.rtoOrders || 0);
+      const currentOfd = Number(summary.currentOfdOrders || 0);
       const recovery = Number(summary.rtoRecoveryOrders || 0);
-      const ndrDelivered = Number(summary.ndrDeliveredOrders || 0);
-      const ndrRto = Number(summary.ndrRtoOrders || 0);
-      const ofdDelivered = Number(summary.ofdDeliveredOrders || 0);
 
-      document.getElementById("journeyTotalOrders").textContent = formatCount(total);
-      document.getElementById("journeyDeliveredPct").textContent = `${Number(summary.deliveredPct || 0).toFixed(2)}%`;
-      document.getElementById("journeyDeliveredSub").textContent = `Delivered orders: ${formatCount(delivered)} of ${formatCount(total)}`;
-      document.getElementById("journeyNdrDeliveredPct").textContent = `${Number(summary.ndrToDeliveredPct || 0).toFixed(2)}%`;
-      document.getElementById("journeyNdrDeliveredSub").textContent = `NDR resolved to delivered: ${formatCount(ndrDelivered)} of ${formatCount(ndr)}`;
-      document.getElementById("journeyNdrRtoPct").textContent = `${Number(summary.ndrToRtoPct || 0).toFixed(2)}%`;
-      document.getElementById("journeyNdrRtoSub").textContent = `NDR resolved to RTO: ${formatCount(ndrRto)} of ${formatCount(ndr)}`;
-      document.getElementById("journeyOfdDeliveredPct").textContent = `${Number(summary.ofdToDeliveredPct || 0).toFixed(2)}%`;
-      document.getElementById("journeyOfdDeliveredSub").textContent = `OFD converted to delivered: ${formatCount(ofdDelivered)} of ${formatCount(ofd)}`;
+      document.getElementById("journeyOfdOrders").textContent = formatCount(ofd);
+      document.getElementById("journeyDeliveredOrders").textContent = formatCount(delivered);
+      document.getElementById("journeyNdrOrders").textContent = formatCount(ndr);
+      document.getElementById("journeyRtoOrders").textContent = formatCount(rto);
+      document.getElementById("journeyCurrentOfdOrders").textContent = formatCount(currentOfd);
+      document.getElementById("journeyDeliveredSub").textContent = `Share of OFD cohort: ${Number(summary.ofdDeliveredPct || 0).toFixed(2)}%`;
+      document.getElementById("journeyNdrSub").textContent = `Share of OFD cohort: ${Number(summary.ofdNdrPct || 0).toFixed(2)}%`;
+      document.getElementById("journeyRtoSub").textContent = `Share of OFD cohort: ${Number(summary.ofdRtoPct || 0).toFixed(2)}%`;
+      document.getElementById("journeyCurrentOfdSub").textContent = `Still open after the selected OFD window: ${formatCount(currentOfd)} of ${formatCount(ofd)}`;
+      document.getElementById("journeyDeliveredPct").textContent = `${Number(summary.ofdDeliveredPct || 0).toFixed(2)}%`;
       document.getElementById("journeyRtoRecoveryPct").textContent = `${Number(summary.rtoRecoveryPct || 0).toFixed(2)}%`;
       document.getElementById("journeyRtoRecoverySub").textContent = `RTO recovery: ${formatCount(recovery)} of ${formatCount(rto)}`;
     }
 
-    function renderJourneyTable(rows) {
+    function renderJourneyTable(report) {
+      const rows = Array.isArray(report?.rows) ? report.rows : [];
+      const totalRows = Number((report?.totalRows ?? report?.summary?.totalRows ?? rows.length) || 0);
+      const rowsLimited = Boolean(report?.rowsLimited ?? report?.summary?.rowsLimited);
       const yesFlag = value => value ? '<span class="journey-flag">Yes</span>' : "";
       if (!Array.isArray(rows) || rows.length === 0) {
-        el.journeyTableBody.innerHTML = `<tr><td colspan="12" style="color: var(--muted);">No journey data matched the selected filters.</td></tr>`;
+        el.journeyTableBody.innerHTML = `<tr><td colspan="8" style="color: var(--muted);">No OFD cohort data matched the selected filters.</td></tr>`;
+        el.journeyRowsNote.textContent = "No OFD cohort rows matched the selected range.";
         return;
+      }
+      if (rowsLimited) {
+        el.journeyRowsNote.textContent = `Showing latest ${formatCount(rows.length)} of ${formatCount(totalRows)} OFD cohort rows.`;
+      } else {
+        el.journeyRowsNote.textContent = `Showing ${formatCount(rows.length)} OFD cohort rows for the selected range.`;
       }
       el.journeyTableBody.innerHTML = rows.map(row => `
         <tr>
           <td class="journey-details">
             <strong>${escapeHtml(row.orderId || row.orderIdClean || "-")}</strong>
-            <small>${formatDateLabel(row.orderDate)}${row.customerName ? ` - ${escapeHtml(row.customerName)}` : ""}</small>
+            <small>OFD: ${formatDateLabel(row.ofdDate || row.orderDate)}${row.customerName ? ` - ${escapeHtml(row.customerName)}` : ""}</small>
+            ${row.ofdAgentName ? `<small>Agent: ${escapeHtml(row.ofdAgentName)}</small>` : ""}
             ${row.awb ? `<small>AWB: ${escapeHtml(row.awb)}</small>` : ""}
           </td>
+          <td>${formatDateLabel(row.ofdDate || row.orderDate)}</td>
           <td>${escapeHtml(row.currentStatus || "-")}</td>
-          <td class="num">${yesFlag(row.ofd)}</td>
-          <td class="num">${yesFlag(row.ndr1)}</td>
-          <td class="num">${yesFlag(row.ndr2)}</td>
-          <td class="num">${yesFlag(row.ndr3)}</td>
-          <td class="num">${yesFlag(row.ndr4)}</td>
-          <td class="num">${yesFlag(row.rto)}</td>
+          <td>${escapeHtml(row.outcome || "-")}</td>
           <td class="num">${yesFlag(row.delivered)}</td>
-          <td class="num">${yesFlag(row.rtoManualDispatch)}</td>
-          <td class="num">${yesFlag(row.rtoNewOrderCreated)}</td>
-          <td class="num">${yesFlag(row.resolved)}</td>
+          <td class="num">${yesFlag(row.ndr)}</td>
+          <td class="num">${yesFlag(row.rto)}</td>
+          <td class="num">${yesFlag(row.rtoRecovery)}</td>
         </tr>
       `).join("");
     }
@@ -1780,19 +1793,19 @@
         },
         rows,
         [
-          { key: "deliveredPct", color: "#2563eb", label: "Delivered %" },
-          { key: "ndrToDeliveredPct", color: "#16a34a", label: "NDR to Delivered %" },
-          { key: "ndrToRtoPct", color: "#d97706", label: "NDR to RTO %" },
-          { key: "ofdToDeliveredPct", color: "#14b8a6", label: "OFD to Delivered %" },
-          { key: "rtoRecoveryPct", color: "#db2777", label: "RTO Recovery %" }
+          { key: "ofdOrders", color: "#2563eb", label: "OFD Orders" },
+          { key: "deliveredOrders", color: "#16a34a", label: "Delivered" },
+          { key: "ndrOrders", color: "#d97706", label: "NDR" },
+          { key: "rtoOrders", color: "#dc2626", label: "RTO" },
+          { key: "currentOfdOrders", color: "#14b8a6", label: "Current OFD" }
         ],
         row => `
           <strong>${formatDateLabel(row.date)}</strong>
-          Journey orders: ${formatCount(row.totalJourneyOrders)}<br>
-          Delivered: ${formatCount(row.deliveredOrders)} (${Number(row.deliveredPct || 0).toFixed(2)}%)<br>
-          NDR to Delivered: ${formatCount(row.ndrDeliveredOrders)} (${Number(row.ndrToDeliveredPct || 0).toFixed(2)}%)<br>
-          NDR to RTO: ${formatCount(row.ndrRtoOrders)} (${Number(row.ndrToRtoPct || 0).toFixed(2)}%)<br>
-          OFD to Delivered: ${formatCount(row.ofdDeliveredOrders)} (${Number(row.ofdToDeliveredPct || 0).toFixed(2)}%)<br>
+          OFD orders: ${formatCount(row.ofdOrders)}<br>
+          Delivered: ${formatCount(row.deliveredOrders)} (${Number(row.ofdDeliveredPct || 0).toFixed(2)}%)<br>
+          NDR: ${formatCount(row.ndrOrders)} (${Number(row.ofdNdrPct || 0).toFixed(2)}%)<br>
+          RTO: ${formatCount(row.rtoOrders)} (${Number(row.ofdRtoPct || 0).toFixed(2)}%)<br>
+          Current OFD: ${formatCount(row.currentOfdOrders)} (${Number(row.currentOfdPct || 0).toFixed(2)}%)<br>
           RTO Recovery: ${formatCount(row.rtoRecoveryOrders)} (${Number(row.rtoRecoveryPct || 0).toFixed(2)}%)
         `,
         REPORT_CONFIG.journey.emptyMessage
@@ -1880,7 +1893,7 @@
       } else if (state.view === "journey") {
         renderJourneySummary(summary);
         renderJourneyChart(dailyTrend);
-        renderJourneyTable(report.rows || []);
+        renderJourneyTable(report);
       } else if (state.view === "ops") {
         renderOpsSummary(summary);
         renderOpsChart(dailyTrend);
@@ -1924,7 +1937,8 @@
           el.journeyChartEmpty.classList.remove("is-hidden");
           el.journeyChartFrame.classList.add("is-hidden");
           el.journeyChartEmpty.textContent = err.message || "Failed to load report";
-          el.journeyTableBody.innerHTML = `<tr><td colspan="12" style="color: var(--muted);">${err.message || "Failed to load report"}</td></tr>`;
+          el.journeyTableBody.innerHTML = `<tr><td colspan="8" style="color: var(--muted);">${err.message || "Failed to load report"}</td></tr>`;
+          el.journeyRowsNote.textContent = err.message || "Failed to load report";
         } else {
           el.opsChartSvg.innerHTML = "";
           hideTooltip(el.opsChartTooltip);

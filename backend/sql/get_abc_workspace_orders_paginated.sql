@@ -13,12 +13,13 @@ end $$;
 
 create or replace function public.get_abc_workspace_orders_paginated(
   p_search text default '',
+  p_date_mode text default 'LEAD',
+  p_date_from date default null,
+  p_date_to date default null,
   p_status text default 'ALL',
   p_remark text default 'ALL',
   p_worked_by_user_id uuid default null,
   p_worked_by_name text default null,
-  p_work_date_from date default null,
-  p_work_date_to date default null,
   p_current_user_id uuid default null,
   p_current_user_role text default null,
   p_page integer default 1,
@@ -32,13 +33,22 @@ as $$
 with params as (
   select
     trim(coalesce(p_search, '')) as search,
+    case when upper(trim(coalesce(p_date_mode, 'LEAD'))) = 'WORK' then 'WORK' else 'LEAD' end as date_mode,
+    p_date_from as date_from,
+    p_date_to as date_to,
+    case
+      when p_date_from is not null
+      then (p_date_from::timestamp at time zone 'Asia/Kolkata')
+    end as date_from_ts,
+    case
+      when p_date_to is not null
+      then ((p_date_to + 1)::timestamp at time zone 'Asia/Kolkata')
+    end as date_to_exclusive_ts,
     upper(trim(coalesce(p_status, 'ALL'))) as status,
     upper(trim(coalesce(p_remark, 'ALL'))) as remark,
     p_worked_by_user_id as worked_by_user_id,
     upper(trim(coalesce(p_worked_by_name, ''))) as worked_by_name_key,
     nullif(trim(coalesce(p_worked_by_name, '')), '') as worked_by_name,
-    p_work_date_from as work_date_from,
-    p_work_date_to as work_date_to,
     upper(trim(coalesce(p_current_user_role, ''))) as current_user_role,
     p_current_user_id as current_user_id,
     greatest(coalesce(p_page, 1), 1) as page,
@@ -110,6 +120,47 @@ lead_rows as (
     l.*,
     coalesce(l.lead_created_at, public.parse_abc_created_at(l.lead_created_at_raw)) as effective_lead_created_at
   from public.abc_leads l
+),
+contact_history as (
+  select
+    contact_key,
+    min(seen_at) as first_seen_at
+  from (
+    select
+      'PHONE:' || l.phone_normalized as contact_key,
+      coalesce(l.effective_lead_created_at, l.imported_at) as seen_at
+    from lead_rows l
+    where nullif(trim(coalesce(l.phone_normalized, '')), '') is not null
+
+    union all
+
+    select
+      'EMAIL:' || l.email_normalized as contact_key,
+      coalesce(l.effective_lead_created_at, l.imported_at) as seen_at
+    from lead_rows l
+    where nullif(trim(coalesce(l.email_normalized, '')), '') is not null
+  ) x
+  group by contact_key
+),
+lead_contact_flags as (
+  select
+    l.id,
+    (
+      (
+        nullif(trim(coalesce(l.phone_normalized, '')), '') is not null
+        and coalesce(ph.first_seen_at, 'infinity'::timestamptz) < coalesce(l.effective_lead_created_at, l.imported_at)
+      )
+      or
+      (
+        nullif(trim(coalesce(l.email_normalized, '')), '') is not null
+        and coalesce(em.first_seen_at, 'infinity'::timestamptz) < coalesce(l.effective_lead_created_at, l.imported_at)
+      )
+    ) as is_old_abc
+  from lead_rows l
+  left join contact_history ph
+    on ph.contact_key = 'PHONE:' || l.phone_normalized
+  left join contact_history em
+    on em.contact_key = 'EMAIL:' || l.email_normalized
 ),
 save_actions as (
   select
@@ -238,12 +289,12 @@ work_actions as (
   cross join params p
   where
     (
-      p.work_date_from is null
-      or (a.worked_at at time zone 'Asia/Kolkata')::date >= p.work_date_from
+      p.date_from is null
+      or (a.worked_at at time zone 'Asia/Kolkata')::date >= p.date_from
     )
     and (
-      p.work_date_to is null
-      or (a.worked_at at time zone 'Asia/Kolkata')::date <= p.work_date_to
+      p.date_to is null
+      or (a.worked_at at time zone 'Asia/Kolkata')::date <= p.date_to
     )
 ),
 work_summary as (
@@ -313,16 +364,7 @@ team_base as (
       else 'ABC_TAGGED'
     end as tag_status,
     (nullif(trim(coalesce(l.remark, '')), '') is not null) as is_done,
-    exists (
-      select 1
-      from lead_rows prev
-      where prev.id <> l.id
-        and (
-          (nullif(trim(coalesce(prev.phone_normalized, '')), '') is not null and prev.phone_normalized = l.phone_normalized)
-          or (nullif(trim(coalesce(prev.email_normalized, '')), '') is not null and prev.email_normalized = l.email_normalized)
-        )
-        and coalesce(prev.effective_lead_created_at, prev.imported_at) < coalesce(l.effective_lead_created_at, l.imported_at)
-    ) as is_old_abc,
+    coalesce(lcf.is_old_abc, false) as is_old_abc,
     case
       when l.remark is not null and trim(coalesce(l.remark, '')) <> '' then coalesce(sws.selected_last_worked_at, ws.last_worked_at, l.updated_at)
       else coalesce(l.effective_lead_created_at, l.imported_at)
@@ -331,9 +373,25 @@ team_base as (
   left join conversion_agg a on a.abc_lead_id = l.id
   left join work_summary ws on ws.abc_lead_id = l.id
   left join selected_work_summary sws on sws.abc_lead_id = l.id
+  left join lead_contact_flags lcf on lcf.id = l.id
   cross join params p
   where
     (
+      p.date_mode <> 'LEAD'
+      or (
+        (p.date_from_ts is null or coalesce(l.effective_lead_created_at, l.imported_at) >= p.date_from_ts)
+        and (p.date_to_exclusive_ts is null or coalesce(l.effective_lead_created_at, l.imported_at) < p.date_to_exclusive_ts)
+      )
+    )
+    and (
+      p.date_mode <> 'WORK'
+      or exists (
+        select 1
+        from work_actions a
+        where a.abc_lead_id = l.id
+      )
+    )
+    and (
       p.search = ''
       or coalesce(l.customer_name, '') ilike '%' || p.search || '%'
       or coalesce(l.customer_address, '') ilike '%' || p.search || '%'
@@ -351,11 +409,12 @@ team_base as (
           and (
             coalesce(c.shopify_order_id, '') ilike '%' || p.search || '%'
             or coalesce(c.shopify_order_id_clean, '') ilike '%' || p.search || '%'
-          )
+        )
       )
     )
     and (
-      p.status = 'ALL'
+      p.date_mode <> 'LEAD'
+      or p.status = 'ALL'
       or (p.status = 'PENDING' and nullif(trim(coalesce(l.remark, '')), '') is null)
       or (p.status = 'DONE' and nullif(trim(coalesce(l.remark, '')), '') is not null)
     )
@@ -368,16 +427,6 @@ team_base as (
       or (
         nullif(trim(coalesce(l.remark, '')), '') is not null
         and coalesce(sws.selected_work_count, 0) > 0
-      )
-    )
-    and (
-      (p.work_date_from is null and p.work_date_to is null)
-      or exists (
-        select 1
-        from work_actions a
-        where a.abc_lead_id = l.id
-          and (p.work_date_from is null or (a.worked_at at time zone 'Asia/Kolkata')::date >= p.work_date_from)
-          and (p.work_date_to is null or (a.worked_at at time zone 'Asia/Kolkata')::date <= p.work_date_to)
       )
     )
 ),
@@ -492,6 +541,41 @@ select jsonb_build_object(
     from paged p
   ), '[]'::jsonb)
 );
+$$;
+
+create or replace function public.get_abc_workspace_orders_paginated(
+  p_current_user_id uuid default null,
+  p_current_user_role text default null,
+  p_page integer default 1,
+  p_page_size integer default 50,
+  p_remark text default 'ALL',
+  p_search text default '',
+  p_sort_dir text default 'asc',
+  p_status text default 'ALL',
+  p_work_date_from date default null,
+  p_work_date_to date default null,
+  p_worked_by_name text default null,
+  p_worked_by_user_id uuid default null
+)
+returns jsonb
+language sql
+stable
+as $$
+  select public.get_abc_workspace_orders_paginated(
+    p_search,
+    'LEAD',
+    coalesce(p_work_date_from, p_work_date_to),
+    coalesce(p_work_date_to, p_work_date_from),
+    p_status,
+    p_remark,
+    p_worked_by_user_id,
+    p_worked_by_name,
+    p_current_user_id,
+    p_current_user_role,
+    p_page,
+    p_page_size,
+    p_sort_dir
+  );
 $$;
 
 notify pgrst, 'reload schema';

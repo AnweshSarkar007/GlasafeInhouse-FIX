@@ -1,8 +1,11 @@
+drop function if exists public.get_ofd_ndr_rto_report(date, date, uuid, text);
+
 create or replace function public.get_ofd_ndr_rto_report(
   p_from_date date,
   p_to_date date,
   p_agent_user_id uuid default null,
-  p_agent_mode text default 'ALL'
+  p_agent_mode text default 'ALL',
+  p_row_limit integer default 500
 )
 returns jsonb
 language sql
@@ -14,12 +17,14 @@ with params as (
     p_from_date as from_date,
     p_to_date as to_date,
     upper(trim(coalesce(p_agent_mode, 'ALL'))) as agent_mode,
-    p_agent_user_id as agent_user_id
+    p_agent_user_id as agent_user_id,
+    greatest(coalesce(p_row_limit, 500), 0) as row_limit
 ),
 employee_targets as (
   select
     eu.id,
-    eu.employee_name
+    eu.employee_name,
+    eu.user_role
   from public.employee_users eu
   where eu.is_active = true
     and nullif(trim(coalesce(eu.employee_name, '')), '') is not null
@@ -30,119 +35,111 @@ active_targets as (
   cross join params p
   where p.agent_mode = 'ALL'
      or (p.agent_mode = 'AGENT' and et.id = p.agent_user_id)
+     or p.agent_mode = 'UNASSIGNED'
 ),
-base_orders as (
-  select
-    rv.*
-  from public.order_journey_rollup_view rv
+base_rows as (
+  select f.*
+  from public.report_order_facts f
   cross join params p
-  where (rv.order_date::timestamptz::date between p.from_date and p.to_date)
+  where f.ofd_date between p.from_date and p.to_date
     and (
       p.agent_mode = 'ALL'
-      or (
-        p.agent_mode = 'UNASSIGNED'
-        and rv.latest_agent_user_id is null
-      )
-      or (
-        p.agent_mode = 'AGENT'
-        and rv.latest_agent_user_id = p.agent_user_id
-      )
+      or (p.agent_mode = 'UNASSIGNED' and f.ofd_agent_user_id is null)
+      or (p.agent_mode = 'AGENT' and f.ofd_agent_user_id = p.agent_user_id)
     )
+),
+classified as (
+  select
+    f.*,
+    case
+      when f.journey_delivered then 'Delivered'
+      when f.journey_rto then 'RTO'
+      when f.journey_ndr1 or f.journey_ndr2 or f.journey_ndr3 or f.journey_ndr4 or f.journey_ofd_to_ndr then 'NDR'
+      else 'Current OFD'
+    end as outcome
+  from base_rows f
+),
+total_rows as (
+  select count(*)::int as total_rows
+  from classified
 ),
 summary as (
   select
-    count(*)::int as total_journey_orders,
-    count(*) filter (where delivered)::int as delivered_orders,
-    count(*) filter (where ofd)::int as ofd_orders,
-    count(*) filter (where ndr1 or ndr2 or ndr3 or ndr4)::int as ndr_orders,
-    count(*) filter (where rto)::int as rto_orders,
-    count(*) filter (where rto_recovery)::int as rto_recovery_orders,
-    count(*) filter (where resolved)::int as resolved_orders,
-    count(*) filter (where (ndr1 or ndr2 or ndr3 or ndr4) and delivered)::int as ndr_delivered_orders,
-    count(*) filter (where (ndr1 or ndr2 or ndr3 or ndr4) and rto)::int as ndr_rto_orders,
-    count(*) filter (where ofd and delivered)::int as ofd_delivered_orders
-  from base_orders
+    count(*)::int as ofd_orders,
+    count(*) filter (where outcome = 'Delivered')::int as delivered_orders,
+    count(*) filter (where outcome = 'NDR')::int as ndr_orders,
+    count(*) filter (where outcome = 'RTO')::int as rto_orders,
+    count(*) filter (where outcome = 'Current OFD')::int as current_ofd_orders,
+    count(*) filter (where journey_rto_recovery)::int as rto_recovery_orders
+  from classified
 ),
 daily as (
   select
-    bo.order_date::timestamptz::date as day,
-    count(*)::int as total_journey_orders,
-    count(*) filter (where bo.delivered)::int as delivered_orders,
-    count(*) filter (where bo.ofd)::int as ofd_orders,
-    count(*) filter (where bo.ndr1 or bo.ndr2 or bo.ndr3 or bo.ndr4)::int as ndr_orders,
-    count(*) filter (where bo.rto)::int as rto_orders,
-    count(*) filter (where bo.rto_recovery)::int as rto_recovery_orders,
-    count(*) filter (where bo.resolved)::int as resolved_orders,
-    count(*) filter (where (bo.ndr1 or bo.ndr2 or bo.ndr3 or bo.ndr4) and bo.delivered)::int as ndr_delivered_orders,
-    count(*) filter (where (bo.ndr1 or bo.ndr2 or bo.ndr3 or bo.ndr4) and bo.rto)::int as ndr_rto_orders,
-    count(*) filter (where bo.ofd and bo.delivered)::int as ofd_delivered_orders
-  from base_orders bo
-  group by bo.order_date::timestamptz::date
+    c.ofd_date as day,
+    count(*)::int as ofd_orders,
+    count(*) filter (where c.outcome = 'Delivered')::int as delivered_orders,
+    count(*) filter (where c.outcome = 'NDR')::int as ndr_orders,
+    count(*) filter (where c.outcome = 'RTO')::int as rto_orders,
+    count(*) filter (where c.outcome = 'Current OFD')::int as current_ofd_orders,
+    count(*) filter (where c.journey_rto_recovery)::int as rto_recovery_orders
+  from classified c
+  group by c.ofd_date
 ),
 rows as (
   select
-    bo.order_id_clean,
-    bo.order_id,
-    bo.order_date,
-    bo.customer_name,
-    bo.phone,
-    bo.payment_method,
-    bo.order_total,
-    bo.courier_service,
-    bo.awb,
-    bo.current_status,
-    bo.shopify_status,
-    bo.cancelled_at,
-    bo.ofd,
-    bo.ndr1,
-    bo.ndr2,
-    bo.ndr3,
-    bo.ndr4,
-    bo.rto,
-    bo.delivered,
-    bo.rto_manual_dispatch,
-    bo.rto_new_order_created,
-    bo.rto_recovery,
-    bo.resolved,
-    bo.latest_event_type,
-    bo.latest_event_status,
-    bo.latest_agent_name
-  from base_orders bo
-  order by bo.order_date desc, bo.order_id_clean asc
+    c.order_id_clean,
+    c.order_id,
+    to_char(c.order_date_ist, 'YYYY-MM-DD') as order_date,
+    to_char(c.ofd_date, 'YYYY-MM-DD') as ofd_date,
+    c.ofd_agent_name,
+    c.customer_name,
+    c.phone,
+    c.payment_method,
+    c.order_total,
+    c.courier_service,
+    c.awb,
+    c.current_status,
+    c.shopify_status,
+    c.cancelled_at,
+    c.outcome,
+    (c.outcome = 'Delivered') as delivered,
+    (c.outcome = 'NDR') as ndr,
+    (c.outcome = 'RTO') as rto,
+    (c.outcome = 'Current OFD') as current_ofd,
+    c.journey_rto_recovery as rto_recovery
+  from classified c
+  order by c.ofd_date desc, c.ofd_ts desc, c.order_id_clean asc
+  limit (select row_limit from params)
 )
 select jsonb_build_object(
   'summary', jsonb_build_object(
-    'totalJourneyOrders', coalesce((select total_journey_orders from summary), 0),
-    'deliveredOrders', coalesce((select delivered_orders from summary), 0),
     'ofdOrders', coalesce((select ofd_orders from summary), 0),
+    'deliveredOrders', coalesce((select delivered_orders from summary), 0),
     'ndrOrders', coalesce((select ndr_orders from summary), 0),
     'rtoOrders', coalesce((select rto_orders from summary), 0),
+    'currentOfdOrders', coalesce((select current_ofd_orders from summary), 0),
     'rtoRecoveryOrders', coalesce((select rto_recovery_orders from summary), 0),
-    'resolvedOrders', coalesce((select resolved_orders from summary), 0),
-    'ndrDeliveredOrders', coalesce((select ndr_delivered_orders from summary), 0),
-    'ndrRtoOrders', coalesce((select ndr_rto_orders from summary), 0),
-    'ofdDeliveredOrders', coalesce((select ofd_delivered_orders from summary), 0),
-    'deliveredPct',
+    'ofdDeliveredPct',
       coalesce(round(
         coalesce((select delivered_orders from summary), 0)::numeric * 100
-        / nullif(coalesce((select total_journey_orders from summary), 0), 0),
+        / nullif(coalesce((select ofd_orders from summary), 0), 0),
         2
       ), 0),
-    'ndrToDeliveredPct',
+    'ofdNdrPct',
       coalesce(round(
-        coalesce((select ndr_delivered_orders from summary), 0)::numeric * 100
-        / nullif(coalesce((select ndr_orders from summary), 0), 0),
+        coalesce((select ndr_orders from summary), 0)::numeric * 100
+        / nullif(coalesce((select ofd_orders from summary), 0), 0),
         2
       ), 0),
-    'ndrToRtoPct',
+    'ofdRtoPct',
       coalesce(round(
-        coalesce((select ndr_rto_orders from summary), 0)::numeric * 100
-        / nullif(coalesce((select ndr_orders from summary), 0), 0),
+        coalesce((select rto_orders from summary), 0)::numeric * 100
+        / nullif(coalesce((select ofd_orders from summary), 0), 0),
         2
       ), 0),
-    'ofdToDeliveredPct',
+    'currentOfdPct',
       coalesce(round(
-        coalesce((select ofd_delivered_orders from summary), 0)::numeric * 100
+        coalesce((select current_ofd_orders from summary), 0)::numeric * 100
         / nullif(coalesce((select ofd_orders from summary), 0), 0),
         2
       ), 0),
@@ -152,44 +149,43 @@ select jsonb_build_object(
         / nullif(coalesce((select rto_orders from summary), 0), 0),
         2
       ), 0),
+    'totalRows', coalesce((select total_rows from total_rows), 0),
+    'rowLimit', (select row_limit from params),
+    'rowsLimited', coalesce((select total_rows from total_rows), 0) > (select row_limit from params),
     'agentMode', (select agent_mode from params),
     'agentUserId', (select agent_user_id from params)
   ),
   'dailyTrend', coalesce((
     select jsonb_agg(
       jsonb_build_object(
-        'date', to_char(d.day, 'YYYY-MM-DD'),
-        'totalJourneyOrders', coalesce(d.total_journey_orders, 0),
-        'deliveredOrders', coalesce(d.delivered_orders, 0),
+        'date', to_char(days.day, 'YYYY-MM-DD'),
         'ofdOrders', coalesce(d.ofd_orders, 0),
+        'deliveredOrders', coalesce(d.delivered_orders, 0),
         'ndrOrders', coalesce(d.ndr_orders, 0),
         'rtoOrders', coalesce(d.rto_orders, 0),
+        'currentOfdOrders', coalesce(d.current_ofd_orders, 0),
         'rtoRecoveryOrders', coalesce(d.rto_recovery_orders, 0),
-        'resolvedOrders', coalesce(d.resolved_orders, 0),
-        'ndrDeliveredOrders', coalesce(d.ndr_delivered_orders, 0),
-        'ndrRtoOrders', coalesce(d.ndr_rto_orders, 0),
-        'ofdDeliveredOrders', coalesce(d.ofd_delivered_orders, 0),
-        'deliveredPct',
+        'ofdDeliveredPct',
           coalesce(round(
             coalesce(d.delivered_orders, 0)::numeric * 100
-            / nullif(coalesce(d.total_journey_orders, 0), 0),
+            / nullif(coalesce(d.ofd_orders, 0), 0),
             2
           ), 0),
-        'ndrToDeliveredPct',
+        'ofdNdrPct',
           coalesce(round(
-            coalesce(d.ndr_delivered_orders, 0)::numeric * 100
-            / nullif(coalesce(d.ndr_orders, 0), 0),
+            coalesce(d.ndr_orders, 0)::numeric * 100
+            / nullif(coalesce(d.ofd_orders, 0), 0),
             2
           ), 0),
-        'ndrToRtoPct',
+        'ofdRtoPct',
           coalesce(round(
-            coalesce(d.ndr_rto_orders, 0)::numeric * 100
-            / nullif(coalesce(d.ndr_orders, 0), 0),
+            coalesce(d.rto_orders, 0)::numeric * 100
+            / nullif(coalesce(d.ofd_orders, 0), 0),
             2
           ), 0),
-        'ofdToDeliveredPct',
+        'currentOfdPct',
           coalesce(round(
-            coalesce(d.ofd_delivered_orders, 0)::numeric * 100
+            coalesce(d.current_ofd_orders, 0)::numeric * 100
             / nullif(coalesce(d.ofd_orders, 0), 0),
             2
           ), 0),
@@ -200,7 +196,7 @@ select jsonb_build_object(
             2
           ), 0)
       )
-      order by d.day
+      order by days.day
     )
     from (
       select gs::date as day
@@ -213,7 +209,9 @@ select jsonb_build_object(
       jsonb_build_object(
         'orderIdClean', r.order_id_clean,
         'orderId', r.order_id,
-        'orderDate', to_char(r.order_date::timestamptz::date, 'YYYY-MM-DD'),
+        'orderDate', r.order_date,
+        'ofdDate', r.ofd_date,
+        'ofdAgentName', r.ofd_agent_name,
         'customerName', r.customer_name,
         'phone', r.phone,
         'paymentMethod', r.payment_method,
@@ -222,25 +220,21 @@ select jsonb_build_object(
         'awb', r.awb,
         'currentStatus', r.current_status,
         'shopifyStatus', r.shopify_status,
-        'ofd', r.ofd,
-        'ndr1', r.ndr1,
-        'ndr2', r.ndr2,
-        'ndr3', r.ndr3,
-        'ndr4', r.ndr4,
-        'rto', r.rto,
+        'cancelledAt', r.cancelled_at,
+        'outcome', r.outcome,
         'delivered', r.delivered,
-        'rtoManualDispatch', r.rto_manual_dispatch,
-        'rtoNewOrderCreated', r.rto_new_order_created,
-        'rtoRecovery', r.rto_recovery,
-        'resolved', r.resolved,
-        'latestEventType', r.latest_event_type,
-        'latestEventStatus', r.latest_event_status,
-        'agentName', r.latest_agent_name
+        'ndr', r.ndr,
+        'rto', r.rto,
+        'currentOfd', r.current_ofd,
+        'rtoRecovery', r.rto_recovery
       )
-      order by r.order_date desc, r.order_id_clean asc
+      order by r.ofd_date desc, r.order_id_clean asc
     )
     from rows r
   ), '[]'::jsonb),
+  'totalRows', coalesce((select total_rows from total_rows), 0),
+  'rowLimit', (select row_limit from params),
+  'rowsLimited', coalesce((select total_rows from total_rows), 0) > (select row_limit from params),
   'selectedAgent', (
     select case
       when (select agent_mode from params) = 'AGENT' and t.id is not null
@@ -248,6 +242,12 @@ select jsonb_build_object(
           'id', t.id,
           'name', t.employee_name,
           'tag', t.employee_name
+        )
+      when (select agent_mode from params) = 'AGENT'
+        then jsonb_build_object(
+          'id', (select agent_user_id from params),
+          'name', 'Selected Agent',
+          'tag', 'Selected Agent'
         )
       when (select agent_mode from params) = 'UNASSIGNED'
         then jsonb_build_object(
@@ -257,8 +257,8 @@ select jsonb_build_object(
         )
       else jsonb_build_object(
         'id', null,
-        'name', 'All Journey Orders',
-        'tag', 'All Journey Orders'
+        'name', 'All OFD Cohort Orders',
+        'tag', 'All OFD Cohort Orders'
       )
     end
     from params p

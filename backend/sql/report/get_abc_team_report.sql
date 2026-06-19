@@ -32,65 +32,15 @@ active_targets as (
   where p.agent_mode = 'ALL'
      or (p.agent_mode = 'AGENT' and et.id = p.agent_user_id)
 ),
-shopify_agg as (
-  select distinct on (replace(s.name, '#', ''))
-    replace(s.name, '#', '') as order_id_clean,
-    s.tags,
-    s.payment_method
-  from public.shopify s
-  where nullif(trim(coalesce(s.name, '')), '') is not null
-  order by
-    replace(s.name, '#', ''),
-    s.updated_at desc nulls last,
-    s.created_at desc nulls last,
-    s.auto_id desc
-),
 base_orders as (
-  select
-    mo.order_id_clean,
-    mo.order_id as shopify_order_id,
-    mo.order_date,
-    mo.order_total::numeric(12,2) as order_total,
-    mo.payment_method as master_payment_method,
-    mo.shopify_status,
-    mo.cancelled_at,
-    mo.current_status,
-    sa.tags,
-    upper(trim(coalesce(sa.payment_method, mo.payment_method, ''))) as payment_bucket,
-    case
-      when mo.cancelled_at is not null
-        and trim(coalesce(mo.cancelled_at::text, '')) <> ''
-        and upper(trim(coalesce(mo.shopify_status, ''))) = 'UNFULFILLED'
-      then 'Cancelled'
-      when upper(trim(coalesce(mo.current_status, ''))) in (
-        'RTO',
-        'RTO IN TRANSIT',
-        'REACHED BACK AT_SELLER_CITY',
-        'REACHED BACK AT SELLER CITY',
-        'DESTROYED'
-      )
-      then 'RTO'
-      else 'Delivered'
-    end as final_status
-  from public.master_orders mo
-  left join shopify_agg sa
-    on sa.order_id_clean = mo.order_id_clean
+  select f.*
+  from public.report_order_facts f
   cross join params p
-  where mo.order_date::timestamptz::date between p.from_date and p.to_date
-    and exists (
-      select 1
-      from active_targets t
-      where coalesce(sa.tags, '') ilike '%' || t.base_tag || '%'
+  where f.order_date_ist between p.from_date and p.to_date
+    and (
+      p.agent_mode = 'ALL'
+      or (p.agent_mode = 'AGENT' and p.agent_user_id is not null and f.abc_agent_user_ids @> array[p.agent_user_id]::uuid[])
     )
-),
-bucketed_orders as (
-  select
-    bo.*,
-    case
-      when bo.payment_bucket = 'COD' then 'COD'
-      else 'PREPAID'
-    end as payment_group
-  from base_orders bo
 ),
 summary as (
   select
@@ -98,87 +48,87 @@ summary as (
     coalesce(sum(order_total), 0)::numeric(12,2) as total_value,
     count(*) filter (where payment_group = 'COD')::int as cod_orders,
     coalesce(sum(order_total) filter (where payment_group = 'COD'), 0)::numeric(12,2) as cod_total_value,
-    count(*) filter (where payment_group = 'COD' and final_status = 'Cancelled')::int as cod_cancelled,
-    coalesce(sum(order_total) filter (where payment_group = 'COD' and final_status = 'Cancelled'), 0)::numeric(12,2) as cod_cancelled_value,
-    count(*) filter (where payment_group = 'COD' and final_status = 'RTO')::int as cod_rto,
-    coalesce(sum(order_total) filter (where payment_group = 'COD' and final_status = 'RTO'), 0)::numeric(12,2) as cod_rto_value,
-    count(*) filter (where payment_group = 'COD' and final_status = 'Delivered')::int as cod_net_orders,
-    coalesce(sum(order_total) filter (where payment_group = 'COD' and final_status = 'Delivered'), 0)::numeric(12,2) as cod_net_value,
+    count(*) filter (where payment_group = 'COD' and current_final_status = 'Cancelled')::int as cod_cancelled,
+    coalesce(sum(order_total) filter (where payment_group = 'COD' and current_final_status = 'Cancelled'), 0)::numeric(12,2) as cod_cancelled_value,
+    count(*) filter (where payment_group = 'COD' and current_final_status = 'RTO')::int as cod_rto,
+    coalesce(sum(order_total) filter (where payment_group = 'COD' and current_final_status = 'RTO'), 0)::numeric(12,2) as cod_rto_value,
+    count(*) filter (where payment_group = 'COD' and current_final_status = 'Delivered')::int as cod_net_orders,
+    coalesce(sum(order_total) filter (where payment_group = 'COD' and current_final_status = 'Delivered'), 0)::numeric(12,2) as cod_net_value,
     count(*) filter (where payment_group = 'PREPAID')::int as prepaid_orders,
     coalesce(sum(order_total) filter (where payment_group = 'PREPAID'), 0)::numeric(12,2) as prepaid_total_value,
-    count(*) filter (where payment_group = 'PREPAID' and final_status = 'Cancelled')::int as prepaid_cancelled,
-    coalesce(sum(order_total) filter (where payment_group = 'PREPAID' and final_status = 'Cancelled'), 0)::numeric(12,2) as prepaid_cancelled_value,
-    count(*) filter (where payment_group = 'PREPAID' and final_status = 'RTO')::int as prepaid_rto,
-    coalesce(sum(order_total) filter (where payment_group = 'PREPAID' and final_status = 'RTO'), 0)::numeric(12,2) as prepaid_rto_value,
-    count(*) filter (where payment_group = 'PREPAID' and final_status = 'Delivered')::int as prepaid_net_orders,
-    coalesce(sum(order_total) filter (where payment_group = 'PREPAID' and final_status = 'Delivered'), 0)::numeric(12,2) as prepaid_net_value,
-    count(*) filter (where final_status = 'Cancelled')::int as total_cancelled,
-    coalesce(sum(order_total) filter (where final_status = 'Cancelled'), 0)::numeric(12,2) as total_cancelled_value,
-    count(*) filter (where final_status = 'RTO')::int as total_rto,
-    coalesce(sum(order_total) filter (where final_status = 'RTO'), 0)::numeric(12,2) as total_rto_value,
-    count(*) filter (where final_status = 'Delivered')::int as total_net_orders,
-    coalesce(sum(order_total) filter (where final_status = 'Delivered'), 0)::numeric(12,2) as total_net_value,
+    count(*) filter (where payment_group = 'PREPAID' and current_final_status = 'Cancelled')::int as prepaid_cancelled,
+    coalesce(sum(order_total) filter (where payment_group = 'PREPAID' and current_final_status = 'Cancelled'), 0)::numeric(12,2) as prepaid_cancelled_value,
+    count(*) filter (where payment_group = 'PREPAID' and current_final_status = 'RTO')::int as prepaid_rto,
+    coalesce(sum(order_total) filter (where payment_group = 'PREPAID' and current_final_status = 'RTO'), 0)::numeric(12,2) as prepaid_rto_value,
+    count(*) filter (where payment_group = 'PREPAID' and current_final_status = 'Delivered')::int as prepaid_net_orders,
+    coalesce(sum(order_total) filter (where payment_group = 'PREPAID' and current_final_status = 'Delivered'), 0)::numeric(12,2) as prepaid_net_value,
+    count(*) filter (where current_final_status = 'Cancelled')::int as total_cancelled,
+    coalesce(sum(order_total) filter (where current_final_status = 'Cancelled'), 0)::numeric(12,2) as total_cancelled_value,
+    count(*) filter (where current_final_status = 'RTO')::int as total_rto,
+    coalesce(sum(order_total) filter (where current_final_status = 'RTO'), 0)::numeric(12,2) as total_rto_value,
+    count(*) filter (where current_final_status = 'Delivered')::int as total_net_orders,
+    coalesce(sum(order_total) filter (where current_final_status = 'Delivered'), 0)::numeric(12,2) as total_net_value,
     round(
-      count(*) filter (where final_status = 'RTO')::numeric * 100
+      count(*) filter (where current_final_status = 'RTO')::numeric * 100
       / nullif(count(*)::numeric, 0),
       2
     ) as total_rto_pct,
     round(
-      count(*) filter (where payment_group = 'COD' and final_status = 'RTO')::numeric * 100
+      count(*) filter (where payment_group = 'COD' and current_final_status = 'RTO')::numeric * 100
       / nullif(count(*) filter (where payment_group = 'COD')::numeric, 0),
       2
     ) as cod_rto_pct,
     round(
-      count(*) filter (where payment_group = 'PREPAID' and final_status = 'RTO')::numeric * 100
+      count(*) filter (where payment_group = 'PREPAID' and current_final_status = 'RTO')::numeric * 100
       / nullif(count(*) filter (where payment_group = 'PREPAID')::numeric, 0),
       2
     ) as prepaid_rto_pct
-  from bucketed_orders
+  from base_orders
 ),
 daily as (
   select
-    bo.order_date::timestamptz::date as day,
+    bo.order_date_ist as day,
     count(*)::int as total_orders,
     coalesce(sum(order_total), 0)::numeric(12,2) as total_value,
     count(*) filter (where payment_group = 'COD')::int as cod_orders,
     coalesce(sum(order_total) filter (where payment_group = 'COD'), 0)::numeric(12,2) as cod_total_value,
-    count(*) filter (where payment_group = 'COD' and final_status = 'Cancelled')::int as cod_cancelled,
-    coalesce(sum(order_total) filter (where payment_group = 'COD' and final_status = 'Cancelled'), 0)::numeric(12,2) as cod_cancelled_value,
-    count(*) filter (where payment_group = 'COD' and final_status = 'RTO')::int as cod_rto,
-    coalesce(sum(order_total) filter (where payment_group = 'COD' and final_status = 'RTO'), 0)::numeric(12,2) as cod_rto_value,
-    count(*) filter (where payment_group = 'COD' and final_status = 'Delivered')::int as cod_net_orders,
-    coalesce(sum(order_total) filter (where payment_group = 'COD' and final_status = 'Delivered'), 0)::numeric(12,2) as cod_net_value,
+    count(*) filter (where payment_group = 'COD' and current_final_status = 'Cancelled')::int as cod_cancelled,
+    coalesce(sum(order_total) filter (where payment_group = 'COD' and current_final_status = 'Cancelled'), 0)::numeric(12,2) as cod_cancelled_value,
+    count(*) filter (where payment_group = 'COD' and current_final_status = 'RTO')::int as cod_rto,
+    coalesce(sum(order_total) filter (where payment_group = 'COD' and current_final_status = 'RTO'), 0)::numeric(12,2) as cod_rto_value,
+    count(*) filter (where payment_group = 'COD' and current_final_status = 'Delivered')::int as cod_net_orders,
+    coalesce(sum(order_total) filter (where payment_group = 'COD' and current_final_status = 'Delivered'), 0)::numeric(12,2) as cod_net_value,
     count(*) filter (where payment_group = 'PREPAID')::int as prepaid_orders,
     coalesce(sum(order_total) filter (where payment_group = 'PREPAID'), 0)::numeric(12,2) as prepaid_total_value,
-    count(*) filter (where payment_group = 'PREPAID' and final_status = 'Cancelled')::int as prepaid_cancelled,
-    coalesce(sum(order_total) filter (where payment_group = 'PREPAID' and final_status = 'Cancelled'), 0)::numeric(12,2) as prepaid_cancelled_value,
-    count(*) filter (where payment_group = 'PREPAID' and final_status = 'RTO')::int as prepaid_rto,
-    coalesce(sum(order_total) filter (where payment_group = 'PREPAID' and final_status = 'RTO'), 0)::numeric(12,2) as prepaid_rto_value,
-    count(*) filter (where payment_group = 'PREPAID' and final_status = 'Delivered')::int as prepaid_net_orders,
-    coalesce(sum(order_total) filter (where payment_group = 'PREPAID' and final_status = 'Delivered'), 0)::numeric(12,2) as prepaid_net_value,
-    count(*) filter (where final_status = 'Cancelled')::int as total_cancelled,
-    coalesce(sum(order_total) filter (where final_status = 'Cancelled'), 0)::numeric(12,2) as total_cancelled_value,
-    count(*) filter (where final_status = 'RTO')::int as total_rto,
-    coalesce(sum(order_total) filter (where final_status = 'RTO'), 0)::numeric(12,2) as total_rto_value,
-    count(*) filter (where final_status = 'Delivered')::int as total_net_orders,
-    coalesce(sum(order_total) filter (where final_status = 'Delivered'), 0)::numeric(12,2) as total_net_value,
+    count(*) filter (where payment_group = 'PREPAID' and current_final_status = 'Cancelled')::int as prepaid_cancelled,
+    coalesce(sum(order_total) filter (where payment_group = 'PREPAID' and current_final_status = 'Cancelled'), 0)::numeric(12,2) as prepaid_cancelled_value,
+    count(*) filter (where payment_group = 'PREPAID' and current_final_status = 'RTO')::int as prepaid_rto,
+    coalesce(sum(order_total) filter (where payment_group = 'PREPAID' and current_final_status = 'RTO'), 0)::numeric(12,2) as prepaid_rto_value,
+    count(*) filter (where payment_group = 'PREPAID' and current_final_status = 'Delivered')::int as prepaid_net_orders,
+    coalesce(sum(order_total) filter (where payment_group = 'PREPAID' and current_final_status = 'Delivered'), 0)::numeric(12,2) as prepaid_net_value,
+    count(*) filter (where current_final_status = 'Cancelled')::int as total_cancelled,
+    coalesce(sum(order_total) filter (where current_final_status = 'Cancelled'), 0)::numeric(12,2) as total_cancelled_value,
+    count(*) filter (where current_final_status = 'RTO')::int as total_rto,
+    coalesce(sum(order_total) filter (where current_final_status = 'RTO'), 0)::numeric(12,2) as total_rto_value,
+    count(*) filter (where current_final_status = 'Delivered')::int as total_net_orders,
+    coalesce(sum(order_total) filter (where current_final_status = 'Delivered'), 0)::numeric(12,2) as total_net_value,
     round(
-      count(*) filter (where final_status = 'RTO')::numeric * 100
+      count(*) filter (where current_final_status = 'RTO')::numeric * 100
       / nullif(count(*)::numeric, 0),
       2
     ) as total_rto_pct,
     round(
-      count(*) filter (where payment_group = 'COD' and final_status = 'RTO')::numeric * 100
+      count(*) filter (where payment_group = 'COD' and current_final_status = 'RTO')::numeric * 100
       / nullif(count(*) filter (where payment_group = 'COD')::numeric, 0),
       2
     ) as cod_rto_pct,
     round(
-      count(*) filter (where payment_group = 'PREPAID' and final_status = 'RTO')::numeric * 100
+      count(*) filter (where payment_group = 'PREPAID' and current_final_status = 'RTO')::numeric * 100
       / nullif(count(*) filter (where payment_group = 'PREPAID')::numeric, 0),
       2
     ) as prepaid_rto_pct
-  from bucketed_orders bo
-  group by bo.order_date::timestamptz::date
+  from base_orders bo
+  group by bo.order_date_ist
 )
 select jsonb_build_object(
   'summary', jsonb_build_object(

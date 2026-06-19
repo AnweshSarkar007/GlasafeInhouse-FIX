@@ -76,6 +76,12 @@ create index if not exists idx_abc_leads_remark
 create index if not exists idx_abc_leads_called_at
   on public.abc_leads (called_at desc);
 
+create index if not exists idx_abc_lead_actions_action_lead_worked_at
+  on public.abc_lead_actions (action_type, abc_lead_id, worked_at desc);
+
+create index if not exists idx_abc_lead_actions_lead_worked_at
+  on public.abc_lead_actions (abc_lead_id, worked_at desc);
+
 create index if not exists idx_abc_converted_orders_abc_lead_id
   on public.abc_converted_orders (abc_lead_id);
 
