@@ -20,10 +20,10 @@ employee_tags as (
   select
     eu.id,
     eu.employee_name,
-    public.agent_tag_from_name('COD_', eu.employee_name) as base_tag
+    eu.cod_report_tags
   from public.employee_users eu
   where eu.is_active = true
-    and nullif(trim(coalesce(eu.employee_name, '')), '') is not null
+    and coalesce(cardinality(eu.cod_report_tags), 0) > 0
 ),
 active_targets as (
   select et.*
@@ -37,7 +37,10 @@ base_orders as (
   from public.report_order_facts f
   cross join params p
   where f.order_date_ist between p.from_date and p.to_date
-    and upper(trim(coalesce(f.payment_method, ''))) = 'COD'
+    and (
+      upper(trim(coalesce(f.payment_method, ''))) = 'COD'
+      or f.is_c2p
+    )
     and (
       p.agent_mode = 'ALL'
       or (p.agent_mode = 'AGENT' and p.agent_user_id is not null and f.cod_agent_user_ids @> array[p.agent_user_id]::uuid[])
@@ -114,17 +117,19 @@ select jsonb_build_object(
         then jsonb_build_object(
           'id', t.id,
           'name', t.employee_name,
-          'tag', t.base_tag
+          'tag', array_to_string(t.cod_report_tags, ', '),
+          'tags', t.cod_report_tags
         )
       else jsonb_build_object(
         'id', null,
         'name', 'All COD Agents',
-        'tag', null
+        'tag', null,
+        'tags', null
       )
     end
     from params p
     left join lateral (
-      select t.id, t.employee_name, t.base_tag
+      select t.id, t.employee_name, t.cod_report_tags
       from active_targets t
       limit 1
     ) t on true

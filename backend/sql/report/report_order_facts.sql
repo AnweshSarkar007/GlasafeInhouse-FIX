@@ -379,8 +379,14 @@ begin
       select 1
       from public.employee_users eu
       where eu.is_active = true
-        and nullif(trim(coalesce(eu.employee_name, '')), '') is not null
-        and coalesce(sl.tags, '') ilike '%' || public.agent_tag_from_name('COD_', eu.employee_name) || '_C2P%'
+        and coalesce(cardinality(eu.cod_report_tags), 0) > 0
+        and public.shopify_tags_contains_any(
+          coalesce(sl.tags, ''),
+          (
+            select array_agg(tag || '_C2P')
+            from unnest(eu.cod_report_tags) as t(tag)
+          )
+        )
     ) as is_c2p,
     coalesce(cod_match.agent_ids, '{}'::uuid[]) as cod_agent_user_ids,
     coalesce(abc_match.agent_ids, '{}'::uuid[]) as abc_agent_user_ids,
@@ -435,15 +441,15 @@ begin
     select coalesce(array_agg(eu.id order by eu.employee_name), '{}'::uuid[]) as agent_ids
     from public.employee_users eu
     where eu.is_active = true
-      and nullif(trim(coalesce(eu.employee_name, '')), '') is not null
-      and coalesce(sl.tags, '') ilike '%' || public.agent_tag_from_name('COD_', eu.employee_name) || '%'
+      and coalesce(cardinality(eu.cod_report_tags), 0) > 0
+      and public.shopify_tags_contains_any(coalesce(sl.tags, ''), eu.cod_report_tags)
   ) cod_match on true
   left join lateral (
     select coalesce(array_agg(eu.id order by eu.employee_name), '{}'::uuid[]) as agent_ids
     from public.employee_users eu
     where eu.is_active = true
-      and nullif(trim(coalesce(eu.employee_name, '')), '') is not null
-      and coalesce(sl.tags, '') ilike '%' || public.agent_tag_from_name('ABC_', eu.employee_name) || '%'
+      and coalesce(cardinality(eu.abc_report_tags), 0) > 0
+      and public.shopify_tags_contains_any(coalesce(sl.tags, ''), eu.abc_report_tags)
   ) abc_match on true;
 end;
 $$;

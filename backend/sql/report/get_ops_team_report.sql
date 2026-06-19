@@ -35,10 +35,7 @@ base_orders as (
   select f.*
   from public.report_order_facts f
   cross join params p
-  where f.punched_at is not null
-    and f.punched_isodow <> 7
-    and f.punched_date between p.from_date and p.to_date
-    and not f.current_is_cancelled
+  where f.order_date_ist between p.from_date and p.to_date
     and (
       p.agent_mode = 'ALL'
       or (
@@ -63,6 +60,9 @@ calc as (
   select
     bo.order_id_clean,
     bo.order_id,
+    bo.order_date_ist,
+    bo.current_is_cancelled,
+    bo.punched_at,
     bo.punched_by_name,
     bo.punched_date,
     bo.punched_isodow,
@@ -72,46 +72,64 @@ calc as (
 ),
 summary as (
   select
-    count(*)::int as punched_orders,
-    count(*) filter (where quick_dispatch_days is not null)::int as quick_dispatched_orders,
+    count(*)::int as orders,
+    count(*) filter (where current_is_cancelled)::int as cancelled_orders,
+    count(*) filter (where not current_is_cancelled)::int as net_orders,
     count(*) filter (
-      where punched_isodow <> 7
+      where not current_is_cancelled
+        and punched_at is not null
+    )::int as punched_orders,
+    count(*) filter (where not current_is_cancelled and quick_dispatch_days is not null)::int as quick_dispatched_orders,
+    count(*) filter (
+      where not current_is_cancelled
+        and punched_at is not null
         and pickup_date_gap_days is not null
         and pickup_date_gap_days <= 1
     )::int as orders_picked_up,
     round(
       count(*) filter (
-        where punched_isodow <> 7
+        where not current_is_cancelled
+          and punched_at is not null
+          and punched_isodow <> 7
           and pickup_date_gap_days is not null
           and pickup_date_gap_days <= 1
-      )::numeric * 100 / nullif(count(*) filter (where punched_isodow <> 7), 0),
+      )::numeric * 100 / nullif(count(*) filter (where not current_is_cancelled and punched_at is not null and punched_isodow <> 7), 0),
       2
     ) as pickup_24h_rate
   from calc
 ),
 daily as (
   select
-    c.punched_date as day,
-    count(*)::int as punched_orders,
-    count(*) filter (where c.quick_dispatch_days is not null)::int as quick_dispatched_orders,
+    c.order_date_ist as day,
+    count(*)::int as orders,
+    count(*) filter (where c.current_is_cancelled)::int as cancelled_orders,
+    count(*) filter (where not c.current_is_cancelled)::int as net_orders,
+    count(*) filter (where not c.current_is_cancelled and c.punched_at is not null)::int as punched_orders,
+    count(*) filter (where not c.current_is_cancelled and c.quick_dispatch_days is not null)::int as quick_dispatched_orders,
     count(*) filter (
-      where c.punched_isodow <> 7
+      where not c.current_is_cancelled
+        and c.punched_at is not null
         and c.pickup_date_gap_days is not null
         and c.pickup_date_gap_days <= 1
     )::int as orders_picked_up,
     round(
       count(*) filter (
-        where c.punched_isodow <> 7
+        where not c.current_is_cancelled
+          and c.punched_at is not null
+          and c.punched_isodow <> 7
           and c.pickup_date_gap_days is not null
           and c.pickup_date_gap_days <= 1
-      )::numeric * 100 / nullif(count(*) filter (where c.punched_isodow <> 7), 0),
+      )::numeric * 100 / nullif(count(*) filter (where not c.current_is_cancelled and c.punched_at is not null and c.punched_isodow <> 7), 0),
       2
     ) as pickup_24h_rate
   from calc c
-  group by c.punched_date
+  group by c.order_date_ist
 )
 select jsonb_build_object(
   'summary', jsonb_build_object(
+    'orders', coalesce((select orders from summary), 0),
+    'cancelledOrders', coalesce((select cancelled_orders from summary), 0),
+    'netOrders', coalesce((select net_orders from summary), 0),
     'punchedOrders', coalesce((select punched_orders from summary), 0),
     'quickDispatchedOrders', coalesce((select quick_dispatched_orders from summary), 0),
     'ordersPickedUp', coalesce((select orders_picked_up from summary), 0),
@@ -123,6 +141,9 @@ select jsonb_build_object(
     select jsonb_agg(
       jsonb_build_object(
         'date', to_char(d.day, 'YYYY-MM-DD'),
+        'orders', coalesce(d.orders, 0),
+        'cancelledOrders', coalesce(d.cancelled_orders, 0),
+        'netOrders', coalesce(d.net_orders, 0),
         'punchedOrders', coalesce(d.punched_orders, 0),
         'quickDispatchedOrders', coalesce(d.quick_dispatched_orders, 0),
         'ordersPickedUp', coalesce(d.orders_picked_up, 0),

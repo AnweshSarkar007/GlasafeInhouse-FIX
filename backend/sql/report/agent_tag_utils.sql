@@ -1,25 +1,61 @@
-create or replace function public.agent_tag_from_name(
-  p_prefix text,
-  p_full_name text
+drop function if exists public.agent_tag_from_name(text, text);
+
+create or replace function public.normalize_report_tags(
+  p_tags text[]
 )
-returns text
+returns text[]
 language sql
 immutable
 as $$
-with parts as (
-  select array_remove(
-    regexp_split_to_array(trim(coalesce(p_full_name, '')), '\s+'),
-    ''
-  ) as tokens
+with cleaned as (
+  select distinct on (lower(trim(tag)))
+    trim(tag) as tag,
+    ord
+  from unnest(coalesce(p_tags, '{}'::text[])) with ordinality as input(tag, ord)
+  where nullif(trim(tag), '') is not null
+  order by lower(trim(tag)), ord
+),
+limited as (
+  select tag, ord
+  from cleaned
+  order by ord
+  limit 5
 )
 select case
-  when coalesce(array_length(tokens, 1), 0) = 0 then null
-  when array_length(tokens, 1) = 1 then
-    trim(coalesce(p_prefix, '')) || initcap(tokens[1])
-  else
-    trim(coalesce(p_prefix, '')) ||
-    initcap(tokens[1]) ||
-    upper(left(tokens[2], 1))
+  when exists (select 1 from limited) then array_agg(tag order by ord)
+  else null
 end
-from parts;
+from limited;
+$$;
+
+create or replace function public.shopify_tag_tokens(
+  p_tags text
+)
+returns text[]
+language sql
+immutable
+as $$
+select coalesce(
+  array(
+    select trim(token)
+    from unnest(regexp_split_to_array(coalesce(p_tags, ''), '\s*,\s*')) as t(token)
+    where nullif(trim(token), '') is not null
+  ),
+  '{}'::text[]
+);
+$$;
+
+create or replace function public.shopify_tags_contains_any(
+  p_tags text,
+  p_candidates text[]
+)
+returns boolean
+language sql
+immutable
+as $$
+select exists (
+  select 1
+  from unnest(public.shopify_tag_tokens(p_tags)) as t(tag)
+  where tag = any (coalesce(p_candidates, '{}'::text[]))
+);
 $$;

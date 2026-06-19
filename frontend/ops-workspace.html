@@ -98,6 +98,18 @@
     .filter-search-row input { flex: 1 1 auto; max-width: 460px; }
     .filter-search-row .btn { flex: 0 0 auto; white-space: nowrap; }
 
+    .import-hint {
+      margin-top: 8px;
+      color: var(--muted);
+      font-size: 12px;
+      line-height: 1.45;
+      font-weight: 700;
+    }
+
+    .import-hint strong {
+      color: var(--text);
+    }
+
     .field { display: flex; flex-direction: column; gap: 3px; min-width: 0; }
 
     .field > label {
@@ -689,7 +701,14 @@
       </div>
       <button type="button" class="btn btn-ghost" id="resetFilters">Reset</button>
       <button type="button" class="btn btn-outline" id="exportCsv">Export CSV</button>
+      <button type="button" class="btn btn-outline" id="downloadOpsTemplate">Download CSV Format</button>
+      <button type="button" class="btn btn-primary" id="importOpsCsv">Import CSV</button>
       <button type="button" class="btn btn-primary" id="applyFilters">Apply</button>
+      <input type="file" id="opsImportFile" accept=".csv,text/csv" style="display:none;">
+    </div>
+    <div class="import-hint">
+      Upload only orders you want to update. Use <strong>PUNCHED</strong> for punch rows and <strong>DISPATCHED</strong> for quick-dispatch rows.
+      For agent names, write the exact employee name in title case so the system can match it correctly.
     </div>
   </div>
 
@@ -755,6 +774,11 @@
           <div class="info-box"><span>Courier Name</span><strong id="dCourier">-</strong></div>
           <div class="info-box"><span>AWB Number</span><strong id="dAwb">-</strong></div>
           <div class="info-box"><span>Courier Status</span><strong id="dCourierStatus">-</strong></div>
+          <div class="info-box"><span>Punch Status</span><strong id="dPunchStatus">-</strong></div>
+          <div class="info-box"><span>Punch Remarks</span><strong id="dPunchRemarks">-</strong></div>
+          <div class="info-box"><span>Quick Dispatch Status</span><strong id="dQuickDispatchStatus">-</strong></div>
+          <div class="info-box"><span>Quick Dispatch Remarks</span><strong id="dQuickDispatchRemarks">-</strong></div>
+          <div class="info-box"><span>OPS Note</span><strong id="dOpsNote">-</strong></div>
         </div>
 
         <div class="remark-box">
@@ -784,6 +808,10 @@
   const cancelledFilter = document.getElementById("cancelledFilter");
   const awbFilter = document.getElementById("awbFilter");
   const fulfillmentFilter = document.getElementById("fulfillmentFilter");
+  const exportCsvBtn = document.getElementById("exportCsv");
+  const downloadOpsTemplateBtn = document.getElementById("downloadOpsTemplate");
+  const importOpsCsvBtn = document.getElementById("importOpsCsv");
+  const opsImportFile = document.getElementById("opsImportFile");
 
   let currentUser = null;
   let currentRows = [];
@@ -845,6 +873,11 @@
     }).formatToParts(date);
     const get = type => parts.find(p => p.type === type)?.value || "";
     return `${get("day")}/${get("month")}/${get("year")}`;
+  }
+
+  function formatDetailText(value) {
+    const text = String(value || "").trim();
+    return text ? text : "-";
   }
 
   function formatDateTime(value) {
@@ -1219,7 +1252,7 @@
             ${escapeHtml(row.customer_name || "-")} | ${escapeHtml(row.phone || "-")}<br>
             ${paymentBadge(row.payment_method)} &nbsp; AWB: ${escapeHtml(row.awb || "-")}<br>
             Courier: ${escapeHtml(row.courier_service || "-")} &nbsp;|&nbsp; ${escapeHtml(formatDate(row.order_date))}
-            ${row.ops_notes ? `<br>Remark: ${escapeHtml(row.ops_notes)}` : ""}
+            ${row.ops_notes || row.ops_remarks ? `<br>Remark: ${escapeHtml(row.ops_notes || row.ops_remarks)}` : ""}
           </div>
         </div>`;
     }).join("");
@@ -1485,7 +1518,12 @@
     document.getElementById("dCourier").textContent = row.courier_service || "-";
     document.getElementById("dAwb").textContent = row.awb || "-";
     document.getElementById("dCourierStatus").textContent = row.current_status || "-";
-    document.getElementById("opsRemarkText").value = row.ops_notes || "";
+    document.getElementById("dPunchStatus").textContent = formatDetailText(row.punch_status);
+    document.getElementById("dPunchRemarks").textContent = formatDetailText(row.punch_remarks);
+    document.getElementById("dQuickDispatchStatus").textContent = formatDetailText(row.quick_dispatch_status);
+    document.getElementById("dQuickDispatchRemarks").textContent = formatDetailText(row.quick_dispatch_remarks);
+    document.getElementById("dOpsNote").textContent = formatDetailText(row.ops_notes || row.ops_remarks);
+    document.getElementById("opsRemarkText").value = row.ops_notes || row.ops_remarks || "";
     const saveOwned = isOpsAssignedToCurrentUser(row);
     document.getElementById("saveRemark").disabled = !saveOwned;
     document.getElementById("remarkStatus").textContent = saveOwned
@@ -1563,8 +1601,39 @@
 
   document.getElementById("applyFilters").addEventListener("click", applyFilters);
 
-  document.getElementById("exportCsv").addEventListener("click", () => {
+  exportCsvBtn.addEventListener("click", () => {
     window.location.href = `/api/ops-workspace/export?${currentFilterQuery()}`;
+  });
+
+  downloadOpsTemplateBtn.addEventListener("click", () => {
+    window.location.href = "/api/ops-workspace/import-template";
+  });
+
+  importOpsCsvBtn.addEventListener("click", () => {
+    opsImportFile.click();
+  });
+
+  opsImportFile.addEventListener("change", async () => {
+    const file = opsImportFile.files?.[0];
+    if (!file) return;
+    try {
+      PremiumUX.setButtonLoading(importOpsCsvBtn, true, "Importing...");
+      const formData = new FormData();
+      formData.append("csvFile", file);
+      const res = await apiFetch("/api/ops-workspace/import", {
+        method: "POST",
+        body: formData
+      });
+      const result = await res.json();
+      if (!res.ok || !result.success) throw new Error(result.error || "CSV import failed");
+      PremiumUX.toast(`Imported ${Number(result.updated || 0)} order(s).${Number(result.skipped || 0) ? ` Skipped ${Number(result.skipped || 0)}.` : ""}`, "success");
+      await loadOrders();
+    } catch (err) {
+      PremiumUX.toast(err.message, "error");
+    } finally {
+      PremiumUX.setButtonLoading(importOpsCsvBtn, false);
+      opsImportFile.value = "";
+    }
   });
 
   document.getElementById("saveRemark").addEventListener("click", async () => {

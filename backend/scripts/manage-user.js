@@ -33,6 +33,19 @@ function toBool(value, fallback = false) {
   return ["y", "yes", "true", "1"].includes(text);
 }
 
+function parseTagList(value) {
+  const tags = [];
+  for (const raw of String(value || "").split(",")) {
+    const tag = raw.trim();
+    if (!tag) continue;
+    if (!tags.some(existing => existing.toLowerCase() === tag.toLowerCase())) {
+      tags.push(tag);
+    }
+    if (tags.length > 5) throw new Error("Each agent can have at most 5 report tags");
+  }
+  return tags.length ? tags : null;
+}
+
 async function findByEmail(email) {
   const { data, error } = await supabase
     .from("employee_users")
@@ -53,6 +66,8 @@ async function createUser() {
   const upload_portal_access = toBool(await ask("Upload portal access? (yes/no): "));
   const workspace_permission = (await ask("Workspace permission (VIEW/EDIT): ")).toUpperCase();
   const report_permission = (await ask("Report permission (VIEW/FULL): ")).toUpperCase();
+  const cod_report_tags = parseTagList(await ask("COD report tags (comma-separated, max 5): "));
+  const abc_report_tags = parseTagList(await ask("ABC report tags (comma-separated, max 5): "));
   const user_management_access = toBool(await ask("User management access? (yes/no): "));
   const remark_delete_access = toBool(await ask("Remark delete access? (yes/no): "));
   const is_active = toBool(await ask("Active? (yes/no, default yes): "), true);
@@ -75,6 +90,8 @@ async function createUser() {
     upload_portal_access,
     workspace_permission,
     report_permission,
+    cod_report_tags,
+    abc_report_tags,
     user_management_access,
     remark_delete_access,
     is_active

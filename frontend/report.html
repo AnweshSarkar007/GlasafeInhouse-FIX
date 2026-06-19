@@ -1165,33 +1165,38 @@
       <section id="opsView" class="view-stack is-hidden">
         <section class="metric-grid ops-metric-grid" id="opsMetricGrid">
           <div class="metric-card total">
+            <div class="metric-label">ORDERS</div>
+            <div class="metric-value" id="opsOrders">0</div>
+            <div class="metric-sub">All orders created in the selected date range.</div>
+          </div>
+          <div class="metric-card total">
+            <div class="metric-label">NET ORDERS</div>
+            <div class="metric-value" id="opsNetOrders">0</div>
+            <div class="metric-sub">Orders after removing cancelled rows.</div>
+          </div>
+          <div class="metric-card pickup">
             <div class="metric-label">PUNCHED ORDERS</div>
             <div class="metric-value" id="opsPunchedOrders">0</div>
-            <div class="metric-sub">Punched orders within the selected date range, excluding cancelled rows.</div>
-          </div>
-          <div class="metric-card quick">
-            <div class="metric-label">QUICK DISPATCHED ORDERS</div>
-            <div class="metric-value" id="opsQuickDispatchedOrders">0</div>
-            <div class="metric-sub">Orders with a quick dispatch timestamp recorded.</div>
+            <div class="metric-sub">Net orders with punch timestamp recorded.</div>
           </div>
           <div class="metric-card pickup">
             <div class="metric-label">ORDERS PICKED UP</div>
             <div class="metric-value" id="opsOrdersPickedUp">0</div>
-            <div class="metric-sub">Orders picked up within 24 hours of punch time, excluding Sundays.</div>
+            <div class="metric-sub">Orders picked up within 24 hours of punch time, excluding Sundays from rate impact.</div>
           </div>
           <div class="metric-card percent">
             <div class="metric-label">24 HRS PICK UP RATE</div>
             <div class="metric-value" id="opsPickup24hRate">0.00%</div>
-            <div class="metric-sub">Orders picked up within 24 hours as a share of punched orders, excluding Sundays.</div>
+            <div class="metric-sub">Picked-up-within-24H as a share of punched orders, excluding Sundays.</div>
           </div>
         </section>
 
         <section class="summary-grid">
           <article class="panel">
-            <div class="panel-head">
+              <div class="panel-head">
               <div>
                 <div class="panel-title">OPS Trend</div>
-                <div class="panel-sub">Daily line chart for total punch volume, quick-dispatched orders, and orders picked up.</div>
+                <div class="panel-sub">Daily line chart for orders, net orders, punch volume, and pickup performance.</div>
               </div>
             </div>
             <div class="panel-body">
@@ -1203,8 +1208,9 @@
                 </div>
               </div>
               <div class="trend-legend" style="margin-top: 12px;">
-                <span class="legend-pill"><span class="swatch" style="background: var(--blue);"></span>Punched Orders</span>
-                <span class="legend-pill"><span class="swatch" style="background: var(--green);"></span>Quick Dispatched Orders</span>
+                <span class="legend-pill"><span class="swatch" style="background: var(--blue);"></span>Orders</span>
+                <span class="legend-pill"><span class="swatch" style="background: var(--green);"></span>Net Orders</span>
+                <span class="legend-pill"><span class="swatch" style="background: #f59e0b;"></span>Punched Orders</span>
                 <span class="legend-pill"><span class="swatch" style="background: var(--teal);"></span>Orders Picked Up</span>
               </div>
             </div>
@@ -1223,14 +1229,15 @@
                   <thead>
                     <tr>
                       <th>Date</th>
+                      <th class="num">Orders</th>
+                      <th class="num">Net Orders</th>
                       <th class="num">Punched Orders</th>
-                      <th class="num">Quick Dispatched Orders</th>
                       <th class="num">Orders Picked Up</th>
                       <th class="num">24 Hours Pick Up Rate</th>
                     </tr>
                   </thead>
                   <tbody id="opsTableBody">
-                    <tr><td colspan="5" style="color: var(--muted);">Run the report to load daily OPS data.</td></tr>
+                    <tr><td colspan="6" style="color: var(--muted);">Run the report to load daily OPS data.</td></tr>
                   </tbody>
                 </table>
               </div>
@@ -1258,8 +1265,8 @@
         heroTagLabel: "Tag",
         heroSource: "Source: Shopify tags + Master Orders",
         emptyMessage: "Run the report to load the chart.",
-        filtersSubtitle: "Select the reporting window and the COD agent whose Shopify tag should be used for the match.",
-        sidebarHint: "COD matches the COD_ Shopify tag pattern."
+        filtersSubtitle: "Select the reporting window and the COD agent whose configured tags should be used for the match.",
+        sidebarHint: "COD matches the configured COD report tags."
       },
       abc: {
         title: "ABC Team Report",
@@ -1269,18 +1276,18 @@
         heroTagLabel: "Tag",
         heroSource: "Source: Shopify tags + Master Orders",
         emptyMessage: "Run the report to load the ABC trend chart.",
-        filtersSubtitle: "Select the reporting window and the ABC agent whose Shopify tag should be used for the match.",
-        sidebarHint: "ABC matches the ABC_ Shopify tag pattern."
+        filtersSubtitle: "Select the reporting window and the ABC agent whose configured tags should be used for the match.",
+        sidebarHint: "ABC matches the configured ABC report tags."
       },
       ops: {
         title: "OPS Report",
-        subtitle: "Punch and dispatch timing dashboard derived from master_orders.",
+        subtitle: "Date-wise OPS volume and pickup efficiency derived from master_orders.",
         prefix: "punched_by_name",
         endpoint: "/api/reports/ops-team",
         heroTagLabel: "Filter",
-        heroSource: "Source: master_orders punch and dispatch timestamps",
+        heroSource: "Source: master_orders order dates, punch timestamps, and pickup timing",
         emptyMessage: "Run the report to load the OPS trend chart.",
-        filtersSubtitle: "Select the reporting window and the OPS agent whose punched name should be used for the match.",
+        filtersSubtitle: "Select the reporting window and optional OPS agent filter.",
         sidebarHint: "OPS matches the punched_by_name field in master_orders."
       },
       journey: {
@@ -1303,7 +1310,8 @@
       toDate: "",
       agent: "ALL",
       report: null,
-      agentsLoaded: false
+      agentsLoaded: false,
+      agents: []
     };
 
     const el = {
@@ -1438,6 +1446,7 @@
       el.abcView.classList.toggle("is-hidden", state.view !== "abc");
       el.journeyView.classList.toggle("is-hidden", state.view !== "journey");
       el.opsView.classList.toggle("is-hidden", state.view !== "ops");
+      if (state.agentsLoaded) renderAgentOptions();
       syncLabels();
     }
 
@@ -1449,7 +1458,7 @@
       el.heroRange.textContent = `Range: ${rangeLabel}`;
       const agentLabel = el.agentSelect.options[el.agentSelect.selectedIndex]?.textContent || "All Agents";
       el.heroAgent.textContent = `Agent: ${agentLabel}`;
-      const selectedTag = state.report?.selectedAgent?.tag || cfg.prefix;
+      const selectedTag = state.report?.selectedAgent?.tag || state.report?.selectedAgent?.name || cfg.prefix;
       el.heroTag.textContent = `${cfg.heroTagLabel}: ${selectedTag || "-"}`;
       const windowLabel = state.range === "custom"
         ? `${countInclusiveDays(state.fromDate, state.toDate)} days`
@@ -1497,21 +1506,44 @@
       return `${REPORT_CONFIG[state.view].endpoint}?${params.toString()}`;
     }
 
-    async function loadAgents() {
-      if (state.agentsLoaded) return;
-      const res = await apiFetch("/api/reports/agents");
-      const data = await res.json();
-      if (!res.ok || !data.success) throw new Error(data.error || "Failed to load agents");
+    function getVisibleAgents() {
+      if (state.view === "cod") {
+        return (state.agents || []).filter(agent => (agent.codReportTags || []).length > 0);
+      }
+      if (state.view === "abc") {
+        return (state.agents || []).filter(agent => (agent.abcReportTags || []).length > 0);
+      }
+      return state.agents || [];
+    }
 
-      const agents = (data.agents || []).filter(agent => agent && agent.name);
+    function renderAgentOptions() {
+      const previousValue = el.agentSelect.value || "ALL";
+      el.agentSelect.innerHTML = '<option value="ALL">All Agents</option>';
+      const agents = getVisibleAgents();
       agents.forEach(agent => {
         const option = document.createElement("option");
         option.value = agent.id;
         option.textContent = agent.name;
         el.agentSelect.appendChild(option);
       });
-      state.agentsLoaded = true;
+      const stillVisible = previousValue === "ALL" || agents.some(agent => String(agent.id) === String(previousValue));
+      el.agentSelect.value = stillVisible ? previousValue : "ALL";
+      state.agent = el.agentSelect.value || "ALL";
       syncLabels();
+    }
+
+    async function loadAgents() {
+      if (state.agentsLoaded) {
+        renderAgentOptions();
+        return;
+      }
+      const res = await apiFetch("/api/reports/agents");
+      const data = await res.json();
+      if (!res.ok || !data.success) throw new Error(data.error || "Failed to load agents");
+
+      state.agents = (data.agents || []).filter(agent => agent && agent.name);
+      state.agentsLoaded = true;
+      renderAgentOptions();
     }
 
     function setTooltipPosition(node, x, y, container) {
@@ -1680,22 +1712,24 @@
     }
 
     function renderOpsSummary(summary) {
+      document.getElementById("opsOrders").textContent = formatCount(summary.orders);
+      document.getElementById("opsNetOrders").textContent = formatCount(summary.netOrders);
       document.getElementById("opsPunchedOrders").textContent = formatCount(summary.punchedOrders);
-      document.getElementById("opsQuickDispatchedOrders").textContent = formatCount(summary.quickDispatchedOrders);
       document.getElementById("opsOrdersPickedUp").textContent = formatCount(summary.ordersPickedUp);
       document.getElementById("opsPickup24hRate").textContent = `${Number(summary.pickup24hRate || 0).toFixed(2)}%`;
     }
 
     function renderOpsTable(rows) {
       if (!Array.isArray(rows) || rows.length === 0) {
-        el.opsTableBody.innerHTML = `<tr><td colspan="5" style="color: var(--muted);">No OPS data matched the selected filters.</td></tr>`;
+        el.opsTableBody.innerHTML = `<tr><td colspan="6" style="color: var(--muted);">No OPS data matched the selected filters.</td></tr>`;
         return;
       }
       el.opsTableBody.innerHTML = rows.map(row => `
         <tr>
           <td>${formatDateLabel(row.date)}</td>
+          <td class="num">${formatCount(row.orders)}</td>
+          <td class="num">${formatCount(row.netOrders)}</td>
           <td class="num">${formatCount(row.punchedOrders)}</td>
-          <td class="num">${formatCount(row.quickDispatchedOrders)}</td>
           <td class="num">${formatCount(row.ordersPickedUp)}</td>
           <td class="num">${Number(row.pickup24hRate || 0).toFixed(2)}%</td>
         </tr>
@@ -1712,14 +1746,17 @@
         },
         rows,
         [
-          { key: "punchedOrders", color: "#2563eb", label: "Punched Orders" },
-          { key: "quickDispatchedOrders", color: "#16a34a", label: "Quick Dispatched Orders" },
+          { key: "orders", color: "#2563eb", label: "Orders" },
+          { key: "netOrders", color: "#16a34a", label: "Net Orders" },
+          { key: "punchedOrders", color: "#f59e0b", label: "Punched Orders" },
           { key: "ordersPickedUp", color: "#14b8a6", label: "Orders Picked Up" }
         ],
         row => `
           <strong>${formatDateLabel(row.date)}</strong>
+          Orders: ${formatCount(row.orders)}<br>
+          Cancelled: ${formatCount(row.cancelledOrders)}<br>
+          Net orders: ${formatCount(row.netOrders)}<br>
           Punched orders: ${formatCount(row.punchedOrders)}<br>
-          Quick dispatched orders: ${formatCount(row.quickDispatchedOrders)}<br>
           Orders picked up: ${formatCount(row.ordersPickedUp)}<br>
           24h pickup rate: ${Number(row.pickup24hRate || 0).toFixed(2)}%
         `,
@@ -1973,6 +2010,7 @@
     el.agentSelect.addEventListener("change", () => {
       state.agent = el.agentSelect.value || "ALL";
       syncLabels();
+      runReport(false);
     });
 
     el.fromDateInput.addEventListener("change", () => {

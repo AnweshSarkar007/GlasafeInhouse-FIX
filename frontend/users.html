@@ -17,7 +17,7 @@
     button { border: none; border-radius: 9px; padding: 9px 11px; font-weight: 900; cursor: pointer; background: #0f172a; color: white; }
     button.secondary { background: #e5e7eb; color: #111827; }
     button.danger { background: #991b1b; }
-    table { width: 100%; border-collapse: collapse; min-width: 1100px; }
+    table { width: 100%; border-collapse: collapse; min-width: 1320px; }
     th, td { padding: 10px; border-bottom: 1px solid #e5edf6; font-size: 13px; text-align: left; vertical-align: top; }
     th { background: #f8fafc; color: #475569; text-transform: uppercase; font-size: 11px; }
     .badge { display: inline-block; padding: 4px 7px; border-radius: 999px; background: #eef2ff; color: #3730a3; font-weight: 900; font-size: 11px; }
@@ -73,7 +73,7 @@
     <table>
       <thead>
         <tr>
-          <th>Employee Name</th><th>Email</th><th>Designation</th><th>Role</th><th>Upload Portal</th><th>Workspace</th><th>Reports</th><th>User Management</th><th>Delete Remarks</th><th>Status</th><th>Last Login</th><th>Actions</th>
+          <th>Employee Name</th><th>Email</th><th>Designation</th><th>Role</th><th>COD Tags</th><th>ABC Tags</th><th>Upload Portal</th><th>Workspace</th><th>Reports</th><th>User Management</th><th>Delete Remarks</th><th>Status</th><th>Last Login</th><th>Actions</th>
         </tr>
       </thead>
       <tbody id="employeeRows"></tbody>
@@ -92,6 +92,8 @@
         <div class="password-field"><label>Confirm Password</label><input id="confirmPassword" type="password"></div>
         <div><label>Designation</label><input id="designation"></div>
         <div><label>Role</label><select id="userRole"><option>ADMIN</option><option>CS</option><option>OPS</option></select></div>
+        <div><label>COD Report Tags (max 5)</label><input id="codReportTags" placeholder="COD_SaptarshiD, COD_ArjoD"></div>
+        <div><label>ABC Report Tags (max 5)</label><input id="abcReportTags" placeholder="ABC_SwetaT, ABC_ArpanG"></div>
         <div><label>Upload Portal Access</label><select id="uploadAccess"><option value="true">Yes</option><option value="false">No</option></select></div>
         <div><label>Workspace Permission</label><select id="workspacePermission"><option>VIEW</option><option>EDIT</option></select></div>
         <div><label>Report Permission</label><select id="reportPermission"><option>VIEW</option><option>FULL</option></select></div>
@@ -133,6 +135,10 @@
 
     function boolText(value) { return value ? '<span class="badge">Yes</span>' : '<span class="badge off">No</span>'; }
     function formatDate(value) { return value ? new Date(value).toLocaleString("en-IN") : "-"; }
+    function formatTags(value) {
+      const tags = Array.isArray(value) ? value : [];
+      return tags.length ? escapeHtml(tags.join(", ")) : "<span class=\"muted\">-</span>";
+    }
     function escapeHtml(value) {
       return String(value || "").replace(/[&<>"']/g, char => ({
         "&": "&amp;",
@@ -168,6 +174,7 @@
         employeeRows.innerHTML = employees.map(e => `
         <tr>
           <td>${escapeHtml(e.employee_name)}</td><td>${escapeHtml(e.email)}</td><td>${escapeHtml(e.designation || "-")}</td><td>${escapeHtml(e.user_role)}</td>
+          <td>${formatTags(e.cod_report_tags)}</td><td>${formatTags(e.abc_report_tags)}</td>
           <td>${boolText(e.upload_portal_access)}</td><td>${escapeHtml(e.workspace_permission)}</td><td>${escapeHtml(e.report_permission)}</td>
           <td>${boolText(e.user_management_access)}</td><td>${boolText(e.remark_delete_access)}</td>
           <td>${e.is_active ? '<span class="badge">Active</span>' : '<span class="badge off">Inactive</span>'}</td>
@@ -189,6 +196,8 @@
         email: employeeEmail.value,
         designation: designation.value,
         user_role: userRole.value,
+        cod_report_tags: codReportTags.value,
+        abc_report_tags: abcReportTags.value,
         upload_portal_access: uploadAccess.value === "true",
         workspace_permission: workspacePermission.value,
         report_permission: reportPermission.value,
@@ -216,6 +225,8 @@
       employeeEmail.value = e.email;
       designation.value = e.designation || "";
       userRole.value = e.user_role;
+      codReportTags.value = (e.cod_report_tags || []).join(", ");
+      abcReportTags.value = (e.abc_report_tags || []).join(", ");
       uploadAccess.value = String(e.upload_portal_access);
       workspacePermission.value = e.workspace_permission;
       reportPermission.value = e.report_permission;

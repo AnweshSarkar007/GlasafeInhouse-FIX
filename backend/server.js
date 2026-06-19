@@ -8,6 +8,7 @@ require("dotenv").config({
 
 const express = require("express");
 const multer = require("multer");
+const csv = require("csv-parser");
 const { spawn } = require("child_process");
 const crypto = require("crypto");
 const bcrypt = require("bcryptjs");
@@ -225,6 +226,8 @@ function safeUser(row) {
     userManagementAccess: row.user_management_access === true,
     remarkDeleteAccess: row.remark_delete_access === true,
     isActive: row.is_active === true,
+    codReportTags: Array.isArray(row.cod_report_tags) ? row.cod_report_tags : [],
+    abcReportTags: Array.isArray(row.abc_report_tags) ? row.abc_report_tags : [],
     lastLoginAt: row.last_login_at || "",
     createdAt: row.created_at || "",
     updatedAt: row.updated_at || ""
@@ -244,6 +247,8 @@ function employeeListRow(row) {
     user_management_access: row.user_management_access === true,
     remark_delete_access: row.remark_delete_access === true,
     is_active: row.is_active === true,
+    cod_report_tags: Array.isArray(row.cod_report_tags) ? row.cod_report_tags : [],
+    abc_report_tags: Array.isArray(row.abc_report_tags) ? row.abc_report_tags : [],
     last_login_at: row.last_login_at || "",
     created_at: row.created_at || "",
     updated_at: row.updated_at || ""
@@ -253,7 +258,7 @@ function employeeListRow(row) {
 async function loadEmployeeById(id) {
   const { data, error } = await supabase
     .from("employee_users")
-    .select("id, employee_name, email, designation, user_role, upload_portal_access, workspace_permission, report_permission, user_management_access, remark_delete_access, is_active, last_login_at, created_at, updated_at")
+    .select("id, employee_name, email, designation, user_role, upload_portal_access, workspace_permission, report_permission, user_management_access, remark_delete_access, is_active, cod_report_tags, abc_report_tags, last_login_at, created_at, updated_at")
     .eq("id", id)
     .single();
 
@@ -521,7 +526,7 @@ app.get("/api/admin/employees", requireAuth, requireUserManagementAccess, async 
   try {
     const { data, error } = await supabase
       .from("employee_users")
-      .select("id, employee_name, email, designation, user_role, upload_portal_access, workspace_permission, report_permission, user_management_access, remark_delete_access, is_active, last_login_at, created_at, updated_at")
+      .select("id, employee_name, email, designation, user_role, upload_portal_access, workspace_permission, report_permission, user_management_access, remark_delete_access, is_active, cod_report_tags, abc_report_tags, last_login_at, created_at, updated_at")
       .order("created_at", { ascending: false });
 
     if (error) throw error;
@@ -538,6 +543,8 @@ function validateEmployeePayload(body, { requirePassword = false } = {}) {
   const user_role = normalizeAllowed(body.user_role, VALID_ROLES, "");
   const workspace_permission = normalizeAllowed(body.workspace_permission, VALID_WORKSPACE_PERMISSIONS, "");
   const report_permission = normalizeAllowed(body.report_permission, VALID_REPORT_PERMISSIONS, "");
+  const cod_report_tags = parseReportTags(body.cod_report_tags);
+  const abc_report_tags = parseReportTags(body.abc_report_tags);
 
   if (!employee_name) throw new Error("Employee name is required");
   if (!email || !email.includes("@")) throw new Error("Valid email is required");
@@ -560,6 +567,8 @@ function validateEmployeePayload(body, { requirePassword = false } = {}) {
     user_management_access: normalizeBoolean(body.user_management_access),
     remark_delete_access: normalizeBoolean(body.remark_delete_access),
     is_active: body.is_active === undefined ? true : normalizeBoolean(body.is_active),
+    cod_report_tags,
+    abc_report_tags,
     updated_at: new Date().toISOString()
   };
 }
@@ -580,7 +589,7 @@ app.post("/api/admin/employees", requireAuth, requireUserManagementAccess, async
     const { data, error } = await supabase
       .from("employee_users")
       .insert({ ...payload, password_hash })
-      .select("id, employee_name, email, designation, user_role, upload_portal_access, workspace_permission, report_permission, user_management_access, remark_delete_access, is_active, last_login_at, created_at, updated_at")
+      .select("id, employee_name, email, designation, user_role, upload_portal_access, workspace_permission, report_permission, user_management_access, remark_delete_access, is_active, cod_report_tags, abc_report_tags, last_login_at, created_at, updated_at")
       .single();
 
     if (error) throw error;
@@ -606,7 +615,7 @@ app.patch("/api/admin/employees/:id", requireAuth, requireUserManagementAccess, 
       .from("employee_users")
       .update(payload)
       .eq("id", req.params.id)
-      .select("id, employee_name, email, designation, user_role, upload_portal_access, workspace_permission, report_permission, user_management_access, remark_delete_access, is_active, last_login_at, created_at, updated_at")
+      .select("id, employee_name, email, designation, user_role, upload_portal_access, workspace_permission, report_permission, user_management_access, remark_delete_access, is_active, cod_report_tags, abc_report_tags, last_login_at, created_at, updated_at")
       .single();
 
     if (error) throw error;
@@ -645,7 +654,7 @@ app.post("/api/admin/employees/:id/toggle-active", requireAuth, requireUserManag
       .from("employee_users")
       .update({ is_active, updated_at: new Date().toISOString() })
       .eq("id", req.params.id)
-      .select("id, employee_name, email, designation, user_role, upload_portal_access, workspace_permission, report_permission, user_management_access, remark_delete_access, is_active, last_login_at, created_at, updated_at")
+      .select("id, employee_name, email, designation, user_role, upload_portal_access, workspace_permission, report_permission, user_management_access, remark_delete_access, is_active, cod_report_tags, abc_report_tags, last_login_at, created_at, updated_at")
       .single();
 
     if (error) throw error;
@@ -849,6 +858,8 @@ function mapOrder(row) {
     opsRemarks: row.ops_remarks || "",
     opsNote: row.ops_notes || "",
     opsUpdatedAt: row.ops_updated_at || "",
+    punchRemarks: row.punch_remarks || "",
+    quickDispatchRemarks: row.quick_dispatch_remarks || "",
     lastRemark: String(lastRemarkText || "").trim(),
     lastRemarkBy: lastRemarkSource,
     lastRemarkAt: lastRemarkAt ? lastRemarkAt.toISOString() : "",
@@ -869,6 +880,26 @@ function mapOrder(row) {
 function normalizeAllowed(value, allowedValues, fallback) {
   const normalized = String(value || fallback).trim().toUpperCase();
   return allowedValues.includes(normalized) ? normalized : fallback;
+}
+
+function parseReportTags(value) {
+  const rawTags = Array.isArray(value)
+    ? value
+    : String(value || "")
+      .split(",")
+      .map(tag => tag.trim());
+  const tags = [];
+  for (const item of rawTags) {
+    const tag = String(item || "").trim();
+    if (!tag) continue;
+    if (!tags.some(existing => existing.toLowerCase() === tag.toLowerCase())) {
+      tags.push(tag);
+    }
+    if (tags.length > 5) {
+      throw new Error("Each agent can have at most 5 report tags");
+    }
+  }
+  return tags.length ? tags : null;
 }
 
 // Order listing sort direction shared by every workspace. Defaults to oldest
@@ -983,6 +1014,8 @@ const WORKSPACE_SELECT = `
   ops_remarks,
   ops_notes,
   ops_updated_at,
+  quick_dispatch_remarks,
+  punch_remarks,
   cs_agent,
   cs_remarks,
   cs_notes,
@@ -2371,6 +2404,49 @@ function opsWorkspaceCsvLine(row) {
   ].join(",") + "\r\n";
 }
 
+function normalizeOpsImportHeader(value) {
+  return String(value || "")
+    .trim()
+    .toLowerCase()
+    .replace(/[\s_-]+/g, "");
+}
+
+function normalizeOpsImportOrderId(value) {
+  return String(value || "").replace(/#/g, "").trim();
+}
+
+function parseOpsImportCsv(filePath) {
+  return new Promise((resolve, reject) => {
+    const rows = [];
+    fs.createReadStream(filePath)
+      .pipe(csv({
+        mapHeaders: ({ header }) => String(header || "").replace(/^\uFEFF/, "").trim()
+      }))
+      .on("data", row => rows.push(row))
+      .on("error", reject)
+      .on("end", () => resolve(rows));
+  });
+}
+
+function readOpsImportCell(row, candidates) {
+  const lookup = new Map(
+    Object.entries(row || {}).map(([key, value]) => [normalizeOpsImportHeader(key), value])
+  );
+  for (const candidate of candidates) {
+    const value = lookup.get(normalizeOpsImportHeader(candidate));
+    if (value !== undefined) return value;
+  }
+  return "";
+}
+
+function normalizeOpsImportStatus(value) {
+  return String(value || "").trim().toUpperCase();
+}
+
+function appendImportNote(text) {
+  return String(text || "").trim();
+}
+
 app.get("/api/ops-workspace/export", requireAuth, requireWorkspaceView, async (req, res) => {
   try {
     const cancelled = normalizeAllowed(req.query.cancelled, ["ALL", "YES", "NO"], "ALL");
@@ -2434,6 +2510,225 @@ app.get("/api/ops-workspace/export", requireAuth, requireWorkspaceView, async (r
   }
 });
 
+app.get("/api/ops-workspace/import-template", requireAuth, requireWorkspaceView, async (req, res) => {
+  try {
+    const headers = [
+      "Order ID",
+      "quick_dispatch_status",
+      "quick_dispatch_by_name",
+      "quick_dispatch_remarks",
+      "punch_status",
+      "punched_by_name",
+      "punch_remarks"
+    ];
+    res.setHeader("Content-Type", "text/csv; charset=utf-8");
+    res.setHeader("Content-Disposition", `attachment; filename="OPS_Import_Template_${new Date().toISOString().slice(0, 10)}.csv"`);
+    res.end("\uFEFF" + headers.map(csvEscape).join(",") + "\r\n");
+  } catch (err) {
+    logServerError("ops-workspace/import-template", err);
+    res.status(500).json({ success: false, error: err.message });
+  }
+});
+
+app.post("/api/ops-workspace/import", requireAuth, upload.single("csvFile"), async (req, res) => {
+  const uploadedPath = req.file?.path || null;
+  try {
+    const role = req.user?.userRole;
+    const canWrite = role === "ADMIN" || role === "OPS" || req.user?.workspacePermission === "EDIT";
+    if (!canWrite) {
+      return res.status(403).json({ success: false, error: "Not allowed to import OPS CSV" });
+    }
+
+    if (!uploadedPath) {
+      return res.status(400).json({ success: false, error: "CSV file is required" });
+    }
+
+    const csvRows = await parseOpsImportCsv(uploadedPath);
+    if (!Array.isArray(csvRows) || csvRows.length === 0) {
+      return res.status(400).json({ success: false, error: "CSV file is empty" });
+    }
+    if (csvRows.length > 1000) {
+      return res.status(400).json({ success: false, error: "Too many rows in one import (max 1000)" });
+    }
+
+    const now = new Date().toISOString();
+    const normalizedRows = csvRows.map((row, index) => {
+      const orderId = normalizeOpsImportOrderId(readOpsImportCell(row, ["Order ID", "order_id", "orderId", "OrderID"]));
+      const quickDispatchStatus = normalizeOpsImportStatus(readOpsImportCell(row, ["quick_dispatch_status", "quickDispatchStatus"]));
+      const quickDispatchByName = String(readOpsImportCell(row, ["quick_dispatch_by_name", "quickDispatchByName"]) || "").trim();
+      const quickDispatchRemarks = appendImportNote(readOpsImportCell(row, ["quick_dispatch_remarks", "quickDispatchRemarks"]));
+      const punchStatus = normalizeOpsImportStatus(readOpsImportCell(row, ["punch_status", "punchStatus"]));
+      const punchedByName = String(readOpsImportCell(row, ["punched_by_name", "punchedByName"]) || "").trim();
+      const punchRemarks = appendImportNote(readOpsImportCell(row, ["punch_remarks", "punchRemarks"]));
+      return {
+        index,
+        orderId,
+        quickDispatchStatus,
+        quickDispatchByName,
+        quickDispatchRemarks,
+        punchStatus,
+        punchedByName,
+        punchRemarks
+      };
+    });
+
+    const invalidRows = normalizedRows.filter(row => {
+      const badPunch = row.punchStatus && !["PUNCHED", "NOT PUNCHED"].includes(row.punchStatus);
+      const badDispatch = row.quickDispatchStatus && !["DISPATCHED", "NOT DISPATCHED"].includes(row.quickDispatchStatus);
+      return !row.orderId || badPunch || badDispatch;
+    });
+    if (invalidRows.length) {
+      return res.status(400).json({
+        success: false,
+        error: "CSV contains invalid or missing values",
+        invalidRows: invalidRows.map(row => ({
+          row: row.index + 1,
+          orderId: row.orderId,
+          punchStatus: row.punchStatus,
+          quickDispatchStatus: row.quickDispatchStatus
+        }))
+      });
+    }
+
+    const uniqueOrderIds = [...new Set(normalizedRows.map(row => row.orderId))];
+    const { data: existingRows, error: fetchError } = await supabase
+      .from("master_orders")
+      .select("order_id_clean, ops_assigned_to_user_id, punch_status, punched_by_user_id, quick_dispatch_status, quick_dispatch_by_user_id")
+      .in("order_id_clean", uniqueOrderIds);
+    if (fetchError) throw fetchError;
+
+    const { data: employeeRows, error: employeeError } = await supabase
+      .from("employee_users")
+      .select("id, employee_name")
+      .eq("is_active", true);
+    if (employeeError) throw employeeError;
+
+    const employeeByName = new Map(
+      (employeeRows || []).map(row => [String(row.employee_name || "").trim().toLowerCase(), row])
+    );
+
+    const existingById = new Map((existingRows || []).map(row => [String(row.order_id_clean || ""), row]));
+    const missingOrders = normalizedRows.filter(row => !existingById.has(row.orderId)).map(row => row.orderId);
+
+    const patchesByOrderId = new Map();
+    const skippedRows = [];
+    for (const row of normalizedRows) {
+      const existing = existingById.get(row.orderId);
+      if (!existing) {
+        skippedRows.push({ row: row.index + 1, orderId: row.orderId, reason: "Order not found" });
+        continue;
+      }
+
+      if (role !== "ADMIN" && String(existing.ops_assigned_to_user_id || "") !== String(actorUserId || "")) {
+        skippedRows.push({ row: row.index + 1, orderId: row.orderId, reason: "Ticket is not assigned to you" });
+        continue;
+      }
+
+      const patch = {
+        order_id_clean: row.orderId,
+        updated_at: now,
+        last_action_by: req.user.employeeName || null,
+        last_action_at: now
+      };
+      let changed = false;
+
+      if (row.punchStatus) {
+        changed = true;
+        if (row.punchStatus === "PUNCHED") {
+          patch.punch_status = "PUNCHED";
+          patch.punched_at = now;
+          patch.punched_by_name = row.punchedByName || null;
+          patch.punched_by_user_id = employeeByName.get(String(row.punchedByName || "").trim().toLowerCase())?.id || null;
+          patch.ops_assigned_to_user_id = null;
+          patch.ops_assigned_to_name = null;
+          patch.ops_assigned_at = null;
+        } else if (row.punchStatus === "NOT PUNCHED") {
+          patch.punch_status = null;
+          patch.punched_at = null;
+          patch.punched_by_name = null;
+          patch.punched_by_user_id = null;
+          patch.punch_remarks = null;
+        }
+      }
+
+      if (row.punchRemarks) {
+        changed = true;
+        patch.punch_remarks = row.punchRemarks;
+      }
+
+      if (row.quickDispatchStatus) {
+        changed = true;
+        if (row.quickDispatchStatus === "DISPATCHED") {
+          patch.quick_dispatch_status = "DISPATCHED";
+          patch.quick_dispatch_at = now;
+          patch.quick_dispatch_by_name = row.quickDispatchByName || null;
+          patch.quick_dispatch_by_user_id = employeeByName.get(String(row.quickDispatchByName || "").trim().toLowerCase())?.id || null;
+          patch.ops_assigned_to_user_id = null;
+          patch.ops_assigned_to_name = null;
+          patch.ops_assigned_at = null;
+        } else if (row.quickDispatchStatus === "NOT DISPATCHED") {
+          patch.quick_dispatch_status = null;
+          patch.quick_dispatch_at = null;
+          patch.quick_dispatch_by_name = null;
+          patch.quick_dispatch_by_user_id = null;
+          patch.quick_dispatch_remarks = null;
+        }
+      }
+
+      if (row.quickDispatchRemarks) {
+        changed = true;
+        patch.quick_dispatch_remarks = row.quickDispatchRemarks;
+      }
+
+      if (!changed) {
+        skippedRows.push({ row: row.index + 1, orderId: row.orderId, reason: "No importable values" });
+        continue;
+      }
+
+      const mergedPatch = patchesByOrderId.get(row.orderId) || { order_id_clean: row.orderId };
+      patchesByOrderId.set(row.orderId, { ...mergedPatch, ...patch });
+    }
+
+    const patches = [...patchesByOrderId.values()];
+    if (!patches.length) {
+      return res.status(400).json({
+        success: false,
+        error: "No valid rows to import",
+        skippedRows,
+        missingOrders
+      });
+    }
+
+    for (let i = 0; i < patches.length; i += 200) {
+      const chunk = patches.slice(i, i + 200);
+      const { error: upsertError } = await supabase
+        .from("master_orders")
+        .upsert(chunk, { onConflict: "order_id_clean" });
+      if (upsertError) throw upsertError;
+    }
+
+    const updatedOrderIds = [...new Set(patches.map(row => row.order_id_clean).filter(Boolean))];
+    await refreshReportFacts({ orderIds: updatedOrderIds }).catch(err => {
+      logServerError("report-facts/refresh", err);
+    });
+
+    res.json({
+      success: true,
+      updated: updatedOrderIds.length,
+      skipped: skippedRows.length + missingOrders.length,
+      missingOrders,
+      skippedRows
+    });
+  } catch (err) {
+    logServerError("ops-workspace/import", err);
+    res.status(err.statusCode || 500).json({ success: false, error: err.message });
+  } finally {
+    if (uploadedPath) {
+      fs.promises.unlink(uploadedPath).catch(() => {});
+    }
+  }
+});
+
 // Set or clear an OPS bulk mark (Quick Dispatch / manual Shopify cancel) on the
 // selected orders. value=false clears the mark entirely (no record kept).
 app.post("/api/ops-workspace/bulk-action", requireAuth, async (req, res) => {
@@ -2483,6 +2778,7 @@ app.post("/api/ops-workspace/bulk-action", requireAuth, async (req, res) => {
             quick_dispatch_at: now,
             quick_dispatch_by_name: req.user.employeeName || null,
             quick_dispatch_by_user_id: req.user.id || null,
+            // Clear assignment when the order is completed through OPS.
             ops_assigned_to_user_id: null,
             ops_assigned_to_name: null,
             ops_assigned_at: null
@@ -2491,7 +2787,8 @@ app.post("/api/ops-workspace/bulk-action", requireAuth, async (req, res) => {
             quick_dispatch_status: null,
             quick_dispatch_at: null,
             quick_dispatch_by_name: null,
-            quick_dispatch_by_user_id: null
+            quick_dispatch_by_user_id: null,
+            quick_dispatch_remarks: null
           };
     } else if (action === "PUNCH") {
       const ownershipError = value ? requireSetOwnership() : requireClearOwnership("punched_by_user_id");
@@ -2504,6 +2801,7 @@ app.post("/api/ops-workspace/bulk-action", requireAuth, async (req, res) => {
             punched_at: now,
             punched_by_name: req.user.employeeName || null,
             punched_by_user_id: req.user.id || null,
+            // Clear assignment when the order is worked.
             ops_assigned_to_user_id: null,
             ops_assigned_to_name: null,
             ops_assigned_at: null
@@ -2512,7 +2810,8 @@ app.post("/api/ops-workspace/bulk-action", requireAuth, async (req, res) => {
             punch_status: null,
             punched_at: null,
             punched_by_name: null,
-            punched_by_user_id: null
+            punched_by_user_id: null,
+            punch_remarks: null
           };
     } else if (action === "CANCEL_SHOPIFY") {
       const ownershipError = value ? requireSetOwnership() : requireClearOwnership("ops_assigned_to_user_id");
@@ -3360,7 +3659,8 @@ app.get("/api/reports/agents", requireAuth, requireReportView, async (req, res) 
   try {
     const { data, error } = await supabase
       .from("employee_users")
-      .select("id, employee_name, user_role, is_active")
+      .select("id, employee_name, user_role, is_active, cod_report_tags, abc_report_tags")
+      .eq("is_active", true)
       .order("is_active", { ascending: false })
       .order("employee_name", { ascending: true });
     if (error) throw error;
@@ -3368,7 +3668,9 @@ app.get("/api/reports/agents", requireAuth, requireReportView, async (req, res) 
       id: e.id,
       name: e.employee_name,
       role: e.user_role,
-      isActive: e.is_active === true
+      isActive: e.is_active === true,
+      codReportTags: Array.isArray(e.cod_report_tags) ? e.cod_report_tags : [],
+      abcReportTags: Array.isArray(e.abc_report_tags) ? e.abc_report_tags : []
     }));
     res.json({ success: true, agents });
   } catch (err) {
