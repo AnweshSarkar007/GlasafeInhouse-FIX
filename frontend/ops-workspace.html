@@ -97,6 +97,13 @@
 
     .filter-search-row input { flex: 1 1 auto; max-width: 460px; }
     .filter-search-row .btn { flex: 0 0 auto; white-space: nowrap; }
+    .filter-search-row .btn:hover,
+    .filter-search-row .btn:focus-visible {
+      background: linear-gradient(135deg, var(--sky), var(--green));
+      color: #ffffff;
+      border-color: transparent;
+      box-shadow: 0 10px 22px rgba(15, 23, 42, 0.12);
+    }
 
     .import-hint {
       margin-top: 8px;
@@ -108,24 +115,6 @@
 
     .import-hint strong {
       color: var(--text);
-    }
-
-    #importOpsCsv.btn-primary,
-    #applyFilters.btn-primary {
-      background: linear-gradient(135deg, #2563eb 0%, #1d4ed8 100%);
-      border-color: #1d4ed8;
-      color: #ffffff;
-    }
-
-    #importOpsCsv.btn-primary:hover,
-    #importOpsCsv.btn-primary:focus-visible,
-    #applyFilters.btn-primary:hover,
-    #applyFilters.btn-primary:focus-visible {
-      background: linear-gradient(135deg, #1d4ed8 0%, #2563eb 100%);
-      border-color: #1d4ed8;
-      color: #ffffff;
-      box-shadow: 0 10px 22px rgba(29, 78, 216, 0.24);
-      transform: translateY(-1px);
     }
 
     .field { display: flex; flex-direction: column; gap: 3px; min-width: 0; }
@@ -208,6 +197,58 @@
       padding: 6px;
     }
 
+    .ops-import-dialog {
+      width: min(540px, calc(100vw - 28px));
+      border: 0;
+      border-radius: 18px;
+      padding: 0;
+      background: transparent;
+      box-shadow: none;
+    }
+
+    .ops-import-dialog::backdrop {
+      background: rgba(15, 23, 42, 0.58);
+      backdrop-filter: blur(4px);
+    }
+
+    .ops-import-dialog-panel {
+      background: #ffffff;
+      border: 1px solid rgba(148, 163, 184, 0.28);
+      border-radius: 18px;
+      box-shadow: 0 24px 60px rgba(15, 23, 42, 0.22);
+      padding: 18px;
+    }
+
+    .ops-import-dialog-panel h2 {
+      font-size: 18px;
+      margin-bottom: 8px;
+    }
+
+    .ops-import-dialog-panel p {
+      color: var(--muted);
+      font-size: 13px;
+      line-height: 1.5;
+      margin-bottom: 8px;
+    }
+
+    .ops-import-file {
+      background: #f8fafc;
+      border: 1px solid #e2e8f0;
+      border-radius: 12px;
+      padding: 10px 12px;
+      font-size: 13px;
+      font-weight: 700;
+      color: var(--text);
+      word-break: break-word;
+    }
+
+    .modal-actions {
+      display: flex;
+      justify-content: flex-end;
+      gap: 8px;
+      margin-top: 16px;
+    }
+
     .multiselect.open .ms-panel { display: block; }
 
     .ms-search {
@@ -252,6 +293,16 @@
     .btn-primary { background: linear-gradient(135deg, var(--sky), var(--green)); color: white; }
     .btn-ghost { background: #e5e7eb; color: #111827; }
     .btn-outline { background: white; color: #0f172a; border: 1px solid #cbd5e1; }
+
+    .filter-search-row #importOpsCsv.btn-primary:hover,
+    .filter-search-row #importOpsCsv.btn-primary:focus-visible,
+    .filter-search-row #applyFilters.btn-primary:hover,
+    .filter-search-row #applyFilters.btn-primary:focus-visible {
+      background: linear-gradient(135deg, var(--sky), var(--green));
+      color: white;
+      border-color: transparent;
+      box-shadow: 0 10px 22px rgba(15, 23, 42, 0.12);
+    }
 
     /* Workspace split */
     .workspace { display: grid; grid-template-columns: 420px 1fr; gap: 14px; }
@@ -730,6 +781,18 @@
     </div>
   </div>
 
+  <dialog id="opsImportConfirmDialog" class="ops-import-dialog">
+    <form method="dialog" class="ops-import-dialog-panel" id="opsImportConfirmForm">
+      <h2>Confirm CSV Import</h2>
+      <p>This will update the selected OPS fields in the database. Review the file name below, then confirm to continue.</p>
+      <div class="ops-import-file" id="opsImportConfirmFile">-</div>
+      <div class="modal-actions">
+        <button type="button" class="btn btn-ghost" id="opsImportCancelBtn">Cancel</button>
+        <button type="submit" class="btn btn-primary" id="opsImportConfirmBtn">OK, Import</button>
+      </div>
+    </form>
+  </dialog>
+
   <div class="workspace">
     <div class="panel">
       <div class="select-toolbar">
@@ -830,6 +893,13 @@
   const downloadOpsTemplateBtn = document.getElementById("downloadOpsTemplate");
   const importOpsCsvBtn = document.getElementById("importOpsCsv");
   const opsImportFile = document.getElementById("opsImportFile");
+  const opsImportConfirmDialog = document.getElementById("opsImportConfirmDialog");
+  const opsImportConfirmForm = document.getElementById("opsImportConfirmForm");
+  const opsImportConfirmFile = document.getElementById("opsImportConfirmFile");
+  const opsImportCancelBtn = document.getElementById("opsImportCancelBtn");
+  const opsImportConfirmBtn = document.getElementById("opsImportConfirmBtn");
+
+  PremiumUX.bindDialog(opsImportConfirmDialog);
 
   let currentUser = null;
   let currentRows = [];
@@ -860,6 +930,7 @@
 
   // Selected order_id_clean values for bulk actions (persists across pages).
   const selected = new Set();
+  let pendingOpsImportFile = null;
 
   function escapeHtml(value) {
     return String(value ?? "").replace(/[&<>"']/g, ch => ({
@@ -896,6 +967,12 @@
   function formatDetailText(value) {
     const text = String(value || "").trim();
     return text ? text : "-";
+  }
+
+  function resetPendingOpsImport() {
+    pendingOpsImportFile = null;
+    if (opsImportConfirmFile) opsImportConfirmFile.textContent = "-";
+    opsImportFile.value = "";
   }
 
   function formatDateTime(value) {
@@ -1631,26 +1708,48 @@
     opsImportFile.click();
   });
 
-  opsImportFile.addEventListener("change", async () => {
+  opsImportFile.addEventListener("change", () => {
     const file = opsImportFile.files?.[0];
     if (!file) return;
+    pendingOpsImportFile = file;
+    if (opsImportConfirmFile) opsImportConfirmFile.textContent = file.name;
+    if (opsImportConfirmDialog) opsImportConfirmDialog.showModal();
+  });
+
+  opsImportCancelBtn.addEventListener("click", () => {
+    if (opsImportConfirmDialog?.open) opsImportConfirmDialog.close("cancel");
+    resetPendingOpsImport();
+  });
+
+  opsImportConfirmDialog?.addEventListener("close", () => {
+    if (opsImportConfirmDialog.returnValue !== "ok") {
+      resetPendingOpsImport();
+    }
+  });
+
+  opsImportConfirmForm.addEventListener("submit", async e => {
+    e.preventDefault();
+    if (!pendingOpsImportFile) return;
     try {
+      PremiumUX.setButtonLoading(opsImportConfirmBtn, true, "Importing...");
       PremiumUX.setButtonLoading(importOpsCsvBtn, true, "Importing...");
       const formData = new FormData();
-      formData.append("csvFile", file);
+      formData.append("csvFile", pendingOpsImportFile);
       const res = await apiFetch("/api/ops-workspace/import", {
         method: "POST",
         body: formData
       });
       const result = await res.json();
       if (!res.ok || !result.success) throw new Error(result.error || "CSV import failed");
+      opsImportConfirmDialog.close("ok");
       PremiumUX.toast(`Imported ${Number(result.updated || 0)} order(s).${Number(result.skipped || 0) ? ` Skipped ${Number(result.skipped || 0)}.` : ""}`, "success");
       await loadOrders();
+      resetPendingOpsImport();
     } catch (err) {
       PremiumUX.toast(err.message, "error");
     } finally {
+      PremiumUX.setButtonLoading(opsImportConfirmBtn, false);
       PremiumUX.setButtonLoading(importOpsCsvBtn, false);
-      opsImportFile.value = "";
     }
   });
 

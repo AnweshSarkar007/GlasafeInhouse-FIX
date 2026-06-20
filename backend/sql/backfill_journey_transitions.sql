@@ -1,4 +1,4 @@
--- Compute automatic journey transition codes from the event sequence.
+/-- Compute automatic journey transition codes from the event sequence.
 --
 -- The live update_order_journey_logs() function records flat courier events
 -- (NDR / OFD / DELIVERED / RTO / IN_TRANSIT / ...) but does not always populate
