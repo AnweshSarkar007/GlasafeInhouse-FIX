@@ -110,6 +110,24 @@
       color: var(--text);
     }
 
+    #importOpsCsv.btn-primary,
+    #applyFilters.btn-primary {
+      background: linear-gradient(135deg, #2563eb 0%, #1d4ed8 100%);
+      border-color: #1d4ed8;
+      color: #ffffff;
+    }
+
+    #importOpsCsv.btn-primary:hover,
+    #importOpsCsv.btn-primary:focus-visible,
+    #applyFilters.btn-primary:hover,
+    #applyFilters.btn-primary:focus-visible {
+      background: linear-gradient(135deg, #1d4ed8 0%, #2563eb 100%);
+      border-color: #1d4ed8;
+      color: #ffffff;
+      box-shadow: 0 10px 22px rgba(29, 78, 216, 0.24);
+      transform: translateY(-1px);
+    }
+
     .field { display: flex; flex-direction: column; gap: 3px; min-width: 0; }
 
     .field > label {

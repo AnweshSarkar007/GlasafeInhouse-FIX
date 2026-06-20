@@ -2557,6 +2557,7 @@ app.post("/api/ops-workspace/import", requireAuth, upload.single("csvFile"), asy
   const uploadedPath = req.file?.path || null;
   try {
     const role = req.user?.userRole;
+    const actorUserId = String(req.user?.id || "");
     const canWrite = role === "ADMIN" || role === "OPS" || req.user?.workspacePermission === "EDIT";
     if (!canWrite) {
       return res.status(403).json({ success: false, error: "Not allowed to import OPS CSV" });
@@ -2642,7 +2643,7 @@ app.post("/api/ops-workspace/import", requireAuth, upload.single("csvFile"), asy
         continue;
       }
 
-      if (role !== "ADMIN" && String(existing.ops_assigned_to_user_id || "") !== String(actorUserId || "")) {
+      if (role !== "ADMIN" && String(existing.ops_assigned_to_user_id || "") !== actorUserId) {
         skippedRows.push({ row: row.index + 1, orderId: row.orderId, reason: "Ticket is not assigned to you" });
         continue;
       }
