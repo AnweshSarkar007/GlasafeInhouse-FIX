@@ -2549,9 +2549,12 @@ app.get("/api/ops-workspace/import-template", requireAuth, requireWorkspaceView,
   try {
     const headers = [
       "Order ID",
-      "Status",
-      "Agent Name",
-      "Remarks"
+      "Punch Status",
+      "Punch Agent Name",
+      "Punch Remarks",
+      "Quick Dispatch Status",
+      "Quick Dispatch Agent Name",
+      "Quick Dispatch Remarks"
     ];
     res.setHeader("Content-Type", "text/csv; charset=utf-8");
     res.setHeader("Content-Disposition", `attachment; filename="OPS_Import_Template_${new Date().toISOString().slice(0, 10)}.csv"`);
@@ -2590,13 +2593,13 @@ app.post("/api/ops-workspace/import", requireAuth, upload.single("csvFile"), asy
       const genericAgentName = String(readOpsImportCell(row, ["Agent Name", "agent_name", "agentName", "Assigned By", "assigned_by", "name"]) || "").trim();
       const genericRemarks = appendImportNote(readOpsImportCell(row, ["Remarks", "remarks", "Remark", "remark", "Notes", "notes", "Note", "note"]));
 
-      let quickDispatchStatus = normalizeOpsImportStatus(readOpsImportCell(row, ["quick_dispatch_status", "quickDispatchStatus"]));
-      let quickDispatchByName = String(readOpsImportCell(row, ["quick_dispatch_by_name", "quickDispatchByName", "dispatched_by_name", "dispatchedByName"]) || "").trim();
-      let quickDispatchRemarks = appendImportNote(readOpsImportCell(row, ["quick_dispatch_remarks", "quickDispatchRemarks"]));
+      let quickDispatchStatus = normalizeOpsImportStatus(readOpsImportCell(row, ["Quick Dispatch Status", "quick_dispatch_status", "quickDispatchStatus", "dispatch_status", "dispatchStatus"]));
+      let quickDispatchByName = String(readOpsImportCell(row, ["Quick Dispatch Agent Name", "quick_dispatch_by_name", "quickDispatchByName", "dispatched_by_name", "dispatchedByName", "Agent Name", "agent_name", "agentName"]) || "").trim();
+      let quickDispatchRemarks = appendImportNote(readOpsImportCell(row, ["Quick Dispatch Remarks", "quick_dispatch_remarks", "quickDispatchRemarks", "Remarks", "remarks", "Remark", "remark", "Notes", "notes", "Note", "note"]));
 
-      let punchStatus = normalizeOpsImportStatus(readOpsImportCell(row, ["punch_status", "punchStatus"]));
-      let punchedByName = String(readOpsImportCell(row, ["punched_by_name", "punchedByName", "punch_by_name", "punchByName"]) || "").trim();
-      let punchRemarks = appendImportNote(readOpsImportCell(row, ["punch_remarks", "punchRemarks"]));
+      let punchStatus = normalizeOpsImportStatus(readOpsImportCell(row, ["Punch Status", "punch_status", "punchStatus"]));
+      let punchedByName = String(readOpsImportCell(row, ["Punch Agent Name", "punched_by_name", "punchedByName", "punch_by_name", "punchByName", "Agent Name", "agent_name", "agentName"]) || "").trim();
+      let punchRemarks = appendImportNote(readOpsImportCell(row, ["Punch Remarks", "punch_remarks", "punchRemarks", "Remarks", "remarks", "Remark", "remark", "Notes", "notes", "Note", "note"]));
 
       if (!quickDispatchStatus && ["DISPATCHED", "NOT DISPATCHED"].includes(genericStatus)) {
         quickDispatchStatus = genericStatus;
