@@ -444,6 +444,17 @@ function buildSyncSummary(type, text, ok) {
   };
 }
 
+function extractChangedOrderIds(stdout) {
+  const match = String(stdout || "").match(/CHANGED_ORDER_IDS_JSON:(\[[^\n]*\])/);
+  if (!match) return null;
+  try {
+    const parsed = JSON.parse(match[1]);
+    return Array.isArray(parsed) ? parsed.map(value => String(value || "").trim()).filter(Boolean) : null;
+  } catch {
+    return null;
+  }
+}
+
 async function handleLogin(req, res) {
   let stage = "start";
   try {
@@ -714,14 +725,26 @@ app.post("/api/upload", requireAuth, requireUploadAccess, upload.single("csvFile
     ]);
 
     if (["DELHIVERY_SHIPMENT", "SHIPROCKET_SHIPMENT"].includes(uploadType)) {
-      await refreshReportFacts();
+      const changedOrderIds = extractChangedOrderIds(result.stdout) || [];
+      setImmediate(() => {
+        const refreshPromise = changedOrderIds.length
+          ? refreshReportFacts({ orderIds: changedOrderIds })
+          : refreshReportFacts();
+
+        void refreshPromise.catch(err => {
+          logServerError("upload-report-refresh", err, {
+            uploadType,
+            changedOrderCount: changedOrderIds.length
+          });
+        });
+      });
     }
 
     res.json({
       success: true,
       uploadType,
       message: "CSV upload completed",
-      output: result.stdout,
+      output: String(result.stdout || "").slice(0, 12000),
       summary: buildSyncSummary(uploadType, result.combined, true)
     });
 

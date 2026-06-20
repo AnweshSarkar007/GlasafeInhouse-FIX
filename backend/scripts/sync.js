@@ -545,6 +545,9 @@ async function syncShiprocketShipment() {
   if (error) throw error;
 
   console.log(`Shiprocket shipment synced: ${dedupedRows.length} rows`);
+  return dedupedRows
+    .map(row => row.order_id_clean)
+    .filter(Boolean);
 }
 
 async function main() {
@@ -567,7 +570,7 @@ async function main() {
 
       else if (uploadType === "SHIPROCKET_SHIPMENT") {
         files.shiprocketShipment = uploadedFilePath;
-        await syncShiprocketShipment();
+        changedOrderIds = await syncShiprocketShipment();
       }
 
       else if (uploadType !== "ABC") {
@@ -582,11 +585,15 @@ async function main() {
     }
 
     if (shouldUpdateMasterOrders) {
-      if (uploadType === "DELHIVERY_SHIPMENT" && Array.isArray(changedOrderIds) && changedOrderIds.length) {
+      if (["DELHIVERY_SHIPMENT", "SHIPROCKET_SHIPMENT"].includes(uploadType) && Array.isArray(changedOrderIds) && changedOrderIds.length) {
         await updateMasterOrders(changedOrderIds);
       } else {
         await updateMasterOrders();
       }
+    }
+
+    if (Array.isArray(changedOrderIds) && changedOrderIds.length) {
+      console.log(`CHANGED_ORDER_IDS_JSON:${JSON.stringify(changedOrderIds)}`);
     }
 
     console.log("Sync completed.");

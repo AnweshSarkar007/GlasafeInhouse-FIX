@@ -12,7 +12,8 @@ const supabase = createClient(
   process.env.SUPABASE_SERVICE_ROLE_KEY
 );
 
-const MASTER_UPDATE_BATCH_SIZE = Number(process.env.MASTER_UPDATE_BATCH_SIZE || 500);
+// Larger batches reduce RPC round-trips on large shipment syncs.
+const MASTER_UPDATE_BATCH_SIZE = Number(process.env.MASTER_UPDATE_BATCH_SIZE || 2000);
 
 function uniqueOrderIds(orderIds) {
   return [...new Set((orderIds || []).map(value => String(value || "").trim()).filter(Boolean))];
