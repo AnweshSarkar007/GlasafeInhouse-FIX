@@ -2463,7 +2463,19 @@ function readOpsImportCell(row, candidates) {
 }
 
 function normalizeOpsImportStatus(value) {
-  return String(value || "").trim().toUpperCase();
+  const normalized = String(value || "")
+    .trim()
+    .toUpperCase()
+    .replace(/[\s_-]+/g, " ");
+
+  if (!normalized) return "";
+  if (normalized.includes("PUNCH")) {
+    return normalized.includes("NOT") ? "NOT PUNCHED" : "PUNCHED";
+  }
+  if (normalized.includes("DISPATCH")) {
+    return normalized.includes("NOT") ? "NOT DISPATCHED" : "DISPATCHED";
+  }
+  return normalized;
 }
 
 function appendImportNote(text) {
@@ -2537,12 +2549,9 @@ app.get("/api/ops-workspace/import-template", requireAuth, requireWorkspaceView,
   try {
     const headers = [
       "Order ID",
-      "quick_dispatch_status",
-      "quick_dispatch_by_name",
-      "quick_dispatch_remarks",
-      "punch_status",
-      "punched_by_name",
-      "punch_remarks"
+      "Status",
+      "Agent Name",
+      "Remarks"
     ];
     res.setHeader("Content-Type", "text/csv; charset=utf-8");
     res.setHeader("Content-Disposition", `attachment; filename="OPS_Import_Template_${new Date().toISOString().slice(0, 10)}.csv"`);
@@ -2578,12 +2587,38 @@ app.post("/api/ops-workspace/import", requireAuth, upload.single("csvFile"), asy
     const now = new Date().toISOString();
     const normalizedRows = csvRows.map((row, index) => {
       const orderId = normalizeOpsImportOrderId(readOpsImportCell(row, ["Order ID", "order_id", "orderId", "OrderID"]));
-      const quickDispatchStatus = normalizeOpsImportStatus(readOpsImportCell(row, ["quick_dispatch_status", "quickDispatchStatus"]));
-      const quickDispatchByName = String(readOpsImportCell(row, ["quick_dispatch_by_name", "quickDispatchByName"]) || "").trim();
-      const quickDispatchRemarks = appendImportNote(readOpsImportCell(row, ["quick_dispatch_remarks", "quickDispatchRemarks"]));
-      const punchStatus = normalizeOpsImportStatus(readOpsImportCell(row, ["punch_status", "punchStatus"]));
-      const punchedByName = String(readOpsImportCell(row, ["punched_by_name", "punchedByName"]) || "").trim();
-      const punchRemarks = appendImportNote(readOpsImportCell(row, ["punch_remarks", "punchRemarks"]));
+      const genericStatus = normalizeOpsImportStatus(readOpsImportCell(row, ["Status", "status", "Action", "action", "dispatch_status", "dispatchStatus", "ops_status", "opsStatus"]));
+      const genericAgentName = String(readOpsImportCell(row, ["Agent Name", "agent_name", "agentName", "Assigned By", "assigned_by", "name"]) || "").trim();
+      const genericRemarks = appendImportNote(readOpsImportCell(row, ["Remarks", "remarks", "Remark", "remark", "Notes", "notes", "Note", "note"]));
+
+      let quickDispatchStatus = normalizeOpsImportStatus(readOpsImportCell(row, ["quick_dispatch_status", "quickDispatchStatus"]));
+      let quickDispatchByName = String(readOpsImportCell(row, ["quick_dispatch_by_name", "quickDispatchByName", "dispatched_by_name", "dispatchedByName"]) || "").trim();
+      let quickDispatchRemarks = appendImportNote(readOpsImportCell(row, ["quick_dispatch_remarks", "quickDispatchRemarks"]));
+
+      let punchStatus = normalizeOpsImportStatus(readOpsImportCell(row, ["punch_status", "punchStatus"]));
+      let punchedByName = String(readOpsImportCell(row, ["punched_by_name", "punchedByName", "punch_by_name", "punchByName"]) || "").trim();
+      let punchRemarks = appendImportNote(readOpsImportCell(row, ["punch_remarks", "punchRemarks"]));
+
+      if (!quickDispatchStatus && ["DISPATCHED", "NOT DISPATCHED"].includes(genericStatus)) {
+        quickDispatchStatus = genericStatus;
+      }
+      if (!punchStatus && ["PUNCHED", "NOT PUNCHED"].includes(genericStatus)) {
+        punchStatus = genericStatus;
+      }
+
+      if (!quickDispatchByName && quickDispatchStatus) {
+        quickDispatchByName = genericAgentName;
+      }
+      if (!punchedByName && punchStatus) {
+        punchedByName = genericAgentName;
+      }
+      if (!quickDispatchRemarks && quickDispatchStatus) {
+        quickDispatchRemarks = genericRemarks;
+      }
+      if (!punchRemarks && punchStatus) {
+        punchRemarks = genericRemarks;
+      }
+
       return {
         index,
         orderId,
