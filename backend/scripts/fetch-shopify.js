@@ -513,7 +513,15 @@ async function upsertShopifyChunk(chunk, attempt = 1) {
   throw new Error("Supabase upsert failed");
 }
 
+function perfLog(scope, step, startedAt, extra = {}) {
+  const duration_ms = Date.now() - startedAt;
+  const parts = [`[perf] scope=${scope}`, `step=${step}`, `duration_ms=${duration_ms}`];
+  for (const [k, v] of Object.entries(extra)) parts.push(`${k}=${v}`);
+  console.log(parts.join(" "));
+}
+
 async function main() {
+  const mainStart = Date.now();
   const backfillDays = getBackfillDays();
   const { startDate, endDate } = getBackfillRange(backfillDays);
 
@@ -527,20 +535,26 @@ async function main() {
   let totalOrders = 0;
   let totalRows = 0;
   const syncedOrderIds = new Set();
+  let totalFetchMs = 0;
+  let totalUpsertMs = 0;
 
   while (hasNextPage) {
     batchNo++;
-
     console.log(`Fetching batch ${batchNo}...`);
 
+    const fetchStart = Date.now();
     const result = await fetchOrdersPage(startDate, endDate, afterCursor);
+    totalFetchMs += Date.now() - fetchStart;
+
     const rows = mapRows(result.orders);
     rows.forEach(row => {
       if (row.order_id_clean) syncedOrderIds.add(row.order_id_clean);
     });
 
     if (rows.length > 0) {
+      const upsertStart = Date.now();
       await uploadRowsInChunks(rows);
+      totalUpsertMs += Date.now() - upsertStart;
     }
 
     totalOrders += result.orders.length;
@@ -558,13 +572,18 @@ async function main() {
     }
   }
 
+  perfLog("SHOPIFY_SYNC", "shopify_fetch_total", mainStart, { batches: batchNo, totalOrders, totalRows, fetch_ms: totalFetchMs, upsert_ms: totalUpsertMs });
+
+  const masterStart = Date.now();
   await updateMasterOrders([...syncedOrderIds]);
+  perfLog("SHOPIFY_SYNC", "updateMasterOrders", masterStart, { success: true, orderCount: syncedOrderIds.size });
 
   console.log(`SYNCED_ORDER_IDS_JSON:${JSON.stringify([...syncedOrderIds])}`);
 
-console.log(`Done. Shopify last ${backfillDays} days data synced to Supabase.`);
-console.log(`Final total orders: ${totalOrders}`);
-console.log(`Final total rows: ${totalRows}`);
+  perfLog("SHOPIFY_SYNC", "total", mainStart, { success: true, totalOrders, totalRows, syncedOrderIds: syncedOrderIds.size });
+  console.log(`Done. Shopify last ${backfillDays} days data synced to Supabase.`);
+  console.log(`Final total orders: ${totalOrders}`);
+  console.log(`Final total rows: ${totalRows}`);
 }
 
 main().catch(err => {

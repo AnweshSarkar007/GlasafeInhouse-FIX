@@ -37,7 +37,7 @@ immutable
 as $$
 select coalesce(
   array(
-    select trim(token)
+    select lower(trim(token))
     from unnest(regexp_split_to_array(coalesce(p_tags, ''), '\s*,\s*')) as t(token)
     where nullif(trim(token), '') is not null
   ),
@@ -53,9 +53,18 @@ returns boolean
 language sql
 immutable
 as $$
+with normalized_candidates as (
+  select coalesce(
+    array_agg(lower(trim(candidate))),
+    '{}'::text[]
+  ) as candidates
+  from unnest(coalesce(p_candidates, '{}'::text[])) as c(candidate)
+  where nullif(trim(candidate), '') is not null
+)
 select exists (
   select 1
   from unnest(public.shopify_tag_tokens(p_tags)) as t(tag)
-  where tag = any (coalesce(p_candidates, '{}'::text[]))
+  cross join normalized_candidates nc
+  where t.tag = any (nc.candidates)
 );
 $$;

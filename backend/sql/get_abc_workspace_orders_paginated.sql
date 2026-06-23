@@ -11,6 +11,8 @@ begin
   end loop;
 end $$;
 
+-- Core implementation: filters and paginates lead rows first, then builds
+-- the expensive conversions jsonb only for the ~50 rows on the page.
 create or replace function public.get_abc_workspace_orders_paginated(
   p_search text default '',
   p_date_mode text default 'LEAD',
@@ -59,109 +61,14 @@ with params as (
       or nullif(trim(coalesce(p_worked_by_name, '')), '') is not null
     ) as agent_selected
 ),
-tagged_conversions as (
-  select
-    c.*,
-    exists (
-      select 1
-      from unnest(
-        string_to_array(
-          regexp_replace(
-            replace(replace(replace(upper(coalesce(c.matched_shopify_tags::text, '')), '{', ''), '}', ''), '"', ''),
-            '\s+',
-            '',
-            'g'
-          ),
-          ','
-        )
-      ) as tag_value
-      where tag_value like 'ABC\_%' escape '\'
-    ) as has_abc_tag
-  from public.abc_converted_orders c
-),
-conversion_agg as (
-  select
-    c.abc_lead_id,
-    count(*)::int as conversion_count,
-    bool_or(not c.has_abc_tag and not c.order_not_found) as any_tag_missing,
-    bool_or(c.order_not_found) as any_order_not_found,
-    bool_or(c.has_abc_tag and not c.order_not_found) as any_abc_tagged,
-    jsonb_agg(
-      jsonb_build_object(
-        'id', c.id,
-        'sort_order', c.sort_order,
-        'shopify_order_id', c.shopify_order_id,
-        'shopify_order_id_clean', c.shopify_order_id_clean,
-        'payment_method', c.payment_method,
-        'order_value', c.order_value,
-        'matched_shopify_order_name', c.matched_shopify_order_name,
-        'matched_shopify_tags', c.matched_shopify_tags,
-        'matched_shopify_financial_status', c.matched_shopify_financial_status,
-        'matched_shopify_status', c.matched_shopify_status,
-        'matched_current_status', c.matched_current_status,
-        'matched_cancelled_at', c.matched_cancelled_at,
-        'matched_master_order_id_clean', c.matched_master_order_id_clean,
-        'tag_missing', not c.has_abc_tag and not c.order_not_found,
-        'order_not_found', c.order_not_found
-      )
-      order by c.sort_order asc, c.id asc
-    ) as conversions,
-    case
-      when bool_or(c.order_not_found) then 'SHOPIFY_MISMATCH'
-      when bool_or(not c.has_abc_tag and not c.order_not_found) then 'TAG_MISSING'
-      when bool_or(c.has_abc_tag and not c.order_not_found) then 'ABC_TAGGED'
-      else null
-    end as tag_status
-  from tagged_conversions c
-  group by c.abc_lead_id
-),
+-- Effective lead timestamps
 lead_rows as (
   select
     l.*,
     coalesce(l.lead_created_at, public.parse_abc_created_at(l.lead_created_at_raw)) as effective_lead_created_at
   from public.abc_leads l
 ),
-contact_history as (
-  select
-    contact_key,
-    min(seen_at) as first_seen_at
-  from (
-    select
-      'PHONE:' || l.phone_normalized as contact_key,
-      coalesce(l.effective_lead_created_at, l.imported_at) as seen_at
-    from lead_rows l
-    where nullif(trim(coalesce(l.phone_normalized, '')), '') is not null
-
-    union all
-
-    select
-      'EMAIL:' || l.email_normalized as contact_key,
-      coalesce(l.effective_lead_created_at, l.imported_at) as seen_at
-    from lead_rows l
-    where nullif(trim(coalesce(l.email_normalized, '')), '') is not null
-  ) x
-  group by contact_key
-),
-lead_contact_flags as (
-  select
-    l.id,
-    (
-      (
-        nullif(trim(coalesce(l.phone_normalized, '')), '') is not null
-        and coalesce(ph.first_seen_at, 'infinity'::timestamptz) < coalesce(l.effective_lead_created_at, l.imported_at)
-      )
-      or
-      (
-        nullif(trim(coalesce(l.email_normalized, '')), '') is not null
-        and coalesce(em.first_seen_at, 'infinity'::timestamptz) < coalesce(l.effective_lead_created_at, l.imported_at)
-      )
-    ) as is_old_abc
-  from lead_rows l
-  left join contact_history ph
-    on ph.contact_key = 'PHONE:' || l.phone_normalized
-  left join contact_history em
-    on em.contact_key = 'EMAIL:' || l.email_normalized
-),
+-- Work events from the actions table (SAVE_OUTCOME only)
 save_actions as (
   select
     a.abc_lead_id,
@@ -172,6 +79,7 @@ save_actions as (
   from public.abc_lead_actions a
   where a.action_type = 'SAVE_OUTCOME'
 ),
+-- Fallback work events from leads that have no action row yet
 lead_save_actions as (
   select
     l.id as abc_lead_id,
@@ -188,24 +96,13 @@ lead_save_actions as (
       where a.abc_lead_id = l.id
     )
 ),
+-- Deduplicated work events
 work_events_raw as (
-  select
-    a.abc_lead_id,
-    a.actor_user_id,
-    a.actor_name_key,
-    a.actor_name,
-    a.worked_at,
-    'ACTION'::text as event_source
-  from save_actions a
+  select abc_lead_id, actor_user_id, actor_name_key, actor_name, worked_at, 'ACTION'::text as event_source
+  from save_actions
   union all
-  select
-    l.abc_lead_id,
-    l.actor_user_id,
-    l.actor_name_key,
-    l.actor_name,
-    l.worked_at,
-    'LEAD'::text as event_source
-  from lead_save_actions l
+  select abc_lead_id, actor_user_id, actor_name_key, actor_name, worked_at, 'LEAD'::text as event_source
+  from lead_save_actions
 ),
 work_events as (
   select distinct on (
@@ -228,6 +125,7 @@ work_events as (
     case when event_source = 'ACTION' then 1 else 2 end,
     actor_name
 ),
+-- Agent dropdown options (whole-set, cheap — just distinct actors)
 agent_options as (
   select coalesce(
     jsonb_agg(
@@ -270,6 +168,7 @@ agent_options as (
     group by option_value, actor_user_id
   ) x
 ),
+-- Work events filtered to the selected agent + date range (for WORK date mode)
 filtered_actions as (
   select a.*
   from work_events a
@@ -288,24 +187,16 @@ work_actions as (
   from filtered_actions a
   cross join params p
   where
-    (
-      p.date_from is null
-      or (a.worked_at at time zone 'Asia/Kolkata')::date >= p.date_from
-    )
-    and (
-      p.date_to is null
-      or (a.worked_at at time zone 'Asia/Kolkata')::date <= p.date_to
-    )
+    (p.date_from is null or (a.worked_at at time zone 'Asia/Kolkata')::date >= p.date_from)
+    and (p.date_to is null or (a.worked_at at time zone 'Asia/Kolkata')::date <= p.date_to)
 ),
+-- Per-lead work summary (whole-set — needed for display + filter)
 work_summary as (
   select
     a.abc_lead_id,
     count(*)::int as total_work_count,
     max(a.worked_at) as last_worked_at,
-    coalesce(
-      string_agg(distinct a.actor_name, ', ' order by a.actor_name),
-      ''
-    ) as worked_by_names
+    coalesce(string_agg(distinct a.actor_name, ', ' order by a.actor_name), '') as worked_by_names
   from work_events a
   group by a.abc_lead_id
 ),
@@ -317,6 +208,85 @@ selected_work_summary as (
   from work_actions a
   group by a.abc_lead_id
 ),
+-- Repeat-contact detection (whole-set — needed for is_old_abc flag)
+contact_history as (
+  select
+    contact_key,
+    min(seen_at) as first_seen_at
+  from (
+    select 'PHONE:' || l.phone_normalized as contact_key,
+           coalesce(l.effective_lead_created_at, l.imported_at) as seen_at
+    from lead_rows l
+    where nullif(trim(coalesce(l.phone_normalized, '')), '') is not null
+    union all
+    select 'EMAIL:' || l.email_normalized as contact_key,
+           coalesce(l.effective_lead_created_at, l.imported_at) as seen_at
+    from lead_rows l
+    where nullif(trim(coalesce(l.email_normalized, '')), '') is not null
+  ) x
+  group by contact_key
+),
+lead_contact_flags as (
+  select
+    l.id,
+    (
+      (
+        nullif(trim(coalesce(l.phone_normalized, '')), '') is not null
+        and coalesce(ph.first_seen_at, 'infinity'::timestamptz) < coalesce(l.effective_lead_created_at, l.imported_at)
+      )
+      or
+      (
+        nullif(trim(coalesce(l.email_normalized, '')), '') is not null
+        and coalesce(em.first_seen_at, 'infinity'::timestamptz) < coalesce(l.effective_lead_created_at, l.imported_at)
+      )
+    ) as is_old_abc
+  from lead_rows l
+  left join contact_history ph on ph.contact_key = 'PHONE:' || l.phone_normalized
+  left join contact_history em on em.contact_key = 'EMAIL:' || l.email_normalized
+),
+-- Lightweight per-lead conversion summary (counts only, no jsonb yet)
+-- Used for team_base filter + summary counts
+conversion_counts as (
+  select
+    c.abc_lead_id,
+    count(*)::int as conversion_count,
+    bool_or(c.order_not_found) as any_order_not_found,
+    bool_or(
+      not c.order_not_found
+      and not exists (
+        select 1
+        from unnest(
+          string_to_array(
+            regexp_replace(
+              replace(replace(replace(upper(coalesce(c.matched_shopify_tags::text, '')), '{', ''), '}', ''), '"', ''),
+              '\s+', '', 'g'
+            ),
+            ','
+          )
+        ) as tag_value
+        where tag_value like 'ABC\_%' escape '\'
+      )
+    ) as any_tag_missing,
+    bool_or(
+      not c.order_not_found
+      and exists (
+        select 1
+        from unnest(
+          string_to_array(
+            regexp_replace(
+              replace(replace(replace(upper(coalesce(c.matched_shopify_tags::text, '')), '{', ''), '}', ''), '"', ''),
+              '\s+', '', 'g'
+            ),
+            ','
+          )
+        ) as tag_value
+        where tag_value like 'ABC\_%' escape '\'
+      )
+    ) as any_abc_tagged
+  from public.abc_converted_orders c
+  group by c.abc_lead_id
+),
+-- Full lead rows with computed columns needed for filtering + sorting
 team_base as (
   select
     l.id,
@@ -345,11 +315,10 @@ team_base as (
     l.notes,
     l.draft_order_id,
     l.updated_at,
-    coalesce(a.conversion_count, 0) as conversion_count,
-    coalesce(a.conversions, '[]'::jsonb) as conversions,
-    coalesce(a.any_tag_missing, false) as any_tag_missing,
-    coalesce(a.any_order_not_found, false) as any_order_not_found,
-    coalesce(a.any_abc_tagged, false) as any_abc_tagged,
+    coalesce(cc.conversion_count, 0) as conversion_count,
+    coalesce(cc.any_tag_missing, false) as any_tag_missing,
+    coalesce(cc.any_order_not_found, false) as any_order_not_found,
+    coalesce(cc.any_abc_tagged, false) as any_abc_tagged,
     coalesce(ws.total_work_count, 0) as total_work_count,
     ws.last_worked_at,
     coalesce(ws.worked_by_names, '') as worked_by_names,
@@ -358,24 +327,26 @@ team_base as (
     upper(trim(coalesce(l.remark, ''))) = 'CONFIRM' as is_confirm,
     case
       when upper(trim(coalesce(l.remark, ''))) <> 'CONFIRM' then null
-      when coalesce(a.conversion_count, 0) = 0 then 'NO_ID'
-      when coalesce(a.any_order_not_found, false) then 'SHOPIFY_MISMATCH'
-      when coalesce(a.any_tag_missing, false) then 'TAG_MISSING'
+      when coalesce(cc.conversion_count, 0) = 0 then 'NO_ID'
+      when coalesce(cc.any_order_not_found, false) then 'SHOPIFY_MISMATCH'
+      when coalesce(cc.any_tag_missing, false) then 'TAG_MISSING'
       else 'ABC_TAGGED'
     end as tag_status,
     (nullif(trim(coalesce(l.remark, '')), '') is not null) as is_done,
     coalesce(lcf.is_old_abc, false) as is_old_abc,
     case
-      when l.remark is not null and trim(coalesce(l.remark, '')) <> '' then coalesce(sws.selected_last_worked_at, ws.last_worked_at, l.updated_at)
+      when l.remark is not null and trim(coalesce(l.remark, '')) <> ''
+        then coalesce(sws.selected_last_worked_at, ws.last_worked_at, l.updated_at)
       else coalesce(l.effective_lead_created_at, l.imported_at)
     end as row_sort_at
   from lead_rows l
-  left join conversion_agg a on a.abc_lead_id = l.id
+  left join conversion_counts cc on cc.abc_lead_id = l.id
   left join work_summary ws on ws.abc_lead_id = l.id
   left join selected_work_summary sws on sws.abc_lead_id = l.id
   left join lead_contact_flags lcf on lcf.id = l.id
   cross join params p
   where
+    -- Lead date range filter
     (
       p.date_mode <> 'LEAD'
       or (
@@ -383,6 +354,7 @@ team_base as (
         and (p.date_to_exclusive_ts is null or coalesce(l.effective_lead_created_at, l.imported_at) < p.date_to_exclusive_ts)
       )
     )
+    -- Work date mode: only leads that have a matching work event
     and (
       p.date_mode <> 'WORK'
       or exists (
@@ -391,6 +363,7 @@ team_base as (
         where a.abc_lead_id = l.id
       )
     )
+    -- Search filter
     and (
       p.search = ''
       or coalesce(l.customer_name, '') ilike '%' || p.search || '%'
@@ -409,19 +382,22 @@ team_base as (
           and (
             coalesce(c.shopify_order_id, '') ilike '%' || p.search || '%'
             or coalesce(c.shopify_order_id_clean, '') ilike '%' || p.search || '%'
-        )
+          )
       )
     )
+    -- Status filter
     and (
       p.date_mode <> 'LEAD'
       or p.status = 'ALL'
       or (p.status = 'PENDING' and nullif(trim(coalesce(l.remark, '')), '') is null)
       or (p.status = 'DONE' and nullif(trim(coalesce(l.remark, '')), '') is not null)
     )
+    -- Remark filter
     and (
       p.remark = 'ALL'
       or upper(trim(coalesce(l.remark, ''))) = p.remark
     )
+    -- Agent filter
     and (
       not p.agent_selected
       or (
@@ -430,6 +406,7 @@ team_base as (
       )
     )
 ),
+-- Visibility filter (ADMIN sees all; agents see only unassigned or their own)
 base as (
   select t.*
   from team_base t
@@ -439,6 +416,7 @@ base as (
     or t.assigned_to_user_id is null
     or t.assigned_to_user_id = p.current_user_id
 ),
+-- Summary counts over the full visible set
 summary as (
   select
     count(*)::int as team_total_count,
@@ -456,8 +434,9 @@ visible_total as (
   select count(*)::int as total_count
   from base
 ),
-paged as (
-  select *
+-- Paginated lead ids only (cheap — no jsonb yet)
+paged_ids as (
+  select id, is_done, row_sort_at, lead_created_at, imported_at
   from base
   order by
     is_done asc,
@@ -466,6 +445,149 @@ paged as (
     id asc
   offset (select (page - 1) * page_size from params)
   limit (select page_size from params)
+),
+-- Full conversions jsonb built only for the paged rows
+paged_conversions as (
+  select
+    c.abc_lead_id,
+    count(*)::int as conversion_count,
+    bool_or(c.order_not_found) as any_order_not_found,
+    bool_or(
+      not c.order_not_found
+      and not exists (
+        select 1
+        from unnest(
+          string_to_array(
+            regexp_replace(
+              replace(replace(replace(upper(coalesce(c.matched_shopify_tags::text, '')), '{', ''), '}', ''), '"', ''),
+              '\s+', '', 'g'
+            ),
+            ','
+          )
+        ) as tag_value
+        where tag_value like 'ABC\_%' escape '\'
+      )
+    ) as any_tag_missing,
+    bool_or(
+      not c.order_not_found
+      and exists (
+        select 1
+        from unnest(
+          string_to_array(
+            regexp_replace(
+              replace(replace(replace(upper(coalesce(c.matched_shopify_tags::text, '')), '{', ''), '}', ''), '"', ''),
+              '\s+', '', 'g'
+            ),
+            ','
+          )
+        ) as tag_value
+        where tag_value like 'ABC\_%' escape '\'
+      )
+    ) as any_abc_tagged,
+    case
+      when bool_or(c.order_not_found) then 'SHOPIFY_MISMATCH'
+      when bool_or(
+        not c.order_not_found
+        and not exists (
+          select 1
+          from unnest(
+            string_to_array(
+              regexp_replace(
+                replace(replace(replace(upper(coalesce(c.matched_shopify_tags::text, '')), '{', ''), '}', ''), '"', ''),
+                '\s+', '', 'g'
+              ),
+              ','
+            )
+          ) as tag_value
+          where tag_value like 'ABC\_%' escape '\'
+        )
+      ) then 'TAG_MISSING'
+      when bool_or(
+        not c.order_not_found
+        and exists (
+          select 1
+          from unnest(
+            string_to_array(
+              regexp_replace(
+                replace(replace(replace(upper(coalesce(c.matched_shopify_tags::text, '')), '{', ''), '}', ''), '"', ''),
+                '\s+', '', 'g'
+              ),
+              ','
+            )
+          ) as tag_value
+          where tag_value like 'ABC\_%' escape '\'
+        )
+      ) then 'ABC_TAGGED'
+      else null
+    end as tag_status,
+    jsonb_agg(
+      jsonb_build_object(
+        'id', c.id,
+        'sort_order', c.sort_order,
+        'shopify_order_id', c.shopify_order_id,
+        'shopify_order_id_clean', c.shopify_order_id_clean,
+        'payment_method', c.payment_method,
+        'order_value', c.order_value,
+        'matched_shopify_order_name', c.matched_shopify_order_name,
+        'matched_shopify_tags', c.matched_shopify_tags,
+        'matched_shopify_financial_status', c.matched_shopify_financial_status,
+        'matched_shopify_status', c.matched_shopify_status,
+        'matched_current_status', c.matched_current_status,
+        'matched_cancelled_at', c.matched_cancelled_at,
+        'matched_master_order_id_clean', c.matched_master_order_id_clean,
+        'tag_missing', (
+          not c.order_not_found
+          and not exists (
+            select 1
+            from unnest(
+              string_to_array(
+                regexp_replace(
+                  replace(replace(replace(upper(coalesce(c.matched_shopify_tags::text, '')), '{', ''), '}', ''), '"', ''),
+                  '\s+', '', 'g'
+                ),
+                ','
+              )
+            ) as tag_value
+            where tag_value like 'ABC\_%' escape '\'
+          )
+        ),
+        'order_not_found', c.order_not_found
+      )
+      order by c.sort_order asc, c.id asc
+    ) as conversions
+  from public.abc_converted_orders c
+  -- Join only to rows that are on the current page
+  join paged_ids pi on pi.id = c.abc_lead_id
+  group by c.abc_lead_id
+),
+-- Assemble final page rows (base info from team_base + paged conversions)
+paged as (
+  select
+    b.*,
+    -- Override conversion columns with full paged_conversions data (includes jsonb)
+    coalesce(pc.conversion_count, b.conversion_count) as final_conversion_count,
+    coalesce(pc.any_tag_missing, b.any_tag_missing) as final_any_tag_missing,
+    coalesce(pc.any_order_not_found, b.any_order_not_found) as final_any_order_not_found,
+    coalesce(pc.any_abc_tagged, b.any_abc_tagged) as final_any_abc_tagged,
+    coalesce(pc.conversions, '[]'::jsonb) as final_conversions,
+    case
+      when b.is_confirm then
+        case
+          when coalesce(pc.conversion_count, b.conversion_count) = 0 then 'NO_ID'
+          when coalesce(pc.any_order_not_found, b.any_order_not_found) then 'SHOPIFY_MISMATCH'
+          when coalesce(pc.any_tag_missing, b.any_tag_missing) then 'TAG_MISSING'
+          else 'ABC_TAGGED'
+        end
+      else null
+    end as final_tag_status
+  from base b
+  join paged_ids pi on pi.id = b.id
+  left join paged_conversions pc on pc.abc_lead_id = b.id
+  order by
+    b.is_done asc,
+    case when (select sort_dir from params) = 'asc' then coalesce(b.row_sort_at, b.lead_created_at, b.imported_at) end asc nulls last,
+    case when (select sort_dir from params) = 'desc' then coalesce(b.row_sort_at, b.lead_created_at, b.imported_at) end desc nulls last,
+    b.id asc
 )
 select jsonb_build_object(
   'summary', jsonb_build_object(
@@ -519,18 +641,18 @@ select jsonb_build_object(
         'updated_at', p.updated_at,
         'is_done', p.is_done,
         'is_old_abc', p.is_old_abc,
-        'tag_status', p.tag_status,
-        'conversion_count', p.conversion_count,
-        'any_tag_missing', p.any_tag_missing,
-        'any_order_not_found', p.any_order_not_found,
-        'any_abc_tagged', p.any_abc_tagged,
+        'tag_status', p.final_tag_status,
+        'conversion_count', p.final_conversion_count,
+        'any_tag_missing', p.final_any_tag_missing,
+        'any_order_not_found', p.final_any_order_not_found,
+        'any_abc_tagged', p.final_any_abc_tagged,
         'assigned_to_me', p.assigned_to_user_id = (select current_user_id from params),
         'worked_by_names', p.worked_by_names,
         'last_worked_at', p.last_worked_at,
         'selected_last_worked_at', p.selected_last_worked_at,
         'total_work_count', p.total_work_count,
         'selected_work_count', p.selected_work_count,
-        'conversions', p.conversions
+        'conversions', p.final_conversions
       )
       order by
         p.is_done asc,
@@ -543,6 +665,7 @@ select jsonb_build_object(
 );
 $$;
 
+-- Named-parameter wrapper (preserves the second function signature used by some callers)
 create or replace function public.get_abc_workspace_orders_paginated(
   p_current_user_id uuid default null,
   p_current_user_role text default null,

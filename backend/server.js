@@ -52,6 +52,14 @@ function logServerError(scope, err, extra = {}) {
   console.error(`[${scope}]`, details);
 }
 
+function perfLog(scope, step, startedAt, extra = {}) {
+  const duration_ms = Date.now() - startedAt;
+  const parts = [`[perf] scope=${scope}`, `step=${step}`, `duration_ms=${duration_ms}`];
+  for (const [k, v] of Object.entries(extra)) {
+    parts.push(`${k}=${v}`);
+  }
+  console.log(parts.join(" "));
+}
 function isOperationalAuthError(err) {
   const message = String(err?.message || "");
   return (
@@ -687,7 +695,11 @@ app.get("/api/sync-status", requireAuth, requireUploadAccess, async (_req, res) 
       { source: "DELHIVERY_SHIPMENT", table: "delhivery", column: "synced_at" },
       { source: "SHIPROCKET_SHIPMENT", table: "shiprocket", column: "synced_at" },
       { source: "SHOPIFY_SYNC", table: "shopify", column: "synced_at" },
-      { source: "ABC", table: "abc_leads", column: "imported_at" }
+      { source: "ABC", table: "abc_leads", column: "imported_at" },
+      { source: "KWIKENGAGE_AGENT_REPORT", table: "kwikengage", column: "agent_report_imported_at" },
+      { source: "KWIKENGAGE_CSAT_REPORT", table: "kwikengage", column: "csat_report_imported_at" },
+      { source: "OZONTEL_AGENT_CALL_SUMMARY", table: "ozontel_agent_call_summary", column: "imported_at" },
+      { source: "AGENT_LOGIN_DETAILS", table: "ozontel_agent_login_details", column: "imported_at" }
     ];
 
     const statuses = await Promise.all(
@@ -3671,8 +3683,8 @@ const REPORT_CACHE_TTL_MS = 2 * 60 * 1000;
 const REPORT_CACHE_MAX = 25;
 const reportCache = new Map();
 
-function buildReportCacheKey(reportName, { fromDate, toDate, agentMode, agentUserId }) {
-  return [reportName, fromDate, toDate, agentMode, agentUserId || ""].join("|");
+function buildReportCacheKey(reportName, { fromDate, toDate, agentMode, agentUserId, factsVersion = "" }) {
+  return [reportName, fromDate, toDate, agentMode, agentUserId || "", factsVersion || ""].join("|");
 }
 
 function readReportCache(key) {
@@ -3698,6 +3710,27 @@ function writeReportCache(key, value) {
 
 function clearReportCache() {
   reportCache.clear();
+}
+
+async function getReportFactsVersion() {
+  try {
+    const { data, error } = await supabase
+      .from("report_order_facts")
+      .select("refreshed_at")
+      .order("refreshed_at", { ascending: false })
+      .limit(1)
+      .maybeSingle();
+
+    if (error) {
+      logServerError("report-facts/version", error);
+      return "unknown";
+    }
+
+    return data?.refreshed_at || "empty";
+  } catch (err) {
+    logServerError("report-facts/version", err);
+    return "unknown";
+  }
 }
 
 async function refreshReportFacts({ orderIds = null, fromDate = null, toDate = null } = {}) {
@@ -3730,6 +3763,179 @@ app.get("/api/reports/agents", requireAuth, requireReportView, async (req, res) 
     }));
     res.json({ success: true, agents });
   } catch (err) {
+    res.status(err.statusCode || 500).json({ success: false, error: err.message });
+  }
+});
+
+// Team Performance: dashboard RPC
+app.get("/api/team-performance/dashboard", requireAuth, requireReportView, async (req, res) => {
+  const startedAt = Date.now();
+  try {
+    const start = String(req.query.start_date || "").trim();
+    const end   = String(req.query.end_date   || "").trim();
+    if (!start || !end || !/^\d{4}-\d{2}-\d{2}$/.test(start) || !/^\d{4}-\d{2}-\d{2}$/.test(end)) {
+      return res.status(400).json({ success: false, error: "start_date and end_date required (YYYY-MM-DD)" });
+    }
+    const { data, error } = await supabase.rpc("get_team_performance_dashboard", {
+      p_start_date: start,
+      p_end_date:   end
+    });
+    if (error) {
+      if (String(error.code || "") === "57014" || /canceling statement due to statement timeout/i.test(String(error.message || ""))) {
+        return res.status(503).json({ success: false, error: "Dashboard query timed out - try a shorter date range" });
+      }
+      throw error;
+    }
+    const report = typeof data === "string" ? JSON.parse(data) : (data || {});
+    const agentCount = (report.active_users || []).length;
+    perfLog("team-performance/dashboard", "get_team_performance_dashboard", startedAt, { start, end, agents: agentCount });
+    res.setHeader("Cache-Control", "no-store, no-cache, must-revalidate, proxy-revalidate");
+    res.setHeader("Pragma", "no-cache");
+    res.json({ success: true, report });
+  } catch (err) {
+    perfLog("team-performance/dashboard", "error", startedAt, { error: err.message });
+    res.status(err.statusCode || 500).json({ success: false, error: err.message });
+  }
+});
+
+app.post("/api/team-performance/assignments", requireAuth, requireReportView, async (req, res) => {
+  try {
+    const assignmentDate = String(req.body?.assignment_date || "").trim();
+    const agentUserId = String(req.body?.agent_user_id || "").trim();
+    const teamCode = String(req.body?.team_code || "").trim();
+    const positionIndex = Number.isFinite(Number(req.body?.position_index)) ? Number(req.body.position_index) : 0;
+
+    if (!assignmentDate || !/^\d{4}-\d{2}-\d{2}$/.test(assignmentDate)) {
+      return res.status(400).json({ success: false, error: "assignment_date is required" });
+    }
+    if (!agentUserId || !teamCode) {
+      return res.status(400).json({ success: false, error: "agent_user_id and team_code are required" });
+    }
+
+    const { data: employee, error: employeeError } = await supabase
+      .from("employee_users")
+      .select("id, employee_name")
+      .eq("id", agentUserId)
+      .maybeSingle();
+    if (employeeError) throw employeeError;
+    if (!employee) {
+      return res.status(404).json({ success: false, error: "Agent not found" });
+    }
+
+    const { data: existingRows, error: existingError } = await supabase
+      .from("daily_agent_team_assignments")
+      .select("id, assignment_date, agent_user_id, agent_name, team_code, position_index, created_at")
+      .eq("agent_user_id", agentUserId)
+      .lte("assignment_date", assignmentDate)
+      .order("assignment_date", { ascending: false })
+      .order("updated_at", { ascending: false })
+      .order("id", { ascending: false })
+      .limit(1);
+
+    if (existingError) throw existingError;
+
+    const existing = Array.isArray(existingRows) ? existingRows[0] : null;
+    if (existing) {
+      const { data, error } = await supabase
+        .from("daily_agent_team_assignments")
+        .update({
+          assignment_date: assignmentDate,
+          team_code: teamCode,
+          position_index: positionIndex,
+          agent_name: employee.employee_name,
+          updated_at: new Date().toISOString()
+        })
+        .eq("id", existing.id)
+        .select("id, assignment_date, agent_user_id, agent_name, team_code, position_index")
+        .single();
+
+      if (error) throw error;
+      return res.json({ success: true, assignment: data });
+    }
+
+    const { data, error } = await supabase
+      .from("daily_agent_team_assignments")
+      .insert({
+        assignment_date: assignmentDate,
+        agent_user_id: agentUserId,
+        agent_name: employee.employee_name,
+        team_code: teamCode,
+        position_index: positionIndex
+      })
+      .select("id, assignment_date, agent_user_id, agent_name, team_code, position_index")
+      .single();
+
+    if (error) {
+      if (String(error.code || "") === "23505") {
+        return res.status(409).json({ success: false, error: "already in team" });
+      }
+      throw error;
+    }
+
+    res.json({ success: true, assignment: data });
+  } catch (err) {
+    logServerError("team-performance/assignments:create", err);
+    res.status(err.statusCode || 500).json({ success: false, error: err.message });
+  }
+});
+
+app.patch("/api/team-performance/assignments/:id", requireAuth, requireReportView, async (req, res) => {
+  try {
+    const assignmentId = String(req.params.id || "").trim();
+    const teamCode = String(req.body?.team_code || "").trim();
+    const positionIndex = Number.isFinite(Number(req.body?.position_index)) ? Number(req.body.position_index) : 0;
+
+    if (!assignmentId) {
+      return res.status(400).json({ success: false, error: "assignment id is required" });
+    }
+    if (!teamCode) {
+      return res.status(400).json({ success: false, error: "team_code is required" });
+    }
+
+    const { data, error } = await supabase
+      .from("daily_agent_team_assignments")
+      .update({
+        team_code: teamCode,
+        position_index: positionIndex,
+        updated_at: new Date().toISOString()
+      })
+      .eq("id", assignmentId)
+      .select("id, assignment_date, agent_user_id, agent_name, team_code, position_index")
+      .single();
+
+    if (error) {
+      if (String(error.code || "") === "PGRST116") {
+        return res.status(404).json({ success: false, error: "assignment not found" });
+      }
+      if (String(error.code || "") === "23505") {
+        return res.status(409).json({ success: false, error: "already in team" });
+      }
+      throw error;
+    }
+
+    res.json({ success: true, assignment: data });
+  } catch (err) {
+    logServerError("team-performance/assignments:update", err);
+    res.status(err.statusCode || 500).json({ success: false, error: err.message });
+  }
+});
+
+app.delete("/api/team-performance/assignments/:id", requireAuth, requireReportView, async (req, res) => {
+  try {
+    const assignmentId = String(req.params.id || "").trim();
+    if (!assignmentId) {
+      return res.status(400).json({ success: false, error: "assignment id is required" });
+    }
+
+    const { error } = await supabase
+      .from("daily_agent_team_assignments")
+      .delete()
+      .eq("id", assignmentId);
+
+    if (error) throw error;
+    res.json({ success: true });
+  } catch (err) {
+    logServerError("team-performance/assignments:delete", err);
     res.status(err.statusCode || 500).json({ success: false, error: err.message });
   }
 });
@@ -3913,7 +4119,8 @@ app.get("/api/reports/cod-team", requireAuth, requireReportView, async (req, res
   try {
     const { fromDate, toDate } = resolveReportRange(req.query);
     const { agentMode, agentUserId } = resolveAgentFilter(req.query.agent);
-    const cacheKey = buildReportCacheKey("cod-team", { fromDate, toDate, agentMode, agentUserId });
+    const factsVersion = await getReportFactsVersion();
+    const cacheKey = buildReportCacheKey("cod-team", { fromDate, toDate, agentMode, agentUserId, factsVersion });
     const canUseCache = String(req.query.refresh || "") !== "1";
 
     if (canUseCache) {
@@ -3972,7 +4179,8 @@ app.get("/api/reports/abc-team", requireAuth, requireReportView, async (req, res
   try {
     const { fromDate, toDate } = resolveReportRange(req.query);
     const { agentMode, agentUserId } = resolveAgentFilter(req.query.agent);
-    const cacheKey = buildReportCacheKey("abc-team", { fromDate, toDate, agentMode, agentUserId });
+    const factsVersion = await getReportFactsVersion();
+    const cacheKey = buildReportCacheKey("abc-team", { fromDate, toDate, agentMode, agentUserId, factsVersion });
     const canUseCache = String(req.query.refresh || "") !== "1";
 
     if (canUseCache) {
@@ -4031,7 +4239,8 @@ app.get("/api/reports/ops-team", requireAuth, requireReportView, async (req, res
   try {
     const { fromDate, toDate } = resolveReportRange(req.query);
     const { agentMode, agentUserId } = resolveAgentFilter(req.query.agent);
-    const cacheKey = buildReportCacheKey("ops-team", { fromDate, toDate, agentMode, agentUserId });
+    const factsVersion = await getReportFactsVersion();
+    const cacheKey = buildReportCacheKey("ops-team", { fromDate, toDate, agentMode, agentUserId, factsVersion });
     const canUseCache = String(req.query.refresh || "") !== "1";
 
     if (canUseCache) {
@@ -4090,7 +4299,8 @@ app.get("/api/reports/ofd-ndr-rto", requireAuth, requireReportView, async (req, 
   try {
     const { fromDate, toDate } = resolveReportRange(req.query);
     const { agentMode, agentUserId } = resolveAgentFilter(req.query.agent);
-    const cacheKey = buildReportCacheKey("ofd-ndr-rto", { fromDate, toDate, agentMode, agentUserId });
+    const factsVersion = await getReportFactsVersion();
+    const cacheKey = buildReportCacheKey("ofd-ndr-rto", { fromDate, toDate, agentMode, agentUserId, factsVersion });
     const canUseCache = String(req.query.refresh || "") !== "1";
 
     if (canUseCache) {
@@ -4250,3 +4460,4 @@ if (require.main === module) {
 }
 
 module.exports = app;
+

@@ -23,6 +23,9 @@ create table if not exists public.report_order_facts (
   current_is_delivered boolean not null default false,
   current_final_status text not null,
   is_c2p boolean not null default false,
+  cod_cancel_reason_offer_not_applied boolean not null default false,
+  cod_cancel_reason_client_asked_to_cancel boolean not null default false,
+  cod_cancel_reason_product_colour_change boolean not null default false,
   cod_agent_user_ids uuid[] not null default '{}'::uuid[],
   abc_agent_user_ids uuid[] not null default '{}'::uuid[],
   punched_by_name text,
@@ -63,6 +66,11 @@ create table if not exists public.report_order_facts (
   latest_agent_role text,
   refreshed_at timestamptz not null default now()
 );
+
+alter table public.report_order_facts
+  add column if not exists cod_cancel_reason_offer_not_applied boolean not null default false,
+  add column if not exists cod_cancel_reason_client_asked_to_cancel boolean not null default false,
+  add column if not exists cod_cancel_reason_product_colour_change boolean not null default false;
 
 create index if not exists idx_report_order_facts_order_date_ist
   on public.report_order_facts (order_date_ist desc);
@@ -136,6 +144,9 @@ begin
     current_is_delivered,
     current_final_status,
     is_c2p,
+    cod_cancel_reason_offer_not_applied,
+    cod_cancel_reason_client_asked_to_cancel,
+    cod_cancel_reason_product_colour_change,
     cod_agent_user_ids,
     abc_agent_user_ids,
     punched_by_name,
@@ -261,20 +272,16 @@ begin
         or (mo.order_date at time zone 'Asia/Kolkata')::date <= p_to_date
       )
   ),
-  shopify_latest as (
-    select distinct on (replace(s.name, '#', ''))
+  shopify_agg as (
+    select
       replace(s.name, '#', '') as order_id_clean,
-      s.tags,
-      s.payment_method
+      string_agg(distinct t.tag, ', ' order by t.tag) as tags
     from public.shopify s
     join candidate_orders co
       on co.order_id_clean = replace(s.name, '#', '')
+    cross join lateral unnest(public.shopify_tag_tokens(coalesce(s.tags, ''))) as t(tag)
     where nullif(trim(coalesce(s.name, '')), '') is not null
-    order by
-      replace(s.name, '#', ''),
-      s.updated_at desc nulls last,
-      s.created_at desc nulls last,
-      s.auto_id desc
+    group by replace(s.name, '#', '')
   ),
   journey_base as (
     select
@@ -473,6 +480,9 @@ begin
           )
         )
     ) as is_c2p,
+    coalesce(cr.cod_cancel_reason_offer_not_applied, false) as cod_cancel_reason_offer_not_applied,
+    coalesce(cr.cod_cancel_reason_client_asked_to_cancel, false) as cod_cancel_reason_client_asked_to_cancel,
+    coalesce(cr.cod_cancel_reason_product_colour_change, false) as cod_cancel_reason_product_colour_change,
     coalesce(cod_match.agent_ids, '{}'::uuid[]) as cod_agent_user_ids,
     coalesce(abc_match.agent_ids, '{}'::uuid[]) as abc_agent_user_ids,
     co.punched_by_name,
@@ -516,8 +526,14 @@ begin
     jb.latest_agent_role,
     now() as refreshed_at
   from candidate_orders co
-  left join shopify_latest sl
+  left join shopify_agg sl
     on sl.order_id_clean = co.order_id_clean
+  left join lateral (
+    select
+      public.shopify_tags_contains_any(coalesce(sl.tags, ''), array['offer_not_applied']) as cod_cancel_reason_offer_not_applied,
+      public.shopify_tags_contains_any(coalesce(sl.tags, ''), array['CX_asked_to_cancel']) as cod_cancel_reason_client_asked_to_cancel,
+      public.shopify_tags_contains_any(coalesce(sl.tags, ''), array['prod/color_changeby_cx']) as cod_cancel_reason_product_colour_change
+  ) cr on true
   left join journey_base jb
     on jb.order_id_clean = co.order_id_clean
   left join journey_ofd jo

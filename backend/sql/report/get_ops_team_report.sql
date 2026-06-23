@@ -86,6 +86,12 @@ summary as (
         and pickup_date_gap_days is not null
         and pickup_date_gap_days <= 1
     )::int as orders_picked_up,
+    count(*) filter (
+      where not current_is_cancelled
+        and punched_at is not null
+        and pickup_date_gap_days is not null
+        and pickup_date_gap_days <= 2
+    )::int as orders_picked_up_48h,
     round(
       count(*) filter (
         where not current_is_cancelled
@@ -95,7 +101,17 @@ summary as (
           and pickup_date_gap_days <= 1
       )::numeric * 100 / nullif(count(*) filter (where not current_is_cancelled and punched_at is not null and punched_isodow <> 7), 0),
       2
-    ) as pickup_24h_rate
+    ) as pickup_24h_rate,
+    round(
+      count(*) filter (
+        where not current_is_cancelled
+          and punched_at is not null
+          and punched_isodow <> 7
+          and pickup_date_gap_days is not null
+          and pickup_date_gap_days <= 2
+      )::numeric * 100 / nullif(count(*) filter (where not current_is_cancelled and punched_at is not null and punched_isodow <> 7), 0),
+      2
+    ) as pickup_48h_rate
   from calc
 ),
 daily as (
@@ -112,6 +128,12 @@ daily as (
         and c.pickup_date_gap_days is not null
         and c.pickup_date_gap_days <= 1
     )::int as orders_picked_up,
+    count(*) filter (
+      where not c.current_is_cancelled
+        and c.punched_at is not null
+        and c.pickup_date_gap_days is not null
+        and c.pickup_date_gap_days <= 2
+    )::int as orders_picked_up_48h,
     round(
       count(*) filter (
         where not c.current_is_cancelled
@@ -121,7 +143,17 @@ daily as (
           and c.pickup_date_gap_days <= 1
       )::numeric * 100 / nullif(count(*) filter (where not c.current_is_cancelled and c.punched_at is not null and c.punched_isodow <> 7), 0),
       2
-    ) as pickup_24h_rate
+    ) as pickup_24h_rate,
+    round(
+      count(*) filter (
+        where not c.current_is_cancelled
+          and c.punched_at is not null
+          and c.punched_isodow <> 7
+          and c.pickup_date_gap_days is not null
+          and c.pickup_date_gap_days <= 2
+      )::numeric * 100 / nullif(count(*) filter (where not c.current_is_cancelled and c.punched_at is not null and c.punched_isodow <> 7), 0),
+      2
+    ) as pickup_48h_rate
   from calc c
   group by c.order_date_ist
 )
@@ -133,7 +165,9 @@ select jsonb_build_object(
     'punchedOrders', coalesce((select punched_orders from summary), 0),
     'quickDispatchedOrders', coalesce((select quick_dispatched_orders from summary), 0),
     'ordersPickedUp', coalesce((select orders_picked_up from summary), 0),
+    'ordersPickedUp48h', coalesce((select orders_picked_up_48h from summary), 0),
     'pickup24hRate', coalesce((select pickup_24h_rate from summary), 0),
+    'pickup48hRate', coalesce((select pickup_48h_rate from summary), 0),
     'agentMode', (select agent_mode from params),
     'agentUserId', (select agent_user_id from params)
   ),
@@ -147,7 +181,10 @@ select jsonb_build_object(
         'punchedOrders', coalesce(d.punched_orders, 0),
         'quickDispatchedOrders', coalesce(d.quick_dispatched_orders, 0),
         'ordersPickedUp', coalesce(d.orders_picked_up, 0),
+        'ordersPickedUp48h', coalesce(d.orders_picked_up_48h, 0),
         'pickup24hRate', coalesce(d.pickup_24h_rate, 0)
+        ,
+        'pickup48hRate', coalesce(d.pickup_48h_rate, 0)
       )
       order by d.day
     )

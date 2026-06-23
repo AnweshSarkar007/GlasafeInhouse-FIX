@@ -295,6 +295,66 @@ Time: 0 sec
 Status: Waiting</pre>
     </div>
 
+    <div class="card">
+      <span class="tag">Kwikengage</span>
+      <h2>Kwikengage Agent Report</h2>
+      <p>Upload the agent performance report CSV.</p>
+
+      <form class="uploadForm" data-type="KWIKENGAGE_AGENT_REPORT">
+        <input type="file" name="csvFile" accept=".csv" required>
+        <button type="submit">Upload Agent Report CSV</button>
+      </form>
+      <div class="last-updated" data-source="KWIKENGAGE_AGENT_REPORT">Last updated: -</div>
+      <pre class="status-screen" data-screen="KWIKENGAGE_AGENT_REPORT">Ready...
+Time: 0 sec
+Status: Waiting</pre>
+    </div>
+
+    <div class="card">
+      <span class="tag">Kwikengage</span>
+      <h2>Kwikengage CSAT Report</h2>
+      <p>Upload the CSAT report CSV for ticket ratings.</p>
+
+      <form class="uploadForm" data-type="KWIKENGAGE_CSAT_REPORT">
+        <input type="file" name="csvFile" accept=".csv" required>
+        <button type="submit">Upload CSAT Report CSV</button>
+      </form>
+      <div class="last-updated" data-source="KWIKENGAGE_CSAT_REPORT">Last updated: -</div>
+      <pre class="status-screen" data-screen="KWIKENGAGE_CSAT_REPORT">Ready...
+Time: 0 sec
+Status: Waiting</pre>
+    </div>
+
+    <div class="card">
+      <span class="tag">Ozontel</span>
+      <h2>Ozontel Agent Call Summary</h2>
+      <p>Upload the agent call summary CSV.</p>
+
+      <form class="uploadForm" data-type="OZONTEL_AGENT_CALL_SUMMARY">
+        <input type="file" name="csvFile" accept=".csv" required>
+        <button type="submit">Upload Ozontel Agent Call Summary CSV</button>
+      </form>
+      <div class="last-updated" data-source="OZONTEL_AGENT_CALL_SUMMARY">Last updated: -</div>
+      <pre class="status-screen" data-screen="OZONTEL_AGENT_CALL_SUMMARY">Ready...
+Time: 0 sec
+Status: Waiting</pre>
+    </div>
+
+    <div class="card">
+      <span class="tag">Logs</span>
+      <h2>Ozontel Agent Login Details</h2>
+      <p>Upload the Ozontel agent login details CSV.</p>
+
+      <form class="uploadForm" data-type="AGENT_LOGIN_DETAILS">
+        <input type="file" name="csvFile" accept=".csv" required>
+        <button type="submit">Upload Ozontel Agent Login Details CSV</button>
+      </form>
+      <div class="last-updated" data-source="AGENT_LOGIN_DETAILS">Last updated: -</div>
+      <pre class="status-screen" data-screen="AGENT_LOGIN_DETAILS">Ready...
+Time: 0 sec
+Status: Waiting</pre>
+    </div>
+
     <div class="card shopify">
       <span class="tag green">Shopify</span>
       <h2>Shopify Sync</h2>
@@ -327,6 +387,7 @@ Status: Waiting</pre>
   const screens = Object.fromEntries(
     [...document.querySelectorAll("[data-screen]")].map(el => [el.dataset.screen, el])
   );
+  const standaloneUploads = new Set(["ABC", "KWIKENGAGE_AGENT_REPORT", "KWIKENGAGE_CSAT_REPORT", "OZONTEL_AGENT_CALL_SUMMARY", "AGENT_LOGIN_DETAILS"]);
   let currentUser = null;
 
   async function loadCurrentUser() {
@@ -389,12 +450,21 @@ Status: Waiting</pre>
   }
 
   function formatSummary(type, seconds, summary, ok, fallbackError = "") {
+    const isStandaloneUpload = ["ABC", "KWIKENGAGE_AGENT_REPORT", "KWIKENGAGE_CSAT_REPORT", "OZONTEL_AGENT_CALL_SUMMARY", "AGENT_LOGIN_DETAILS"].includes(type);
     const label = type === "SHOPIFY_SYNC"
       ? `Shopify Sync${summary?.backfillDays ? ` (${summary.backfillDays} days)` : ""}`
       : type === "DELHIVERY_SHIPMENT"
         ? "Delhivery Upload"
         : type === "ABC"
           ? "ABC Upload"
+        : type === "KWIKENGAGE_AGENT_REPORT"
+          ? "Kwikengage Agent Report Upload"
+          : type === "KWIKENGAGE_CSAT_REPORT"
+            ? "Kwikengage CSAT Report Upload"
+            : type === "OZONTEL_AGENT_CALL_SUMMARY"
+              ? "Ozontel Agent Call Summary Upload"
+            : type === "AGENT_LOGIN_DETAILS"
+              ? "Ozontel Agent Login Details Upload"
           : "Shiprocket Upload";
 
     const lines = [
@@ -405,6 +475,18 @@ Status: Waiting</pre>
     if (!summary) {
       lines.push(`Status: ${ok ? "Completed" : "Failed"}`);
       if (fallbackError) lines.push(`Reason: ${fallbackError}`);
+      return lines.join("\n");
+    }
+
+    if (isStandaloneUpload) {
+      if (summary.syncFailed) {
+        lines.push("Status: Failed");
+        if (fallbackError) lines.push(`Reason: ${fallbackError}`);
+        return lines.join("\n");
+      }
+
+      lines.push(`Rows Imported: ${summary.syncCount ?? 0}`);
+      lines.push("Status: Completed");
       return lines.join("\n");
     }
 
@@ -465,10 +547,16 @@ Status: Waiting</pre>
 
   function startScreenTimer(type, label) {
     let seconds = 0;
-    setScreenState(type, `${label}\nTime: 0 sec\nSync: Running\nFunction: Pending`, "running");
+    const runningText = standaloneUploads.has(type)
+      ? `${label}\nTime: 0 sec\nStatus: Running`
+      : `${label}\nTime: 0 sec\nSync: Running\nFunction: Pending`;
+    setScreenState(type, runningText, "running");
     const timer = setInterval(() => {
       seconds++;
-      setScreenState(type, `${label}\nTime: ${formatTime(seconds)}\nSync: Running\nFunction: Pending`, "running");
+      const text = standaloneUploads.has(type)
+        ? `${label}\nTime: ${formatTime(seconds)}\nStatus: Running`
+        : `${label}\nTime: ${formatTime(seconds)}\nSync: Running\nFunction: Pending`;
+      setScreenState(type, text, "running");
     }, 1000);
     return {
       stop() {
@@ -511,7 +599,10 @@ Status: Waiting</pre>
         }
       } catch (err) {
         const seconds = timer.stop();
-        setScreenState(uploadType, `${uploadType}\nTime: ${formatTime(seconds)}\nSync: Failed\nFunction: Failed\nReason: ${err.message}`, "error");
+        const fallbackText = standaloneUploads.has(uploadType)
+          ? `${uploadType}\nTime: ${formatTime(seconds)}\nStatus: Failed\nReason: ${err.message}`
+          : `${uploadType}\nTime: ${formatTime(seconds)}\nSync: Failed\nFunction: Failed\nReason: ${err.message}`;
+        setScreenState(uploadType, fallbackText, "error");
         PremiumUX.toast(err.message, "error");
       } finally {
         PremiumUX.setButtonLoading(submitBtn, false);

@@ -1,4 +1,5 @@
 const fs = require("fs");
+const crypto = require("crypto");
 const path = require("path");
 const csv = require("csv-parser");
 const dotenv = require("dotenv");
@@ -23,6 +24,10 @@ const files = {
   delhiveryShipment: path.join(csvRoot, "delhivery", "shipment.csv"),
   shiprocketShipment: path.join(csvRoot, "shiprocket", "shipment.csv"),
   abcLeads: path.join(csvRoot, "abc", "leads.csv"),
+  kwikengageAgentReport: path.join(csvRoot, "kwikengage", "agent-report.csv"),
+  kwikengageCsatReport: path.join(csvRoot, "kwikengage", "csat-report.csv"),
+  ozontelAgentCallSummary: path.join(csvRoot, "ozontel", "agent-call-summary.csv"),
+  agentLoginDetails: path.join(csvRoot, "agent-login-details", "agent-login-details.csv"),
 };
 const uploadType = process.argv[2];
 const uploadedFilePath = process.argv[3];
@@ -43,6 +48,13 @@ function toNumber(value) {
   const cleaned = clean(value).replace(/,/g, "");
   if (!cleaned) return null;
 
+  const num = Number(cleaned);
+  return Number.isNaN(num) ? null : num;
+}
+
+function parseNumericValue(value) {
+  const cleaned = clean(value).replace(/[%,$]/g, "").replace(/,/g, "");
+  if (!cleaned || cleaned === "-" || /^n\/?a$/i.test(cleaned)) return null;
   const num = Number(cleaned);
   return Number.isNaN(num) ? null : num;
 }
@@ -95,6 +107,45 @@ function parseCsvDateTime(value) {
     if (ampm === "PM" && hour < 12) hour += 12;
     if (ampm === "AM" && hour === 12) hour = 0;
     return toIstIso(year, month, day, hour, Number(mm), Number(ss));
+  }
+
+  return null;
+}
+
+// Parse CSV date (no timezone shifts) — returns YYYY-MM-DD or null.
+// Handles YYYY-MM-DD, DD-MM-YYYY, DD/MM/YYYY formats.
+function parseCsvDate(value) {
+  const raw = clean(value);
+  if (!raw) return null;
+
+  // YYYY-MM-DD format (ISO, no parsing needed)
+  const iso = raw.match(/^(\d{4})-(\d{1,2})-(\d{1,2})$/);
+  if (iso) {
+    const [, y, m, d] = iso;
+    const year = Number(y);
+    const month = Number(m);
+    const day = Number(d);
+    if (month >= 1 && month <= 12 && day >= 1 && day <= 31) {
+      return `${year}-${String(month).padStart(2, "0")}-${String(day).padStart(2, "0")}`;
+    }
+    return null;
+  }
+
+  // Slash/dash format: DD-MM-YYYY or DD/MM/YYYY or MM-DD-YYYY or MM/DD/YYYY
+  // Use the same heuristic as parseCsvDateTime: if first part > 12, it's day-first.
+  const slash = raw.match(/^(\d{1,2})[\/-](\d{1,2})[\/-](\d{4})$/);
+  if (slash) {
+    const [, firstPart, secondPart, y] = slash;
+    const first = Number(firstPart);
+    const second = Number(secondPart);
+    const dayFirst = first > 12 || second <= 12;
+    const day = dayFirst ? first : second;
+    const month = dayFirst ? second : first;
+    const year = Number(y);
+    if (month >= 1 && month <= 12 && day >= 1 && day <= 31) {
+      return `${year}-${String(month).padStart(2, "0")}-${String(day).padStart(2, "0")}`;
+    }
+    return null;
   }
 
   return null;
@@ -228,6 +279,55 @@ function parseCSV(filePath) {
   });
 }
 
+function normalizeHeader(value) {
+  return clean(value).toLowerCase().replace(/[^a-z0-9]+/g, "");
+}
+
+function getRowValue(row, headerCandidates) {
+  const entries = Object.entries(row || {});
+  for (const candidate of headerCandidates) {
+    const normalizedCandidate = normalizeHeader(candidate);
+    const match = entries.find(([key]) => normalizeHeader(key) === normalizedCandidate);
+    if (match) return match[1];
+  }
+  return "";
+}
+
+function hasRequiredHeaders(rows, requiredHeaders) {
+  const firstRow = rows[0] || {};
+  const normalizedKeys = new Set(Object.keys(firstRow).map(key => normalizeHeader(key)));
+  return requiredHeaders.filter(header => !normalizedKeys.has(normalizeHeader(header)));
+}
+
+function parseBooleanValue(value) {
+  const normalized = clean(value).toLowerCase();
+  if (!normalized) return null;
+  if (["true", "t", "yes", "y", "1"].includes(normalized)) return true;
+  if (["false", "f", "no", "n", "0"].includes(normalized)) return false;
+  return null;
+}
+
+function formatSupabaseError(error) {
+  if (!error) return "Unknown Supabase error";
+  const parts = [
+    error.message,
+    error.details,
+    error.hint,
+    error.code ? `code=${error.code}` : ""
+  ].filter(Boolean);
+  return parts.join(" | ");
+}
+
+function normalizeHashText(value) {
+  return clean(value).toLowerCase().replace(/\s+/g, " ");
+}
+
+function buildRowHash(parts) {
+  return crypto.createHash("sha256").update(parts.join("|")).digest("hex");
+}
+
+const ROW_HASH_LOOKUP_CHUNK_SIZE = 100;
+
 async function upsertRowsInChunks(table, rows, onConflict, chunkSize = 250) {
   const totalChunks = Math.max(Math.ceil(rows.length / chunkSize), 1);
   for (let i = 0; i < rows.length; i += chunkSize) {
@@ -240,6 +340,217 @@ async function upsertRowsInChunks(table, rows, onConflict, chunkSize = 250) {
 
     if (error) throw error;
   }
+}
+
+async function insertRowsInChunks(table, rows, chunkSize = 250) {
+  const totalChunks = Math.max(Math.ceil(rows.length / chunkSize), 1);
+  for (let i = 0; i < rows.length; i += chunkSize) {
+    const chunk = rows.slice(i, i + chunkSize);
+    const chunkNumber = Math.floor(i / chunkSize) + 1;
+    console.log(`Inserting ${table} batch ${chunkNumber}/${totalChunks} (${chunk.length} rows)...`);
+    const { error } = await supabase
+      .from(table)
+      .insert(chunk);
+
+    if (error) throw new Error(formatSupabaseError(error));
+  }
+}
+
+async function insertRowsInChunksWithFallback(table, primaryRows, fallbackRows, chunkSize = 250) {
+  try {
+    await insertRowsInChunks(table, primaryRows, chunkSize);
+  } catch (error) {
+    const message = String(error?.message || error?.details || "");
+    const isColumnMismatch = /column|schema cache|bad request/i.test(message);
+    if (!isColumnMismatch || !fallbackRows) throw error;
+    console.log(`Retrying ${table} insert with fallback column mapping...`);
+    await insertRowsInChunks(table, fallbackRows, chunkSize);
+  }
+}
+
+async function getExistingRowHashes(table, rowHashes) {
+  if (!rowHashes.length) return new Set();
+
+  const existing = new Set();
+  const chunkSize = ROW_HASH_LOOKUP_CHUNK_SIZE;
+
+  for (let i = 0; i < rowHashes.length; i += chunkSize) {
+    const chunk = rowHashes.slice(i, i + chunkSize);
+    const { data, error } = await supabase
+      .from(table)
+      .select("row_hash")
+      .in("row_hash", chunk);
+
+    if (error) throw new Error(formatSupabaseError(error));
+
+    for (const row of data || []) {
+      if (row.row_hash) existing.add(row.row_hash);
+    }
+  }
+
+  return existing;
+}
+
+async function probeTableColumn(table, columnExpression) {
+  const { error } = await supabase
+    .from(table)
+    .select(columnExpression)
+    .limit(1);
+  return !error;
+}
+
+async function getExistingRowsForDedup(table) {
+  const { data, error } = await supabase
+    .from(table)
+    .select("*");
+
+  if (error) throw new Error(formatSupabaseError(error));
+  return Array.isArray(data) ? data : [];
+}
+
+async function syncAgentLoginDetails() {
+  if (!exists(files.agentLoginDetails)) {
+    console.log("Ozontel agent login details.csv missing. Skipping...");
+    return;
+  }
+
+  console.log("Syncing Ozontel agent login details...");
+
+  const rawRows = await parseCSV(files.agentLoginDetails);
+  const requiredHeaders = ["Agent", "Mode", "Event", "Break", "StartDate", "EndDate"];
+  const missingHeaders = hasRequiredHeaders(rawRows, requiredHeaders);
+  if (missingHeaders.length) {
+    throw new Error(`Ozontel agent login details CSV missing required headers: ${missingHeaders.join(", ")}`);
+  }
+
+  const validRows = rawRows.filter(row =>
+    clean(getRowValue(row, ["Agent"])) &&
+    clean(getRowValue(row, ["Mode"])) &&
+    clean(getRowValue(row, ["Event"]))
+  );
+
+  if (!validRows.length) {
+    console.log("No valid Ozontel agent login rows found.");
+    console.log("Ozontel agent login details synced: 0 rows");
+    return;
+  }
+
+  const hasRowHashColumn = await probeTableColumn("ozontel_agent_login_details", "row_hash");
+  const hasBreakColumn = await probeTableColumn("ozontel_agent_login_details", "break");
+  const hasBreakNameColumn = !hasBreakColumn && await probeTableColumn("ozontel_agent_login_details", "break_name");
+
+  const mappedRows = validRows.map(row => {
+    const agent = clean(getRowValue(row, ["Agent"]));
+    const mode = clean(getRowValue(row, ["Mode"]));
+    const event = clean(getRowValue(row, ["Event"]));
+    const breakName = clean(getRowValue(row, ["Break"]));
+    const startDate = parseCsvDateTime(getRowValue(row, ["StartDate", "Start Date"]));
+    const endDate = parseCsvDateTime(getRowValue(row, ["EndDate", "End Date"]));
+
+    return {
+      row_hash: buildRowHash([
+        normalizeHashText(agent),
+        normalizeHashText(mode),
+        normalizeHashText(event),
+        normalizeHashText(breakName),
+      startDate || "",
+      endDate || ""
+      ]),
+      agent,
+      mode,
+      event,
+      break: breakName,
+      start_date: startDate,
+      end_date: endDate,
+      source_file: path.basename(files.agentLoginDetails),
+      imported_at: new Date().toISOString()
+    };
+  }).filter(row => row.row_hash);
+
+  const dedupedRows = Object.values(
+    mappedRows.reduce((acc, row) => {
+      acc[row.row_hash] = row;
+      return acc;
+    }, {})
+  );
+
+  let existingHashes;
+  if (hasRowHashColumn) {
+    existingHashes = await getExistingRowHashes(
+      "ozontel_agent_login_details",
+      dedupedRows.map(row => row.row_hash)
+    );
+  } else {
+    const existingRows = await getExistingRowsForDedup("ozontel_agent_login_details");
+    existingHashes = new Set(
+      existingRows.map(row => buildRowHash([
+        normalizeHashText(row.agent),
+        normalizeHashText(row.mode),
+        normalizeHashText(row.event),
+        normalizeHashText(row.break ?? row.break_name ?? ""),
+        row.start_date || row.startDate || "",
+        row.end_date || row.endDate || ""
+      ]))
+    );
+  }
+
+  const newRows = dedupedRows.filter(row => !existingHashes.has(row.row_hash));
+
+  console.log(`Ozontel agent login details parsed: ${validRows.length} rows`);
+  console.log(`Ozontel agent login details deduped: ${dedupedRows.length} rows`);
+  console.log(`Ozontel agent login details new rows: ${newRows.length} rows`);
+
+  if (newRows.length) {
+    const batchId = crypto.randomUUID();
+    const baseRows = newRows.map(row => {
+      const payload = {
+        upload_batch_id: batchId,
+        agent: row.agent,
+        mode: row.mode,
+        event: row.event,
+        start_date: row.start_date,
+        end_date: row.end_date,
+        source_file: row.source_file,
+        imported_at: row.imported_at
+      };
+
+      if (hasRowHashColumn) {
+        payload.row_hash = row.row_hash;
+      }
+
+      if (hasBreakColumn) {
+        payload.break = row.break;
+      } else if (hasBreakNameColumn) {
+        payload.break_name = row.break;
+      } else {
+        payload.break = row.break;
+      }
+
+      return payload;
+    });
+
+    const fallbackRows = baseRows.map(row => {
+      const payload = { ...row };
+      if (!hasRowHashColumn) {
+        delete payload.row_hash;
+      }
+      if (hasBreakColumn) {
+        delete payload.break_name;
+      } else if (hasBreakNameColumn) {
+        delete payload.break;
+      }
+      return payload;
+    });
+
+    await insertRowsInChunksWithFallback(
+      "ozontel_agent_login_details",
+      baseRows,
+      fallbackRows,
+      250
+    );
+  }
+
+  console.log(`Ozontel agent login details synced: ${newRows.length} rows`);
 }
 
 async function getExistingDelhiveryRows(waybills) {
@@ -256,7 +567,7 @@ async function getExistingDelhiveryRows(waybills) {
       .select("waybill, attempt_count, current_status, final_status")
       .in("waybill", chunk);
 
-    if (error) throw error;
+    if (error) throw new Error(formatSupabaseError(error));
 
     for (const row of data || []) {
       existingMap[row.waybill] = row;
@@ -288,7 +599,7 @@ async function getExistingDelhiveryRowsForNdr(rows) {
       .select("waybill, reference_no, attempt_count, current_status, final_status")
       .in("waybill", chunk);
 
-    if (error) throw error;
+    if (error) throw new Error(formatSupabaseError(error));
     addRowsToMap(data);
   }
 
@@ -300,7 +611,7 @@ async function getExistingDelhiveryRowsForNdr(rows) {
       .select("waybill, reference_no, attempt_count, current_status, final_status")
       .in("reference_no", chunk);
 
-    if (error) throw error;
+    if (error) throw new Error(formatSupabaseError(error));
     addRowsToMap(data);
   }
 
@@ -326,6 +637,246 @@ function mapAbcLead(row) {
     imported_at: new Date().toISOString(),
     updated_at: new Date().toISOString()
   };
+}
+
+function mapKwikengageAgentReport(row) {
+  const ticketId = clean(getRowValue(row, ["Ticket ID"]));
+  return {
+    ticket_id: ticketId,
+    agent_name: clean(getRowValue(row, ["Agent Name"])),
+    first_assigned_at: parseCsvDateTime(getRowValue(row, ["First Assigned At"])),
+    first_agent_message_time: parseCsvDateTime(getRowValue(row, ["First Agent Message Time"])),
+    last_agent_message_time: parseCsvDateTime(getRowValue(row, ["Last Agent Message Time"])),
+    first_customer_message_time: parseCsvDateTime(getRowValue(row, ["First Customer Message Time"])),
+    last_customer_message_time: parseCsvDateTime(getRowValue(row, ["Last Customer Message Time"])),
+    last_resolution_time: parseCsvDateTime(getRowValue(row, ["Last Resolution Time"])),
+    frt_seconds: toNumber(getRowValue(row, ["FRT (s)", "FRT", "FRT Seconds"])),
+    agent_turns: toNumber(getRowValue(row, ["Agent Turns"])),
+    customer_turns: toNumber(getRowValue(row, ["Customer Turns"])),
+    escalated: parseBooleanValue(getRowValue(row, ["Esclated", "Escalated"])),
+    resolved: parseBooleanValue(getRowValue(row, ["Resolved"])),
+    closed: parseBooleanValue(getRowValue(row, ["Closed"])),
+    transferred: parseBooleanValue(getRowValue(row, ["Transferred"])),
+    resolution_time_seconds: toNumber(getRowValue(row, ["Resolution Time (s)", "Resolution Time", "Resolution Time Seconds"])),
+    ticket_created_at: parseCsvDateTime(getRowValue(row, ["Created At"])),
+    ticket_updated_at: parseCsvDateTime(getRowValue(row, ["Updated At"])),
+    agent_report_source_file: path.basename(files.kwikengageAgentReport),
+    agent_report_imported_at: new Date().toISOString(),
+    row_updated_at: new Date().toISOString()
+  };
+}
+
+function mapKwikengageCsatReport(row) {
+  const ticketId = clean(getRowValue(row, ["Ticket ID"]));
+  return {
+    ticket_id: ticketId,
+    rating: toNumber(getRowValue(row, ["Rating"])),
+    csat_report_source_file: path.basename(files.kwikengageCsatReport),
+    csat_report_imported_at: new Date().toISOString(),
+    row_updated_at: new Date().toISOString()
+  };
+}
+
+function mapOzontelAgentCallSummary(row) {
+  const agentName = clean(getRowValue(row, ["Agent Name"]));
+  const agentId = clean(getRowValue(row, ["Agent Id"]));
+  const callType = clean(getRowValue(row, ["Call Type"]));
+  const reportDate = parseCsvDate(getRowValue(row, ["Date"]));
+  const mapped = {
+    agent_name: agentName,
+    agent_id: agentId,
+    call_type: callType,
+    report_date: reportDate,
+    total_calls: parseNumericValue(getRowValue(row, ["Total Calls"])),
+    answered_calls: parseNumericValue(getRowValue(row, ["Answered Calls"])),
+    answered_calls_pct: parseNumericValue(getRowValue(row, ["Answered Calls %", "Answered Calls Percent", "Answered Calls Percentage"])),
+    abandoned_calls: parseNumericValue(getRowValue(row, ["Abandoned Calls"])),
+    abandoned_calls_pct: parseNumericValue(getRowValue(row, ["Abandoned Calls %", "Abandoned Calls Percent", "Abandoned Calls Percentage"])),
+    total_talk_time: clean(getRowValue(row, ["Total Talk Time"]))
+  };
+
+  const rowHash = buildRowHash([
+    normalizeHashText(mapped.agent_id),
+    normalizeHashText(mapped.agent_name),
+    normalizeHashText(mapped.call_type),
+    normalizeHashText(mapped.report_date || ""),
+    String(mapped.total_calls ?? ""),
+    String(mapped.answered_calls ?? ""),
+    String(mapped.answered_calls_pct ?? ""),
+    String(mapped.abandoned_calls ?? ""),
+    String(mapped.abandoned_calls_pct ?? ""),
+    normalizeHashText(mapped.total_talk_time)
+  ]);
+
+  return {
+    row_hash: rowHash,
+    ...mapped,
+    source_file: path.basename(files.ozontelAgentCallSummary),
+    imported_at: new Date().toISOString()
+  };
+}
+
+async function syncKwikengageAgentReport() {
+  if (!exists(files.kwikengageAgentReport)) {
+    console.log("Kwikengage agent-report.csv missing. Skipping...");
+    return;
+  }
+
+  console.log("Syncing Kwikengage agent report...");
+
+  const rawRows = await parseCSV(files.kwikengageAgentReport);
+  const requiredHeaders = [
+    "Ticket ID",
+    "Agent Name",
+    "First Assigned At",
+    "First Agent Message Time",
+    "Last Agent Message Time",
+    "First Customer Message Time",
+    "Last Customer Message Time",
+    "Last Resolution Time",
+    "FRT (s)",
+    "Agent Turns",
+    "Customer Turns",
+    "Esclated",
+    "Resolved",
+    "Closed",
+    "Transferred",
+    "Resolution Time (s)",
+    "Created At",
+    "Updated At"
+  ];
+  const missingHeaders = hasRequiredHeaders(rawRows, requiredHeaders);
+  if (missingHeaders.length) {
+    throw new Error(`Kwikengage agent CSV missing required headers: ${missingHeaders.join(", ")}`);
+  }
+
+  const validRows = rawRows.filter(row => clean(getRowValue(row, ["Ticket ID"])));
+
+  if (!validRows.length) {
+    console.log("No valid Kwikengage agent rows found.");
+    return;
+  }
+
+  const mappedRows = validRows.map(mapKwikengageAgentReport).filter(row => row.ticket_id);
+  const dedupedRows = Object.values(
+    mappedRows.reduce((acc, row) => {
+      acc[row.ticket_id] = row;
+      return acc;
+    }, {})
+  );
+
+  console.log(`Kwikengage agent report parsed: ${validRows.length} rows`);
+  console.log(`Kwikengage agent report deduped: ${dedupedRows.length} rows`);
+  await upsertRowsInChunks("kwikengage", dedupedRows, "ticket_id", 250);
+
+  console.log(`Kwikengage agent report synced: ${dedupedRows.length} rows`);
+}
+
+async function syncKwikengageCsatReport() {
+  if (!exists(files.kwikengageCsatReport)) {
+    console.log("Kwikengage csat-report.csv missing. Skipping...");
+    return;
+  }
+
+  console.log("Syncing Kwikengage CSAT report...");
+
+  const rawRows = await parseCSV(files.kwikengageCsatReport);
+  const requiredHeaders = ["Ticket ID", "Rating"];
+  const missingHeaders = hasRequiredHeaders(rawRows, requiredHeaders);
+  if (missingHeaders.length) {
+    throw new Error(`Kwikengage CSAT CSV missing required headers: ${missingHeaders.join(", ")}`);
+  }
+
+  const validRows = rawRows.filter(row => clean(getRowValue(row, ["Ticket ID"])));
+
+  if (!validRows.length) {
+    console.log("No valid Kwikengage CSAT rows found.");
+    return;
+  }
+
+  const mappedRows = validRows
+    .map(mapKwikengageCsatReport)
+    .filter(row => row.ticket_id);
+
+  const dedupedRows = Object.values(
+    mappedRows.reduce((acc, row) => {
+      acc[row.ticket_id] = row;
+      return acc;
+    }, {})
+  );
+
+  console.log(`Kwikengage CSAT parsed: ${validRows.length} rows`);
+  console.log(`Kwikengage CSAT deduped: ${dedupedRows.length} rows`);
+  await upsertRowsInChunks("kwikengage", dedupedRows, "ticket_id", 250);
+
+  console.log(`Kwikengage CSAT synced: ${dedupedRows.length} rows`);
+}
+
+async function syncOzontelAgentCallSummary() {
+  if (!exists(files.ozontelAgentCallSummary)) {
+    console.log("Ozontel agent-call-summary.csv missing. Skipping...");
+    return;
+  }
+
+  console.log("Syncing Ozontel agent call summary...");
+
+  const rawRows = await parseCSV(files.ozontelAgentCallSummary);
+  const requiredHeaders = [
+    "Date",
+    "Agent Name",
+    "Agent Id",
+    "Call Type",
+    "Total Calls",
+    "Answered Calls",
+    "Answered Calls %",
+    "Abandoned Calls",
+    "Abandoned Calls %",
+    "Total Talk Time"
+  ];
+  const missingHeaders = hasRequiredHeaders(rawRows, requiredHeaders);
+  if (missingHeaders.length) {
+    throw new Error(`Ozontel CSV missing required headers: ${missingHeaders.join(", ")}`);
+  }
+
+  const validRows = rawRows.filter(row => clean(getRowValue(row, ["Agent Name"])) && clean(getRowValue(row, ["Call Type"])));
+  if (!validRows.length) {
+    console.log("No valid Ozontel rows found.");
+    console.log("Ozontel agent call summary synced: 0 rows");
+    return;
+  }
+
+  const mappedRows = validRows.map(mapOzontelAgentCallSummary).filter(row => row.row_hash);
+  const dedupedRows = Object.values(
+    mappedRows.reduce((acc, row) => {
+      acc[row.row_hash] = row;
+      return acc;
+    }, {})
+  );
+
+  const existingHashes = await getExistingRowHashes(
+    "ozontel_agent_call_summary",
+    dedupedRows.map(row => row.row_hash)
+  );
+
+  const newRows = dedupedRows.filter(row => !existingHashes.has(row.row_hash));
+
+  console.log(`Ozontel agent call summary parsed: ${validRows.length} rows`);
+  console.log(`Ozontel agent call summary deduped: ${dedupedRows.length} rows`);
+  console.log(`Ozontel agent call summary new rows: ${newRows.length} rows`);
+
+  if (newRows.length) {
+    const batchId = crypto.randomUUID();
+    await insertRowsInChunks(
+      "ozontel_agent_call_summary",
+      newRows.map(row => ({
+        ...row,
+        upload_batch_id: batchId
+      })),
+      250
+    );
+  }
+
+  console.log(`Ozontel agent call summary synced: ${newRows.length} rows`);
 }
 
 async function syncAbcLeads() {
@@ -550,7 +1101,16 @@ async function syncShiprocketShipment() {
     .filter(Boolean);
 }
 
+function perfLog(scope, step, startedAt, extra = {}) {
+  const duration_ms = Date.now() - startedAt;
+  const parts = [`[perf] scope=${scope}`, `step=${step}`, `duration_ms=${duration_ms}`];
+  for (const [k, v] of Object.entries(extra)) parts.push(`${k}=${v}`);
+  console.log(parts.join(" "));
+}
+
 async function main() {
+  const mainStart = Date.now();
+  const scope = uploadType || "sync";
   try {
     console.log("Starting sync...");
     let shouldUpdateMasterOrders = true;
@@ -559,46 +1119,61 @@ async function main() {
     if (uploadType && uploadedFilePath) {
       if (uploadType === "ABC") {
         files.abcLeads = uploadedFilePath;
-        await syncAbcLeads();
+        const s = Date.now(); await syncAbcLeads(); perfLog(scope, "syncAbcLeads", s, { success: true });
         shouldUpdateMasterOrders = false;
-      }
-
-      if (uploadType === "DELHIVERY_SHIPMENT") {
+      } else if (uploadType === "KWIKENGAGE_AGENT_REPORT") {
+        files.kwikengageAgentReport = uploadedFilePath;
+        const s = Date.now(); await syncKwikengageAgentReport(); perfLog(scope, "syncKwikengageAgentReport", s, { success: true });
+        shouldUpdateMasterOrders = false;
+      } else if (uploadType === "KWIKENGAGE_CSAT_REPORT") {
+        files.kwikengageCsatReport = uploadedFilePath;
+        const s = Date.now(); await syncKwikengageCsatReport(); perfLog(scope, "syncKwikengageCsatReport", s, { success: true });
+        shouldUpdateMasterOrders = false;
+      } else if (uploadType === "OZONTEL_AGENT_CALL_SUMMARY") {
+        files.ozontelAgentCallSummary = uploadedFilePath;
+        const s = Date.now(); await syncOzontelAgentCallSummary(); perfLog(scope, "syncOzontelAgentCallSummary", s, { success: true });
+        shouldUpdateMasterOrders = false;
+      } else if (uploadType === "AGENT_LOGIN_DETAILS") {
+        files.agentLoginDetails = uploadedFilePath;
+        const s = Date.now(); await syncAgentLoginDetails(); perfLog(scope, "syncAgentLoginDetails", s, { success: true });
+        shouldUpdateMasterOrders = false;
+      } else if (uploadType === "DELHIVERY_SHIPMENT") {
         files.delhiveryShipment = uploadedFilePath;
+        const s = Date.now();
         changedOrderIds = await syncDelhiveryShipment();
-      }
-
-      else if (uploadType === "SHIPROCKET_SHIPMENT") {
+        perfLog(scope, "syncDelhiveryShipment", s, { success: true, changedOrderCount: changedOrderIds.length });
+      } else if (uploadType === "SHIPROCKET_SHIPMENT") {
         files.shiprocketShipment = uploadedFilePath;
+        const s = Date.now();
         changedOrderIds = await syncShiprocketShipment();
-      }
-
-      else if (uploadType !== "ABC") {
+        perfLog(scope, "syncShiprocketShipment", s, { success: true, changedOrderCount: changedOrderIds.length });
+      } else {
         throw new Error(`Unknown upload type: ${uploadType}`);
       }
-
     } else {
-
-      await syncDelhiveryShipment();
-      await syncShiprocketShipment();
-
+      const s1 = Date.now(); await syncDelhiveryShipment(); perfLog(scope, "syncDelhiveryShipment", s1, { success: true });
+      const s2 = Date.now(); await syncShiprocketShipment(); perfLog(scope, "syncShiprocketShipment", s2, { success: true });
     }
 
     if (shouldUpdateMasterOrders) {
+      const s = Date.now();
       if (["DELHIVERY_SHIPMENT", "SHIPROCKET_SHIPMENT"].includes(uploadType) && Array.isArray(changedOrderIds) && changedOrderIds.length) {
         await updateMasterOrders(changedOrderIds);
       } else {
         await updateMasterOrders();
       }
+      perfLog(scope, "updateMasterOrders", s, { success: true });
     }
 
     if (Array.isArray(changedOrderIds) && changedOrderIds.length) {
       console.log(`CHANGED_ORDER_IDS_JSON:${JSON.stringify(changedOrderIds)}`);
     }
 
+    perfLog(scope, "total", mainStart, { success: true });
     console.log("Sync completed.");
 
   } catch (err) {
+    perfLog(scope, "total", mainStart, { success: false, code: err.code || "" });
     console.error("Sync failed:", err.message || err);
     process.exit(1);
   }

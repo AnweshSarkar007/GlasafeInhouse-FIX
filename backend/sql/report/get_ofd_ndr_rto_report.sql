@@ -70,6 +70,15 @@ summary as (
     count(*) filter (where outcome = 'NDR')::int as ndr_orders,
     count(*) filter (where outcome = 'RTO')::int as rto_orders,
     count(*) filter (where outcome = 'Current OFD')::int as current_ofd_orders,
+    count(*) filter (where journey_ofd_to_ndr)::int as ofd_to_ndr_orders,
+    count(*) filter (where journey_rto)::int as ofd_to_rto_orders,
+    count(*) filter (
+      where journey_ndr1 or journey_ndr2 or journey_ndr3 or journey_ndr4 or journey_ofd_to_ndr
+    )::int as ndr_base_orders,
+    count(*) filter (
+      where (journey_ndr1 or journey_ndr2 or journey_ndr3 or journey_ndr4 or journey_ofd_to_ndr)
+        and journey_delivered
+    )::int as ndr_to_delivered_orders,
     count(*) filter (where journey_rto_recovery)::int as rto_recovery_orders
   from classified
 ),
@@ -81,6 +90,15 @@ daily as (
     count(*) filter (where c.outcome = 'NDR')::int as ndr_orders,
     count(*) filter (where c.outcome = 'RTO')::int as rto_orders,
     count(*) filter (where c.outcome = 'Current OFD')::int as current_ofd_orders,
+    count(*) filter (where c.journey_ofd_to_ndr)::int as ofd_to_ndr_orders,
+    count(*) filter (where c.journey_rto)::int as ofd_to_rto_orders,
+    count(*) filter (
+      where c.journey_ndr1 or c.journey_ndr2 or c.journey_ndr3 or c.journey_ndr4 or c.journey_ofd_to_ndr
+    )::int as ndr_base_orders,
+    count(*) filter (
+      where (c.journey_ndr1 or c.journey_ndr2 or c.journey_ndr3 or c.journey_ndr4 or c.journey_ofd_to_ndr)
+        and c.journey_delivered
+    )::int as ndr_to_delivered_orders,
     count(*) filter (where c.journey_rto_recovery)::int as rto_recovery_orders
   from classified c
   group by c.ofd_date
@@ -118,6 +136,10 @@ select jsonb_build_object(
     'ndrOrders', coalesce((select ndr_orders from summary), 0),
     'rtoOrders', coalesce((select rto_orders from summary), 0),
     'currentOfdOrders', coalesce((select current_ofd_orders from summary), 0),
+    'ofdToNdrOrders', coalesce((select ofd_to_ndr_orders from summary), 0),
+    'ofdToRtoOrders', coalesce((select ofd_to_rto_orders from summary), 0),
+    'ndrBaseOrders', coalesce((select ndr_base_orders from summary), 0),
+    'ndrToDeliveredOrders', coalesce((select ndr_to_delivered_orders from summary), 0),
     'rtoRecoveryOrders', coalesce((select rto_recovery_orders from summary), 0),
     'ofdDeliveredPct',
       coalesce(round(
@@ -125,16 +147,34 @@ select jsonb_build_object(
         / nullif(coalesce((select ofd_orders from summary), 0), 0),
         2
       ), 0),
-    'ofdNdrPct',
+    'ndrOutcomePct',
       coalesce(round(
         coalesce((select ndr_orders from summary), 0)::numeric * 100
         / nullif(coalesce((select ofd_orders from summary), 0), 0),
         2
       ), 0),
-    'ofdRtoPct',
+    'rtoOutcomePct',
       coalesce(round(
         coalesce((select rto_orders from summary), 0)::numeric * 100
         / nullif(coalesce((select ofd_orders from summary), 0), 0),
+        2
+      ), 0),
+    'ofdToNdrPct',
+      coalesce(round(
+        coalesce((select ofd_to_ndr_orders from summary), 0)::numeric * 100
+        / nullif(coalesce((select ofd_orders from summary), 0), 0),
+        2
+      ), 0),
+    'ofdToRtoPct',
+      coalesce(round(
+        coalesce((select ofd_to_rto_orders from summary), 0)::numeric * 100
+        / nullif(coalesce((select ofd_orders from summary), 0), 0),
+        2
+      ), 0),
+    'ndrToDeliveredPct',
+      coalesce(round(
+        coalesce((select ndr_to_delivered_orders from summary), 0)::numeric * 100
+        / nullif(coalesce((select ndr_base_orders from summary), 0), 0),
         2
       ), 0),
     'currentOfdPct',
@@ -164,6 +204,10 @@ select jsonb_build_object(
         'ndrOrders', coalesce(d.ndr_orders, 0),
         'rtoOrders', coalesce(d.rto_orders, 0),
         'currentOfdOrders', coalesce(d.current_ofd_orders, 0),
+        'ofdToNdrOrders', coalesce(d.ofd_to_ndr_orders, 0),
+        'ofdToRtoOrders', coalesce(d.ofd_to_rto_orders, 0),
+        'ndrBaseOrders', coalesce(d.ndr_base_orders, 0),
+        'ndrToDeliveredOrders', coalesce(d.ndr_to_delivered_orders, 0),
         'rtoRecoveryOrders', coalesce(d.rto_recovery_orders, 0),
         'ofdDeliveredPct',
           coalesce(round(
@@ -171,16 +215,34 @@ select jsonb_build_object(
             / nullif(coalesce(d.ofd_orders, 0), 0),
             2
           ), 0),
-        'ofdNdrPct',
+        'ndrOutcomePct',
           coalesce(round(
             coalesce(d.ndr_orders, 0)::numeric * 100
             / nullif(coalesce(d.ofd_orders, 0), 0),
             2
           ), 0),
-        'ofdRtoPct',
+        'rtoOutcomePct',
           coalesce(round(
             coalesce(d.rto_orders, 0)::numeric * 100
             / nullif(coalesce(d.ofd_orders, 0), 0),
+            2
+          ), 0),
+        'ofdToNdrPct',
+          coalesce(round(
+            coalesce(d.ofd_to_ndr_orders, 0)::numeric * 100
+            / nullif(coalesce(d.ofd_orders, 0), 0),
+            2
+          ), 0),
+        'ofdToRtoPct',
+          coalesce(round(
+            coalesce(d.ofd_to_rto_orders, 0)::numeric * 100
+            / nullif(coalesce(d.ofd_orders, 0), 0),
+            2
+          ), 0),
+        'ndrToDeliveredPct',
+          coalesce(round(
+            coalesce(d.ndr_to_delivered_orders, 0)::numeric * 100
+            / nullif(coalesce(d.ndr_base_orders, 0), 0),
             2
           ), 0),
         'currentOfdPct',

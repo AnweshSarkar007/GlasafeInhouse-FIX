@@ -83,3 +83,6 @@ create index if not exists idx_report_order_facts_ofd_date_agent
 
 create index if not exists idx_report_order_facts_ofd_agent_user_id
   on public.report_order_facts (ofd_agent_user_id);
+
+create index if not exists idx_report_order_facts_refreshed_at
+  on public.report_order_facts (refreshed_at desc);

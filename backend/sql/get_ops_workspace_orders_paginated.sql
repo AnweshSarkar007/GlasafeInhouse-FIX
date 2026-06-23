@@ -179,15 +179,6 @@ courier_status_filter_options as (
     and (p.payment_methods is null or b.payment_method = any (p.payment_methods))
     and (p.courier_names is null or b.courier_service = any (p.courier_names))
 ),
-base_scope as (
-  select t.*
-  from team_filter_scoped t
-  cross join params p
-  where
-    p.current_user_role = 'ADMIN'
-    or t.ops_assigned_to_user_id is null
-    or t.ops_assigned_to_user_id = p.current_user_id
-),
 team_filtered as (
   select f.*
   from team_filter_scoped f
@@ -199,6 +190,8 @@ team_filtered as (
           and nullif(trim(coalesce(f.quick_dispatch_status, '')), '') is not null)
       or (p.action_mark = 'PUNCH'
           and nullif(trim(coalesce(f.punch_status, '')), '') is not null)
+      or (p.action_mark = 'NOT_PUNCH'
+          and nullif(trim(coalesce(f.punch_status, '')), '') is null)
       or (p.action_mark = 'MANUALLY_CANCELLED'
           and f.cancelled_manually_at_shopify = true)
       or (p.action_mark = 'NOT_QUICK_DISPATCHED'
@@ -235,7 +228,7 @@ summary as (
     count(*) filter (
       where coalesce(cancelled_manually_at_shopify, false) = true
     )::int as manual_cancelled_count
-  from team_filtered
+  from filtered
 ),
 total as (
   select count(*)::int as total_count from filtered

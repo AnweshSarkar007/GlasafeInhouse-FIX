@@ -51,6 +51,24 @@ summary as (
     count(*)::int as total_cod_confirmed,
     count(*) filter (where current_is_rto)::int as total_rto,
     count(*) filter (where current_is_cancelled and not current_is_rto and not is_c2p)::int as total_cancelled,
+    count(*) filter (
+      where current_is_cancelled
+        and not current_is_rto
+        and not is_c2p
+        and cod_cancel_reason_offer_not_applied
+    )::int as total_cancelled_offer_not_applied,
+    count(*) filter (
+      where current_is_cancelled
+        and not current_is_rto
+        and not is_c2p
+        and cod_cancel_reason_client_asked_to_cancel
+    )::int as total_cancelled_client_asked_to_cancel,
+    count(*) filter (
+      where current_is_cancelled
+        and not current_is_rto
+        and not is_c2p
+        and cod_cancel_reason_product_colour_change
+    )::int as total_cancelled_product_colour_change,
     count(*) filter (where current_is_delivered)::int as total_delivered,
     count(*) filter (where is_c2p)::int as total_c2p
   from base_orders
@@ -61,6 +79,24 @@ daily as (
     count(*)::int as total_cod_confirmed,
     count(*) filter (where bo.current_is_rto)::int as total_rto,
     count(*) filter (where bo.current_is_cancelled and not bo.current_is_rto and not bo.is_c2p)::int as total_cancelled,
+    count(*) filter (
+      where bo.current_is_cancelled
+        and not bo.current_is_rto
+        and not bo.is_c2p
+        and bo.cod_cancel_reason_offer_not_applied
+    )::int as total_cancelled_offer_not_applied,
+    count(*) filter (
+      where bo.current_is_cancelled
+        and not bo.current_is_rto
+        and not bo.is_c2p
+        and bo.cod_cancel_reason_client_asked_to_cancel
+    )::int as total_cancelled_client_asked_to_cancel,
+    count(*) filter (
+      where bo.current_is_cancelled
+        and not bo.current_is_rto
+        and not bo.is_c2p
+        and bo.cod_cancel_reason_product_colour_change
+    )::int as total_cancelled_product_colour_change,
     count(*) filter (where bo.current_is_delivered)::int as total_delivered,
     count(*) filter (where bo.is_c2p)::int as total_c2p
   from base_orders bo
@@ -71,6 +107,9 @@ select jsonb_build_object(
     'totalCodConfirmed', coalesce((select total_cod_confirmed from summary), 0),
     'rto', coalesce((select total_rto from summary), 0),
     'cancelled', coalesce((select total_cancelled from summary), 0),
+    'cancelledOfferNotApplied', coalesce((select total_cancelled_offer_not_applied from summary), 0),
+    'cancelledClientAskedToCancel', coalesce((select total_cancelled_client_asked_to_cancel from summary), 0),
+    'cancelledProductColourChange', coalesce((select total_cancelled_product_colour_change from summary), 0),
     'netDelivered',
       coalesce((select total_cod_confirmed from summary), 0)
       - coalesce((select total_rto from summary), 0)
@@ -96,6 +135,9 @@ select jsonb_build_object(
         'totalCodConfirmed', coalesce(d.total_cod_confirmed, 0),
         'rto', coalesce(d.total_rto, 0),
         'cancelled', coalesce(d.total_cancelled, 0),
+        'cancelledOfferNotApplied', coalesce(d.total_cancelled_offer_not_applied, 0),
+        'cancelledClientAskedToCancel', coalesce(d.total_cancelled_client_asked_to_cancel, 0),
+        'cancelledProductColourChange', coalesce(d.total_cancelled_product_colour_change, 0),
         'netDelivered',
           coalesce(d.total_cod_confirmed, 0)
           - coalesce(d.total_rto, 0)
