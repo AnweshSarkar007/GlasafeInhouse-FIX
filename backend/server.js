@@ -345,6 +345,13 @@ function requireReportFull(req, res, next) {
   next();
 }
 
+function requireAdmin(req, res, next) {
+  if (req.user?.userRole !== "ADMIN") {
+    return res.status(403).json({ success: false, error: "Admin access required" });
+  }
+  next();
+}
+
 function setAuthCookie(res, token) {
   res.cookie(AUTH_COOKIE_NAME, token, {
     httpOnly: true,
@@ -3768,7 +3775,7 @@ app.get("/api/reports/agents", requireAuth, requireReportView, async (req, res) 
 });
 
 // Team Performance: dashboard RPC
-app.get("/api/team-performance/dashboard", requireAuth, requireReportView, async (req, res) => {
+app.get("/api/team-performance/dashboard", requireAuth, requireAdmin, async (req, res) => {
   const startedAt = Date.now();
   try {
     const start = String(req.query.start_date || "").trim();
@@ -3798,7 +3805,7 @@ app.get("/api/team-performance/dashboard", requireAuth, requireReportView, async
   }
 });
 
-app.post("/api/team-performance/assignments", requireAuth, requireReportView, async (req, res) => {
+app.post("/api/team-performance/assignments", requireAuth, requireAdmin, async (req, res) => {
   try {
     const assignmentDate = String(req.body?.assignment_date || "").trim();
     const agentUserId = String(req.body?.agent_user_id || "").trim();
@@ -3879,7 +3886,7 @@ app.post("/api/team-performance/assignments", requireAuth, requireReportView, as
   }
 });
 
-app.patch("/api/team-performance/assignments/:id", requireAuth, requireReportView, async (req, res) => {
+app.patch("/api/team-performance/assignments/:id", requireAuth, requireAdmin, async (req, res) => {
   try {
     const assignmentId = String(req.params.id || "").trim();
     const teamCode = String(req.body?.team_code || "").trim();
@@ -3920,7 +3927,7 @@ app.patch("/api/team-performance/assignments/:id", requireAuth, requireReportVie
   }
 });
 
-app.delete("/api/team-performance/assignments/:id", requireAuth, requireReportView, async (req, res) => {
+app.delete("/api/team-performance/assignments/:id", requireAuth, requireAdmin, async (req, res) => {
   try {
     const assignmentId = String(req.params.id || "").trim();
     if (!assignmentId) {

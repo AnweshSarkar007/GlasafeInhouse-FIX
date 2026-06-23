@@ -369,6 +369,7 @@
       border-color: rgba(220, 38, 38, 0.25);
       box-shadow: 0 18px 34px rgba(220, 38, 38, 0.12);
     }
+    .tp-admin-only { display: none !important; }
     .metric-label {
       color: var(--muted);
       font-size: 12px;
@@ -1277,7 +1278,7 @@
       <a href="/cod-confirmation.html">COD</a>
       <a href="/abc-workspace.html">ABC</a>
       <a href="/report.html?view=cod">Report</a>
-      <a href="/report.html?view=productivity">Team Performance</a>
+      <a href="/report.html?view=productivity" class="tp-admin-only">Team Performance</a>
       <a href="/users.html" class="users-link">Users</a>
     </nav>
     <div class="app-nav__account">
@@ -1308,7 +1309,7 @@
           <strong>OFD / NDR / RTO</strong>
           <small>One-row journey rollup with OFD, NDR, RTO, and delivery outcomes.</small>
         </a>
-        <a class="sidebar-link" data-report-link="productivity" href="?view=productivity">
+        <a class="sidebar-link tp-admin-only" data-report-link="productivity" href="?view=productivity">
           <strong>Team Performance</strong>
           <small>Drag people into teams and view the team report for the selected date or range.</small>
         </a>
@@ -3549,6 +3550,19 @@
 
     (async function init() {
       try {
+        let isAdmin = false;
+        try {
+          const meRes = await apiFetch("/api/auth/me");
+          const me = await meRes.json();
+          isAdmin = me?.success && me.user?.userRole === "ADMIN";
+        } catch (_) { /* apiFetch handles auth redirects */ }
+
+        if (isAdmin) {
+          document.querySelectorAll(".tp-admin-only").forEach(el => el.classList.remove("tp-admin-only"));
+        } else if (state.view === "productivity") {
+          state.view = "cod";
+        }
+
         initTpDatePickers();
         bindTpControls();
         setActiveView(state.view);
