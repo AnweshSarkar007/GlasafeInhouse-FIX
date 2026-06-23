@@ -286,10 +286,10 @@
     }
     .segmented button:hover,
     .btn:hover { transform: translateY(-1px); }
+    .segmented button { background: #f3f4f6; color: #374151; }
     .segmented button.active {
-      background: linear-gradient(180deg, #111827 0%, #0f172a 100%);
-      color: #fff;
-      box-shadow: 0 10px 22px rgba(15, 23, 42, 0.16);
+      background: #d1d5db;
+      color: #1f2937;
     }
     input, select {
       border: 1px solid #cbd5e1;
@@ -360,6 +360,15 @@
     .metric-card.pickup::before { background: linear-gradient(180deg, var(--teal), #2dd4bf); }
     .metric-card.range::before { background: linear-gradient(180deg, var(--pink), #f472b6); }
     .metric-card.transfer::before { background: linear-gradient(180deg, #f97316, #fb7185); }
+    .metric-card.clickable { cursor: pointer; }
+    .metric-card.clickable:hover {
+      transform: translateY(-1px);
+      box-shadow: 0 18px 34px rgba(15, 23, 42, 0.12);
+    }
+    .metric-card.clickable.is-open {
+      border-color: rgba(220, 38, 38, 0.25);
+      box-shadow: 0 18px 34px rgba(220, 38, 38, 0.12);
+    }
     .metric-label {
       color: var(--muted);
       font-size: 12px;
@@ -389,6 +398,38 @@
       grid-template-columns: minmax(280px, 0.9fr) minmax(0, 1.1fr);
       gap: 16px;
       align-items: start;
+    }
+    .cod-cancel-breakdown {
+      display: grid;
+      gap: 14px;
+    }
+    .breakdown-head {
+      display: flex;
+      align-items: baseline;
+      justify-content: space-between;
+      gap: 12px;
+      flex-wrap: wrap;
+    }
+    .breakdown-title {
+      font-size: 14px;
+      font-weight: 800;
+      color: var(--ink);
+    }
+    .breakdown-note {
+      color: var(--muted);
+      font-size: 12px;
+    }
+    .breakdown-grid {
+      display: grid;
+      grid-template-columns: repeat(3, minmax(0, 1fr));
+      gap: 12px;
+    }
+    .breakdown-grid .metric-card {
+      min-height: 96px;
+      border-radius: 14px;
+    }
+    .breakdown-grid .metric-value {
+      font-size: clamp(20px, 1.8vw, 30px);
     }
     .ops-metric-grid {
       grid-template-columns: repeat(4, minmax(0, 1fr));
@@ -677,6 +718,406 @@
       font-size: 12px;
       font-weight: 700;
     }
+    .productivity-shell {
+      display: grid;
+      gap: 16px;
+    }
+    .productivity-print-header {
+      display: none;
+    }
+    .productivity-print-report {
+      display: none;
+    }
+    .productivity-status-bar {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 12px;
+      flex-wrap: wrap;
+      padding: 0 2px;
+    }
+    .productivity-status {
+      color: var(--muted);
+      font-size: 12px;
+      font-weight: 700;
+    }
+    .productivity-kpi-grid {
+      display: grid;
+      grid-template-columns: repeat(4, minmax(0, 1fr));
+      gap: 12px;
+    }
+    .productivity-kpi-grid .metric-card {
+      min-height: 104px;
+    }
+    .productivity-board {
+      display: grid;
+      grid-template-columns: minmax(0, 1fr);
+      gap: 14px;
+      align-items: start;
+    }
+    .productivity-panel {
+      border-radius: 18px;
+      border: 1px solid rgba(148,163,184,0.20);
+      background: linear-gradient(180deg, #fff, rgba(248,250,252,0.94));
+      box-shadow: 0 12px 28px rgba(15, 23, 42, 0.06);
+      overflow: hidden;
+    }
+    .productivity-panel-head {
+      padding: 14px 15px 0;
+    }
+    .productivity-panel-title {
+      font-size: 14px;
+      font-weight: 800;
+      letter-spacing: 0.02em;
+    }
+    .productivity-panel-sub {
+      margin-top: 4px;
+      color: var(--muted);
+      font-size: 12px;
+      line-height: 1.45;
+    }
+    .productivity-panel-body {
+      padding: 14px 15px 15px;
+      display: grid;
+      gap: 12px;
+    }
+    .productivity-palette,
+    .productivity-team-zone {
+      border-radius: 16px;
+      border: 1px solid rgba(148,163,184,0.18);
+      background: rgba(15,23,42,0.03);
+      padding: 12px;
+      min-height: 126px;
+    }
+    .productivity-zone-title {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 10px;
+      margin-bottom: 10px;
+      font-size: 11px;
+      font-weight: 800;
+      text-transform: uppercase;
+      letter-spacing: 0.08em;
+      color: var(--muted);
+    }
+    .productivity-chip-row {
+      display: flex;
+      flex-wrap: wrap;
+      gap: 8px;
+      min-height: 38px;
+    }
+    .productivity-chip {
+      display: inline-flex;
+      align-items: center;
+      gap: 8px;
+      min-height: 34px;
+      padding: 0 12px;
+      border-radius: 999px;
+      border: 1px solid rgba(148,163,184,0.22);
+      background: #fff;
+      color: var(--slate);
+      font-size: 12px;
+      font-weight: 700;
+      cursor: grab;
+      user-select: none;
+      box-shadow: 0 8px 16px rgba(15,23,42,0.05);
+    }
+    .productivity-chip:active { cursor: grabbing; }
+    .productivity-chip.agent {
+      background: linear-gradient(135deg, rgba(37,99,235,0.08), rgba(8,145,178,0.10));
+    }
+    .productivity-chip.metric {
+      background: linear-gradient(135deg, rgba(22,163,74,0.08), rgba(14,165,233,0.10));
+    }
+    .productivity-chip small {
+      display: block;
+      color: var(--muted);
+      font-weight: 700;
+      font-size: 10px;
+    }
+    tr[draggable="true"] {
+      cursor: grab;
+    }
+    tr[draggable="true"]:active {
+      cursor: grabbing;
+    }
+    .productivity-team-grid {
+      display: grid;
+      grid-template-columns: minmax(0, 1fr);
+      gap: 12px;
+    }
+    .productivity-team {
+      border-radius: 18px;
+      border: 1px solid rgba(148,163,184,0.20);
+      background: linear-gradient(180deg, #fff, rgba(248,250,252,0.96));
+      box-shadow: 0 12px 28px rgba(15,23,42,0.06);
+      overflow: hidden;
+      min-height: 100%;
+    }
+    .productivity-team-top {
+      padding: 14px 14px 10px;
+      border-bottom: 1px solid rgba(148,163,184,0.14);
+      background: linear-gradient(180deg, rgba(248,250,252,0.96), rgba(255,255,255,0.98));
+    }
+    .productivity-team-title {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 10px;
+      font-size: 14px;
+      font-weight: 800;
+      letter-spacing: 0.01em;
+    }
+    .productivity-team-meta {
+      margin-top: 6px;
+      display: flex;
+      flex-wrap: wrap;
+      gap: 8px;
+      color: var(--muted);
+      font-size: 11px;
+      font-weight: 700;
+    }
+    .productivity-team-body {
+      padding: 12px 14px 14px;
+      display: grid;
+      gap: 12px;
+    }
+    .productivity-team-controls {
+      display: grid;
+      grid-template-columns: minmax(0, 1fr) auto;
+      gap: 10px;
+      align-items: end;
+    }
+    .productivity-team-select {
+      width: 100%;
+      min-height: 38px;
+    }
+    .productivity-team-summary {
+      display: flex;
+      align-items: center;
+      gap: 8px;
+      color: var(--muted);
+      font-size: 11px;
+      font-weight: 700;
+      text-transform: uppercase;
+      letter-spacing: 0.08em;
+    }
+    .productivity-team-count {
+      display: inline-flex;
+      align-items: center;
+      justify-content: center;
+      min-width: 30px;
+      height: 24px;
+      padding: 0 8px;
+      border-radius: 999px;
+      background: rgba(37,99,235,0.10);
+      color: var(--blue);
+      font-size: 11px;
+      font-weight: 800;
+      letter-spacing: 0;
+    }
+    .productivity-team-table-wrap {
+      overflow-x: auto;
+      overflow-y: auto;
+      max-width: 100%;
+      border: 1px solid rgba(148,163,184,0.18);
+      border-radius: 14px;
+      background: #fff;
+    }
+    .productivity-team-table {
+      --tp-header-row-1: 30px;
+      --tp-header-row-2: 30px;
+      width: max-content;
+      min-width: 100%;
+      margin: 0;
+      table-layout: fixed;
+      border-collapse: separate;
+      border-spacing: 0;
+    }
+    .productivity-team-table thead tr:first-child th {
+      top: 0;
+      z-index: 4;
+      background: #eef4ff;
+      height: var(--tp-header-row-1);
+      min-height: var(--tp-header-row-1);
+      padding-top: 5px;
+      padding-bottom: 5px;
+      vertical-align: middle;
+    }
+    .productivity-team-table thead tr:nth-child(2) th {
+      top: var(--tp-header-row-1);
+      z-index: 4;
+      background: #f8fbff;
+      height: var(--tp-header-row-2);
+      min-height: var(--tp-header-row-2);
+      padding-top: 5px;
+      padding-bottom: 5px;
+      vertical-align: middle;
+    }
+    .productivity-team-table th,
+    .productivity-team-table td {
+      padding: 8px 9px;
+      border-right: 1px solid rgba(148,163,184,0.18);
+      border-bottom: 1px solid rgba(148,163,184,0.18);
+      vertical-align: middle;
+    }
+    .productivity-team-table thead th {
+      white-space: normal;
+      line-height: 1.2;
+      text-align: center;
+      box-shadow: inset 0 -1px 0 rgba(148,163,184,0.18);
+      font-size: 10px;
+      letter-spacing: 0.04em;
+    }
+    .productivity-team-table tbody td {
+      white-space: nowrap;
+      background: #fff;
+      font-size: 12px;
+    }
+    .productivity-team-table th:first-child,
+    .productivity-team-table td:first-child {
+      position: sticky;
+      left: 0;
+      z-index: 3;
+      background: #fff;
+      box-shadow: 1px 0 0 rgba(148,163,184,0.18);
+      text-align: left;
+    }
+    .productivity-team-table thead th:first-child {
+      z-index: 5;
+      background: #eef4ff;
+    }
+    .productivity-team-table th.group {
+      text-align: center;
+      vertical-align: middle;
+    }
+    .productivity-team-table th.agent,
+    .productivity-team-table td.agent {
+      min-width: 170px;
+      width: 170px;
+    }
+    .productivity-team-table th.metric,
+    .productivity-team-table td.metric {
+      min-width: 78px;
+      width: 78px;
+    }
+    .productivity-team-table th.metric.wide,
+    .productivity-team-table td.metric.wide {
+      min-width: 96px;
+      width: 96px;
+    }
+    .productivity-team-table th.metric.xwide,
+    .productivity-team-table td.metric.xwide {
+      min-width: 112px;
+      width: 112px;
+    }
+    .productivity-team-table th.num,
+    .productivity-team-table td.num {
+      text-align: right;
+    }
+    .productivity-team-table td.action,
+    .productivity-team-table th.action {
+      text-align: center;
+      width: 52px;
+      min-width: 52px;
+    }
+    .productivity-team-summary-row td {
+      background: rgba(37,99,235,0.04);
+    }
+    .productivity-team-summary-row td.agent {
+      font-weight: 800;
+      color: var(--slate);
+    }
+    .productivity-team-summary-row td.summary-empty {
+      background: rgba(37,99,235,0.02);
+    }
+    .productivity-team-summary-row td.summary-merge {
+      padding: 6px 8px;
+    }
+    .productivity-team-table td.tp-merged-summary-cell {
+      vertical-align: middle;
+      background: rgba(37,99,235,0.04);
+      font-weight: 700;
+    }
+    .tp-summary-grid {
+      display: grid;
+      grid-template-columns: repeat(4, minmax(0, 1fr));
+      gap: 6px;
+      align-items: stretch;
+    }
+    .tp-summary-item {
+      display: grid;
+      gap: 2px;
+      padding: 6px 7px;
+      border: 1px solid rgba(148,163,184,0.20);
+      border-radius: 8px;
+      background: #fff;
+      min-width: 0;
+    }
+    .tp-summary-item span {
+      color: var(--muted);
+      font-size: 9px;
+      font-weight: 800;
+      text-transform: uppercase;
+      letter-spacing: 0.03em;
+      line-height: 1.1;
+    }
+    .tp-summary-item strong {
+      font-size: 12px;
+      line-height: 1.1;
+    }
+    .productivity-team-empty {
+      padding: 12px 2px 2px;
+      color: var(--muted);
+      font-size: 12px;
+      line-height: 1.5;
+    }
+    .productivity-team-zone + .productivity-team-zone { margin-top: 10px; }
+    .productivity-dropzone {
+      min-height: 92px;
+      display: grid;
+      align-content: start;
+      gap: 8px;
+      transition: border-color 120ms ease, background-color 120ms ease, transform 120ms ease;
+    }
+    .productivity-dropzone.is-over {
+      background: rgba(37,99,235,0.06);
+      border-color: rgba(37,99,235,0.35);
+      transform: translateY(-1px);
+    }
+    .productivity-empty {
+      color: var(--muted);
+      font-size: 12px;
+      line-height: 1.45;
+      padding: 6px 2px 4px;
+    }
+    .productivity-team-footer {
+      padding: 0 14px 14px;
+    }
+    .productivity-legend {
+      display: flex;
+      flex-wrap: wrap;
+      gap: 8px;
+    }
+    .productivity-pill {
+      display: inline-flex;
+      align-items: center;
+      gap: 8px;
+      min-height: 32px;
+      padding: 0 11px;
+      border-radius: 999px;
+      border: 1px solid rgba(148,163,184,0.18);
+      background: rgba(255,255,255,0.86);
+      font-size: 12px;
+      font-weight: 700;
+      color: var(--slate);
+    }
+    .productivity-note {
+      color: var(--muted);
+      font-size: 12px;
+      line-height: 1.55;
+    }
     .is-hidden { display: none !important; }
     .footer-note {
       color: var(--muted);
@@ -699,10 +1140,128 @@
     @media (max-width: 760px) {
       .workspace-shell { padding: 12px; }
       .metric-grid { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+      .breakdown-grid { grid-template-columns: 1fr; }
       .chart-svg { height: 300px; }
       .chart-shell, .chart-frame, .empty-state { min-height: 300px; }
       .bucket-grid { grid-template-columns: 1fr; }
+      .productivity-kpi-grid,
+      .productivity-board,
+      .productivity-team-grid {
+        grid-template-columns: 1fr;
+      }
       .hero { padding: 18px; }
+    }
+    @page {
+      size: A4 landscape;
+      margin: 8mm;
+    }
+    @media print {
+      html, body {
+        background: #fff !important;
+      }
+      body.print-productivity .app-nav,
+      body.print-productivity .report-sidebar,
+      body.print-productivity #filtersPanel,
+      body.print-productivity #codView,
+      body.print-productivity #abcView,
+      body.print-productivity #opsView,
+      body.print-productivity #journeyView,
+      body.print-productivity #productivityView,
+      body.print-productivity .hero,
+      body.print-productivity .footer-note,
+      body.print-productivity .btn,
+      body.print-productivity .logout-link {
+        display: none !important;
+      }
+      body.print-productivity .productivity-print-report {
+        display: grid;
+        grid-template-columns: repeat(2, minmax(0, 1fr));
+        grid-auto-flow: row dense;
+        gap: 8px;
+        padding: 0;
+        margin: 0;
+      }
+      body.print-productivity .productivity-print-titlebar {
+        grid-column: 1 / -1;
+        margin: 0 0 6px;
+        padding: 0 0 4px;
+        border-bottom: 1px solid #cbd5e1;
+      }
+      body.print-productivity .productivity-print-titlebar h1 {
+        margin: 0;
+        font-size: 14px;
+        font-weight: 800;
+        color: #0f172a;
+      }
+      body.print-productivity .productivity-print-titlebar .meta {
+        margin-top: 3px;
+        color: #475569;
+        font-size: 9px;
+        font-weight: 700;
+      }
+      body.print-productivity .team-report-block {
+        break-inside: avoid;
+        page-break-inside: avoid;
+        margin-bottom: 8px;
+        border: 1px solid #cbd5e1;
+        border-radius: 0;
+        overflow: hidden;
+      }
+      body.print-productivity .team-report-block .team-header {
+        padding: 6px 8px;
+        background: #f8fafc;
+        border-bottom: 1px solid #cbd5e1;
+        font-size: 11px;
+        font-weight: 800;
+        color: #0f172a;
+      }
+      body.print-productivity .team-report-block .team-body {
+        padding: 0;
+      }
+      body.print-productivity .team-report-block.is-wide {
+        grid-column: 1 / -1;
+      }
+      body.print-productivity .team-report-block table {
+        width: 100%;
+        border-collapse: collapse;
+        table-layout: fixed;
+      }
+      body.print-productivity .team-report-block th,
+      body.print-productivity .team-report-block td {
+        padding: 4px 5px;
+        border-right: 1px solid #cbd5e1;
+        border-bottom: 1px solid #cbd5e1;
+        font-size: 9px;
+        line-height: 1.2;
+        vertical-align: middle;
+      }
+      body.print-productivity .team-report-block thead th {
+        background: #eef2ff;
+        color: #0f172a;
+        font-size: 8px;
+        font-weight: 800;
+        text-transform: uppercase;
+        letter-spacing: 0.01em;
+      }
+      body.print-productivity .team-report-block thead {
+        display: table-header-group;
+      }
+      body.print-productivity .team-report-block tr {
+        break-inside: avoid;
+        page-break-inside: avoid;
+      }
+      body.print-productivity .team-report-block td.agent {
+        font-weight: 800;
+        width: 140px;
+      }
+      body.print-productivity .team-report-block td.team-value {
+        text-align: right;
+        white-space: nowrap;
+      }
+      body.print-productivity .team-report-block td.merge-label {
+        background: #f8fafc;
+        font-weight: 700;
+      }
     }
   </style>
 </head>
@@ -718,6 +1277,7 @@
       <a href="/cod-confirmation.html">COD</a>
       <a href="/abc-workspace.html">ABC</a>
       <a href="/report.html?view=cod">Report</a>
+      <a href="/report.html?view=productivity">Team Performance</a>
       <a href="/users.html" class="users-link">Users</a>
     </nav>
     <div class="app-nav__account">
@@ -747,6 +1307,10 @@
         <a class="sidebar-link" data-report-link="journey" href="?view=journey">
           <strong>OFD / NDR / RTO</strong>
           <small>One-row journey rollup with OFD, NDR, RTO, and delivery outcomes.</small>
+        </a>
+        <a class="sidebar-link" data-report-link="productivity" href="?view=productivity">
+          <strong>Team Performance</strong>
+          <small>Drag people into teams and view the team report for the selected date or range.</small>
         </a>
       </nav>
       <div class="sidebar-footer">
@@ -786,7 +1350,7 @@
         </div>
       </section>
 
-      <section class="panel">
+      <section class="panel" id="filtersPanel">
         <div class="panel-head">
           <div>
             <div class="panel-title">Filters</div>
@@ -820,7 +1384,7 @@
               <div class="actions">
                 <button type="button" class="btn btn-ghost" id="resetBtn">Reset</button>
                 <button type="button" class="btn btn-refresh" id="refreshBtn">Refresh</button>
-                <button type="button" class="btn btn-primary" id="applyBtn">Apply</button>
+                <button type="button" class="btn btn-ghost" id="applyBtn">Apply</button>
               </div>
             </div>
           </div>
@@ -839,10 +1403,10 @@
             <div class="metric-value" id="totalRto">0</div>
             <div class="metric-sub">Orders marked as RTO, including transit and seller return statuses.</div>
           </div>
-          <div class="metric-card cancelled">
+          <div class="metric-card cancelled clickable" data-cod-breakdown-toggle role="button" tabindex="0" aria-controls="codCancelledBreakdownPanel" aria-expanded="false">
             <div class="metric-label">ACTUAL CANCELLED</div>
             <div class="metric-value" id="totalCancelled">0</div>
-            <div class="metric-sub">Cancelled orders after excluding RTO and C2P overlaps.</div>
+            <div class="metric-sub">Cancelled orders after excluding RTO and C2P overlaps. Click for reason split.</div>
           </div>
           <div class="metric-card net">
             <div class="metric-label">NET DELIVERED</div>
@@ -858,6 +1422,34 @@
             <div class="metric-label">C2P</div>
             <div class="metric-value" id="totalC2p">0</div>
             <div class="metric-sub">Orders with the matching `_C2P` Shopify tag.</div>
+          </div>
+        </section>
+
+        <section class="panel cod-cancel-breakdown is-hidden" id="codCancelledBreakdownPanel">
+          <div class="panel-head">
+            <div>
+              <div class="panel-title">Actual Cancelled Breakdown</div>
+              <div class="panel-sub">Reason-tag counts from deduped Shopify tags. One order can count in more than one bucket.</div>
+            </div>
+          </div>
+          <div class="panel-body">
+            <div class="breakdown-grid">
+              <div class="metric-card cancelled">
+                <div class="metric-label">OFFER NOT APPLIED</div>
+                <div class="metric-value" id="codBreakdownOfferNotApplied">0</div>
+                <div class="metric-sub">Matched from `offer_not_applied`.</div>
+              </div>
+              <div class="metric-card cancelled">
+                <div class="metric-label">CLIENT ASKED TO CANCEL</div>
+                <div class="metric-value" id="codBreakdownClientAskedToCancel">0</div>
+                <div class="metric-sub">Matched from `CX_asked_to_cancel`.</div>
+              </div>
+              <div class="metric-card cancelled">
+                <div class="metric-label">PRODUCT / COLOUR CHANGE</div>
+                <div class="metric-value" id="codBreakdownProductColourChange">0</div>
+                <div class="metric-sub">Matched from `prod/color_changeby_cx`.</div>
+              </div>
+            </div>
           </div>
         </section>
 
@@ -1089,15 +1681,20 @@
             <div class="metric-value" id="journeyCurrentOfdOrders">0</div>
             <div class="metric-sub" id="journeyCurrentOfdSub">Still open after the selected OFD window.</div>
           </div>
-          <div class="metric-card pickup">
-            <div class="metric-label">DELIVERED %</div>
-            <div class="metric-value" id="journeyDeliveredPct">0.00%</div>
-            <div class="metric-sub">Delivered orders as a share of OFD cohort.</div>
+          <div class="metric-card percent">
+            <div class="metric-label">OFD TO NDR %</div>
+            <div class="metric-value" id="journeyOfdToNdrPct">0.00%</div>
+            <div class="metric-sub" id="journeyOfdToNdrSub">0 of 0 OFD orders</div>
           </div>
           <div class="metric-card percent">
-            <div class="metric-label">RTO RECOVERY %</div>
-            <div class="metric-value" id="journeyRtoRecoveryPct">0.00%</div>
-            <div class="metric-sub" id="journeyRtoRecoverySub">RTO manual dispatch / new order created: 0</div>
+            <div class="metric-label">OFD TO RTO %</div>
+            <div class="metric-value" id="journeyOfdToRtoPct">0.00%</div>
+            <div class="metric-sub" id="journeyOfdToRtoSub">0 of 0 OFD orders</div>
+          </div>
+          <div class="metric-card percent">
+            <div class="metric-label">NDR TO DELIVERED %</div>
+            <div class="metric-value" id="journeyNdrToDeliveredPct">0.00%</div>
+            <div class="metric-sub" id="journeyNdrToDeliveredSub">0 of 0 NDR orders</div>
           </div>
         </section>
 
@@ -1184,6 +1781,11 @@
             <div class="metric-value" id="opsOrdersPickedUp">0</div>
             <div class="metric-sub">Orders picked up within 24 hours of punch time, excluding Sundays from rate impact.</div>
           </div>
+          <div class="metric-card pickup">
+            <div class="metric-label">48 HRS PICK UP RATE</div>
+            <div class="metric-value" id="opsPickup48hRate">0.00%</div>
+            <div class="metric-sub" id="opsPickup48hSub">Picked-up-within-48H as a share of punched orders, excluding Sundays.</div>
+          </div>
           <div class="metric-card percent">
             <div class="metric-label">24 HRS PICK UP RATE</div>
             <div class="metric-value" id="opsPickup24hRate">0.00%</div>
@@ -1196,7 +1798,7 @@
               <div class="panel-head">
               <div>
                 <div class="panel-title">OPS Trend</div>
-                <div class="panel-sub">Daily line chart for orders, net orders, punch volume, and pickup performance.</div>
+                <div class="panel-sub">Daily line chart for orders, net orders, punch volume, and 24/48-hour pickup performance.</div>
               </div>
             </div>
             <div class="panel-body">
@@ -1220,7 +1822,7 @@
             <div class="panel-head">
               <div>
                 <div class="panel-title">Daily Breakdown</div>
-                <div class="panel-sub">Date-wise punch activity with counts and 24-hour pickup performance.</div>
+                <div class="panel-sub">Date-wise punch activity with counts and 24/48-hour pickup performance.</div>
               </div>
             </div>
             <div class="panel-body report-table-wrap">
@@ -1233,11 +1835,13 @@
                       <th class="num">Net Orders</th>
                       <th class="num">Punched Orders</th>
                       <th class="num">Orders Picked Up</th>
+                      <th class="num">Orders Picked Up 48 Hours</th>
                       <th class="num">24 Hours Pick Up Rate</th>
+                      <th class="num">48 Hours Pick Up Rate</th>
                     </tr>
                   </thead>
                   <tbody id="opsTableBody">
-                    <tr><td colspan="6" style="color: var(--muted);">Run the report to load daily OPS data.</td></tr>
+                    <tr><td colspan="8" style="color: var(--muted);">Run the report to load daily OPS data.</td></tr>
                   </tbody>
                 </table>
               </div>
@@ -1245,6 +1849,56 @@
           </article>
         </section>
       </section>
+
+      <section id="productivityView" class="view-stack is-hidden">
+        <section class="panel">
+          <div class="panel-head">
+          <div>
+              <div class="panel-title">Team Performance Dashboard</div>
+              <div class="panel-sub">Drag people into teams and the report updates for that team.</div>
+            </div>
+            <div class="actions">
+              <button type="button" class="btn btn-ghost" id="tpPrintBtn">Print / PDF</button>
+              <button type="button" class="btn btn-ghost" id="tpRefreshBtn">Refresh</button>
+            </div>
+          </div>
+          <div class="panel-body productivity-shell">
+            <div class="productivity-print-header" aria-hidden="true">
+              <div class="productivity-print-title">Team Performance Dashboard</div>
+              <div class="productivity-print-meta">
+                <span id="tpPrintRange">Range: -</span>
+                <span id="tpPrintRefresh">Refreshed: -</span>
+                <span id="tpPrintStatus">Status: -</span>
+              </div>
+            </div>
+
+            <!-- Date range controls -->
+            <div class="productivity-status-bar">
+              <div style="display:flex;align-items:center;gap:8px;margin-bottom:8px;">
+                <div class="segmented" id="tpRangeButtons" role="tablist" aria-label="Team Performance date range">
+                  <button type="button" data-tp-range="today" class="active">Today</button>
+                  <button type="button" data-tp-range="yesterday">Yesterday</button>
+                  <button type="button" data-tp-range="custom">Custom</button>
+                </div>
+              </div>
+              <div id="tpCustomDates" style="display:none;gap:10px;flex-wrap:wrap;align-items:center;">
+                <label style="font-size:12px;font-weight:800;color:var(--muted);text-transform:uppercase;letter-spacing:.06em;">From</label>
+                <input type="date" id="tpStartDate" class="filter-input" style="width:148px;">
+                <label style="font-size:12px;font-weight:800;color:var(--muted);text-transform:uppercase;letter-spacing:.06em;">To</label>
+                <input type="date" id="tpEndDate" class="filter-input" style="width:148px;">
+                <button type="button" class="btn btn-ghost" id="tpApplyBtn" style="min-height:36px;padding:0 18px;">Load</button>
+              </div>
+              <div class="productivity-status" id="tpStatus">Select a date range and click Load.</div>
+            </div>
+
+            <div class="productivity-board">
+              <section class="productivity-team-grid" id="tpTeamGrid" aria-label="Team stacks"></section>
+            </div>
+          </div>
+        </section>
+      </section>
+
+      <section id="tpPrintReport" class="productivity-print-report" aria-hidden="true"></section>
 
       <div class="footer-note" id="dataNote">
         Report values are derived from the underlying operational tables for the active view. If no rows match the selected window or agent, the dashboard stays stable and shows zeros.
@@ -1300,6 +1954,17 @@
         emptyMessage: "Run the report to load the OFD cohort chart.",
         filtersSubtitle: "Select the reporting window and the OFD agent whose cohort should be tracked.",
         sidebarHint: "The view counts orders that first hit OFD in the selected range."
+      },
+      productivity: {
+        title: "Team Performance Dashboard",
+        subtitle: "Drag people into teams and view the team report for the selected date or date range.",
+        prefix: "TEAM",
+        endpoint: "/api/team-performance/dashboard",
+        heroTagLabel: "Range",
+        heroSource: "Source: team assignments + operational tables",
+        emptyMessage: "Select a date range and click Load.",
+        filtersSubtitle: "Use the Team Performance date pickers below.",
+        sidebarHint: "Single date allows edits. Date ranges are read-only."
       }
     };
 
@@ -1311,7 +1976,18 @@
       agent: "ALL",
       report: null,
       agentsLoaded: false,
-      agents: []
+      agents: [],
+      codCancelledBreakdownOpen: false,
+      tpStartDate: "",
+      tpEndDate: "",
+      tpReport: null,
+      tpLoading: false,
+      tpMutating: false,
+      tpLastRefresh: "",
+      tpDragAgentId: null,
+      tpDragAgentName: "",
+      tpDragSourceTeam: null,
+      tpDragAssignmentId: null
     };
 
     const el = {
@@ -1325,6 +2001,7 @@
       windowDays: document.getElementById("windowDays"),
       queryState: document.getElementById("queryState"),
       filtersSubtitle: document.getElementById("filtersSubtitle"),
+      filtersPanel: document.getElementById("filtersPanel"),
       filterHint: document.getElementById("filterHint"),
       sidebarHint: document.getElementById("sidebarHint"),
       rangeButtons: document.getElementById("rangeButtons"),
@@ -1343,6 +2020,11 @@
       codChartFrame: document.getElementById("codChartFrame"),
       codChartSvg: document.getElementById("codChartSvg"),
       codChartTooltip: document.getElementById("codChartTooltip"),
+      codCancelledBreakdownPanel: document.getElementById("codCancelledBreakdownPanel"),
+      codCancelledBreakdownToggle: document.querySelector("[data-cod-breakdown-toggle]"),
+      codBreakdownOfferNotApplied: document.getElementById("codBreakdownOfferNotApplied"),
+      codBreakdownClientAskedToCancel: document.getElementById("codBreakdownClientAskedToCancel"),
+      codBreakdownProductColourChange: document.getElementById("codBreakdownProductColourChange"),
       abcChartShell: document.getElementById("abcChartShell"),
       abcChartEmpty: document.getElementById("abcChartEmpty"),
       abcChartFrame: document.getElementById("abcChartFrame"),
@@ -1355,13 +2037,38 @@
       opsChartSvg: document.getElementById("opsChartSvg"),
       opsChartTooltip: document.getElementById("opsChartTooltip"),
       opsTableBody: document.getElementById("opsTableBody"),
+      opsPickup48hRate: document.getElementById("opsPickup48hRate"),
+      opsPickup48hSub: document.getElementById("opsPickup48hSub"),
       journeyChartShell: document.getElementById("journeyChartShell"),
       journeyChartEmpty: document.getElementById("journeyChartEmpty"),
       journeyChartFrame: document.getElementById("journeyChartFrame"),
       journeyChartSvg: document.getElementById("journeyChartSvg"),
       journeyChartTooltip: document.getElementById("journeyChartTooltip"),
       journeyTableBody: document.getElementById("journeyTableBody"),
-      journeyRowsNote: document.getElementById("journeyRowsNote")
+      journeyRowsNote: document.getElementById("journeyRowsNote"),
+      journeyOfdToNdrPct: document.getElementById("journeyOfdToNdrPct"),
+      journeyOfdToNdrSub: document.getElementById("journeyOfdToNdrSub"),
+      journeyOfdToRtoPct: document.getElementById("journeyOfdToRtoPct"),
+      journeyOfdToRtoSub: document.getElementById("journeyOfdToRtoSub"),
+      journeyNdrToDeliveredPct: document.getElementById("journeyNdrToDeliveredPct"),
+      journeyNdrToDeliveredSub: document.getElementById("journeyNdrToDeliveredSub"),
+      productivityView: document.getElementById("productivityView"),
+      tpStatus: document.getElementById("tpStatus"),
+      tpStartDate: document.getElementById("tpStartDate"),
+      tpEndDate: document.getElementById("tpEndDate"),
+      tpApplyBtn: document.getElementById("tpApplyBtn"),
+      tpPrintBtn: document.getElementById("tpPrintBtn"),
+      tpRefreshBtn: document.getElementById("tpRefreshBtn"),
+      tpRangeButtons: document.getElementById("tpRangeButtons"),
+      tpCustomDates: document.getElementById("tpCustomDates"),
+      tpAgentPool: document.getElementById("tpAgentPool"),
+      tpPoolCount: document.getElementById("tpPoolCount"),
+      tpTeamGrid: document.getElementById("tpTeamGrid"),
+      tpEditNote: document.getElementById("tpEditNote"),
+      tpPrintRange: document.getElementById("tpPrintRange"),
+      tpPrintRefresh: document.getElementById("tpPrintRefresh"),
+      tpPrintStatus: document.getElementById("tpPrintStatus"),
+      tpPrintReport: document.getElementById("tpPrintReport")
     };
     const escapeHtml = window.WorkspaceUtils?.escapeHtml || (value => String(value ?? "").replace(/[&<>"']/g, ch => ({
       "&": "&amp;",
@@ -1373,7 +2080,7 @@
 
     function getViewFromUrl() {
       const view = new URLSearchParams(window.location.search).get("view");
-      if (view === "abc" || view === "ops" || view === "journey") return view;
+      if (view === "abc" || view === "ops" || view === "journey" || view === "productivity") return view;
       return "cod";
     }
 
@@ -1429,8 +2136,759 @@
       return Math.max(Math.round((end - start) / 86400000) + 1, 0);
     }
 
+    // ── Team Performance helpers ──────────────────────────────────────────────
+
+    const TP_TEAM_DEFS = [
+      { code: "DISPATCH_OPS", label: "DISPATCH OPS" },
+      { code: "OFD_NDR_RTO",  label: "OFD / NDR / RTO" },
+      { code: "COD",          label: "COD" },
+      { code: "ABC",          label: "ABC" },
+      { code: "CS",           label: "CS" }
+    ];
+
+    function escapeAttr(value) {
+      return String(value ?? "").replace(/"/g, "&quot;");
+    }
+
+    function setTpStatus(msg) {
+      if (el.tpStatus) el.tpStatus.textContent = msg;
+      syncTpPrintHeader();
+    }
+
+    function syncTpPrintHeader() {
+      const start = state.tpStartDate || "";
+      const end = state.tpEndDate || "";
+      const rangeLabel = start && end
+        ? (start === end ? start : `${start} to ${end}`)
+        : "-";
+      if (el.tpPrintRange) el.tpPrintRange.textContent = `Range: ${rangeLabel}`;
+      if (el.tpPrintRefresh) el.tpPrintRefresh.textContent = `Refreshed: ${state.tpLastRefresh || el.lastRefresh?.textContent || "-"}`;
+      if (el.tpPrintStatus) el.tpPrintStatus.textContent = `Status: ${el.tpStatus?.textContent || "-"}`;
+    }
+
+    function formatDuration(totalSeconds) {
+      const value = Number(totalSeconds || 0);
+      const hours = Math.max(0, Math.floor(value / 3600));
+      const minutes = Math.max(0, Math.floor((value % 3600) / 60));
+      return `${String(hours).padStart(2, "0")}:${String(minutes).padStart(2, "0")}`;
+    }
+
+    function tpIsEditMode() {
+      return state.tpStartDate && state.tpEndDate && state.tpStartDate === state.tpEndDate;
+    }
+
+    function getTpTeamLabel(teamCode) {
+      return (TP_TEAM_DEFS.find(def => def.code === teamCode) || {}).label || teamCode;
+    }
+
+    function getTpAssignmentsByAgent(report = state.tpReport) {
+      const assignments = new Map();
+      for (const team of (report?.teams || [])) {
+        for (const agent of (team.agents || [])) {
+          assignments.set(String(agent.agent_user_id), {
+            teamCode: team.team_code,
+            teamName: team.team_name || getTpTeamLabel(team.team_code),
+            assignmentId: agent.assignment_id || null
+          });
+        }
+      }
+      return assignments;
+    }
+
+    function formatTpFrtMinutes(value) {
+      if (value === null || value === undefined || value === "") return "--";
+      return `${Math.max(0, Math.round(Number(value) / 60))}`;
+    }
+
+    function buildTpStackOptions(teamCode, assignmentsByAgent) {
+      const options = ['<option value="">Choose agent</option>'];
+      for (const agent of (state.agents || [])) {
+        const assigned = assignmentsByAgent.get(String(agent.id));
+        const disabled = assigned && assigned.teamCode === teamCode;
+        const suffix = assigned
+          ? assigned.teamCode === teamCode
+            ? " (already in this stack)"
+            : ` (in ${assigned.teamName})`
+          : "";
+        options.push(
+          `<option value="${escapeAttr(agent.id)}"${disabled ? " disabled" : ""}>${escapeHtml(agent.name)}${escapeHtml(suffix)}</option>`
+        );
+      }
+      return options.join("");
+    }
+
+    function buildTpPrintCellValue(value, formatter = null) {
+      return formatter ? formatter(value) : formatTpMetric(value);
+    }
+
+    function buildTpPrintTable(teamCode, teamData) {
+      const config = getTpDeckTableConfig(teamCode);
+      const agents = Array.isArray(teamData?.agents) ? teamData.agents : [];
+      const rows = agents.length ? agents : [];
+      const isOfdTeam = teamCode === "OFD_NDR_RTO" && state.tpReport?.ofd_summary;
+      const ofdSummary = state.tpReport?.ofd_summary || null;
+      const blockClass = teamCode === "OFD_NDR_RTO" || teamCode === "CS" ? "team-report-block is-wide" : "team-report-block";
+      const bodyRows = [];
+
+      if (isOfdTeam && ofdSummary) {
+        const teamRowSpan = Math.max(rows.length, 1);
+        rows.forEach((agent, idx) => {
+          const metrics = agent.metrics || {};
+          const outboundCells = config.groups.flatMap(group => group.columns).map(column => {
+            const value = column.formatter
+              ? column.formatter(metrics[column.key])
+              : formatTpMetric(metrics[column.key]);
+            return `<td class="${column.className || ""}">${escapeHtml(value)}</td>`;
+          }).join("");
+
+          const summaryCells = idx === 0
+            ? [
+                { key: "ofd_to_delivered_pct", formatter: formatTpPercent },
+                { key: "ofd_to_ndr_pct", formatter: formatTpPercent },
+                { key: "ndr_to_delivered_pct", formatter: formatTpPercent },
+                { key: "ndr_to_rto_pct", formatter: formatTpPercent }
+              ].map(metric => `<td class="team-value" rowspan="${teamRowSpan}">${escapeHtml(buildTpPrintCellValue(ofdSummary[metric.key], metric.formatter))}</td>`).join("")
+            : "";
+
+          bodyRows.push(`
+            <tr>
+              <td class="agent">${escapeHtml(agent.agent_name)}</td>
+              ${outboundCells}
+              ${summaryCells}
+            </tr>
+          `);
+        });
+
+        if (!rows.length) {
+          bodyRows.push(`
+            <tr>
+              <td class="agent">Team total</td>
+              <td class="team-value">${escapeHtml(buildTpPrintCellValue(ofdSummary.ofd_to_delivered_pct, formatTpPercent))}</td>
+              <td class="team-value">${escapeHtml(buildTpPrintCellValue(ofdSummary.ofd_to_ndr_pct, formatTpPercent))}</td>
+              <td class="team-value">${escapeHtml(buildTpPrintCellValue(ofdSummary.ndr_to_delivered_pct, formatTpPercent))}</td>
+              <td class="team-value">${escapeHtml(buildTpPrintCellValue(ofdSummary.ndr_to_rto_pct, formatTpPercent))}</td>
+            </tr>
+          `);
+        }
+      } else {
+        rows.forEach(agent => {
+          const metrics = agent.metrics || {};
+          const outboundCells = config.groups.flatMap(group => group.columns).map(column => {
+            const value = column.formatter
+              ? column.formatter(metrics[column.key])
+              : formatTpMetric(metrics[column.key]);
+            return `<td class="${column.className || ""}">${escapeHtml(value)}</td>`;
+          }).join("");
+          const singleCells = (config.singles || []).map(column => {
+            const value = column.formatter
+              ? column.formatter(metrics[column.key])
+              : formatTpMetric(metrics[column.key]);
+            return `<td class="${column.className || ""}">${escapeHtml(value)}</td>`;
+          }).join("");
+          bodyRows.push(`
+            <tr>
+              <td class="agent">${escapeHtml(agent.agent_name)}</td>
+              ${outboundCells}
+              ${singleCells}
+            </tr>
+          `);
+        });
+      }
+
+      const headerCells = teamCode === "OFD_NDR_RTO"
+        ? `
+          <tr>
+            <th rowspan="2">Agent Name</th>
+            <th colspan="3">Outbound</th>
+            <th colspan="4">Outcome</th>
+          </tr>
+          <tr>
+            <th>Total</th>
+            <th>Answered</th>
+            <th>Unanswered</th>
+            <th>OFD to Delivered %</th>
+            <th>OFD to NDR %</th>
+            <th>NDR to Delivered %</th>
+            <th>NDR to RTO %</th>
+          </tr>
+        `
+        : config.groups.length
+          ? `
+            <tr>
+              <th rowspan="2">Agent Name</th>
+              ${config.groups.map(group => `<th colspan="${group.columns.length}">${escapeHtml(group.label)}</th>`).join("")}
+              ${config.singles.length ? config.singles.map(column => `<th rowspan="2">${escapeHtml(column.label)}</th>`).join("") : ""}
+            </tr>
+            <tr>
+              ${config.groups.flatMap(group => group.columns).map(column => `<th>${escapeHtml(column.label)}</th>`).join("")}
+            </tr>
+          `
+          : `
+            <tr>
+              <th>Agent Name</th>
+              ${config.singles.map(column => `<th>${escapeHtml(column.label)}</th>`).join("")}
+            </tr>
+          `;
+
+      return `
+        <section class="${blockClass}">
+          <div class="team-header">${escapeHtml(getTpTeamLabel(teamCode))}</div>
+          <div class="team-body">
+            <table>
+              <thead>${headerCells}</thead>
+              <tbody>${bodyRows.join("")}</tbody>
+            </table>
+          </div>
+        </section>
+      `;
+    }
+
+    function buildTpPrintReport() {
+      const report = state.tpReport;
+      if (!report) return "";
+      const start = state.tpStartDate || report.start_date || "";
+      const end = state.tpEndDate || report.end_date || "";
+      const heading = start && end
+        ? `Team Performance Report — ${start} to ${end}`
+        : "Team Performance Report";
+      const teams = report.teams || [];
+      const orderedTeams = ["DISPATCH_OPS", "OFD_NDR_RTO", "COD", "ABC", "CS"];
+      const teamMap = new Map(teams.map(team => [team.team_code, team]));
+
+      return `
+        <div class="productivity-print-titlebar">
+          <h1>${escapeHtml(heading)}</h1>
+        </div>
+        ${orderedTeams.map(teamCode => buildTpPrintTable(teamCode, teamMap.get(teamCode) || { agents: [], totals: {} })).join("")}
+      `;
+    }
+
+    function formatTpMetric(value, formatter = null) {
+      if (formatter) return formatter(value);
+      if (value === null || value === undefined || value === "") return "0";
+      return formatCount(value);
+    }
+
+    function formatTpPercent(value) {
+      if (value === null || value === undefined || value === "") return "--";
+      return `${Number(value).toLocaleString("en-IN", { maximumFractionDigits: 2 })}%`;
+    }
+
+    function formatTpRating(value) {
+      if (value === null || value === undefined || value === "") return "--";
+      return Number(value).toLocaleString("en-IN", { maximumFractionDigits: 2 });
+    }
+
+    function formatTpSummaryMetric(value, formatter = null) {
+      if (formatter) return formatter(value);
+      return formatTpMetric(value);
+    }
+
+    function getTpColumnWidthClass(column) {
+      const extraWideKeys = new Set([
+        "talk_time_seconds",
+        "productive_seconds",
+        "average_rating",
+        "ofd_to_delivered_pct",
+        "ofd_to_ndr_pct",
+        "ndr_to_delivered_pct",
+        "ndr_to_rto_pct",
+        "ops_orders_picked_up",
+        "cod_confirmed",
+        "cod_c2p"
+      ]);
+      const wideKeys = new Set([
+        "avg_frt_seconds",
+        "ops_punched_orders",
+        "ops_pickup_24h_pct",
+        "ops_pickup_48h_pct",
+      ]);
+      if (extraWideKeys.has(column.key)) return "metric xwide";
+      if (wideKeys.has(column.key)) return "metric wide";
+      return "metric";
+    }
+
+    function getTpDeckTableConfig(teamCode) {
+      const inboundGroup = {
+        label: "Inbound",
+        columns: [
+          { key: "inbound_total", label: "Total", className: "num" },
+          { key: "inbound_answered", label: "Answered", className: "num" },
+          { key: "inbound_abandoned", label: "Abandoned", className: "num" }
+        ]
+      };
+      const outboundGroup = {
+        label: "Outbound",
+        columns: [
+          { key: "outbound_total", label: "Total", className: "num" },
+          { key: "outbound_answered", label: "Answered", className: "num" },
+          { key: "outbound_not_answered", label: "Unanswered", className: "num" }
+        ]
+      };
+      const callGroups = [
+        inboundGroup,
+        outboundGroup
+      ];
+      const outboundOnlyGroups = [
+        outboundGroup
+      ];
+
+      const configs = {
+        CS: {
+          groups: callGroups,
+          singles: [
+            { key: "talk_time_seconds", label: "Total Talktime (HH:MM)", className: "num", formatter: formatDuration },
+            { key: "kwik_assigned", label: "Assigned", className: "num" },
+            { key: "kwik_resolved", label: "Resolved", className: "num" },
+            { key: "avg_frt_seconds", label: "FRT (MIN)", className: "num", formatter: formatTpFrtMinutes },
+            { key: "average_rating", label: "CSAT", className: "num", formatter: formatTpRating },
+            { key: "productive_seconds", label: "Total Productive Hours", className: "num", formatter: formatDuration }
+          ]
+        },
+        ABC: {
+          groups: outboundOnlyGroups,
+          singles: [
+            { key: "talk_time_seconds", label: "Total Talktime (HH:MM)", className: "num", formatter: formatDuration }
+          ]
+        },
+        COD: {
+          groups: outboundOnlyGroups,
+          singles: [
+            { key: "cod_confirmed", label: "COD Confirmed", className: "num" },
+            { key: "cod_c2p", label: "COD Converted To Prepaid", className: "num" },
+            { key: "talk_time_seconds", label: "Total Talktime (HH:MM)", className: "num", formatter: formatDuration }
+          ]
+        },
+        OFD_NDR_RTO: {
+          groups: outboundOnlyGroups,
+          teamSummary: {
+            metrics: [
+              { key: "ofd_to_delivered_pct", label: "OFD to Delivered %", formatter: formatTpPercent },
+              { key: "ofd_to_ndr_pct", label: "OFD to NDR %", formatter: formatTpPercent },
+              { key: "ndr_to_delivered_pct", label: "NDR to Delivered %", formatter: formatTpPercent },
+              { key: "ndr_to_rto_pct", label: "NDR to RTO %", formatter: formatTpPercent }
+            ]
+          },
+          singles: [
+            { key: "ofd_to_delivered_pct", label: "OFD to Delivered %", className: "num", formatter: formatTpPercent },
+            { key: "ofd_to_ndr_pct", label: "OFD to NDR %", className: "num", formatter: formatTpPercent },
+            { key: "ndr_to_delivered_pct", label: "NDR to Delivered %", className: "num", formatter: formatTpPercent },
+            { key: "ndr_to_rto_pct", label: "NDR to RTO %", className: "num", formatter: formatTpPercent }
+          ]
+        },
+        DISPATCH_OPS: {
+          groups: [],
+          singles: [
+            { key: "ops_net_orders", label: "Net Orders", className: "num" },
+            { key: "ops_punched_orders", label: "Punched Orders", className: "num" },
+            { key: "ops_orders_picked_up", label: "Order Picked Up", className: "num" },
+            { key: "ops_pickup_24h_pct", label: "24 Hours Pick Up", className: "num", formatter: formatTpPercent },
+            { key: "ops_pickup_48h_pct", label: "48 Hours Pick Up", className: "num", formatter: formatTpPercent }
+          ]
+        }
+      };
+
+      return configs[teamCode] || { groups: callGroups, singles: [] };
+    }
+
+    function renderTpPool() {
+      if (!el.tpAgentPool) return;
+      const agents = state.agents || [];
+      if (el.tpPoolCount) el.tpPoolCount.textContent = String(agents.length);
+      const assignmentsByAgent = getTpAssignmentsByAgent();
+      el.tpAgentPool.innerHTML = agents.length
+        ? agents.map(agent => {
+            const assigned = assignmentsByAgent.get(String(agent.id));
+            const assignedText = assigned ? `Assigned to ${assigned.teamName}` : "Available";
+            return `
+              <div class="productivity-chip agent" title="${escapeAttr(agent.name)}">
+                <span>${escapeHtml(agent.name)}</span>
+                <small>${escapeHtml(assignedText)}</small>
+              </div>
+            `;
+          }).join("")
+        : `<div class="productivity-empty">No active employees found.</div>`;
+
+      if (el.tpEditNote) el.tpEditNote.style.display = tpIsEditMode() ? "" : "none";
+    }
+
+    function buildTpMetricsTable(teamCode, agents) {
+      if (!agents || agents.length === 0) {
+        return `<div class="productivity-team-empty">No agents assigned.</div>`;
+      }
+
+      const editable = tpIsEditMode();
+      const config = getTpDeckTableConfig(teamCode);
+      const groupedColumns = config.groups.flatMap(group => group.columns);
+      const singleColumns = config.singles || [];
+      const allColumns = [...groupedColumns, ...singleColumns];
+      const teamSummary = teamCode === "OFD_NDR_RTO" ? (state.tpReport?.ofd_summary || null) : null;
+      const isMergedOutcomeDeck = Boolean(teamSummary && config.teamSummary && teamCode === "OFD_NDR_RTO");
+      const mergedOutcomeCount = Math.max(agents.length, 1);
+      const colgroup = [
+        '<col class="agent">'
+      ];
+
+      allColumns.forEach(column => {
+        colgroup.push(`<col class="${getTpColumnWidthClass(column)}">`);
+      });
+
+      if (editable) {
+        colgroup.push('<col class="action">');
+      }
+
+      const rows = agents.map(agent => {
+        const metrics = agent.metrics || {};
+        const assignmentId = agent.assignment_id || "";
+        const removeCell = editable && assignmentId
+          ? `<td class="action"><button type="button" class="btn btn-ghost" data-tp-remove="${escapeAttr(assignmentId)}" style="min-width:32px;min-height:28px;padding:0 8px;" title="Remove agent">x</button></td>`
+          : (editable ? `<td class="action"></td>` : "");
+        const baseCells = groupedColumns.map(column => {
+          const value = column.formatter
+            ? column.formatter(metrics[column.key])
+            : formatTpMetric(metrics[column.key]);
+          return `<td class="${column.className || ""}">${value}</td>`;
+        }).join("");
+        const mergedSummaryCells = isMergedOutcomeDeck && config.teamSummary && teamSummary && agent === agents[0]
+          ? config.teamSummary.metrics.map(metric => {
+              const value = formatTpSummaryMetric(teamSummary[metric.key], metric.formatter);
+              return `<td class="num tp-merged-summary-cell" rowspan="${mergedOutcomeCount}">${escapeHtml(value)}</td>`;
+            }).join("")
+          : "";
+        return `
+          <tr>
+            <td class="agent"><strong>${escapeHtml(agent.agent_name)}</strong></td>
+            ${baseCells}
+            ${isMergedOutcomeDeck ? mergedSummaryCells : singleColumns.map(column => {
+              const value = column.formatter
+                ? column.formatter(metrics[column.key])
+                : formatTpMetric(metrics[column.key]);
+              return `<td class="${column.className || ""}">${value}</td>`;
+            }).join("")}
+            ${removeCell}
+          </tr>
+        `;
+      }).join("");
+
+      const hasGroups = config.groups.length > 0;
+      const topHeaderCells = hasGroups
+        ? [
+            '<th rowspan="2" class="agent">Agent Name</th>',
+            ...config.groups.map(group => `<th class="group" colspan="${group.columns.length}">${escapeHtml(group.label)}</th>`),
+            ...singleColumns.map(column => `<th rowspan="2" class="${column.className || ""} ${getTpColumnWidthClass(column)}">${escapeHtml(column.label)}</th>`),
+            ...(editable ? ['<th rowspan="2" class="action"></th>'] : [])
+          ].join("")
+        : [
+            '<th class="agent">Agent Name</th>',
+            ...singleColumns.map(column => `<th class="${column.className || ""} ${getTpColumnWidthClass(column)}">${escapeHtml(column.label)}</th>`),
+            ...(editable ? ['<th class="action"></th>'] : [])
+          ].join("");
+
+      const secondHeaderRow = hasGroups
+        ? `<tr>${config.groups.flatMap(group => group.columns).map(column => `<th class="${column.className || ""} ${getTpColumnWidthClass(column)}">${escapeHtml(column.label)}</th>`).join("")}</tr>`
+        : "";
+
+      return `
+        <div class="productivity-team-table-wrap">
+          <table class="report-table productivity-team-table">
+            <colgroup>${colgroup.join("")}</colgroup>
+            <thead>
+              <tr>${topHeaderCells}</tr>
+              ${secondHeaderRow}
+            </thead>
+            <tbody>${rows}</tbody>
+          </table>
+        </div>
+      `;
+    }
+
+    function setTpTeamControlsDisabled(disabled) {
+      if (!el.tpTeamGrid) return;
+      el.tpTeamGrid.querySelectorAll("[data-tp-stack-add], [data-tp-remove], [data-tp-stack-select]").forEach(node => {
+        node.disabled = Boolean(disabled);
+      });
+    }
+
+    function renderTpTeams() {
+      if (!el.tpTeamGrid) return;
+      const report = state.tpReport;
+      const teams = report?.teams || TP_TEAM_DEFS.map(d => ({ team_code: d.code, team_name: d.label, agents: [], totals: {} }));
+      const editable = tpIsEditMode();
+      const assignmentsByAgent = getTpAssignmentsByAgent(report);
+      el.tpTeamGrid.innerHTML = TP_TEAM_DEFS.map(def => {
+        const teamData = teams.find(t => t.team_code === def.code) || { agents: [] };
+        const teamAgents = teamData.agents || [];
+        const teamCount = teamAgents.length;
+        return `
+          <article class="productivity-team" data-tp-team="${escapeAttr(def.code)}"
+            style="display:flex;flex-direction:column;">
+            <div class="productivity-team-top">
+              <div class="productivity-team-title">
+                <span>${escapeHtml(def.label)}</span>
+                <span class="productivity-team-count">${teamCount}</span>
+              </div>
+              <div class="productivity-team-meta">
+                <span>${teamCount} agents</span>
+                <span>${editable ? "Editable" : "Read only"}</span>
+              </div>
+            </div>
+            <div class="productivity-team-body" style="flex:1;">
+              ${editable ? `
+                <div class="productivity-team-controls">
+                  <label class="field-group" style="gap:6px;">
+                    <span class="field-label" style="margin:0;">Add Agent</span>
+                    <select class="filter-input productivity-team-select" data-tp-stack-select="${escapeAttr(def.code)}">
+                      ${buildTpStackOptions(def.code, assignmentsByAgent)}
+                    </select>
+                  </label>
+                  <button type="button" class="btn btn-ghost" data-tp-stack-add="${escapeAttr(def.code)}">Add</button>
+                </div>` : ""}
+              ${buildTpMetricsTable(def.code, teamAgents)}
+            </div>
+          </article>`;
+      }).join("");
+
+      if (editable) {
+        el.tpTeamGrid.querySelectorAll("[data-tp-stack-add]").forEach(btn => {
+          btn.addEventListener("click", async () => {
+            if (state.tpMutating || state.tpLoading) return;
+            const teamCode = btn.dataset.tpStackAdd;
+            const select = el.tpTeamGrid.querySelector(`[data-tp-stack-select="${teamCode}"]`);
+            const agentId = select?.value || "";
+            if (!agentId) {
+              PremiumUX.toast("Choose an agent first.", "warning");
+              return;
+            }
+            await tpAssignAgent(agentId, teamCode, btn);
+          });
+        });
+
+        el.tpTeamGrid.querySelectorAll("[data-tp-remove]").forEach(btn => {
+          btn.addEventListener("click", () => {
+            if (state.tpMutating || state.tpLoading) return;
+            const assignmentId = btn.dataset.tpRemove;
+            tpRemoveAssignment(assignmentId);
+          });
+        });
+      }
+
+      setTpTeamControlsDisabled(state.tpMutating || state.tpLoading);
+    }
+
+    async function tpAssignAgent(agentUserId, teamCode, buttonEl = null) {
+      if (!state.tpStartDate || !tpIsEditMode() || state.tpMutating) return;
+      if (!agentUserId) return;
+
+      const agent = (state.agents || []).find(item => String(item.id) === String(agentUserId));
+      const teamData = (state.tpReport?.teams || []).find(t => t.team_code === teamCode);
+      const agentName = agent?.name || "Agent";
+      if (teamData && (teamData.agents || []).some(a => String(a.agent_user_id) === String(agentUserId))) {
+        PremiumUX.toast(`${agentName} is already in ${teamCode}`, "warning");
+        return;
+      }
+
+      const nextPositionIndex = teamData
+        ? Math.max(0, ...(teamData.agents || []).map(agentItem => Number(agentItem.position_index || 0))) + 1
+        : 1;
+
+      try {
+        state.tpMutating = true;
+        setTpTeamControlsDisabled(true);
+        PremiumUX.setButtonLoading(buttonEl, true, "Adding...");
+        const res = await apiFetch("/api/team-performance/assignments", {
+          method: "POST",
+          headers: { "Content-Type": "application/json" },
+          body: JSON.stringify({
+            assignment_date: state.tpStartDate,
+            agent_user_id: agentUserId,
+            team_code: teamCode,
+            position_index: nextPositionIndex
+          })
+        });
+        const data = await res.json();
+        if (!res.ok) {
+          PremiumUX.toast(data.error || "Failed to assign agent", "error");
+          return;
+        }
+        await tpLoadDashboard(true);
+      } catch (err) {
+        PremiumUX.toast(err.message || "Failed to assign agent", "error");
+        await tpLoadDashboard(true);
+      } finally {
+        state.tpMutating = false;
+        PremiumUX.setButtonLoading(buttonEl, false);
+        setTpTeamControlsDisabled(false);
+      }
+    }
+
+    async function tpMoveAgent(agentUserId, agentName, sourceTeam, targetTeam, assignmentId) {
+      if (!state.tpStartDate || !tpIsEditMode() || !sourceTeam || !targetTeam || sourceTeam === targetTeam) return;
+      if (!assignmentId) {
+        PremiumUX.toast("Move failed: missing source assignment id", "error");
+        return;
+      }
+      const agent = (state.agents || []).find(item => String(item.id) === String(agentUserId));
+      await tpAssignAgent(agent?.id || agentUserId, targetTeam);
+    }
+
+    async function tpRemoveAssignment(assignmentId) {
+      if (!assignmentId || !tpIsEditMode() || state.tpMutating) return;
+      try {
+        state.tpMutating = true;
+        setTpTeamControlsDisabled(true);
+        const res = await apiFetch(`/api/team-performance/assignments/${assignmentId}`, { method: "DELETE" });
+        const data = await res.json();
+        if (!res.ok) {
+          PremiumUX.toast(data.error || "Failed to remove assignment", "error");
+          await tpLoadDashboard(true);
+          return;
+        }
+        await tpLoadDashboard(true);
+      } catch (err) {
+        PremiumUX.toast(err.message || "Failed to remove assignment", "error");
+        await tpLoadDashboard(true);
+      } finally {
+        state.tpMutating = false;
+        setTpTeamControlsDisabled(false);
+      }
+    }
+
+    async function tpLoadDashboard(forceFresh = false) {
+      const start = state.tpStartDate;
+      const end   = state.tpEndDate;
+      if (!start || !end) { setTpStatus("Select a date range and click Load."); return; }
+      if (state.tpLoading) return;
+      state.tpLoading = true;
+      setTpStatus("Loading...");
+      setTpTeamControlsDisabled(true);
+      PremiumUX.setButtonLoading(el.tpApplyBtn, true, "Loading...");
+      try {
+        // Load agents if not already
+        if (!state.agentsLoaded) await loadAgents();
+
+        const query = new URLSearchParams({
+          start_date: start,
+          end_date: end
+        });
+        if (forceFresh) {
+          query.set("refresh", "1");
+          query.set("_ts", String(Date.now()));
+        }
+
+        const res = await apiFetch(`/api/team-performance/dashboard?${query.toString()}`);
+        const data = await res.json();
+        if (!res.ok || !data.success) throw new Error(data.error || "Failed to load dashboard");
+
+        const report = data.report;
+
+        state.tpReport = report;
+        state.agents = (report.active_users || state.agents || []).map(u => ({
+          id: u.id,
+          name: u.name,
+          isActive: true
+        }));
+        state.agentsLoaded = true;
+        state.tpLastRefresh = formatLocalStamp();
+        renderAgentOptions();
+        renderTpPool();
+        renderTpTeams();
+        syncTpPrintHeader();
+        const days = start === end ? `1 day (${start})` : `${start} -> ${end}`;
+        setTpStatus(`Loaded: ${days}${tpIsEditMode() ? " - Add/remove enabled" : " - Read-only range"}`);
+      } catch (err) {
+        setTpStatus(`Error: ${err.message}`);
+        PremiumUX.toast(err.message || "Failed to load team performance", "error");
+      } finally {
+        state.tpLoading = false;
+        PremiumUX.setButtonLoading(el.tpApplyBtn, false);
+        setTpTeamControlsDisabled(state.tpMutating);
+      }
+    }
+
+    function initTpDatePickers() {
+      const today = getIstDateKey();
+      state.tpStartDate = today;
+      state.tpEndDate   = today;
+      if (el.tpStartDate) el.tpStartDate.value = today;
+      if (el.tpEndDate)   el.tpEndDate.value   = today;
+      if (el.tpRangeButtons) {
+        [...el.tpRangeButtons.querySelectorAll("button")].forEach(b =>
+          b.classList.toggle("active", b.dataset.tpRange === "today")
+        );
+      }
+    }
+
+    async function handleTpPrint() {
+      if (!state.tpReport) {
+        PremiumUX.toast("Load the report before printing.", "warning");
+        return;
+      }
+      if (el.tpPrintReport) {
+        el.tpPrintReport.innerHTML = buildTpPrintReport();
+      }
+      document.body.classList.add("print-productivity");
+      syncTpPrintHeader();
+      await new Promise(requestAnimationFrame);
+      window.print();
+    }
+
+    function bindTpControls() {
+      if (el.tpApplyBtn) {
+        el.tpApplyBtn.addEventListener("click", () => {
+          state.tpStartDate = el.tpStartDate?.value || "";
+          state.tpEndDate   = el.tpEndDate?.value   || "";
+          tpLoadDashboard();
+        });
+      }
+      if (el.tpRefreshBtn) {
+        el.tpRefreshBtn.addEventListener("click", () => tpLoadDashboard());
+      }
+      if (el.tpPrintBtn) {
+        el.tpPrintBtn.addEventListener("click", () => handleTpPrint());
+      }
+      if (el.tpRangeButtons) {
+        el.tpRangeButtons.addEventListener("click", event => {
+          const button = event.target.closest("button[data-tp-range]");
+          if (!button) return;
+          const range = button.dataset.tpRange;
+          [...el.tpRangeButtons.querySelectorAll("button")].forEach(b =>
+            b.classList.toggle("active", b.dataset.tpRange === range)
+          );
+          if (el.tpCustomDates) {
+            el.tpCustomDates.style.display = range === "custom" ? "flex" : "none";
+          }
+          const today = getIstDateKey();
+          if (range === "today") {
+            state.tpStartDate = today;
+            state.tpEndDate = today;
+            if (el.tpStartDate) el.tpStartDate.value = today;
+            if (el.tpEndDate) el.tpEndDate.value = today;
+            tpLoadDashboard();
+          } else if (range === "yesterday") {
+            const yesterday = shiftIstDate(today, -1);
+            state.tpStartDate = yesterday;
+            state.tpEndDate = yesterday;
+            if (el.tpStartDate) el.tpStartDate.value = yesterday;
+            if (el.tpEndDate) el.tpEndDate.value = yesterday;
+            tpLoadDashboard();
+          }
+        });
+        [el.tpStartDate, el.tpEndDate].forEach(inp => {
+          if (!inp) return;
+          inp.addEventListener("change", () => {
+            [...el.tpRangeButtons.querySelectorAll("button")].forEach(b =>
+              b.classList.toggle("active", b.dataset.tpRange === "custom")
+            );
+            if (el.tpCustomDates) {
+              el.tpCustomDates.style.display = "flex";
+            }
+          });
+        });
+      }
+    }
+
     function setActiveView(view) {
-      state.view = view === "abc" ? "abc" : (view === "ops" ? "ops" : (view === "journey" ? "journey" : "cod"));
+      state.view = view === "abc" ? "abc" : (view === "ops" ? "ops" : (view === "journey" ? "journey" : (view === "productivity" ? "productivity" : "cod")));
       const cfg = REPORT_CONFIG[state.view];
       document.title = cfg.title;
       el.heroTitle.textContent = cfg.title;
@@ -1446,6 +2904,8 @@
       el.abcView.classList.toggle("is-hidden", state.view !== "abc");
       el.journeyView.classList.toggle("is-hidden", state.view !== "journey");
       el.opsView.classList.toggle("is-hidden", state.view !== "ops");
+      el.productivityView.classList.toggle("is-hidden", state.view !== "productivity");
+      document.getElementById("filtersPanel")?.classList.toggle("is-hidden", state.view === "productivity");
       if (state.agentsLoaded) renderAgentOptions();
       syncLabels();
     }
@@ -1458,7 +2918,9 @@
       el.heroRange.textContent = `Range: ${rangeLabel}`;
       const agentLabel = el.agentSelect.options[el.agentSelect.selectedIndex]?.textContent || "All Agents";
       el.heroAgent.textContent = `Agent: ${agentLabel}`;
-      const selectedTag = state.report?.selectedAgent?.tag || state.report?.selectedAgent?.name || cfg.prefix;
+      const selectedTag = state.view === "productivity"
+        ? cfg.prefix
+        : (state.report?.selectedAgent?.tag || state.report?.selectedAgent?.name || cfg.prefix);
       el.heroTag.textContent = `${cfg.heroTagLabel}: ${selectedTag || "-"}`;
       const windowLabel = state.range === "custom"
         ? `${countInclusiveDays(state.fromDate, state.toDate)} days`
@@ -1507,12 +2969,6 @@
     }
 
     function getVisibleAgents() {
-      if (state.view === "cod") {
-        return (state.agents || []).filter(agent => (agent.codReportTags || []).length > 0);
-      }
-      if (state.view === "abc") {
-        return (state.agents || []).filter(agent => (agent.abcReportTags || []).length > 0);
-      }
       return state.agents || [];
     }
 
@@ -1541,7 +2997,9 @@
       const data = await res.json();
       if (!res.ok || !data.success) throw new Error(data.error || "Failed to load agents");
 
-      state.agents = (data.agents || []).filter(agent => agent && agent.name);
+      state.agents = (data.agents || [])
+        .filter(agent => agent && agent.name)
+        .map(agent => ({ id: agent.id, name: agent.name, isActive: true }));
       state.agentsLoaded = true;
       renderAgentOptions();
     }
@@ -1716,12 +3174,14 @@
       document.getElementById("opsNetOrders").textContent = formatCount(summary.netOrders);
       document.getElementById("opsPunchedOrders").textContent = formatCount(summary.punchedOrders);
       document.getElementById("opsOrdersPickedUp").textContent = formatCount(summary.ordersPickedUp);
+      el.opsPickup48hRate.textContent = `${Number(summary.pickup48hRate || 0).toFixed(2)}%`;
+      el.opsPickup48hSub.textContent = `Picked up within 48 hours: ${formatCount(summary.ordersPickedUp48h)} orders`;
       document.getElementById("opsPickup24hRate").textContent = `${Number(summary.pickup24hRate || 0).toFixed(2)}%`;
     }
 
     function renderOpsTable(rows) {
       if (!Array.isArray(rows) || rows.length === 0) {
-        el.opsTableBody.innerHTML = `<tr><td colspan="6" style="color: var(--muted);">No OPS data matched the selected filters.</td></tr>`;
+        el.opsTableBody.innerHTML = `<tr><td colspan="8" style="color: var(--muted);">No OPS data matched the selected filters.</td></tr>`;
         return;
       }
       el.opsTableBody.innerHTML = rows.map(row => `
@@ -1731,7 +3191,9 @@
           <td class="num">${formatCount(row.netOrders)}</td>
           <td class="num">${formatCount(row.punchedOrders)}</td>
           <td class="num">${formatCount(row.ordersPickedUp)}</td>
+          <td class="num">${formatCount(row.ordersPickedUp48h)}</td>
           <td class="num">${Number(row.pickup24hRate || 0).toFixed(2)}%</td>
+          <td class="num">${Number(row.pickup48hRate || 0).toFixed(2)}%</td>
         </tr>
       `).join("");
     }
@@ -1758,6 +3220,8 @@
           Net orders: ${formatCount(row.netOrders)}<br>
           Punched orders: ${formatCount(row.punchedOrders)}<br>
           Orders picked up: ${formatCount(row.ordersPickedUp)}<br>
+          Orders picked up 48h: ${formatCount(row.ordersPickedUp48h)}<br>
+          48h pickup rate: ${Number(row.pickup48hRate || 0).toFixed(2)}%<br>
           24h pickup rate: ${Number(row.pickup24hRate || 0).toFixed(2)}%
         `,
         REPORT_CONFIG.ops.emptyMessage
@@ -1770,7 +3234,10 @@
       const ndr = Number(summary.ndrOrders || 0);
       const rto = Number(summary.rtoOrders || 0);
       const currentOfd = Number(summary.currentOfdOrders || 0);
-      const recovery = Number(summary.rtoRecoveryOrders || 0);
+      const ofdToNdr = Number(summary.ofdToNdrOrders || 0);
+      const ofdToRto = Number(summary.ofdToRtoOrders || 0);
+      const ndrBase = Number(summary.ndrBaseOrders || 0);
+      const ndrToDelivered = Number(summary.ndrToDeliveredOrders || 0);
 
       document.getElementById("journeyOfdOrders").textContent = formatCount(ofd);
       document.getElementById("journeyDeliveredOrders").textContent = formatCount(delivered);
@@ -1778,12 +3245,15 @@
       document.getElementById("journeyRtoOrders").textContent = formatCount(rto);
       document.getElementById("journeyCurrentOfdOrders").textContent = formatCount(currentOfd);
       document.getElementById("journeyDeliveredSub").textContent = `Share of OFD cohort: ${Number(summary.ofdDeliveredPct || 0).toFixed(2)}%`;
-      document.getElementById("journeyNdrSub").textContent = `Share of OFD cohort: ${Number(summary.ofdNdrPct || 0).toFixed(2)}%`;
-      document.getElementById("journeyRtoSub").textContent = `Share of OFD cohort: ${Number(summary.ofdRtoPct || 0).toFixed(2)}%`;
+      document.getElementById("journeyNdrSub").textContent = `Share of OFD cohort: ${Number(summary.ndrOutcomePct || 0).toFixed(2)}%`;
+      document.getElementById("journeyRtoSub").textContent = `Share of OFD cohort: ${Number(summary.rtoOutcomePct || 0).toFixed(2)}%`;
       document.getElementById("journeyCurrentOfdSub").textContent = `Still open after the selected OFD window: ${formatCount(currentOfd)} of ${formatCount(ofd)}`;
-      document.getElementById("journeyDeliveredPct").textContent = `${Number(summary.ofdDeliveredPct || 0).toFixed(2)}%`;
-      document.getElementById("journeyRtoRecoveryPct").textContent = `${Number(summary.rtoRecoveryPct || 0).toFixed(2)}%`;
-      document.getElementById("journeyRtoRecoverySub").textContent = `RTO recovery: ${formatCount(recovery)} of ${formatCount(rto)}`;
+      el.journeyOfdToNdrPct.textContent = `${Number(summary.ofdToNdrPct || 0).toFixed(2)}%`;
+      el.journeyOfdToNdrSub.textContent = `${formatCount(ofdToNdr)} of ${formatCount(ofd)} OFD orders`;
+      el.journeyOfdToRtoPct.textContent = `${Number(summary.ofdToRtoPct || 0).toFixed(2)}%`;
+      el.journeyOfdToRtoSub.textContent = `${formatCount(ofdToRto)} of ${formatCount(ofd)} OFD orders`;
+      el.journeyNdrToDeliveredPct.textContent = `${Number(summary.ndrToDeliveredPct || 0).toFixed(2)}%`;
+      el.journeyNdrToDeliveredSub.textContent = `${formatCount(ndrToDelivered)} of ${formatCount(ndrBase)} NDR orders`;
     }
 
     function renderJourneyTable(report) {
@@ -1840,13 +3310,20 @@
           <strong>${formatDateLabel(row.date)}</strong>
           OFD orders: ${formatCount(row.ofdOrders)}<br>
           Delivered: ${formatCount(row.deliveredOrders)} (${Number(row.ofdDeliveredPct || 0).toFixed(2)}%)<br>
-          NDR: ${formatCount(row.ndrOrders)} (${Number(row.ofdNdrPct || 0).toFixed(2)}%)<br>
-          RTO: ${formatCount(row.rtoOrders)} (${Number(row.ofdRtoPct || 0).toFixed(2)}%)<br>
-          Current OFD: ${formatCount(row.currentOfdOrders)} (${Number(row.currentOfdPct || 0).toFixed(2)}%)<br>
-          RTO Recovery: ${formatCount(row.rtoRecoveryOrders)} (${Number(row.rtoRecoveryPct || 0).toFixed(2)}%)
+          OFD -> NDR: ${formatCount(row.ofdToNdrOrders)} (${Number(row.ofdToNdrPct || 0).toFixed(2)}%)<br>
+          OFD -> RTO: ${formatCount(row.ofdToRtoOrders)} (${Number(row.ofdToRtoPct || 0).toFixed(2)}%)<br>
+          NDR -> Delivered: ${formatCount(row.ndrToDeliveredOrders)} (${Number(row.ndrToDeliveredPct || 0).toFixed(2)}%)<br>
+          Current OFD: ${formatCount(row.currentOfdOrders)} (${Number(row.currentOfdPct || 0).toFixed(2)}%)
         `,
         REPORT_CONFIG.journey.emptyMessage
       );
+    }
+
+    function syncCodCancelledBreakdownPanel() {
+      const open = state.codCancelledBreakdownOpen && state.view === "cod";
+      el.codCancelledBreakdownPanel.classList.toggle("is-hidden", !open);
+      el.codCancelledBreakdownToggle.classList.toggle("is-open", open);
+      el.codCancelledBreakdownToggle.setAttribute("aria-expanded", String(open));
     }
 
     function renderCodSummary(summary) {
@@ -1856,6 +3333,9 @@
       const netDelivered = Number(summary.netDelivered || 0);
       const c2p = Number(summary.c2p || 0);
       const rtoPct = Number(summary.rtoPct || 0);
+      const offerNotApplied = Number(summary.cancelledOfferNotApplied || 0);
+      const clientAskedToCancel = Number(summary.cancelledClientAskedToCancel || 0);
+      const productColourChange = Number(summary.cancelledProductColourChange || 0);
 
       document.getElementById("totalCodConfirmed").textContent = formatCount(total);
       document.getElementById("totalRto").textContent = formatCount(rto);
@@ -1868,11 +3348,14 @@
       document.getElementById("legendRto").textContent = formatCount(rto);
       document.getElementById("legendCancelled").textContent = formatCount(cancelled);
       document.getElementById("legendC2p").textContent = formatCount(c2p);
+      el.codBreakdownOfferNotApplied.textContent = formatCount(offerNotApplied);
+      el.codBreakdownClientAskedToCancel.textContent = formatCount(clientAskedToCancel);
+      el.codBreakdownProductColourChange.textContent = formatCount(productColourChange);
 
       const deliveredRatio = total > 0 ? Math.max(netDelivered / total, 0) : 0;
       const rtoRatio = total > 0 ? Math.max(rto / total, 0) : 0;
-      const cancelledRatio = total > 0 ? Math.max(cancelled / total, 0) : 0;
       document.getElementById("donutChart").style.background = `conic-gradient(var(--green) 0 ${deliveredRatio * 100}%, var(--amber) ${deliveredRatio * 100}% ${(deliveredRatio + rtoRatio) * 100}%, var(--red) ${(deliveredRatio + rtoRatio) * 100}% 100%)`;
+      syncCodCancelledBreakdownPanel();
     }
 
     function renderAbcSummary(summary) {
@@ -1936,9 +3419,17 @@
         renderOpsChart(dailyTrend);
         renderOpsTable(dailyTrend);
       }
+      if (state.view !== "cod") {
+        state.codCancelledBreakdownOpen = false;
+        syncCodCancelledBreakdownPanel();
+      }
     }
 
     async function runReport(refresh = false) {
+      if (state.view === "productivity") {
+        await tpLoadDashboard();
+        return;
+      }
       if (state.range === "custom" && (!state.fromDate || !state.toDate)) {
         PremiumUX.toast("Select both from and to dates.", "error");
         return;
@@ -1962,6 +3453,8 @@
           el.codChartEmpty.classList.remove("is-hidden");
           el.codChartFrame.classList.add("is-hidden");
           el.codChartEmpty.textContent = err.message || "Failed to load report";
+          state.codCancelledBreakdownOpen = false;
+          syncCodCancelledBreakdownPanel();
         } else if (state.view === "abc") {
           el.abcChartSvg.innerHTML = "";
           hideTooltip(el.abcChartTooltip);
@@ -1982,7 +3475,7 @@
           el.opsChartEmpty.classList.remove("is-hidden");
           el.opsChartFrame.classList.add("is-hidden");
           el.opsChartEmpty.textContent = err.message || "Failed to load report";
-          el.opsTableBody.innerHTML = `<tr><td colspan="5" style="color: var(--muted);">${err.message || "Failed to load report"}</td></tr>`;
+          el.opsTableBody.innerHTML = `<tr><td colspan="8" style="color: var(--muted);">${err.message || "Failed to load report"}</td></tr>`;
         }
       } finally {
         PremiumUX.setButtonLoading(el.applyBtn, false);
@@ -2028,6 +3521,18 @@
       resetFilters();
       await runReport(true);
     });
+    el.codCancelledBreakdownToggle.addEventListener("click", () => {
+      if (state.view !== "cod") return;
+      state.codCancelledBreakdownOpen = !state.codCancelledBreakdownOpen;
+      syncCodCancelledBreakdownPanel();
+    });
+    el.codCancelledBreakdownToggle.addEventListener("keydown", event => {
+      if (state.view !== "cod") return;
+      if (event.key !== "Enter" && event.key !== " ") return;
+      event.preventDefault();
+      state.codCancelledBreakdownOpen = !state.codCancelledBreakdownOpen;
+      syncCodCancelledBreakdownPanel();
+    });
 
     document.querySelectorAll(".logout-link").forEach(link => {
       link.addEventListener("click", async event => {
@@ -2037,8 +3542,15 @@
       });
     });
 
+    window.addEventListener("afterprint", () => {
+      document.body.classList.remove("print-productivity");
+      if (el.tpPrintReport) el.tpPrintReport.innerHTML = "";
+    });
+
     (async function init() {
       try {
+        initTpDatePickers();
+        bindTpControls();
         setActiveView(state.view);
         const today = getIstDateKey();
         state.fromDate = today;
@@ -2046,9 +3558,14 @@
         el.fromDateInput.value = today;
         el.toDateInput.value = today;
         setRange("today");
-        await loadAgents();
-        syncLabels();
-        await runReport(false);
+        if (state.view === "productivity") {
+          await tpLoadDashboard();
+          syncLabels();
+        } else {
+          await loadAgents();
+          syncLabels();
+          await runReport(false);
+        }
       } catch (err) {
         el.queryState.textContent = "Error";
         PremiumUX.toast(err.message || "Failed to initialize report", "error");
@@ -2057,3 +3574,5 @@
   </script>
 </body>
 </html>
+
+

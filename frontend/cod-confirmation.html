@@ -66,11 +66,22 @@
       flex-wrap: wrap;
       align-items: center;
     }
-    .view-tabs {
+    .cod-mode-label {
+      font-size: 12px;
+      font-weight: 800;
+      letter-spacing: 0.02em;
+      color: var(--muted);
+      text-transform: uppercase;
+      width: 100%;
+    }
+    .cod-mode-toggle {
       display: flex;
       gap: 6px;
       flex-wrap: wrap;
       width: 100%;
+    }
+    .cod-mode-toggle .btn {
+      min-width: 150px;
     }
     input, select, textarea {
       border: 1px solid #d1d5db;
@@ -483,10 +494,11 @@
   </div>
 
   <div class="filter-bar">
-    <div class="view-tabs">
-      <button type="button" class="btn tab active" data-view="CONFIRMATION">COD Confirmation</button>
-      <button type="button" class="btn tab" data-view="RETRY">Cancelled Orders Retry</button>
-      <button type="button" class="btn tab" data-view="CONVERSION">COD RTO Conversion</button>
+    <div class="cod-mode-label">COD Workspace</div>
+    <div class="cod-mode-toggle segmented-filter" id="codModeToggle">
+      <button type="button" class="btn tab active" data-cod-mode="CONFIRMATION">COD Confirmation</button>
+      <button type="button" class="btn tab" data-cod-mode="CANCELLED">Actual Cancelled</button>
+      <button type="button" class="btn tab" data-cod-mode="RTO">COD RTO</button>
     </div>
     <input type="date" id="dateFrom" aria-label="Order date from">
     <input type="date" id="dateTo" aria-label="Order date to">
@@ -626,7 +638,7 @@
           </div>
           <div class="form-actions">
             <span class="muted" id="confirmStatus">Save COD details.</span>
-            <button type="submit" class="btn btn-primary" id="saveConfirm">Save Confirmation</button>
+            <button type="submit" class="btn btn-ghost" id="saveConfirm">Save Confirmation</button>
           </div>
         </form>
 
@@ -661,7 +673,7 @@
           </div>
           <div class="form-actions">
             <span class="muted" id="retryStatus">Save cancelled retry details.</span>
-            <button type="submit" class="btn btn-primary" id="saveRetry">Save Retry</button>
+            <button type="submit" class="btn btn-ghost" id="saveRetry">Save Retry</button>
           </div>
         </form>
 
@@ -715,6 +727,7 @@
   const saveRetryBtn = document.getElementById("saveRetry");
   const dAssignedTo = document.getElementById("dAssignedTo");
   const dAssignedAt = document.getElementById("dAssignedAt");
+  const codModeButtons = document.querySelectorAll("[data-cod-mode]");
 
   const confirmationRemarkOptions = [
     { value: "", label: "Select remark" },
@@ -746,12 +759,13 @@
     search: "",
     dateFrom: "",
     dateTo: "",
+    codMode: "CONFIRMATION",
     paymentFilter: "COD_ONLY",
     fulfillmentFilter: "UNFULFILLED",
     activeFilter: "ACTIVE",
     confirmStatus: "ALL",
     remark: "ALL",
-    view: "CONFIRMATION"
+    view: "RETRY"
   };
 
   function escapeHtml(value) {
@@ -1071,6 +1085,25 @@
     fulfillmentFilter.value = "UNFULFILLED";
     paymentFilter.value = "COD_ONLY";
     setRemarkOptions(view);
+  }
+
+  function syncCodModeUi() {
+    codModeButtons.forEach(btn => {
+      const active = btn.dataset.codMode === state.codMode;
+      btn.classList.toggle("active", active);
+    });
+    state.view = state.codMode === "RTO"
+      ? "CONVERSION"
+      : state.codMode === "CANCELLED"
+        ? "RETRY"
+        : "CONFIRMATION";
+  }
+
+  function setCodMode(mode) {
+    state.codMode = mode === "RTO" ? "RTO" : mode === "CANCELLED" ? "CANCELLED" : "CONFIRMATION";
+    syncCodModeUi();
+    applyViewDefaults(state.view);
+    updateViewLabels();
   }
 
   function updateViewLabels() {
@@ -1400,14 +1433,11 @@
     state.remark = remarkFilter.value;
     applyFilters();
   });
-  document.querySelectorAll(".tab").forEach(btn => {
+  codModeButtons.forEach(btn => {
     btn.addEventListener("click", () => {
-      document.querySelectorAll(".tab").forEach(b => b.classList.remove("active"));
-      btn.classList.add("active");
-      state.view = btn.dataset.view;
       state.remark = "ALL";
       remarkFilter.value = "ALL";
-      applyViewDefaults(state.view);
+      setCodMode(btn.dataset.codMode);
       if (state.view === "CONVERSION") {
         codRemark.value = "";
         c2pConverted.value = "";
@@ -1421,7 +1451,7 @@
     state.search = "";
     state.dateFrom = "";
     state.dateTo = "";
-    applyViewDefaults(state.view);
+    setCodMode("CONFIRMATION");
     state.confirmStatus = "ALL";
     state.remark = "ALL";
     searchInput.value = "";
@@ -1429,7 +1459,6 @@
     dateToInput.value = "";
     confirmStatusFilter.value = "ALL";
     remarkFilter.value = "ALL";
-    setRemarkOptions(state.view);
     applyFilters();
   });
   document.getElementById("refreshBtn").addEventListener("click", () => loadOrders());
@@ -1584,6 +1613,7 @@
   (async () => {
     const ok = await loadCurrentUser();
     if (ok) {
+      setCodMode("CONFIRMATION");
       updateViewLabels();
       loadOrders();
     }

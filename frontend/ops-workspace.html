@@ -288,21 +288,13 @@
       font-weight: 800;
       padding: 8px 16px;
       font-size: 13px;
+      transition: transform 180ms ease, box-shadow 180ms ease, background-color 180ms ease, color 180ms ease;
     }
 
     .btn-primary { background: linear-gradient(135deg, var(--sky), var(--green)); color: white; }
-    .btn-ghost { background: #e5e7eb; color: #111827; }
+    .btn-ghost { background: linear-gradient(180deg, #ffffff 0%, #f8fafc 100%); color: #0f172a; }
     .btn-outline { background: white; color: #0f172a; border: 1px solid #cbd5e1; }
 
-    .filter-search-row #importOpsCsv.btn-primary:hover,
-    .filter-search-row #importOpsCsv.btn-primary:focus-visible,
-    .filter-search-row #applyFilters.btn-primary:hover,
-    .filter-search-row #applyFilters.btn-primary:focus-visible {
-      background: linear-gradient(135deg, var(--sky), var(--green));
-      color: white;
-      border-color: transparent;
-      box-shadow: 0 10px 22px rgba(15, 23, 42, 0.12);
-    }
 
     /* Workspace split */
     .workspace { display: grid; grid-template-columns: 420px 1fr; gap: 14px; }
@@ -756,6 +748,7 @@
           <option value="ALL">All</option>
           <option value="QUICK_DISPATCHED">Quick Dispatched</option>
           <option value="PUNCH">Punched</option>
+          <option value="NOT_PUNCH">Not Punched</option>
           <option value="NOT_QUICK_DISPATCHED">Not Quick Dispatched</option>
           <option value="MANUALLY_CANCELLED">Cancelled (manual)</option>
         </select>
@@ -769,10 +762,10 @@
         <button type="button" data-sort-dir="desc">Newest first</button>
       </div>
       <button type="button" class="btn btn-ghost" id="resetFilters">Reset</button>
-      <button type="button" class="btn btn-outline" id="exportCsv">Export CSV</button>
-      <button type="button" class="btn btn-outline" id="downloadOpsTemplate">Download CSV Format</button>
-      <button type="button" class="btn btn-primary" id="importOpsCsv">Import CSV</button>
-      <button type="button" class="btn btn-primary" id="applyFilters">Apply</button>
+      <button type="button" class="btn btn-ghost" id="exportCsv">Export CSV</button>
+      <button type="button" class="btn btn-ghost" id="downloadOpsTemplate">Download CSV Format</button>
+      <button type="button" class="btn btn-ghost" id="importOpsCsv">Import CSV</button>
+      <button type="button" class="btn btn-ghost" id="applyFilters">Apply</button>
       <input type="file" id="opsImportFile" accept=".csv,text/csv" style="display:none;">
     </div>
     <div class="import-hint">
@@ -788,7 +781,7 @@
       <div class="ops-import-file" id="opsImportConfirmFile">-</div>
       <div class="modal-actions">
         <button type="button" class="btn btn-ghost" id="opsImportCancelBtn">Cancel</button>
-        <button type="submit" class="btn btn-primary" id="opsImportConfirmBtn">OK, Import</button>
+        <button type="submit" class="btn btn-ghost" id="opsImportConfirmBtn">OK, Import</button>
       </div>
     </form>
   </dialog>
@@ -867,7 +860,7 @@
           <textarea id="opsRemarkText" maxlength="2000" placeholder="Write any remark for this order"></textarea>
           <div class="remark-actions">
             <span class="select-count" id="remarkStatus">Free text, max 2000 characters.</span>
-            <button type="button" class="btn btn-primary" id="saveRemark">Save Remark</button>
+            <button type="button" class="btn btn-ghost" id="saveRemark">Save Remark</button>
           </div>
         </div>
 
@@ -1314,8 +1307,8 @@
       const cancelledBadge = row.cancelled
         ? `<span class="badge cancelled">Cancelled</span>`
         : "";
-      const opsStatusLabel = row.punch_status ? "Punched" : (row.quick_dispatch_status ? "Quick Dispatched" : "");
-      const opsStatusBadge = opsStatusLabel ? `<span class="badge qd">${escapeHtml(opsStatusLabel)}</span>` : "";
+      const punchBadge = row.punch_status ? `<span class="badge qd">${escapeHtml("Punched")}</span>` : "";
+      const quickDispatchBadge = row.quick_dispatch_status ? `<span class="badge qd">${escapeHtml("Quick Dispatched")}</span>` : "";
       const mcancelBadge = row.cancelled_manually_at_shopify
         ? `<span class="badge mcancel">Cancelled (manual)</span>`
         : "";
@@ -1336,7 +1329,8 @@
             <div class="order-top-actions">
               ${assignedSelfBadge}
               ${assignedOtherBadge}
-              ${opsStatusBadge}
+              ${punchBadge}
+              ${quickDispatchBadge}
               ${mcancelBadge}
               ${cancelledBadge}
               <span class="badge ${statusClass(row.current_status)}">${escapeHtml(row.current_status || "-")}</span>
