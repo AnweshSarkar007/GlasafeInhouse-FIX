@@ -573,12 +573,20 @@ async function main() {
   }
 
   perfLog("SHOPIFY_SYNC", "shopify_fetch_total", mainStart, { batches: batchNo, totalOrders, totalRows, fetch_ms: totalFetchMs, upsert_ms: totalUpsertMs });
-
-  const masterStart = Date.now();
-  await updateMasterOrders([...syncedOrderIds]);
-  perfLog("SHOPIFY_SYNC", "updateMasterOrders", masterStart, { success: true, orderCount: syncedOrderIds.size });
-
   console.log(`SYNCED_ORDER_IDS_JSON:${JSON.stringify([...syncedOrderIds])}`);
+
+  if (syncedOrderIds.size > 0) {
+    const masterStart = Date.now();
+    const masterResult = await updateMasterOrders([...syncedOrderIds]);
+    perfLog("SHOPIFY_SYNC", "updateMasterOrders", masterStart, {
+      success: true,
+      orderCount: syncedOrderIds.size,
+      changedOrderCount: masterResult.changedOrderIds.length,
+      refreshFailed: masterResult.refreshFailed
+    });
+  } else {
+    console.log("No Shopify orders found in the selected window. Skipping updateMasterOrders.");
+  }
 
   perfLog("SHOPIFY_SYNC", "total", mainStart, { success: true, totalOrders, totalRows, syncedOrderIds: syncedOrderIds.size });
   console.log(`Done. Shopify last ${backfillDays} days data synced to Supabase.`);

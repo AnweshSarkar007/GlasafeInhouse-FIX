@@ -17,6 +17,10 @@ const cookieParser = require("cookie-parser");
 const cors = require("cors");
 const { createClient } = require("@supabase/supabase-js");
 const reportEngine = require("./services/reportEngine");
+const {
+  buildSyncSummary,
+  extractNumericMarker,
+} = require("./services/syncSummary");
 
 const app = express();
 const PORT = process.env.PORT || 5000;
@@ -427,49 +431,6 @@ function runNodeScriptDetailed(scriptPath, args = []) {
   });
 }
 
-function parseFirstMatch(text, regex) {
-  const match = String(text || "").match(regex);
-  return match ? Number(match[1]) : null;
-}
-
-function buildSyncSummary(type, text, ok) {
-  const raw = String(text || "");
-  const syncCount = type === "SHOPIFY_SYNC"
-    ? parseFirstMatch(raw, /Final total orders:\s*(\d+)/i)
-    : type === "DELHIVERY_SHIPMENT"
-      ? parseFirstMatch(raw, /Delhivery shipment synced:\s*(\d+)\s+rows/i)
-      : type === "SHIPROCKET_SHIPMENT"
-        ? parseFirstMatch(raw, /Shiprocket shipment synced:\s*(\d+)\s+rows/i)
-        : parseFirstMatch(raw, /ABC leads synced:\s*(\d+)\s+rows/i);
-
-  const syncCompleted = syncCount !== null || /sync completed|data synced to supabase/i.test(raw);
-  const functionStarted = /updateMasterOrders started/i.test(raw) || /updateOrderJourneyLogs started/i.test(raw);
-  const functionCompleted = /updateOrderJourneyLogs completed|updateOrderJourneyLogs skipped|updateMasterOrders completed/i.test(raw);
-  const functionFailed = !ok && /updateOrderJourneyLogs failed|updateMasterOrders failed|update_master_orders|update_order_journey_logs/i.test(raw) && /failed|error/i.test(raw);
-
-  return {
-    type,
-    syncCompleted: ok && syncCompleted,
-    syncCount,
-    functionStarted: ok ? functionStarted : functionStarted || syncCompleted,
-    functionCompleted: ok && (type === "ABC" ? syncCompleted : functionCompleted),
-    functionFailed: !ok && functionFailed,
-    syncFailed: !ok && !syncCompleted,
-    raw
-  };
-}
-
-function extractChangedOrderIds(stdout) {
-  const match = String(stdout || "").match(/CHANGED_ORDER_IDS_JSON:(\[[^\n]*\])/);
-  if (!match) return null;
-  try {
-    const parsed = JSON.parse(match[1]);
-    return Array.isArray(parsed) ? parsed.map(value => String(value || "").trim()).filter(Boolean) : null;
-  } catch {
-    return null;
-  }
-}
-
 async function handleLogin(req, res) {
   let stage = "start";
   try {
@@ -714,10 +675,26 @@ app.get("/api/sync-status", requireAuth, requireUploadAccess, async (_req, res) 
         const { data, error } = await supabase
           .from(table)
           .select(column)
+          .not(column, "is", null)
           .order(column, { ascending: false })
           .limit(1);
-        if (error) throw error;
-        return { source, last_run_at: data?.[0]?.[column] || null };
+        if (error) {
+          logServerError("sync-status", error, { source, table, column });
+          return {
+            source,
+            last_run_at: null,
+            last_status: "ERROR",
+            last_by: null,
+            status_error: error.message || "Status lookup failed"
+          };
+        }
+        return {
+          source,
+          last_run_at: data?.[0]?.[column] || null,
+          last_status: "COMPLETED",
+          last_by: null,
+          status_error: null
+        };
       })
     );
 
@@ -742,21 +719,12 @@ app.post("/api/upload", requireAuth, requireUploadAccess, upload.single("csvFile
       uploadType,
       uploadedFilePath
     ]);
-
-    if (["DELHIVERY_SHIPMENT", "SHIPROCKET_SHIPMENT"].includes(uploadType)) {
-      const changedOrderIds = extractChangedOrderIds(result.stdout) || [];
-      setImmediate(() => {
-        const refreshPromise = changedOrderIds.length
-          ? refreshReportFacts({ orderIds: changedOrderIds })
-          : refreshReportFacts();
-
-        void refreshPromise.catch(err => {
-          logServerError("upload-report-refresh", err, {
-            uploadType,
-            changedOrderCount: changedOrderIds.length
-          });
-        });
-      });
+    const explicitSyncCount = extractNumericMarker(result.stdout, "SYNC_COUNT_JSON:");
+    const summary = buildSyncSummary(uploadType, result.combined);
+    if (explicitSyncCount !== null) {
+      summary.syncCount = explicitSyncCount;
+      summary.syncCompleted = true;
+      summary.syncFailed = false;
     }
 
     res.json({
@@ -764,14 +732,15 @@ app.post("/api/upload", requireAuth, requireUploadAccess, upload.single("csvFile
       uploadType,
       message: "CSV upload completed",
       output: String(result.stdout || "").slice(0, 12000),
-      summary: buildSyncSummary(uploadType, result.combined, true)
+      importedRows: summary.syncCount,
+      summary
     });
 
   } catch (err) {
     res.status(500).json({
       success: false,
       error: err.message,
-      summary: buildSyncSummary(String(req.body?.uploadType || ""), err.combined || err.message, false)
+      summary: buildSyncSummary(String(req.body?.uploadType || ""), err.combined || err.message)
     });
   }
 });
@@ -781,59 +750,44 @@ function getShopifyBackfillDays(value) {
   return [1, 7, 15].includes(days) ? days : 1;
 }
 
-function extractJsonMarker(stdout, prefix) {
-  const lines = String(stdout || "").split(/\r?\n/);
-  const markerLine = [...lines].reverse().find(line => line.startsWith(prefix));
-  if (!markerLine) return null;
-
-  const raw = markerLine.slice(prefix.length).trim();
-  if (!raw) return null;
-
-  try {
-    const parsed = JSON.parse(raw);
-    return Array.isArray(parsed) ? parsed.map(value => String(value || "").trim()).filter(Boolean) : null;
-  } catch {
-    return null;
-  }
-}
-
 app.post("/api/sync-shopify", requireAuth, requireUploadAccess, async (req, res) => {
   const backfillDays = getShopifyBackfillDays(req.body?.backfillDays);
   try {
     const scriptPath = path.join(__dirname, "scripts", "fetch-shopify.js");
 
     const result = await runNodeScriptDetailed(scriptPath, [`--days=${backfillDays}`]);
-    const syncedOrderIds = extractJsonMarker(result.stdout, "SYNCED_ORDER_IDS_JSON:");
 
     res.json({
       success: true,
       message: "Shopify sync completed",
       output: result.stdout,
       summary: {
-        ...buildSyncSummary("SHOPIFY_SYNC", result.combined, true),
+        ...buildSyncSummary("SHOPIFY_SYNC", result.combined),
         backfillDays
       }
     });
 
-    if (syncedOrderIds && syncedOrderIds.length > 0) {
-      setImmediate(() => {
-        refreshReportFacts({ orderIds: syncedOrderIds }).catch(err => {
-          logServerError("sync-shopify-report-refresh", err, {
-            backfillDays,
-            orderCount: syncedOrderIds.length
-          });
-        });
+  } catch (err) {
+    const rawOutput = err.combined || err.stdout || err.message;
+    const summary = {
+      ...buildSyncSummary("SHOPIFY_SYNC", rawOutput),
+      backfillDays
+    };
+
+    if (summary.processingFailed) {
+      return res.json({
+        success: true,
+        warning: true,
+        error: err.message,
+        message: "Shopify orders were imported, but downstream processing failed.",
+        summary
       });
     }
 
-  } catch (err) {
     res.status(500).json({
       success: false,
       error: err.message,
-      summary: {
-        ...buildSyncSummary("SHOPIFY_SYNC", err.combined || err.message, false),
-        backfillDays
-      }
+      summary
     });
   }
 });
@@ -2386,7 +2340,7 @@ app.get("/api/ops-workspace/orders", requireAuth, requireWorkspaceView, async (r
     const cancelled = normalizeAllowed(req.query.cancelled, ["ALL", "YES", "NO"], "ALL");
     const actionMark = normalizeAllowed(
       req.query.actionMark,
-      ["ALL", "QUICK_DISPATCHED", "NOT_QUICK_DISPATCHED", "MANUALLY_CANCELLED", "PUNCH"],
+      ["ALL", "QUICK_DISPATCHED", "NOT_QUICK_DISPATCHED", "MANUALLY_CANCELLED", "PUNCH", "NOT_PUNCH"],
       "ALL"
     );
     const awbFilter = normalizeAllowed(req.query.awbFilter, ["ALL", "AWB_NOT_GENERATED"], "ALL");
@@ -2506,7 +2460,7 @@ app.get("/api/ops-workspace/export", requireAuth, requireWorkspaceView, async (r
     const cancelled = normalizeAllowed(req.query.cancelled, ["ALL", "YES", "NO"], "ALL");
     const actionMark = normalizeAllowed(
       req.query.actionMark,
-      ["ALL", "QUICK_DISPATCHED", "NOT_QUICK_DISPATCHED", "MANUALLY_CANCELLED", "PUNCH"],
+      ["ALL", "QUICK_DISPATCHED", "NOT_QUICK_DISPATCHED", "MANUALLY_CANCELLED", "PUNCH", "NOT_PUNCH"],
       "ALL"
     );
     const awbFilter = normalizeAllowed(req.query.awbFilter, ["ALL", "AWB_NOT_GENERATED"], "ALL");

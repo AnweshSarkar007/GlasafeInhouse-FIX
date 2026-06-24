@@ -737,6 +737,10 @@
       flex-wrap: wrap;
       padding: 0 2px;
     }
+    #tpCustomDates {
+      width: 100%;
+      flex: 0 0 100%;
+    }
     .productivity-status {
       color: var(--muted);
       font-size: 12px;
@@ -1278,7 +1282,6 @@
       <a href="/cod-confirmation.html">COD</a>
       <a href="/abc-workspace.html">ABC</a>
       <a href="/report.html?view=cod">Report</a>
-      <a href="/report.html?view=productivity" class="tp-admin-only">Team Performance</a>
       <a href="/users.html" class="users-link">Users</a>
     </nav>
     <div class="app-nav__account">
@@ -2201,6 +2204,14 @@
       return `${Math.max(0, Math.round(Number(value) / 60))}`;
     }
 
+    function formatTpMoney(value) {
+      if (value === null || value === undefined || value === "") return "--";
+      return Number(value).toLocaleString("en-IN", {
+        minimumFractionDigits: 2,
+        maximumFractionDigits: 2
+      });
+    }
+
     function buildTpStackOptions(teamCode, assignmentsByAgent) {
       const options = ['<option value="">Choose agent</option>'];
       for (const agent of (state.agents || [])) {
@@ -2349,8 +2360,11 @@
       if (!report) return "";
       const start = state.tpStartDate || report.start_date || "";
       const end = state.tpEndDate || report.end_date || "";
-      const heading = start && end
-        ? `Team Performance Report — ${start} to ${end}`
+      const dateLabel = start && end
+        ? (start === end ? start : `${start} to ${end}`)
+        : (start || end || "");
+      const heading = dateLabel
+        ? `Team Performance Report — ${dateLabel}`
         : "Team Performance Report";
       const teams = report.teams || [];
       const orderedTeams = ["DISPATCH_OPS", "OFD_NDR_RTO", "COD", "ABC", "CS"];
@@ -2396,13 +2410,17 @@
         "ndr_to_rto_pct",
         "ops_orders_picked_up",
         "cod_confirmed",
-        "cod_c2p"
+        "cod_c2p",
+        "abc_total_order_value"
       ]);
       const wideKeys = new Set([
         "avg_frt_seconds",
         "ops_punched_orders",
         "ops_pickup_24h_pct",
         "ops_pickup_48h_pct",
+        "abc_total_orders",
+        "abc_cod_orders",
+        "abc_prepaid_orders"
       ]);
       if (extraWideKeys.has(column.key)) return "metric xwide";
       if (wideKeys.has(column.key)) return "metric wide";
@@ -2449,6 +2467,10 @@
         ABC: {
           groups: outboundOnlyGroups,
           singles: [
+            { key: "abc_total_orders", label: "Total Orders", className: "num" },
+            { key: "abc_cod_orders", label: "COD Orders", className: "num" },
+            { key: "abc_prepaid_orders", label: "Prepaid Orders", className: "num" },
+            { key: "abc_total_order_value", label: "Total Order Value", className: "num", formatter: formatTpMoney },
             { key: "talk_time_seconds", label: "Total Talktime (HH:MM)", className: "num", formatter: formatDuration }
           ]
         },
@@ -3588,5 +3610,3 @@
   </script>
 </body>
 </html>
-
-

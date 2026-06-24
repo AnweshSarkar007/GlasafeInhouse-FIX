@@ -14,11 +14,76 @@ const supabase = createClient(
 
 // Larger batches reduce RPC round-trips on large shipment syncs.
 const MASTER_UPDATE_BATCH_SIZE = Number(process.env.MASTER_UPDATE_BATCH_SIZE || 2000);
-// Smaller batches for facts refresh — each order triggers a lateral subquery.
+const MASTER_UPDATE_RPC_RETRY_LIMIT = Number(process.env.MASTER_UPDATE_RPC_RETRY_LIMIT || 3);
+// Smaller batches for facts refresh - each order triggers a lateral subquery.
 const REPORT_REFRESH_BATCH_SIZE = Number(process.env.REPORT_REFRESH_BATCH_SIZE || 500);
 
 function uniqueOrderIds(orderIds) {
   return [...new Set((orderIds || []).map(value => String(value || "").trim()).filter(Boolean))];
+}
+
+function sleep(ms) {
+  return new Promise(resolve => setTimeout(resolve, ms));
+}
+
+function resolveUpdateScope(argsLength, orderIds) {
+  if (argsLength === 0 || orderIds === null) {
+    return {
+      isFullRefresh: true,
+      scopedOrderIds: [],
+    };
+  }
+
+  if (Array.isArray(orderIds)) {
+    return {
+      isFullRefresh: false,
+      scopedOrderIds: uniqueOrderIds(orderIds),
+    };
+  }
+
+  return {
+    isFullRefresh: false,
+    scopedOrderIds: uniqueOrderIds([orderIds]),
+  };
+}
+
+function isRetryableRpcError(error) {
+  const code = String(error?.code || "");
+  const message = String(error?.message || "");
+  return (
+    code === "57014" ||
+    /statement timeout|canceling statement due to statement timeout|gateway timeout|timed out|timeout|temporar/i.test(message)
+  );
+}
+
+function wrapRpcError(rpcName, error, context = "") {
+  const details = context ? ` ${context}` : "";
+  const wrapped = new Error(`${rpcName} failed.${details} ${error?.message || error}`.trim());
+  wrapped.code = error?.code || "";
+  wrapped.details = error?.details || "";
+  wrapped.hint = error?.hint || "";
+  wrapped.rpcName = rpcName;
+  wrapped.cause = error;
+  return wrapped;
+}
+
+async function invokeRpcWithRetry(rpcName, params, { maxAttempts = MASTER_UPDATE_RPC_RETRY_LIMIT, retryLabel = rpcName } = {}) {
+  for (let attempt = 1; attempt <= maxAttempts; attempt++) {
+    const { data, error } = await supabase.rpc(rpcName, params);
+    if (!error) {
+      return { data };
+    }
+
+    if (!isRetryableRpcError(error) || attempt === maxAttempts) {
+      throw error;
+    }
+
+    const waitMs = attempt * 2000;
+    console.warn(`${retryLabel} failed with a retryable error (${error.code || error.message}). Retrying in ${waitMs / 1000}s...`);
+    await sleep(waitMs);
+  }
+
+  return { data: null };
 }
 
 function perfLog(scope, step, startedAt, extra = {}) {
@@ -34,46 +99,66 @@ async function updateMasterOrders(orderIds = null) {
   const scopeStart = Date.now();
   console.log("updateMasterOrders started");
 
-  const scopedOrderIds = uniqueOrderIds(orderIds);
-  const useScopedUpdate = scopedOrderIds.length > 0;
+  const { isFullRefresh, scopedOrderIds } = resolveUpdateScope(arguments.length, orderIds);
+  const result = {
+    mode: isFullRefresh ? "full" : "scoped",
+    requestedOrderIds: scopedOrderIds,
+    changedOrderIds: [],
+    refreshFailed: false,
+  };
   let changedOrderIds = [];
 
-  if (useScopedUpdate) {
+  if (!isFullRefresh && !scopedOrderIds.length) {
+    console.log("updateMasterOrders skipped (0 scoped order ids)");
+    perfLog("updateMasterOrders", "total", scopeStart, { success: true, changedOrderCount: 0, skipped: true });
+    return result;
+  }
+
+  if (!isFullRefresh) {
     console.log(`updateMasterOrders scoped to ${scopedOrderIds.length} order(s)`);
     for (let i = 0; i < scopedOrderIds.length; i += MASTER_UPDATE_BATCH_SIZE) {
       const batch = scopedOrderIds.slice(i, i + MASTER_UPDATE_BATCH_SIZE);
       const batchStart = Date.now();
-      const { data, error } = await supabase.rpc("update_master_orders", { p_order_ids: batch });
-      if (error) {
-        perfLog("updateMasterOrders", "update_master_orders_batch", batchStart, { success: false, code: error.code || "", orders: batch.length });
-        throw new Error(`update_master_orders failed for scoped batch. Run backend/sql/update_master_orders.sql in Supabase. ${error.message || error}`);
-      }
-      if (Array.isArray(data)) {
-        changedOrderIds.push(...data.map(value => String(value || "").trim()).filter(Boolean));
-      }
       const batchNo = Math.floor(i / MASTER_UPDATE_BATCH_SIZE) + 1;
+      try {
+        const { data } = await invokeRpcWithRetry("update_master_orders", { p_order_ids: batch }, {
+          retryLabel: `update_master_orders scoped batch ${batchNo}`
+        });
+        if (Array.isArray(data)) {
+          changedOrderIds.push(...data.map(value => String(value || "").trim()).filter(Boolean));
+        }
+      } catch (error) {
+        perfLog("updateMasterOrders", "update_master_orders_batch", batchStart, { success: false, code: error.code || "", orders: batch.length });
+        throw wrapRpcError("update_master_orders", error, "Run backend/sql/update_master_orders.sql in Supabase.");
+      }
       perfLog("updateMasterOrders", "update_master_orders_batch", batchStart, { success: true, batch: batchNo, orders: batch.length });
       console.log(`updateMasterOrders batch ${batchNo} completed | Orders: ${batch.length}`);
     }
   } else {
     const batchStart = Date.now();
-    const { data, error } = await supabase.rpc("update_master_orders", { p_order_ids: null });
-    if (error) {
+    try {
+      const { data } = await invokeRpcWithRetry("update_master_orders", { p_order_ids: null }, {
+        retryLabel: "update_master_orders full refresh"
+      });
+      if (Array.isArray(data)) {
+        changedOrderIds = data.map(value => String(value || "").trim()).filter(Boolean);
+      }
+    } catch (error) {
       perfLog("updateMasterOrders", "update_master_orders_full", batchStart, { success: false, code: error.code || "" });
-      throw new Error(`update_master_orders failed. Run backend/sql/update_master_orders.sql in Supabase. ${error.message || error}`);
-    } else if (Array.isArray(data)) {
-      changedOrderIds = data.map(value => String(value || "").trim()).filter(Boolean);
+      throw wrapRpcError("update_master_orders", error, "Run backend/sql/update_master_orders.sql in Supabase.");
     }
     perfLog("updateMasterOrders", "update_master_orders_full", batchStart, { success: true, changed: changedOrderIds.length });
   }
 
   changedOrderIds = uniqueOrderIds(changedOrderIds);
+  result.changedOrderIds = changedOrderIds;
   console.log("updateMasterOrders completed");
+  console.log(`CHANGED_ORDER_IDS_JSON:${JSON.stringify(changedOrderIds)}`);
 
   if (!changedOrderIds.length) {
     console.log("updateOrderJourneyLogs skipped (no changed master orders)");
     perfLog("updateMasterOrders", "total", scopeStart, { success: true, changedOrderCount: 0 });
-    return;
+    return result;
   }
 
   console.log(`updateOrderJourneyLogs started for ${changedOrderIds.length} changed order(s)`);
@@ -81,35 +166,42 @@ async function updateMasterOrders(orderIds = null) {
   for (let i = 0; i < changedOrderIds.length; i += MASTER_UPDATE_BATCH_SIZE) {
     const batch = changedOrderIds.slice(i, i + MASTER_UPDATE_BATCH_SIZE);
     const batchStart = Date.now();
-    const { error: journeyError } = await supabase.rpc("update_order_journey_logs", { p_order_ids: batch });
-    if (journeyError) {
-      perfLog("updateMasterOrders", "update_order_journey_logs_batch", batchStart, { success: false, code: journeyError.code || "", orders: batch.length });
-      console.error("updateOrderJourneyLogs failed:", journeyError);
-      throw journeyError;
-    }
     const batchNo = Math.floor(i / MASTER_UPDATE_BATCH_SIZE) + 1;
+    try {
+      await invokeRpcWithRetry("update_order_journey_logs", { p_order_ids: batch }, {
+        retryLabel: `update_order_journey_logs batch ${batchNo}`
+      });
+    } catch (journeyError) {
+      perfLog("updateMasterOrders", "update_order_journey_logs_batch", batchStart, { success: false, code: journeyError.code || "", orders: batch.length });
+      const wrappedError = wrapRpcError("update_order_journey_logs", journeyError);
+      wrappedError.changedOrderIds = changedOrderIds;
+      console.error("updateOrderJourneyLogs failed:", wrappedError);
+      throw wrappedError;
+    }
     perfLog("updateMasterOrders", "update_order_journey_logs_batch", batchStart, { success: true, batch: batchNo, orders: batch.length });
     console.log(`updateOrderJourneyLogs batch ${batchNo} completed | Orders: ${batch.length}`);
   }
 
   console.log("updateOrderJourneyLogs completed");
 
-  // Refresh facts in smaller batches — non-fatal so a timeout here never fails the upload.
+  // Refresh facts in smaller batches - non-fatal so a timeout here never fails the upload.
   let refreshFailed = false;
   for (let i = 0; i < changedOrderIds.length; i += REPORT_REFRESH_BATCH_SIZE) {
     const batch = changedOrderIds.slice(i, i + REPORT_REFRESH_BATCH_SIZE);
     const batchStart = Date.now();
     const batchNo = Math.floor(i / REPORT_REFRESH_BATCH_SIZE) + 1;
-    const { error: factsError } = await supabase.rpc("refresh_report_order_facts", {
-      p_order_ids: batch
-    });
-    if (factsError) {
+    try {
+      await invokeRpcWithRetry("refresh_report_order_facts", {
+        p_order_ids: batch
+      }, {
+        maxAttempts: 2,
+        retryLabel: `refresh_report_order_facts batch ${batchNo}`
+      });
+      perfLog("updateMasterOrders", "refresh_report_order_facts_batch", batchStart, { success: true, batch: batchNo, orders: batch.length });
+    } catch (factsError) {
       perfLog("updateMasterOrders", "refresh_report_order_facts_batch", batchStart, { success: false, batch: batchNo, orders: batch.length, code: factsError.code || "" });
       console.warn(`refresh_report_order_facts batch ${batchNo} failed (non-fatal): ${factsError.message || factsError}`);
       refreshFailed = true;
-      // Continue remaining batches rather than aborting
-    } else {
-      perfLog("updateMasterOrders", "refresh_report_order_facts_batch", batchStart, { success: true, batch: batchNo, orders: batch.length });
     }
   }
 
@@ -119,11 +211,18 @@ async function updateMasterOrders(orderIds = null) {
     console.log(`report_order_facts refreshed for ${changedOrderIds.length} order(s)`);
   }
 
+  result.refreshFailed = refreshFailed;
   perfLog("updateMasterOrders", "total", scopeStart, { success: true, changedOrderCount: changedOrderIds.length, refreshFailed });
+  return result;
 }
 
 module.exports = {
   updateMasterOrders,
+  __test__: {
+    isRetryableRpcError,
+    resolveUpdateScope,
+    uniqueOrderIds,
+  }
 };
 
 if (require.main === module) {

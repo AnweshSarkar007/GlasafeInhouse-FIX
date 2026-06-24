@@ -61,7 +61,7 @@ create index if not exists idx_employee_users_is_active
   on public.employee_users (is_active);
 
 create index if not exists idx_employee_users_normalized_name
-  on public.employee_users ((lower(trim(employee_name))))
+  on public.employee_users ((public.normalize_agent_name(employee_name)))
   where is_active = true;
 
 create index if not exists idx_employee_users_normalized_email

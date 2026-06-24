@@ -192,7 +192,7 @@ begin
       mo.order_id_clean,
       mo.order_id,
       mo.order_date,
-      (mo.order_date at time zone 'Asia/Kolkata')::date as order_date_ist,
+      ((mo.order_date at time zone 'UTC') at time zone 'Asia/Kolkata')::date as order_date_ist,
       mo.customer_name,
       mo.phone,
       mo.payment_method,
@@ -264,12 +264,12 @@ begin
       and (
         p_order_ids is not null
         or p_from_date is null
-        or (mo.order_date at time zone 'Asia/Kolkata')::date >= p_from_date
+        or ((mo.order_date at time zone 'UTC') at time zone 'Asia/Kolkata')::date >= p_from_date
       )
       and (
         p_order_ids is not null
         or p_to_date is null
-        or (mo.order_date at time zone 'Asia/Kolkata')::date <= p_to_date
+        or ((mo.order_date at time zone 'UTC') at time zone 'Asia/Kolkata')::date <= p_to_date
       )
   ),
   shopify_agg as (

@@ -328,7 +328,7 @@ Status: Waiting</pre>
     <div class="card">
       <span class="tag">Ozontel</span>
       <h2>Ozontel Agent Call Summary</h2>
-      <p>Upload the agent call summary CSV.</p>
+      <p>Upload the agent call summary CSV. The file must include a `Date` column and it will be stored as the report date.</p>
 
       <form class="uploadForm" data-type="OZONTEL_AGENT_CALL_SUMMARY">
         <input type="file" name="csvFile" accept=".csv" required>
@@ -485,7 +485,7 @@ Status: Waiting</pre>
         return lines.join("\n");
       }
 
-      lines.push(`Rows Imported: ${summary.syncCount ?? 0}`);
+      lines.push(`Rows Imported: ${summary.syncCount ?? "Unavailable"}`);
       lines.push("Status: Completed");
       return lines.join("\n");
     }
@@ -535,7 +535,17 @@ Status: Waiting</pre>
           el.classList.remove("failed");
           return;
         }
-        const failed = row.last_status === "FAILED";
+        if (row.status_error) {
+          el.textContent = `${label}: unavailable`;
+          el.classList.add("failed");
+          return;
+        }
+        if (!row.last_run_at) {
+          el.textContent = `${label}: never`;
+          el.classList.remove("failed");
+          return;
+        }
+        const failed = row.last_status === "FAILED" || row.last_status === "ERROR";
         const who = row.last_by ? ` by ${row.last_by}` : "";
         el.textContent = `${label}: ${formatIst(row.last_run_at)}${who}${failed ? " (failed)" : ""}`;
         el.classList.toggle("failed", failed);
@@ -590,9 +600,13 @@ Status: Waiting</pre>
         const seconds = timer.stop();
 
         if (res.ok) {
-          setScreenState(uploadType, formatSummary(uploadType, seconds, data.summary, true));
+          const hasProcessingFailure = Boolean(data.summary?.processingFailed || data.summary?.functionFailed);
+          setScreenState(uploadType, formatSummary(uploadType, seconds, data.summary, true, data.error || ""), hasProcessingFailure ? "error" : "");
           form.reset();
-          PremiumUX.toast(`${uploadType} upload finished.`, "success");
+          PremiumUX.toast(
+            hasProcessingFailure ? `${uploadType} upload imported data but processing failed.` : `${uploadType} upload finished.`,
+            hasProcessingFailure ? "error" : "success"
+          );
         } else {
           setScreenState(uploadType, formatSummary(uploadType, seconds, data.summary, false, data.error || "Upload failed"), "error");
           PremiumUX.toast(`${uploadType} upload failed.`, "error");
@@ -631,8 +645,12 @@ Status: Waiting</pre>
       const seconds = timer.stop();
 
       if (res.ok) {
-        setScreenState("SHOPIFY_SYNC", formatSummary("SHOPIFY_SYNC", seconds, data.summary, true));
-        PremiumUX.toast("Shopify sync finished.", "success");
+        const hasProcessingFailure = Boolean(data.summary?.processingFailed || data.summary?.functionFailed);
+        setScreenState("SHOPIFY_SYNC", formatSummary("SHOPIFY_SYNC", seconds, data.summary, true, data.error || ""), hasProcessingFailure ? "error" : "");
+        PremiumUX.toast(
+          hasProcessingFailure ? "Shopify orders imported, but downstream processing failed." : "Shopify sync finished.",
+          hasProcessingFailure ? "error" : "success"
+        );
       } else {
         setScreenState("SHOPIFY_SYNC", formatSummary("SHOPIFY_SYNC", seconds, data.summary, false, data.error || "Sync failed"), "error");
         PremiumUX.toast("Shopify sync failed.", "error");

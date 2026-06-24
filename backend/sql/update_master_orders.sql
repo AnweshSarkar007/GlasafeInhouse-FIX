@@ -15,7 +15,48 @@ begin
     - ON CONFLICT ... WHERE skips rewriting unchanged rows.
   */
 
-  with source_rows as (
+  with latest_shopify as (
+    select distinct on (s.order_id_clean)
+      s.*
+    from public.shopify s
+    where s.order_id_clean is not null
+      and (
+        p_order_ids is null
+        or s.order_id_clean = any (p_order_ids)
+      )
+    order by
+      s.order_id_clean,
+      s.updated_at desc nulls last,
+      s.created_at desc nulls last,
+      s.auto_id desc
+  ),
+  latest_delhivery as (
+    select distinct on (d.reference_no)
+      d.*
+    from public.delhivery d
+    where d.reference_no is not null
+      and trim(d.reference_no) <> ''
+    order by
+      d.reference_no,
+      d.synced_at desc nulls last,
+      d.delivered_date desc nulls last,
+      d.attempt_count desc nulls last,
+      d.dispatch_count desc nulls last,
+      d.waybill desc nulls last
+  ),
+  latest_shiprocket as (
+    select distinct on (sr.order_id_clean)
+      sr.*
+    from public.shiprocket sr
+    where sr.order_id_clean is not null
+      and trim(sr.order_id_clean) <> ''
+    order by
+      sr.order_id_clean,
+      sr.synced_at desc nulls last,
+      sr.order_delivered_date desc nulls last,
+      sr.awb_code desc nulls last
+  ),
+  source_rows as (
     select
       s.order_id_clean,
       s.name as order_id,
@@ -83,27 +124,12 @@ begin
         else current_date - courier.pickup_ts::date
       end as transit_days
 
-    from (
-      select distinct on (s.order_id_clean)
-        s.*
-      from public.shopify s
-      where s.order_id_clean is not null
-        and (
-          p_order_ids is null
-          or coalesce(array_length(p_order_ids, 1), 0) = 0
-          or s.order_id_clean = any (p_order_ids)
-        )
-      order by
-        s.order_id_clean,
-        s.updated_at desc nulls last,
-        s.created_at desc nulls last,
-        s.auto_id desc
-    ) s
+    from latest_shopify s
 
-    left join public.delhivery d
+    left join latest_delhivery d
       on s.order_id_clean = d.reference_no
 
-    left join public.shiprocket sr
+    left join latest_shiprocket sr
       on s.order_id_clean = sr.order_id_clean
 
     cross join lateral (

@@ -411,7 +411,7 @@ async function getExistingRowsForDedup(table) {
 async function syncAgentLoginDetails() {
   if (!exists(files.agentLoginDetails)) {
     console.log("Ozontel agent login details.csv missing. Skipping...");
-    return;
+    return 0;
   }
 
   console.log("Syncing Ozontel agent login details...");
@@ -432,7 +432,7 @@ async function syncAgentLoginDetails() {
   if (!validRows.length) {
     console.log("No valid Ozontel agent login rows found.");
     console.log("Ozontel agent login details synced: 0 rows");
-    return;
+    return 0;
   }
 
   const hasRowHashColumn = await probeTableColumn("ozontel_agent_login_details", "row_hash");
@@ -551,6 +551,7 @@ async function syncAgentLoginDetails() {
   }
 
   console.log(`Ozontel agent login details synced: ${newRows.length} rows`);
+  return newRows.length;
 }
 
 async function getExistingDelhiveryRows(waybills) {
@@ -682,6 +683,9 @@ function mapOzontelAgentCallSummary(row) {
   const agentId = clean(getRowValue(row, ["Agent Id"]));
   const callType = clean(getRowValue(row, ["Call Type"]));
   const reportDate = parseCsvDate(getRowValue(row, ["Date"]));
+  if (!reportDate) {
+    return { row_hash: null };
+  }
   const mapped = {
     agent_name: agentName,
     agent_id: agentId,
@@ -719,7 +723,7 @@ function mapOzontelAgentCallSummary(row) {
 async function syncKwikengageAgentReport() {
   if (!exists(files.kwikengageAgentReport)) {
     console.log("Kwikengage agent-report.csv missing. Skipping...");
-    return;
+    return 0;
   }
 
   console.log("Syncing Kwikengage agent report...");
@@ -754,7 +758,8 @@ async function syncKwikengageAgentReport() {
 
   if (!validRows.length) {
     console.log("No valid Kwikengage agent rows found.");
-    return;
+    console.log("Kwikengage agent report synced: 0 rows");
+    return 0;
   }
 
   const mappedRows = validRows.map(mapKwikengageAgentReport).filter(row => row.ticket_id);
@@ -770,12 +775,13 @@ async function syncKwikengageAgentReport() {
   await upsertRowsInChunks("kwikengage", dedupedRows, "ticket_id", 250);
 
   console.log(`Kwikengage agent report synced: ${dedupedRows.length} rows`);
+  return dedupedRows.length;
 }
 
 async function syncKwikengageCsatReport() {
   if (!exists(files.kwikengageCsatReport)) {
     console.log("Kwikengage csat-report.csv missing. Skipping...");
-    return;
+    return 0;
   }
 
   console.log("Syncing Kwikengage CSAT report...");
@@ -791,7 +797,8 @@ async function syncKwikengageCsatReport() {
 
   if (!validRows.length) {
     console.log("No valid Kwikengage CSAT rows found.");
-    return;
+    console.log("Kwikengage CSAT synced: 0 rows");
+    return 0;
   }
 
   const mappedRows = validRows
@@ -810,12 +817,13 @@ async function syncKwikengageCsatReport() {
   await upsertRowsInChunks("kwikengage", dedupedRows, "ticket_id", 250);
 
   console.log(`Kwikengage CSAT synced: ${dedupedRows.length} rows`);
+  return dedupedRows.length;
 }
 
 async function syncOzontelAgentCallSummary() {
   if (!exists(files.ozontelAgentCallSummary)) {
     console.log("Ozontel agent-call-summary.csv missing. Skipping...");
-    return;
+    return 0;
   }
 
   console.log("Syncing Ozontel agent call summary...");
@@ -839,10 +847,14 @@ async function syncOzontelAgentCallSummary() {
   }
 
   const validRows = rawRows.filter(row => clean(getRowValue(row, ["Agent Name"])) && clean(getRowValue(row, ["Call Type"])));
+  const invalidDateRows = validRows.filter(row => !parseCsvDate(getRowValue(row, ["Date"])));
+  if (invalidDateRows.length) {
+    throw new Error("Ozontel CSV contains missing or invalid Date values. Fix the Date column and upload again.");
+  }
   if (!validRows.length) {
     console.log("No valid Ozontel rows found.");
     console.log("Ozontel agent call summary synced: 0 rows");
-    return;
+    return 0;
   }
 
   const mappedRows = validRows.map(mapOzontelAgentCallSummary).filter(row => row.row_hash);
@@ -877,12 +889,13 @@ async function syncOzontelAgentCallSummary() {
   }
 
   console.log(`Ozontel agent call summary synced: ${newRows.length} rows`);
+  return newRows.length;
 }
 
 async function syncAbcLeads() {
   if (!exists(files.abcLeads)) {
     console.log("ABC leads.csv missing. Skipping...");
-    return;
+    return 0;
   }
 
   console.log("Syncing ABC leads...");
@@ -911,7 +924,8 @@ async function syncAbcLeads() {
 
   if (!validRows.length) {
     console.log("No valid ABC lead rows found.");
-    return;
+    console.log("ABC leads synced: 0 rows");
+    return 0;
   }
 
   const mappedRows = validRows
@@ -930,6 +944,7 @@ async function syncAbcLeads() {
   await upsertRowsInChunks("abc_leads", dedupedRows, "lead_key", 250);
 
   console.log(`ABC leads synced: ${dedupedRows.length} rows`);
+  return dedupedRows.length;
 }
 
 function mapDelhiveryShipment(row, existingRow = {}) {
@@ -1115,27 +1130,28 @@ async function main() {
     console.log("Starting sync...");
     let shouldUpdateMasterOrders = true;
     let changedOrderIds = [];
+    let standaloneSyncCount = null;
 
     if (uploadType && uploadedFilePath) {
       if (uploadType === "ABC") {
         files.abcLeads = uploadedFilePath;
-        const s = Date.now(); await syncAbcLeads(); perfLog(scope, "syncAbcLeads", s, { success: true });
+        const s = Date.now(); standaloneSyncCount = await syncAbcLeads(); perfLog(scope, "syncAbcLeads", s, { success: true, syncCount: standaloneSyncCount });
         shouldUpdateMasterOrders = false;
       } else if (uploadType === "KWIKENGAGE_AGENT_REPORT") {
         files.kwikengageAgentReport = uploadedFilePath;
-        const s = Date.now(); await syncKwikengageAgentReport(); perfLog(scope, "syncKwikengageAgentReport", s, { success: true });
+        const s = Date.now(); standaloneSyncCount = await syncKwikengageAgentReport(); perfLog(scope, "syncKwikengageAgentReport", s, { success: true, syncCount: standaloneSyncCount });
         shouldUpdateMasterOrders = false;
       } else if (uploadType === "KWIKENGAGE_CSAT_REPORT") {
         files.kwikengageCsatReport = uploadedFilePath;
-        const s = Date.now(); await syncKwikengageCsatReport(); perfLog(scope, "syncKwikengageCsatReport", s, { success: true });
+        const s = Date.now(); standaloneSyncCount = await syncKwikengageCsatReport(); perfLog(scope, "syncKwikengageCsatReport", s, { success: true, syncCount: standaloneSyncCount });
         shouldUpdateMasterOrders = false;
       } else if (uploadType === "OZONTEL_AGENT_CALL_SUMMARY") {
         files.ozontelAgentCallSummary = uploadedFilePath;
-        const s = Date.now(); await syncOzontelAgentCallSummary(); perfLog(scope, "syncOzontelAgentCallSummary", s, { success: true });
+        const s = Date.now(); standaloneSyncCount = await syncOzontelAgentCallSummary(); perfLog(scope, "syncOzontelAgentCallSummary", s, { success: true, syncCount: standaloneSyncCount });
         shouldUpdateMasterOrders = false;
       } else if (uploadType === "AGENT_LOGIN_DETAILS") {
         files.agentLoginDetails = uploadedFilePath;
-        const s = Date.now(); await syncAgentLoginDetails(); perfLog(scope, "syncAgentLoginDetails", s, { success: true });
+        const s = Date.now(); standaloneSyncCount = await syncAgentLoginDetails(); perfLog(scope, "syncAgentLoginDetails", s, { success: true, syncCount: standaloneSyncCount });
         shouldUpdateMasterOrders = false;
       } else if (uploadType === "DELHIVERY_SHIPMENT") {
         files.delhiveryShipment = uploadedFilePath;
@@ -1151,13 +1167,23 @@ async function main() {
         throw new Error(`Unknown upload type: ${uploadType}`);
       }
     } else {
-      const s1 = Date.now(); await syncDelhiveryShipment(); perfLog(scope, "syncDelhiveryShipment", s1, { success: true });
-      const s2 = Date.now(); await syncShiprocketShipment(); perfLog(scope, "syncShiprocketShipment", s2, { success: true });
+      const s1 = Date.now();
+      const delhiveryOrderIds = await syncDelhiveryShipment();
+      perfLog(scope, "syncDelhiveryShipment", s1, { success: true, changedOrderCount: Array.isArray(delhiveryOrderIds) ? delhiveryOrderIds.length : 0 });
+
+      const s2 = Date.now();
+      const shiprocketOrderIds = await syncShiprocketShipment();
+      perfLog(scope, "syncShiprocketShipment", s2, { success: true, changedOrderCount: Array.isArray(shiprocketOrderIds) ? shiprocketOrderIds.length : 0 });
+
+      changedOrderIds = [...new Set([
+        ...(Array.isArray(delhiveryOrderIds) ? delhiveryOrderIds : []),
+        ...(Array.isArray(shiprocketOrderIds) ? shiprocketOrderIds : [])
+      ].filter(Boolean))];
     }
 
     if (shouldUpdateMasterOrders) {
       const s = Date.now();
-      if (["DELHIVERY_SHIPMENT", "SHIPROCKET_SHIPMENT"].includes(uploadType) && Array.isArray(changedOrderIds) && changedOrderIds.length) {
+      if (["DELHIVERY_SHIPMENT", "SHIPROCKET_SHIPMENT"].includes(uploadType) || !uploadType) {
         await updateMasterOrders(changedOrderIds);
       } else {
         await updateMasterOrders();
@@ -1167,6 +1193,10 @@ async function main() {
 
     if (Array.isArray(changedOrderIds) && changedOrderIds.length) {
       console.log(`CHANGED_ORDER_IDS_JSON:${JSON.stringify(changedOrderIds)}`);
+    }
+
+    if (standaloneSyncCount !== null) {
+      console.log(`SYNC_COUNT_JSON:${standaloneSyncCount}`);
     }
 
     perfLog(scope, "total", mainStart, { success: true });

@@ -38,3 +38,21 @@ begin
   end;
 end;
 $$;
+
+create or replace function public.normalize_agent_name(p text)
+returns text
+language sql
+immutable
+as $$
+  select nullif(
+    trim(
+      regexp_replace(
+        replace(lower(coalesce(p, '')), '_', ' '),
+        '\s+',
+        ' ',
+        'g'
+      )
+    ),
+    ''
+  );
+$$;

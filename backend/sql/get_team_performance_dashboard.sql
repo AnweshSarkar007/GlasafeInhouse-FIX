@@ -17,14 +17,14 @@ active_emps as (
   select
     eu.id,
     eu.employee_name,
-    lower(trim(eu.employee_name)) as name_key
+    public.normalize_agent_name(eu.employee_name) as name_key
   from public.employee_users eu
   where eu.is_active = true
     and nullif(trim(coalesce(eu.employee_name, '')), '') is not null
 ),
 oz_calls as (
   select
-    lower(trim(s.agent_name)) as name_key,
+    public.normalize_agent_name(s.agent_name) as name_key,
     sum(case when lower(trim(s.call_type)) = 'inbound' then coalesce(s.total_calls, 0) else 0 end)::int as inbound_total,
     sum(case when lower(trim(s.call_type)) = 'inbound' then coalesce(s.answered_calls, 0) else 0 end)::int as inbound_answered,
     sum(case when lower(trim(s.call_type)) = 'inbound' then coalesce(s.abandoned_calls, 0) else 0 end)::int as inbound_abandoned,
@@ -34,12 +34,13 @@ oz_calls as (
     sum(public.parse_talk_time_seconds(s.total_talk_time))::int as talk_time_seconds
   from public.ozontel_agent_call_summary s
   where s.report_date between p_start_date and p_end_date
+    and s.report_date is not null
     and nullif(trim(coalesce(s.agent_name, '')), '') is not null
   group by 1
 ),
 productive_events as (
   select
-    lower(trim(ld.agent)) as name_key,
+    public.normalize_agent_name(ld.agent) as name_key,
     extract(epoch from (ld.end_date - ld.start_date))::int as productive_seconds,
     case
       when date(ld.start_date at time zone 'Asia/Kolkata') <> date(ld.end_date at time zone 'Asia/Kolkata') then 1
@@ -64,7 +65,7 @@ oz_prod as (
 ),
 kwik as (
   select
-    lower(trim(k.agent_name)) as name_key,
+    public.normalize_agent_name(k.agent_name) as name_key,
     count(distinct k.ticket_id) filter (
       where k.first_assigned_at >= (select ts_start from ist_bounds)
         and k.first_assigned_at < (select ts_end_exclusive from ist_bounds)
@@ -120,6 +121,22 @@ cod_facts as (
     and (upper(trim(coalesce(f.payment_method, ''))) = 'COD' or f.is_c2p)
   group by 1
 ),
+abc_facts as (
+  select
+    u.agent_user_id,
+    count(*)::int as abc_total_orders,
+    count(*) filter (
+      where upper(trim(coalesce(f.payment_method, ''))) = 'COD'
+    )::int as abc_cod_orders,
+    count(*) filter (
+      where upper(trim(coalesce(f.payment_method, ''))) <> 'COD'
+    )::int as abc_prepaid_orders,
+    coalesce(sum(f.order_total), 0)::numeric(12,2) as abc_total_order_value
+  from public.report_order_facts f
+  cross join lateral unnest(coalesce(f.abc_agent_user_ids, '{}'::uuid[])) as u(agent_user_id)
+  where f.order_date_ist between p_start_date and p_end_date
+  group by 1
+),
 ops_facts as (
   select
     ae.id as agent_user_id,
@@ -169,7 +186,7 @@ ops_facts as (
     on f.punched_by_user_id = ae.id
     or (
       f.punched_by_user_id is null
-      and upper(trim(coalesce(f.punched_by_name, ''))) = upper(trim(ae.employee_name))
+      and public.normalize_agent_name(f.punched_by_name) = ae.name_key
     )
   where f.order_date_ist between p_start_date and p_end_date
   group by ae.id
@@ -299,7 +316,7 @@ ofd_facts as (
     on f.ofd_agent_user_id = ae.id
     or (
       f.ofd_agent_user_id is null
-      and upper(trim(coalesce(f.ofd_agent_name, ''))) = upper(trim(ae.employee_name))
+      and public.normalize_agent_name(f.ofd_agent_name) = ae.name_key
     )
   where f.ofd_date between p_start_date and p_end_date
   group by ae.id
@@ -365,6 +382,10 @@ agent_metrics as (
     coalesce(cf.cod_rto_pct, 0) as cod_rto_pct,
     coalesce(cf.cod_recovered, 0) as cod_recovered,
     coalesce(cf.cod_net, 0) as cod_net,
+    coalesce(af.abc_total_orders, 0) as abc_total_orders,
+    coalesce(af.abc_cod_orders, 0) as abc_cod_orders,
+    coalesce(af.abc_prepaid_orders, 0) as abc_prepaid_orders,
+    coalesce(af.abc_total_order_value, 0)::numeric(12,2) as abc_total_order_value,
     coalesce(ofd.ofd_to_delivered_pct, 0) as ofd_to_delivered_pct,
     coalesce(ofd.ofd_to_ndr_pct, 0) as ofd_to_ndr_pct,
     coalesce(ofd.ndr_to_delivered_pct, 0) as ndr_to_delivered_pct,
@@ -380,6 +401,7 @@ agent_metrics as (
   left join oz_prod op on op.name_key = ae.name_key
   left join kwik kw on kw.name_key = ae.name_key
   left join cod_facts cf on cf.agent_user_id = ae.id
+  left join abc_facts af on af.agent_user_id = ae.id
   left join ofd_facts ofd on ofd.agent_user_id = ae.id
   left join ops_facts ops on ops.agent_user_id = ae.id
 ),
@@ -417,6 +439,10 @@ team_rows as (
           'cod_rto_pct', am.cod_rto_pct,
           'cod_recovered', am.cod_recovered,
           'cod_net', am.cod_net,
+          'abc_total_orders', am.abc_total_orders,
+          'abc_cod_orders', am.abc_cod_orders,
+          'abc_prepaid_orders', am.abc_prepaid_orders,
+          'abc_total_order_value', am.abc_total_order_value,
           'ofd_to_delivered_pct', am.ofd_to_delivered_pct,
           'ofd_to_ndr_pct', am.ofd_to_ndr_pct,
           'ndr_to_delivered_pct', am.ndr_to_delivered_pct,
@@ -453,6 +479,10 @@ team_rows as (
       'cod_rto_pct', round(avg(am.cod_rto_pct)::numeric, 2),
       'cod_recovered', sum(am.cod_recovered)::int,
       'cod_net', sum(am.cod_net)::int,
+      'abc_total_orders', sum(am.abc_total_orders)::int,
+      'abc_cod_orders', sum(am.abc_cod_orders)::int,
+      'abc_prepaid_orders', sum(am.abc_prepaid_orders)::int,
+      'abc_total_order_value', coalesce(sum(am.abc_total_order_value), 0)::numeric(12,2),
       'ofd_to_delivered_pct', round(avg(am.ofd_to_delivered_pct)::numeric, 2),
       'ofd_to_ndr_pct', round(avg(am.ofd_to_ndr_pct)::numeric, 2),
       'ndr_to_delivered_pct', round(avg(am.ndr_to_delivered_pct)::numeric, 2),

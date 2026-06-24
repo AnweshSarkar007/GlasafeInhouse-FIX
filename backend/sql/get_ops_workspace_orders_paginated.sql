@@ -106,11 +106,14 @@ team_base as (
     mo.ops_assigned_at,
     coalesce(mo.quick_dispatch_by_name, qd.employee_name) as quick_dispatch_actor_name,
     coalesce(mo.punched_by_name, pu.employee_name) as punch_actor_name,
+    upper(trim(coalesce(mo.quick_dispatch_status, ''))) in ('DISPATCHED', 'QUICK DISPATCHED') as is_quick_dispatched,
+    upper(trim(coalesce(mo.punch_status, ''))) = 'PUNCHED' as is_punched,
+    coalesce(mo.cancelled_manually_at_shopify, false) as is_manually_cancelled,
     mo.ops_assigned_to_user_id = p.current_user_id as ops_assigned_to_me,
     (
-      nullif(trim(coalesce(mo.quick_dispatch_status, '')), '') is not null
-      or nullif(trim(coalesce(mo.punch_status, '')), '') is not null
-      or mo.cancelled_manually_at_shopify = true
+      upper(trim(coalesce(mo.quick_dispatch_status, ''))) in ('DISPATCHED', 'QUICK DISPATCHED')
+      or upper(trim(coalesce(mo.punch_status, ''))) = 'PUNCHED'
+      or coalesce(mo.cancelled_manually_at_shopify, false) = true
     ) as is_marked
   from public.master_orders mo
   left join public.employee_users qd on qd.id = mo.quick_dispatch_by_user_id
@@ -186,20 +189,11 @@ team_filtered as (
   where
     (
     p.action_mark = 'ALL'
-    or (p.action_mark = 'QUICK_DISPATCHED'
-          and nullif(trim(coalesce(f.quick_dispatch_status, '')), '') is not null)
-      or (p.action_mark = 'PUNCH'
-          and nullif(trim(coalesce(f.punch_status, '')), '') is not null)
-      or (p.action_mark = 'NOT_PUNCH'
-          and nullif(trim(coalesce(f.punch_status, '')), '') is null)
-      or (p.action_mark = 'MANUALLY_CANCELLED'
-          and f.cancelled_manually_at_shopify = true)
-      or (p.action_mark = 'NOT_QUICK_DISPATCHED'
-          and (
-            nullif(trim(coalesce(f.quick_dispatch_status, '')), '') is null
-            and nullif(trim(coalesce(f.punch_status, '')), '') is null
-            and coalesce(f.cancelled_manually_at_shopify, false) = false
-          ))
+      or (p.action_mark = 'QUICK_DISPATCHED' and f.is_quick_dispatched = true)
+      or (p.action_mark = 'PUNCH' and f.is_punched = true)
+      or (p.action_mark = 'NOT_PUNCH' and f.is_punched = false)
+      or (p.action_mark = 'MANUALLY_CANCELLED' and f.is_manually_cancelled = true)
+      or (p.action_mark = 'NOT_QUICK_DISPATCHED' and f.is_quick_dispatched = false)
   )
 ),
 filtered as (
@@ -215,18 +209,18 @@ summary as (
   select
     count(*)::int as team_total_count,
     count(*) filter (
-      where nullif(trim(coalesce(quick_dispatch_status, '')), '') is null
-        and nullif(trim(coalesce(punch_status, '')), '') is null
-        and coalesce(cancelled_manually_at_shopify, false) = false
+      where is_quick_dispatched = false
+        and is_punched = false
+        and is_manually_cancelled = false
     )::int as pending_dispatch_count,
     count(*) filter (
-      where nullif(trim(coalesce(quick_dispatch_status, '')), '') is not null
+      where is_quick_dispatched = true
     )::int as quick_dispatched_count,
     count(*) filter (
-      where nullif(trim(coalesce(punch_status, '')), '') is not null
+      where is_punched = true
     )::int as punch_count,
     count(*) filter (
-      where coalesce(cancelled_manually_at_shopify, false) = true
+      where is_manually_cancelled = true
     )::int as manual_cancelled_count
   from filtered
 ),
@@ -316,12 +310,16 @@ select jsonb_build_object(
         'quick_dispatch_actor_name', p.quick_dispatch_actor_name,
         'cancelled_manually_at_shopify', p.cancelled_manually_at_shopify,
         'cancelled_manually_at', p.cancelled_manually_at,
+        'is_quick_dispatched', p.is_quick_dispatched,
+        'is_manually_cancelled', p.is_manually_cancelled,
         'punch_status', p.punch_status,
         'punched_at', p.punched_at,
         'punched_by_name', p.punched_by_name,
         'punched_by_user_id', p.punched_by_user_id,
         'punch_remarks', p.punch_remarks,
         'punch_actor_name', p.punch_actor_name,
+        'is_punched', p.is_punched,
+        'is_marked', p.is_marked,
         'ops_remarks', p.ops_remarks,
         'ops_notes', p.ops_notes
         ,'ops_assigned_to_user_id', p.ops_assigned_to_user_id
