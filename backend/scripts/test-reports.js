@@ -80,12 +80,58 @@ async function seed() {
     order_id_clean: "RPTTEST-DEL", event_date: D, event_type: "DELIVERED", transition_code: "NDR_TO_DELIVERED",
     original_payload: {}, deleted_by_name: "QA", delete_reason: "test suppression"
   });
+
+  const reportRows = [
+    {
+      order_id_clean: "RPTTEST-JO1",
+      order_id: "#RPTTEST-JO1",
+      order_date: `${D}T00:00:00Z`,
+      order_date_ist: D,
+      payment_group: "PREPAID",
+      current_final_status: "DELIVERED",
+      current_status: "DELIVERED",
+      current_is_delivered: true,
+      journey_ofd: true,
+      journey_delivered: true,
+      ofd_date: D,
+      ofd_ts: `${D}T05:00:00Z`
+    },
+    {
+      order_id_clean: "RPTTEST-JO2",
+      order_id: "#RPTTEST-JO2",
+      order_date: `${D}T00:00:00Z`,
+      order_date_ist: D,
+      payment_group: "PREPAID",
+      current_final_status: "IN TRANSIT",
+      current_status: "OFD",
+      journey_ofd: true,
+      ofd_date: D,
+      ofd_ts: `${D}T06:00:00Z`
+    },
+    {
+      order_id_clean: "RPTTEST-JO3",
+      order_id: "#RPTTEST-JO3",
+      order_date: `${D}T00:00:00Z`,
+      order_date_ist: D,
+      payment_group: "PREPAID",
+      current_final_status: "RTO",
+      current_status: "RTO",
+      current_is_rto: true,
+      journey_ofd: true,
+      journey_rto: true,
+      ofd_date: D,
+      ofd_ts: `${D}T07:00:00Z`
+    }
+  ];
+  const { error: reportError } = await s.from("report_order_facts").upsert(reportRows, { onConflict: "order_id_clean" });
+  if (reportError) throw reportError;
 }
 
 async function cleanup() {
   await s.from("order_journey_logs").delete().like("order_id_clean", "RPTTEST%");
   await s.from("order_logs").delete().like("order_id_clean", "RPTTEST%");
   await s.from("deleted_journey_events").delete().like("order_id_clean", "RPTTEST%");
+  await s.from("report_order_facts").delete().like("order_id_clean", "RPTTEST%");
   for (const id of tmpUsers) await s.from("employee_users").delete().eq("id", id);
 }
 
@@ -146,6 +192,37 @@ async function run() {
     check("RTO Recovery counts order once (1)", sm.rtoRecovery.orders === 1, sm.rtoRecovery.orders);
     check("RTO Recovery % = 50", sm.rtoRecovery.pct === 50, sm.rtoRecovery.pct);
     check("deleted NDR_TO_DELIVERED not in recent", !(rep.recentTransitions || []).some(x => x.orderId.includes("RPTTEST-DEL")));
+
+    // ===== OFD cohort outcome reconciliation =====
+    console.log("\n[OFD cohort outcome reconciliation]");
+    r = await req("GET", `/api/reports/ofd-ndr-rto?range=custom&from=${D}&to=${D}&agent=ALL`, ADMIN_ID);
+    check("OFD journey report returns 200", r.status === 200, r.status);
+    const journey = r.json.report;
+    const journeySummary = journey.summary || {};
+    check("journey OFD total = 3", journeySummary.ofdOrders === 3, journeySummary.ofdOrders);
+    check("journey Delivered total = 1", journeySummary.deliveredOrders === 1, journeySummary.deliveredOrders);
+    check("journey NDR total includes unresolved OFD = 1", journeySummary.ndrOrders === 1, journeySummary.ndrOrders);
+    check("journey RTO total = 1", journeySummary.rtoOrders === 1, journeySummary.rtoOrders);
+    check("journey Current OFD removed from summary", journeySummary.currentOfdOrders === 0, journeySummary.currentOfdOrders);
+    check("journey OFD->NDR uses final NDR bucket", journeySummary.ofdToNdrOrders === 1, journeySummary.ofdToNdrOrders);
+    check("journey OFD->RTO total = 1", journeySummary.ofdToRtoOrders === 1, journeySummary.ofdToRtoOrders);
+    check("journey percentages reconcile", journeySummary.ofdDeliveredPct === 33.33 && journeySummary.ofdToNdrPct === 33.33 && journeySummary.ofdToRtoPct === 33.33, JSON.stringify({
+      ofdDeliveredPct: journeySummary.ofdDeliveredPct,
+      ofdToNdrPct: journeySummary.ofdToNdrPct,
+      ofdToRtoPct: journeySummary.ofdToRtoPct
+    }));
+
+    r = await req("GET", `/api/team-performance/dashboard?start_date=${D}&end_date=${D}`, ADMIN_ID);
+    check("team performance dashboard returns 200", r.status === 200, r.status);
+    const ofdSummary = r.json.report?.ofd_summary || {};
+    check("team OFD->Delivered total = 1", ofdSummary.ofd_to_delivered_orders === 1, ofdSummary.ofd_to_delivered_orders);
+    check("team OFD->NDR total = 1", ofdSummary.ofd_to_ndr_orders === 1, ofdSummary.ofd_to_ndr_orders);
+    check("team OFD->RTO total = 1", ofdSummary.ofd_to_rto_orders === 1, ofdSummary.ofd_to_rto_orders);
+    check("team OFD percentages reconcile", ofdSummary.ofd_to_delivered_pct === 33.33 && ofdSummary.ofd_to_ndr_pct === 33.33 && ofdSummary.ofd_to_rto_pct === 33.33, JSON.stringify({
+      ofd_to_delivered_pct: ofdSummary.ofd_to_delivered_pct,
+      ofd_to_ndr_pct: ofdSummary.ofd_to_ndr_pct,
+      ofd_to_rto_pct: ofdSummary.ofd_to_rto_pct
+    }));
 
     // ===== Zero denominator (empty range) =====
     console.log("\n[Zero denominator]");

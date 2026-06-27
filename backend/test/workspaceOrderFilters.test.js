@@ -1,0 +1,36 @@
+const test = require("node:test");
+const assert = require("node:assert/strict");
+
+const {
+  hasDeliveredSignal,
+  isWorkspaceQueueMatch
+} = require("../services/workspaceOrderFilters");
+
+test("stale NDR rows with delivered_date are excluded from the NDR queue", () => {
+  const row = {
+    current_status: "NDR 2",
+    delivered_date: "2026-06-26 09:15:00"
+  };
+
+  assert.equal(hasDeliveredSignal(row), true);
+  assert.equal(isWorkspaceQueueMatch(row, "NDR"), false);
+});
+
+test("open NDR rows without a delivery signal stay visible", () => {
+  const row = {
+    current_status: "NDR 2",
+    delivered_date: null
+  };
+
+  assert.equal(hasDeliveredSignal(row), false);
+  assert.equal(isWorkspaceQueueMatch(row, "NDR"), true);
+});
+
+test("OFD rows are excluded once delivered_date is present", () => {
+  const row = {
+    current_status: "OFD",
+    delivered_date: "2026-06-26"
+  };
+
+  assert.equal(isWorkspaceQueueMatch(row, "OFD"), false);
+});

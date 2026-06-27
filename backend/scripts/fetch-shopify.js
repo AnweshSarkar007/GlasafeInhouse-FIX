@@ -9,6 +9,7 @@ const axios = require("axios");
 const { createClient } = require("@supabase/supabase-js");
 
 const { updateMasterOrders } = require("../services/updateMasterOrders");
+const { getOriginalPaymentMethod } = require("../services/paymentMethod");
 
 const SHOPIFY_URL = `https://${process.env.SHOPIFY_STORE}/admin/api/2026-01/graphql.json`;
 
@@ -20,7 +21,7 @@ const supabase = createClient(
 const SHOPIFY_BATCH_SIZE = 75;
 const SUPABASE_CHUNK_SIZE = Number(process.env.SHOPIFY_SUPABASE_CHUNK_SIZE || 100);
 const MIN_SUPABASE_CHUNK_SIZE = Number(process.env.SHOPIFY_MIN_SUPABASE_CHUNK_SIZE || 25);
-const VALID_BACKFILL_DAYS = new Set([1, 7, 15]);
+const VALID_BACKFILL_DAYS = new Set([1, 2, 5]);
 
 function sleep(ms) {
   return new Promise(resolve => setTimeout(resolve, ms));
@@ -38,6 +39,11 @@ function moneyAmount(obj) {
   return Number.isNaN(amount) ? null : amount;
 }
 
+function numericCustomerId(customer) {
+  const parsed = Number(customer?.legacyResourceId);
+  return Number.isFinite(parsed) && parsed > 0 ? parsed : null;
+}
+
 function addressText(a) {
   if (!a) return null;
   return [a.address1, a.city, a.province, a.zip, a.country]
@@ -45,11 +51,89 @@ function addressText(a) {
     .join(", ");
 }
 
-function getBackfillDays() {
+function isValidDateOnly(value) {
+  if (!/^\d{4}-\d{2}-\d{2}$/.test(value || "")) return false;
+
+  const parsed = new Date(`${value}T00:00:00.000Z`);
+  return !Number.isNaN(parsed.getTime()) && parsed.toISOString().startsWith(value);
+}
+
+function normalizeBackfillStart(value) {
+  if (!value) return null;
+  if (!isValidDateOnly(value)) return null;
+  return `${value}T00:00:00Z`;
+}
+
+function normalizeBackfillEnd(value) {
+  if (!value) return null;
+  if (!isValidDateOnly(value)) return null;
+  return `${value}T00:00:00Z`;
+}
+
+function addUtcDays(isoValue, days) {
+  const date = new Date(isoValue);
+  date.setUTCDate(date.getUTCDate() + days);
+  return date.toISOString().replace(/\.\d{3}Z$/, "Z");
+}
+
+function buildDailySegments(startDate, endDate) {
+  const segments = [];
+  const overallEndExclusive = addUtcDays(endDate, 1);
+  let cursor = startDate;
+
+  while (cursor < overallEndExclusive) {
+    const next = addUtcDays(cursor, 1);
+    segments.push({
+      startDate: cursor,
+      endDate: next < overallEndExclusive ? next : overallEndExclusive,
+    });
+    cursor = next;
+  }
+
+  return segments;
+}
+
+function getBackfillConfig() {
+  const modeArg = process.argv.find(arg => arg.startsWith("--mode="));
+  const mode = modeArg ? modeArg.split("=")[1] : process.env.SHOPIFY_BACKFILL_MODE;
+
+  const startArg = process.argv.find(arg => arg.startsWith("--start="));
+  const rawStart = startArg ? startArg.split("=")[1] : process.env.SHOPIFY_BACKFILL_START;
+  const startDate = normalizeBackfillStart(rawStart);
+  const endArg = process.argv.find(arg => arg.startsWith("--end="));
+  const rawEnd = endArg ? endArg.split("=")[1] : process.env.SHOPIFY_BACKFILL_END;
+  const endDate = normalizeBackfillEnd(rawEnd);
+
+  if (mode === "custom" || (!mode && startDate)) {
+    if (!startDate) {
+      throw new Error("Custom Shopify backfill requires a valid start date in YYYY-MM-DD format");
+    }
+    if (!endDate) {
+      throw new Error("Custom Shopify backfill requires a valid end date in YYYY-MM-DD format");
+    }
+    if (endDate < startDate) {
+      throw new Error("Custom Shopify backfill end date must be on or after the start date");
+    }
+    return {
+      mode: "custom",
+      startDate,
+      endDate,
+      queryField: "updated_at",
+      segments: buildDailySegments(startDate, endDate),
+    };
+  }
+
   const daysArg = process.argv.find(arg => arg.startsWith("--days="));
   const rawDays = daysArg ? daysArg.split("=")[1] : process.env.SHOPIFY_BACKFILL_DAYS;
-  const days = Number(rawDays || 15);
-  return VALID_BACKFILL_DAYS.has(days) ? days : 15;
+  const days = Number(rawDays || 1);
+  const backfillDays = VALID_BACKFILL_DAYS.has(days) ? days : 1;
+
+  return {
+    mode: "days",
+    backfillDays,
+    queryField: "updated_at",
+    ...getBackfillRange(backfillDays)
+  };
 }
 
 function getBackfillRange(days) {
@@ -140,69 +224,6 @@ function getTrackingDetails(fulfillments) {
   };
 }
 
-function getOriginalPaymentMethod(order) {
-  const tags = order.tags || [];
-  const gateways = order.paymentGatewayNames || [];
-  const shippingAmount = moneyAmount(order.totalShippingPriceSet);
-
-  const tokens = [...tags, ...gateways]
-    .map(x => String(x || "").trim().toLowerCase())
-    .filter(Boolean);
-
-  const isPartiallyPaid = tokens.some(t =>
-    t.includes("ppcod-upi") ||
-    t.includes("gokwik ppcod")
-  );
-
-  if (isPartiallyPaid) return "PARTIALLY PAID";
-
-  const isC2P = tokens.some(t => t.includes("c2p"));
-
-  if (isC2P) return "PREPAID";
-
-  const isCOD = tokens.some(t =>
-    t === "cod" ||
-    t === "cash_on_delivery" ||
-    t.includes("cash on delivery") ||
-    t.startsWith("cod_") ||
-    t === "cod_confirmed" ||
-    t === "cod_cancelled" ||
-    t.includes("converted to prepaid - codfirm") ||
-    t.includes("confirmed-codfirm") ||
-    t.includes("unconfirmed-codfirm") ||
-    t.includes("cancelled-codfirm")
-  );
-
-  if (isCOD) return "COD";
-
-  const isPrepaid = tokens.some(t =>
-    t === "prepaid" ||
-    t.includes("razorpay") ||
-    t === "upi" ||
-    t === "gokwik upi" ||
-    t === "cards" ||
-    t === "gokwik cards" ||
-    t === "wallets" ||
-    t === "gokwik wallets" ||
-    t === "netbanking" ||
-    t === "gokwik netbanking" ||
-    t === "emi" ||
-    t === "gokwik emi" ||
-    t === "bnpl" ||
-    t === "gokwik bnpl" ||
-    t.includes("bnpl-lazypay") ||
-    t.includes("shopify_store_credit") ||
-    t.includes("converted from cod")
-  );
-
-  if (isPrepaid) return "PREPAID";
-
-  if (shippingAmount === null) return "UNKNOWN";
-  if (shippingAmount > 0) return "COD";
-
-  return "PREPAID";
-}
-
 async function shopifyPostWithRetry(payload, maxRetries = 6) {
   for (let attempt = 1; attempt <= maxRetries; attempt++) {
     try {
@@ -242,13 +263,13 @@ async function shopifyPostWithRetry(payload, maxRetries = 6) {
   }
 }
 
-async function fetchOrdersPage(startDate, endDate, afterCursor = null) {
+async function fetchOrdersPage(startDate, endDate, afterCursor = null, queryField = "updated_at") {
   const query = `
   query {
     orders(
       first: ${SHOPIFY_BATCH_SIZE},
       after: ${afterCursor ? `"${afterCursor}"` : null},
-      query: "updated_at:>=${startDate} updated_at:<${endDate}"
+      query: "${queryField}:>=${startDate} ${queryField}:<${endDate}"
     ) {
       pageInfo {
         hasNextPage
@@ -276,6 +297,8 @@ async function fetchOrdersPage(startDate, endDate, afterCursor = null) {
           paymentGatewayNames
 
           customer {
+            id
+            legacyResourceId
             displayName
             email
             phone
@@ -432,6 +455,7 @@ function mapRows(orders) {
       tags: (order.tags || []).join(", "),
       phone: order.phone || customer.phone || billing.phone || shipping.phone || null,
       customer_name: billing.name || shipping.name || customer.displayName || null,
+      customer_id: numericCustomerId(customer),
       customer_address: addressText(billing) || addressText(shipping) || null,
 
       mrp_total: money(order.subtotalPriceSet),
@@ -522,11 +546,15 @@ function perfLog(scope, step, startedAt, extra = {}) {
 
 async function main() {
   const mainStart = Date.now();
-  const backfillDays = getBackfillDays();
-  const { startDate, endDate } = getBackfillRange(backfillDays);
+  const backfill = getBackfillConfig();
+  const { startDate, endDate, queryField } = backfill;
 
   console.log("Shopify Supabase sync started...");
-  console.log(`Backfill window: ${backfillDays} days`);
+  console.log(
+    backfill.mode === "custom"
+      ? `Backfill window: custom ${backfill.startDate.slice(0, 10)} to ${backfill.endDate.slice(0, 10)} via updated_at`
+      : `Backfill window: ${backfill.backfillDays} days`
+  );
   console.log(`Fetching orders from ${startDate} to ${endDate}`);
 
   let afterCursor = null;
@@ -538,42 +566,60 @@ async function main() {
   let totalFetchMs = 0;
   let totalUpsertMs = 0;
 
-  while (hasNextPage) {
-    batchNo++;
-    console.log(`Fetching batch ${batchNo}...`);
+  const segments = backfill.mode === "custom"
+    ? backfill.segments
+    : [{ startDate, endDate }];
 
-    const fetchStart = Date.now();
-    const result = await fetchOrdersPage(startDate, endDate, afterCursor);
-    totalFetchMs += Date.now() - fetchStart;
+  if (backfill.mode === "custom") {
+    console.log(`Custom backfill split into ${segments.length} daily chunk(s) to avoid Shopify search limits.`);
+  }
 
-    const rows = mapRows(result.orders);
-    rows.forEach(row => {
-      if (row.order_id_clean) syncedOrderIds.add(row.order_id_clean);
-    });
+  for (const [segmentIndex, segment] of segments.entries()) {
+    afterCursor = null;
+    hasNextPage = true;
 
-    if (rows.length > 0) {
-      const upsertStart = Date.now();
-      await uploadRowsInChunks(rows);
-      totalUpsertMs += Date.now() - upsertStart;
+    if (backfill.mode === "custom") {
+      console.log(`Processing custom chunk ${segmentIndex + 1}/${segments.length}: ${segment.startDate.slice(0, 10)} to ${segment.endDate.slice(0, 10)}`);
     }
 
-    totalOrders += result.orders.length;
-    totalRows += rows.length;
+    while (hasNextPage) {
+      batchNo++;
+      console.log(`Fetching batch ${batchNo}...`);
 
-    console.log(
-      `Batch ${batchNo} synced | Orders: ${result.orders.length} | Rows: ${rows.length} | Total orders: ${totalOrders} | Total rows: ${totalRows}`
-    );
+      const fetchStart = Date.now();
+      const result = await fetchOrdersPage(segment.startDate, segment.endDate, afterCursor, queryField);
+      totalFetchMs += Date.now() - fetchStart;
 
-    hasNextPage = result.hasNextPage;
-    afterCursor = result.endCursor;
+      const rows = mapRows(result.orders);
+      rows.forEach(row => {
+        if (row.order_id_clean) syncedOrderIds.add(row.order_id_clean);
+      });
 
-    if (hasNextPage) {
-      await sleep(1500);
+      if (rows.length > 0) {
+        const upsertStart = Date.now();
+        await uploadRowsInChunks(rows);
+        totalUpsertMs += Date.now() - upsertStart;
+      }
+
+      totalOrders += result.orders.length;
+      totalRows += rows.length;
+
+      console.log(
+        `Batch ${batchNo} synced | Orders: ${result.orders.length} | Rows: ${rows.length} | Total orders: ${totalOrders} | Total rows: ${totalRows}`
+      );
+
+      hasNextPage = result.hasNextPage;
+      afterCursor = result.endCursor;
+
+      if (hasNextPage) {
+        await sleep(1500);
+      }
     }
   }
 
   perfLog("SHOPIFY_SYNC", "shopify_fetch_total", mainStart, { batches: batchNo, totalOrders, totalRows, fetch_ms: totalFetchMs, upsert_ms: totalUpsertMs });
   console.log(`SYNCED_ORDER_IDS_JSON:${JSON.stringify([...syncedOrderIds])}`);
+  console.log(`SYNC_COUNT_JSON:${totalOrders}`);
 
   if (syncedOrderIds.size > 0) {
     const masterStart = Date.now();
@@ -589,7 +635,11 @@ async function main() {
   }
 
   perfLog("SHOPIFY_SYNC", "total", mainStart, { success: true, totalOrders, totalRows, syncedOrderIds: syncedOrderIds.size });
-  console.log(`Done. Shopify last ${backfillDays} days data synced to Supabase.`);
+  console.log(
+    backfill.mode === "custom"
+      ? `Done. Shopify custom backfill synced to Supabase from ${backfill.startDate.slice(0, 10)} to ${backfill.endDate.slice(0, 10)}.`
+      : `Done. Shopify last ${backfill.backfillDays} days data synced to Supabase.`
+  );
   console.log(`Final total orders: ${totalOrders}`);
   console.log(`Final total rows: ${totalRows}`);
 }

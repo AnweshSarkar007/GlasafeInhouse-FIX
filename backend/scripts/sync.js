@@ -6,6 +6,11 @@ const dotenv = require("dotenv");
 const { createClient } = require("@supabase/supabase-js");
 
 const { updateMasterOrders } = require("../services/updateMasterOrders");
+const {
+  getDelhiveryFinalStatus,
+  getShiprocketFinalStatus,
+  isDelhiveryTerminalStatus
+} = require("../services/courierStatus");
 
 dotenv.config({
   path: fs.existsSync(path.join(__dirname, "..", ".env"))
@@ -161,37 +166,6 @@ function normalizeAbcLeadKey(row) {
   ].join("|");
 }
 
-function normalizeStatus(status) {
-  return clean(status).toUpperCase();
-}
-
-function isTerminalStatus(currentStatus) {
-  const status = normalizeStatus(currentStatus);
-
-  return [
-    "DELIVERED",
-    "LOST",
-    "RETURNING_TO_ORIGIN",
-    "RETURNED_TO_ORIGIN",
-    "CANCELLED",
-  ].includes(status);
-}
-
-function getShipmentFinalStatus(currentStatus) {
-  const status = normalizeStatus(currentStatus);
-
-  if (["LOST", "RETURNED_TO_ORIGIN"].includes(status)) return "RTO";
-  if (status === "RETURNING_TO_ORIGIN") return "RTO In Transit";
-  if (status === "CANCELLED") return "CANCELLED";
-  if (status === "DELIVERED") return "DELIVERED";
-  if (status === "OUT_FOR_DELIVERY") return "OUT FOR DELIVERY";
-  if (status === "READY_FOR_PICKUP") return "READY_FOR_PICKUP";
-  if (status === "READY_TO_SHIP") return "READY_TO_SHIP";
-  if (status === "SHIPPED") return "In Transit";
-
-  return clean(currentStatus);
-}
-
 function getShipmentAttemptCount(row) {
   const raw =
     row["Attempt count"] ??
@@ -208,63 +182,6 @@ function getShipmentDispatchCount(row) {
     row["dispatch_count"] ??
     row["dispatch count"];
   return Number(clean(raw) || 0);
-}
-
-function getShiprocketFinalStatus(status) {
-  status = normalizeStatus(status);
-
-  const ndrMatch = status.match(/^UNDELIVERED-(\d+)(?:ST|ND|RD|TH)? ATTEMPT$/);
-
-  if (ndrMatch) return `NDR - ${ndrMatch[1]}`;
-
-  if (["DELIVERED", "RETURN DELIVERED"].includes(status)) return "DELIVERED";
-
-  if (
-    [
-      "RTO DELIVERED",
-      "RTO_DELIVERED",
-      "DAMAGED"
-    ].includes(status)
-  ) {
-    return "RTO";
-  }
-
-  if (
-    [
-      "RTO INITIATED",
-      "RTO IN TRANSIT",
-      "RTO OFD",
-      "RTO_ACKNOWLEDGED",
-    ].includes(status)
-  ) {
-    return "RTO In Transit";
-  }
-
-  if (["CANCELED", "CANCELLED", "RETURN CANCELLED"].includes(status)) {
-    return "CANCELLED";
-  }
-
-  if (status === "OUT FOR DELIVERY") return "OUT_FOR_DELIVERY";
-
-  if (
-    [
-      "SHIPPED",
-      "IN TRANSIT",
-      "IN TRANSIT-AT DESTINATION HUB",
-      "REACHED DESTINATION HUB",
-    ].includes(status)
-  ) {
-    return "IN TRANSIT";
-  }
-
-  if (["NEW ORDER", "INVOICED", "PICKUP SCHEDULED"].includes(status)) {
-    return "READY_FOR_PICKUP";
-  }
-
-  if (["PICKUP ERROR", "PICKUP EXCEPTION"].includes(status)) return status;
-  if (status === "UNTRACEABLE") return "NDR";
-
-  return clean(status);
 }
 
 function parseCSV(filePath) {
@@ -949,14 +866,14 @@ async function syncAbcLeads() {
 
 function mapDelhiveryShipment(row, existingRow = {}) {
   const currentStatus = clean(row["Current Status"]);
-  const shipmentFinalStatus = getShipmentFinalStatus(currentStatus);
+  const shipmentFinalStatus = getDelhiveryFinalStatus(currentStatus);
   const deliveredDate = clean(row["Delivered Date"]);
   const attemptCount = getShipmentAttemptCount(row);
   const dispatchCount = getShipmentDispatchCount(row);
 
   let finalStatus = shipmentFinalStatus;
 
-  if (!isTerminalStatus(currentStatus) && attemptCount > 0) {
+  if (!isDelhiveryTerminalStatus(currentStatus) && attemptCount > 0) {
     finalStatus = `NDR ${attemptCount}`;
   }
 
@@ -994,6 +911,7 @@ function mapDelhiveryShipment(row, existingRow = {}) {
 async function syncDelhiveryShipment() {
   if (!exists(files.delhiveryShipment)) {
     console.log("Delhivery shipment.csv missing. Skipping...");
+    console.log("Delhivery shipment synced: 0 rows");
     return [];
   }
 
@@ -1004,6 +922,7 @@ async function syncDelhiveryShipment() {
 
   if (!validRows.length) {
     console.log("No valid Delhivery shipment rows found.");
+    console.log("Delhivery shipment synced: 0 rows");
     return [];
   }
 
@@ -1071,7 +990,8 @@ async function syncShiprocketShipment() {
 
   if (!fs.existsSync(path.dirname(files.shiprocketShipment))) {
     console.log("Shiprocket folder missing:", path.dirname(files.shiprocketShipment));
-    return;
+    console.log("Shiprocket shipment synced: 0 rows");
+    return [];
   }
 
   console.log(
@@ -1081,7 +1001,8 @@ async function syncShiprocketShipment() {
 
   if (!exists(files.shiprocketShipment)) {
     console.log("Shiprocket shipment.csv missing. Skipping...");
-    return;
+    console.log("Shiprocket shipment synced: 0 rows");
+    return [];
   }
 
   console.log("Syncing Shiprocket shipment...");
@@ -1094,7 +1015,8 @@ async function syncShiprocketShipment() {
 
   if (!mappedRows.length) {
     console.log("No valid Shiprocket shipment rows found.");
-    return;
+    console.log("Shiprocket shipment synced: 0 rows");
+    return [];
   }
 
   const dedupedRows = Object.values(

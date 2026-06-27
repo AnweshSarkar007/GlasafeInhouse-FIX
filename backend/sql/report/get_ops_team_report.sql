@@ -16,6 +16,12 @@ with params as (
     upper(trim(coalesce(p_agent_mode, 'ALL'))) as agent_mode,
     p_agent_user_id as agent_user_id
 ),
+ist_bounds as (
+  select
+    (p.from_date::timestamp at time zone 'Asia/Kolkata') as ts_start,
+    ((p.to_date + 1)::timestamp at time zone 'Asia/Kolkata') as ts_end_exclusive
+  from params p
+),
 employee_targets as (
   select
     eu.id,
@@ -35,7 +41,9 @@ base_orders as (
   select f.*
   from public.report_order_facts f
   cross join params p
-  where f.order_date_ist between p.from_date and p.to_date
+  cross join ist_bounds b
+  where f.order_date >= b.ts_start
+    and f.order_date < b.ts_end_exclusive
     and (
       p.agent_mode = 'ALL'
       or (

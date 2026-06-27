@@ -18,6 +18,9 @@ create table if not exists public.report_order_facts (
   shopify_status text,
   current_status text,
   cancelled_at timestamptz,
+  cod_confirm_remark text,
+  cod_confirm_updated_at timestamptz,
+  cod_confirmed_at timestamptz,
   current_is_cancelled boolean not null default false,
   current_is_rto boolean not null default false,
   current_is_delivered boolean not null default false,
@@ -70,7 +73,10 @@ create table if not exists public.report_order_facts (
 alter table public.report_order_facts
   add column if not exists cod_cancel_reason_offer_not_applied boolean not null default false,
   add column if not exists cod_cancel_reason_client_asked_to_cancel boolean not null default false,
-  add column if not exists cod_cancel_reason_product_colour_change boolean not null default false;
+  add column if not exists cod_cancel_reason_product_colour_change boolean not null default false,
+  add column if not exists cod_confirm_remark text,
+  add column if not exists cod_confirm_updated_at timestamptz,
+  add column if not exists cod_confirmed_at timestamptz;
 
 create index if not exists idx_report_order_facts_order_date_ist
   on public.report_order_facts (order_date_ist desc);
@@ -139,6 +145,9 @@ begin
     shopify_status,
     current_status,
     cancelled_at,
+    cod_confirm_remark,
+    cod_confirm_updated_at,
+    cod_confirmed_at,
     current_is_cancelled,
     current_is_rto,
     current_is_delivered,
@@ -187,12 +196,21 @@ begin
     latest_agent_role,
     refreshed_at
   )
-  with candidate_orders as (
+  with ist_bounds as (
     select
+      case
+        when p_from_date is not null then (p_from_date::timestamp at time zone 'Asia/Kolkata')
+      end as start_at,
+      case
+        when p_to_date is not null then ((p_to_date + 1)::timestamp at time zone 'Asia/Kolkata')
+      end as end_at
+  ),
+  candidate_orders as (
+    select distinct on (mo.order_id_clean)
       mo.order_id_clean,
       mo.order_id,
       mo.order_date,
-      ((mo.order_date at time zone 'UTC') at time zone 'Asia/Kolkata')::date as order_date_ist,
+      (mo.order_date at time zone 'Asia/Kolkata')::date as order_date_ist,
       mo.customer_name,
       mo.phone,
       mo.payment_method,
@@ -206,6 +224,9 @@ begin
       mo.shopify_status,
       mo.current_status,
       mo.cancelled_at,
+      mo.cod_confirm_remark,
+      mo.cod_confirm_updated_at,
+      mo.cod_confirmed_at,
       mo.punched_by_name,
       mo.punched_by_user_id,
       mo.punched_at,
@@ -223,7 +244,6 @@ begin
       case
         when mo.cancelled_at is not null
           and trim(coalesce(mo.cancelled_at::text, '')) <> ''
-          and upper(trim(coalesce(mo.shopify_status, ''))) = 'UNFULFILLED'
         then true
         else false
       end as current_is_cancelled,
@@ -231,27 +251,48 @@ begin
         when upper(trim(coalesce(mo.current_status, ''))) in (
           'RTO',
           'RTO IN TRANSIT',
+          'RTO_IN_TRANSIT',
+          'RTO DELIVERED',
+          'RTO_DELIVERED',
+          'RTO ACKNOWLEDGED',
+          'RTO_ACKNOWLEDGED',
+          'RTO NDR',
+          'RETURN DELIVERED',
+          'RETURN PENDING',
+          'RETURNING_TO_ORIGIN',
+          'RETURNED_TO_ORIGIN',
           'REACHED BACK AT_SELLER_CITY',
           'REACHED BACK AT SELLER CITY',
-          'DESTROYED'
+          'DESTROYED',
+          'LOST'
         )
         then true
         else false
       end as current_is_rto,
       upper(trim(coalesce(mo.current_status, ''))) = 'DELIVERED' as current_is_delivered,
       case
-        when mo.cancelled_at is not null
-          and trim(coalesce(mo.cancelled_at::text, '')) <> ''
-          and upper(trim(coalesce(mo.shopify_status, ''))) = 'UNFULFILLED'
-        then 'Cancelled'
         when upper(trim(coalesce(mo.current_status, ''))) in (
           'RTO',
           'RTO IN TRANSIT',
+          'RTO_IN_TRANSIT',
+          'RTO DELIVERED',
+          'RTO_DELIVERED',
+          'RTO ACKNOWLEDGED',
+          'RTO_ACKNOWLEDGED',
+          'RTO NDR',
+          'RETURN DELIVERED',
+          'RETURN PENDING',
+          'RETURNING_TO_ORIGIN',
+          'RETURNED_TO_ORIGIN',
           'REACHED BACK AT_SELLER_CITY',
           'REACHED BACK AT SELLER CITY',
-          'DESTROYED'
+          'DESTROYED',
+          'LOST'
         )
         then 'RTO'
+        when mo.cancelled_at is not null
+          and trim(coalesce(mo.cancelled_at::text, '')) <> ''
+        then 'Cancelled'
         when upper(trim(coalesce(mo.current_status, ''))) = 'DELIVERED'
         then 'Delivered'
         else 'Not RTO'
@@ -262,26 +303,55 @@ begin
       or mo.order_id_clean = any (p_order_ids)
     )
       and (
-        p_order_ids is not null
-        or p_from_date is null
-        or ((mo.order_date at time zone 'UTC') at time zone 'Asia/Kolkata')::date >= p_from_date
+      p_order_ids is not null
+        or (select start_at from ist_bounds) is null
+        or mo.order_date >= (select start_at from ist_bounds)
       )
       and (
         p_order_ids is not null
-        or p_to_date is null
-        or ((mo.order_date at time zone 'UTC') at time zone 'Asia/Kolkata')::date <= p_to_date
+        or (select end_at from ist_bounds) is null
+        or mo.order_date < (select end_at from ist_bounds)
       )
+    order by
+      mo.order_id_clean,
+      mo.order_date desc nulls last,
+      mo.cancelled_at desc nulls last,
+      mo.order_id desc
   ),
-  shopify_agg as (
+  tag_rollup as (
     select
-      replace(s.name, '#', '') as order_id_clean,
-      string_agg(distinct t.tag, ', ' order by t.tag) as tags
+      x.order_id_clean,
+      string_agg(x.tag, ', ' order by x.tag) as tags
+    from (
+      select distinct
+        s.order_id_clean,
+        t.tag
+      from public.shopify s
+      join candidate_orders co
+        on co.order_id_clean = s.order_id_clean
+      cross join lateral unnest(public.shopify_tag_tokens(coalesce(s.tags, ''))) as t(tag)
+      where s.order_id_clean is not null
+    ) x
+    group by x.order_id_clean
+  ),
+  payment_rollup as (
+    select
+      s.order_id_clean,
+      max(nullif(trim(coalesce(s.payment_method, '')), '')) as shopify_payment_method
     from public.shopify s
     join candidate_orders co
-      on co.order_id_clean = replace(s.name, '#', '')
-    cross join lateral unnest(public.shopify_tag_tokens(coalesce(s.tags, ''))) as t(tag)
-    where nullif(trim(coalesce(s.name, '')), '') is not null
-    group by replace(s.name, '#', '')
+      on co.order_id_clean = s.order_id_clean
+    where s.order_id_clean is not null
+    group by s.order_id_clean
+  ),
+  shopify_rollup as (
+    select
+      coalesce(t.order_id_clean, p.order_id_clean) as order_id_clean,
+      t.tags,
+      p.shopify_payment_method
+    from tag_rollup t
+    full outer join payment_rollup p
+      on p.order_id_clean = t.order_id_clean
   ),
   journey_base as (
     select
@@ -452,8 +522,12 @@ begin
     co.order_date_ist,
     co.customer_name,
     co.phone,
-    co.payment_method,
-    co.payment_group,
+    coalesce(sl.shopify_payment_method, co.payment_method) as payment_method,
+    case
+      when upper(trim(coalesce(sl.shopify_payment_method, co.payment_method, ''))) in ('PARTIALLY PAID', 'PARTIALLY_PAID') then 'PARTIALLY PAID'
+      when upper(trim(coalesce(sl.shopify_payment_method, co.payment_method, ''))) = 'COD' then 'COD'
+      else 'PREPAID'
+    end as payment_group,
     co.city,
     co.state,
     co.pincode,
@@ -463,6 +537,9 @@ begin
     co.shopify_status,
     co.current_status,
     co.cancelled_at,
+    co.cod_confirm_remark,
+    co.cod_confirm_updated_at,
+    co.cod_confirmed_at,
     co.current_is_cancelled,
     co.current_is_rto,
     co.current_is_delivered,
@@ -526,7 +603,7 @@ begin
     jb.latest_agent_role,
     now() as refreshed_at
   from candidate_orders co
-  left join shopify_agg sl
+  left join shopify_rollup sl
     on sl.order_id_clean = co.order_id_clean
   left join lateral (
     select
@@ -543,7 +620,16 @@ begin
     from public.employee_users eu
     where eu.is_active = true
       and coalesce(cardinality(eu.cod_report_tags), 0) > 0
-      and public.shopify_tags_contains_any(coalesce(sl.tags, ''), eu.cod_report_tags)
+      and (
+        public.shopify_tags_contains_any(coalesce(sl.tags, ''), eu.cod_report_tags)
+        or public.shopify_tags_contains_any(
+          coalesce(sl.tags, ''),
+          (
+            select coalesce(array_agg(tag || '_C2P'), '{}'::text[])
+            from unnest(eu.cod_report_tags) as t(tag)
+          )
+        )
+      )
   ) cod_match on true
   left join lateral (
     select coalesce(array_agg(eu.id order by eu.employee_name), '{}'::uuid[]) as agent_ids
@@ -551,6 +637,73 @@ begin
     where eu.is_active = true
       and coalesce(cardinality(eu.abc_report_tags), 0) > 0
       and public.shopify_tags_contains_any(coalesce(sl.tags, ''), eu.abc_report_tags)
-  ) abc_match on true;
+  ) abc_match on true
+  on conflict (order_id_clean) do update set
+    order_id = excluded.order_id,
+    order_date = excluded.order_date,
+    order_date_ist = excluded.order_date_ist,
+    customer_name = excluded.customer_name,
+    phone = excluded.phone,
+    payment_method = excluded.payment_method,
+    payment_group = excluded.payment_group,
+    city = excluded.city,
+    state = excluded.state,
+    pincode = excluded.pincode,
+    order_total = excluded.order_total,
+    courier_service = excluded.courier_service,
+    awb = excluded.awb,
+    shopify_status = excluded.shopify_status,
+    current_status = excluded.current_status,
+    cancelled_at = excluded.cancelled_at,
+    cod_confirm_remark = excluded.cod_confirm_remark,
+    cod_confirm_updated_at = excluded.cod_confirm_updated_at,
+    cod_confirmed_at = excluded.cod_confirmed_at,
+    current_is_cancelled = excluded.current_is_cancelled,
+    current_is_rto = excluded.current_is_rto,
+    current_is_delivered = excluded.current_is_delivered,
+    current_final_status = excluded.current_final_status,
+    is_c2p = excluded.is_c2p,
+    cod_cancel_reason_offer_not_applied = excluded.cod_cancel_reason_offer_not_applied,
+    cod_cancel_reason_client_asked_to_cancel = excluded.cod_cancel_reason_client_asked_to_cancel,
+    cod_cancel_reason_product_colour_change = excluded.cod_cancel_reason_product_colour_change,
+    cod_agent_user_ids = excluded.cod_agent_user_ids,
+    abc_agent_user_ids = excluded.abc_agent_user_ids,
+    punched_by_name = excluded.punched_by_name,
+    punched_by_user_id = excluded.punched_by_user_id,
+    punched_at = excluded.punched_at,
+    punched_date = excluded.punched_date,
+    punched_isodow = excluded.punched_isodow,
+    quick_dispatch_by_name = excluded.quick_dispatch_by_name,
+    quick_dispatch_by_user_id = excluded.quick_dispatch_by_user_id,
+    quick_dispatch_at = excluded.quick_dispatch_at,
+    quick_dispatch_days = excluded.quick_dispatch_days,
+    pickup_date = excluded.pickup_date,
+    pickup_dt = excluded.pickup_dt,
+    pickup_date_gap_days = excluded.pickup_date_gap_days,
+    journey_ofd = excluded.journey_ofd,
+    journey_ndr1 = excluded.journey_ndr1,
+    journey_ndr2 = excluded.journey_ndr2,
+    journey_ndr3 = excluded.journey_ndr3,
+    journey_ndr4 = excluded.journey_ndr4,
+    journey_ofd_to_ndr = excluded.journey_ofd_to_ndr,
+    journey_rto = excluded.journey_rto,
+    journey_delivered = excluded.journey_delivered,
+    journey_rto_manual_dispatch = excluded.journey_rto_manual_dispatch,
+    journey_rto_new_order_created = excluded.journey_rto_new_order_created,
+    journey_rto_recovery = excluded.journey_rto_recovery,
+    journey_resolved = excluded.journey_resolved,
+    journey_event_count = excluded.journey_event_count,
+    ofd_date = excluded.ofd_date,
+    ofd_ts = excluded.ofd_ts,
+    ofd_agent_user_id = excluded.ofd_agent_user_id,
+    ofd_agent_name = excluded.ofd_agent_name,
+    ofd_agent_role = excluded.ofd_agent_role,
+    latest_event_type = excluded.latest_event_type,
+    latest_event_status = excluded.latest_event_status,
+    latest_event_at = excluded.latest_event_at,
+    latest_agent_user_id = excluded.latest_agent_user_id,
+    latest_agent_name = excluded.latest_agent_name,
+    latest_agent_role = excluded.latest_agent_role,
+    refreshed_at = excluded.refreshed_at;
 end;
 $$;

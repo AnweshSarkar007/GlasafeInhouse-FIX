@@ -18,9 +18,14 @@ const cors = require("cors");
 const { createClient } = require("@supabase/supabase-js");
 const reportEngine = require("./services/reportEngine");
 const {
+  isWorkspaceQueueMatch,
+  normalizeStatusValue
+} = require("./services/workspaceOrderFilters");
+const {
   buildSyncSummary,
   extractNumericMarker,
-} = require("./services/syncSummary");
+  loadSyncStatuses,
+} = require("./services/syncService");
 
 const app = express();
 const PORT = process.env.PORT || 5000;
@@ -176,6 +181,13 @@ async function requirePageAuth(req, res, next) {
   }
 }
 
+function requirePageAdmin(req, res, next) {
+  if (req.user?.userRole !== "ADMIN") {
+    return res.redirect("/report.html");
+  }
+  return next();
+}
+
 app.get("/login.html", sendFrontendFile("login.html"));
 
 app.get("/index.html", requirePageAuth, sendFrontendFile("index.html"));
@@ -189,6 +201,8 @@ app.get("/cod-confirmation.html", requirePageAuth, sendFrontendFile("cod-confirm
 app.get("/abc-workspace.html", requirePageAuth, sendFrontendFile("abc-workspace.html"));
 
 app.get("/report.html", requirePageAuth, sendFrontendFile("report.html"));
+
+app.get("/founder-dashboard.html", requirePageAuth, requirePageAdmin, sendFrontendFile("founder-dashboard.html"));
 
 app.get("/users.html", requirePageAuth, sendFrontendFile("users.html"));
 
@@ -431,6 +445,42 @@ function runNodeScriptDetailed(scriptPath, args = []) {
   });
 }
 
+function startNodeScript(scriptPath, args = [], { scope = "script" } = {}) {
+  const child = spawn(process.execPath, [scriptPath, ...args], {
+    shell: false,
+    cwd: __dirname,
+    detached: false,
+    stdio: ["ignore", "pipe", "pipe"]
+  });
+
+  child.stdout.on("data", data => {
+    console.log(`[${scope}] ${data.toString().trimEnd()}`);
+  });
+
+  child.stderr.on("data", data => {
+    console.error(`[${scope}] ${data.toString().trimEnd()}`);
+  });
+
+  return child;
+}
+
+function requireCronAuth(req, res, next) {
+  const expected = String(process.env.CRON_SECRET || "").trim();
+  const header = String(req.headers.authorization || "").trim();
+
+  if (!expected) {
+    return res.status(500).json({ success: false, error: "CRON_SECRET missing" });
+  }
+
+  if (header !== `Bearer ${expected}`) {
+    return res.status(401).json({ success: false, error: "Unauthorized" });
+  }
+
+  return next();
+}
+
+let activeShopifyCustomerSync = null;
+
 async function handleLogin(req, res) {
   let stage = "start";
   try {
@@ -580,6 +630,7 @@ app.post("/api/admin/employees", requireAuth, requireUserManagementAccess, async
       .single();
 
     if (error) throw error;
+    await refreshReportFacts();
     res.json({ success: true, data: employeeListRow(data) });
   } catch (err) {
     res.status(400).json({ success: false, error: err.message });
@@ -606,6 +657,7 @@ app.patch("/api/admin/employees/:id", requireAuth, requireUserManagementAccess, 
       .single();
 
     if (error) throw error;
+    await refreshReportFacts();
     res.json({ success: true, data: employeeListRow(data) });
   } catch (err) {
     res.status(400).json({ success: false, error: err.message });
@@ -645,6 +697,7 @@ app.post("/api/admin/employees/:id/toggle-active", requireAuth, requireUserManag
       .single();
 
     if (error) throw error;
+    await refreshReportFacts();
     res.json({ success: true, data: employeeListRow(data) });
   } catch (err) {
     res.status(400).json({ success: false, error: err.message });
@@ -655,47 +708,12 @@ app.post("/api/admin/employees/:id/toggle-active", requireAuth, requireUserManag
    OLD UPLOAD LOGIC - SAME
 ========================= */
 
-// Returns the most recent synced_at per source, derived from the data tables
-// themselves (every synced row is stamped with synced_at). No extra table.
+// Derive each source's latest successful import directly from its data table.
 app.get("/api/sync-status", requireAuth, requireUploadAccess, async (_req, res) => {
   try {
-    const sources = [
-      { source: "DELHIVERY_SHIPMENT", table: "delhivery", column: "synced_at" },
-      { source: "SHIPROCKET_SHIPMENT", table: "shiprocket", column: "synced_at" },
-      { source: "SHOPIFY_SYNC", table: "shopify", column: "synced_at" },
-      { source: "ABC", table: "abc_leads", column: "imported_at" },
-      { source: "KWIKENGAGE_AGENT_REPORT", table: "kwikengage", column: "agent_report_imported_at" },
-      { source: "KWIKENGAGE_CSAT_REPORT", table: "kwikengage", column: "csat_report_imported_at" },
-      { source: "OZONTEL_AGENT_CALL_SUMMARY", table: "ozontel_agent_call_summary", column: "imported_at" },
-      { source: "AGENT_LOGIN_DETAILS", table: "ozontel_agent_login_details", column: "imported_at" }
-    ];
-
-    const statuses = await Promise.all(
-      sources.map(async ({ source, table, column }) => {
-        const { data, error } = await supabase
-          .from(table)
-          .select(column)
-          .not(column, "is", null)
-          .order(column, { ascending: false })
-          .limit(1);
-        if (error) {
-          logServerError("sync-status", error, { source, table, column });
-          return {
-            source,
-            last_run_at: null,
-            last_status: "ERROR",
-            last_by: null,
-            status_error: error.message || "Status lookup failed"
-          };
-        }
-        return {
-          source,
-          last_run_at: data?.[0]?.[column] || null,
-          last_status: "COMPLETED",
-          last_by: null,
-          status_error: null
-        };
-      })
+    const statuses = await loadSyncStatuses(
+      supabase,
+      (error, context) => logServerError("sync-status", error, context)
     );
 
     res.json({ success: true, statuses });
@@ -727,6 +745,8 @@ app.post("/api/upload", requireAuth, requireUploadAccess, upload.single("csvFile
       summary.syncFailed = false;
     }
 
+    clearReportCache();
+
     res.json({
       success: true,
       uploadType,
@@ -745,17 +765,44 @@ app.post("/api/upload", requireAuth, requireUploadAccess, upload.single("csvFile
   }
 });
 
-function getShopifyBackfillDays(value) {
-  const days = Number(value || 15);
-  return [1, 7, 15].includes(days) ? days : 1;
+function isValidShopifyBackfillDate(value) {
+  if (!/^\d{4}-\d{2}-\d{2}$/.test(value || "")) return false;
+  const parsed = new Date(`${value}T00:00:00.000Z`);
+  return !Number.isNaN(parsed.getTime()) && parsed.toISOString().startsWith(value);
+}
+
+function getShopifyBackfillConfig(body) {
+  const backfillMode = String(body?.backfillMode || "days").trim();
+  const backfillStart = String(body?.backfillStart || "").trim();
+  const backfillEnd = String(body?.backfillEnd || "").trim();
+  if (backfillMode === "custom") {
+    if (!isValidShopifyBackfillDate(backfillStart)) {
+      throw new Error("Custom Shopify backfill requires a valid start date in YYYY-MM-DD format");
+    }
+    if (!isValidShopifyBackfillDate(backfillEnd)) {
+      throw new Error("Custom Shopify backfill requires a valid end date in YYYY-MM-DD format");
+    }
+    if (backfillEnd < backfillStart) {
+      throw new Error("Custom Shopify backfill end date must be on or after the start date");
+    }
+    return { backfillMode: "custom", backfillStart, backfillEnd };
+  }
+
+  const days = Number(body?.backfillDays || 15);
+  return { backfillMode: "days", backfillDays: [1, 2, 5].includes(days) ? days : 1 };
 }
 
 app.post("/api/sync-shopify", requireAuth, requireUploadAccess, async (req, res) => {
-  const backfillDays = getShopifyBackfillDays(req.body?.backfillDays);
+  let backfill;
   try {
+    backfill = getShopifyBackfillConfig(req.body);
     const scriptPath = path.join(__dirname, "scripts", "fetch-shopify.js");
+    const args = backfill.backfillMode === "custom"
+      ? [`--mode=custom`, `--start=${backfill.backfillStart}`, `--end=${backfill.backfillEnd}`]
+      : [`--days=${backfill.backfillDays}`];
+    const result = await runNodeScriptDetailed(scriptPath, args);
 
-    const result = await runNodeScriptDetailed(scriptPath, [`--days=${backfillDays}`]);
+    clearReportCache();
 
     res.json({
       success: true,
@@ -763,7 +810,7 @@ app.post("/api/sync-shopify", requireAuth, requireUploadAccess, async (req, res)
       output: result.stdout,
       summary: {
         ...buildSyncSummary("SHOPIFY_SYNC", result.combined),
-        backfillDays
+        ...backfill
       }
     });
 
@@ -771,10 +818,11 @@ app.post("/api/sync-shopify", requireAuth, requireUploadAccess, async (req, res)
     const rawOutput = err.combined || err.stdout || err.message;
     const summary = {
       ...buildSyncSummary("SHOPIFY_SYNC", rawOutput),
-      backfillDays
+      ...backfill
     };
 
     if (summary.processingFailed) {
+      clearReportCache();
       return res.json({
         success: true,
         warning: true,
@@ -788,6 +836,64 @@ app.post("/api/sync-shopify", requireAuth, requireUploadAccess, async (req, res)
       success: false,
       error: err.message,
       summary
+    });
+  }
+});
+
+app.post("/api/internal/sync-shopify-customers", requireCronAuth, async (req, res) => {
+  if (activeShopifyCustomerSync) {
+    return res.status(409).json({
+      success: false,
+      error: "Shopify customer sync already running",
+      pid: activeShopifyCustomerSync.pid,
+      startedAt: activeShopifyCustomerSync.startedAt
+    });
+  }
+
+  try {
+    const scriptPath = path.join(__dirname, "scripts", "fetch-shopify-customers.js");
+    const mode = String(req.body?.mode || "all").trim().toLowerCase();
+    const args = [];
+
+    if (mode === "custom") {
+      const start = String(req.body?.start || "").trim();
+      const end = String(req.body?.end || "").trim();
+      if (!isValidShopifyBackfillDate(start) || !isValidShopifyBackfillDate(end) || end < start) {
+        throw new Error("Custom customer sync requires valid YYYY-MM-DD start/end dates");
+      }
+      args.push("--mode=custom", `--start=${start}`, `--end=${end}`);
+    } else if (mode === "days") {
+      const days = Number(req.body?.days || 1);
+      args.push(`--days=${days}`);
+    } else {
+      args.push("--mode=all");
+    }
+
+    const child = startNodeScript(scriptPath, args, { scope: "SHOPIFY_CUSTOMERS_SYNC" });
+    activeShopifyCustomerSync = {
+      pid: child.pid,
+      startedAt: new Date().toISOString(),
+      args
+    };
+
+    child.on("close", () => {
+      activeShopifyCustomerSync = null;
+    });
+
+    child.on("error", () => {
+      activeShopifyCustomerSync = null;
+    });
+
+    return res.status(202).json({
+      success: true,
+      message: "Shopify customer sync started",
+      pid: child.pid,
+      args
+    });
+  } catch (err) {
+    return res.status(500).json({
+      success: false,
+      error: err.message || String(err)
     });
   }
 });
@@ -904,10 +1010,6 @@ function parseSortDir(value) {
   return String(value || "asc").trim().toLowerCase() === "desc" ? "desc" : "asc";
 }
 
-function normalizeStatusValue(value) {
-  return String(value || "").trim().toUpperCase().replaceAll("_", " ");
-}
-
 function isTransitEligibleStatus(value) {
   const status = normalizeStatusValue(value);
   return [
@@ -918,12 +1020,6 @@ function isTransitEligibleStatus(value) {
     "OUT FOR DELIVERY",
     "OFD"
   ].includes(status);
-}
-
-function isDeliveredStatus(value) {
-  const status = normalizeStatusValue(value);
-  if (!status || status.includes("UNDELIVERED")) return false;
-  return ["DELIVERED", "RETURN DELIVERED", "RTO DELIVERED"].includes(status);
 }
 
 function parseDbTimestamp(value) {
@@ -1004,6 +1100,7 @@ const WORKSPACE_SELECT = `
   courier_service,
   awb,
   current_status,
+  delivered_date,
   attempt_count,
   dispatch_count,
   ops_agent,
@@ -1094,17 +1191,15 @@ async function getWorkspaceOrdersFallback(params) {
   );
 
   rows = rows.filter(row => {
-    const status = normalizeStatusValue(row.current_status);
     if (type === "SEARCH") return true;
-    if (type === "NDR") return status.includes("NDR") && !isDeliveredStatus(status);
-    if (type === "OFD") return ["OUT FOR DELIVERY", "OFD"].includes(status) && !isDeliveredStatus(status);
     if (type === "RTO") {
+      const status = normalizeStatusValue(row.current_status);
       return (
         (status.includes("RTO") || status.includes("RETURNING") || status.includes("RETURNED")) &&
         shouldShowInRto(row)
       );
     }
-    return false;
+    return isWorkspaceQueueMatch(row, type);
   });
 
   if (searchValue) {
@@ -3673,6 +3768,79 @@ function clearReportCache() {
   reportCache.clear();
 }
 
+function isStatementTimeoutError(error) {
+  const message = String(error?.message || "");
+  return String(error?.code || "") === "57014" || /canceling statement due to statement timeout/i.test(message);
+}
+
+function parseFounderTargetValue(value, fieldName) {
+  const num = Number(value);
+  if (!Number.isFinite(num) || num < 0 || num > 100) {
+    const err = new Error(`${fieldName} must be a number between 0 and 100`);
+    err.statusCode = 400;
+    throw err;
+  }
+  return Number(num.toFixed(2));
+}
+
+function parseFounderMoneyValue(value, fieldName) {
+  const normalized = value === "" || value === null || value === undefined ? 0 : Number(value);
+  if (!Number.isFinite(normalized) || normalized < 0) {
+    const err = new Error(`${fieldName} must be a non-negative number`);
+    err.statusCode = 400;
+    throw err;
+  }
+  return Number(normalized.toFixed(2));
+}
+
+function parseFounderMonthKey(rawValue) {
+  const monthKey = String(rawValue || "").trim();
+  if (!/^\d{4}-\d{2}$/.test(monthKey)) {
+    const err = new Error("Valid month is required in YYYY-MM format");
+    err.statusCode = 400;
+    throw err;
+  }
+  const monthStart = `${monthKey}-01`;
+  if (!isValidDateKey(monthStart)) {
+    const err = new Error("Valid month is required in YYYY-MM format");
+    err.statusCode = 400;
+    throw err;
+  }
+  return {
+    monthKey,
+    monthStart
+  };
+}
+
+function buildFounderTargetHistory(rows) {
+  const versions = new Map();
+  for (const row of rows || []) {
+    const key = String(row.effective_from || "");
+    if (!key) continue;
+    if (!versions.has(key)) {
+      versions.set(key, {
+        effectiveFrom: row.effective_from,
+        effectiveUntil: row.effective_until || null,
+        notes: row.notes || "",
+        createdByUserId: row.created_by_user_id || null,
+        createdByName: row.created_by_name || "",
+        createdAt: row.created_at || null,
+        updatedAt: row.updated_at || null,
+        targets: {}
+      });
+    }
+    const version = versions.get(key);
+    version.targets[row.kpi_key] = {
+      value: row.target_value,
+      direction: row.target_direction
+    };
+    if (!version.updatedAt || (row.updated_at && String(row.updated_at) > String(version.updatedAt))) {
+      version.updatedAt = row.updated_at;
+    }
+  }
+  return Array.from(versions.values()).sort((a, b) => String(b.effectiveFrom).localeCompare(String(a.effectiveFrom)));
+}
+
 async function getReportFactsVersion() {
   try {
     const { data, error } = await supabase
@@ -4311,6 +4479,238 @@ app.get("/api/reports/ofd-ndr-rto", requireAuth, requireReportView, async (req, 
     res.status(err.statusCode || 500).json({ success: false, error: err.message });
   } finally {
     logReportTiming("ofd-ndr-rto", startedAt, queryMs, rowCount);
+  }
+});
+
+app.get("/api/founder/orders", requireAuth, requireAdmin, async (req, res) => {
+  const startedAt = Date.now();
+  let queryMs = 0;
+  let rowCount = 0;
+  try {
+    const { fromDate, toDate } = resolveReportRange(req.query);
+    const factsVersion = await getReportFactsVersion();
+    const cacheKey = buildReportCacheKey("founder-orders", {
+      fromDate,
+      toDate,
+      agentMode: "ALL",
+      agentUserId: null,
+      factsVersion
+    });
+    const canUseCache = String(req.query.refresh || "") !== "1";
+
+    if (canUseCache) {
+      const cached = readReportCache(cacheKey);
+      if (cached) {
+        rowCount = Number(cached?.dashboard?.orderVolume?.totalOrders || 0);
+        applyReportCache(req, res);
+        res.setHeader("X-Report-Cache", "HIT");
+        return res.json(cached);
+      }
+    }
+
+    const queryStartedAt = Date.now();
+    const { data, error } = await supabase.rpc("get_founder_orders_dashboard", {
+      p_start_date: fromDate,
+      p_end_date: toDate
+    });
+    queryMs = Date.now() - queryStartedAt;
+
+    if (error) {
+      console.error("get_founder_orders_dashboard failed", error);
+      return res.status(isStatementTimeoutError(error) ? 504 : 500).json({
+        success: false,
+        error: isStatementTimeoutError(error)
+          ? "Founder dashboard query timed out for this range."
+          : (error.message || "Failed to load founder orders dashboard"),
+        supabase_error: error
+      });
+    }
+
+    const dashboard = typeof data === "string" ? JSON.parse(data) : (data || {});
+    rowCount = Number(dashboard?.orderVolume?.totalOrders || 0);
+    applyReportCache(req, res);
+    const responseBody = {
+      success: true,
+      range: { from: fromDate, to: toDate },
+      dashboard
+    };
+    if (canUseCache) {
+      writeReportCache(cacheKey, responseBody);
+      res.setHeader("X-Report-Cache", "MISS");
+    }
+    res.json(responseBody);
+  } catch (err) {
+    res.status(err.statusCode || 500).json({ success: false, error: err.message });
+  } finally {
+    logReportTiming("founder-orders", startedAt, queryMs, rowCount);
+  }
+});
+
+app.get("/api/founder/pnl", requireAuth, requireAdmin, async (req, res) => {
+  const startedAt = Date.now();
+  let queryMs = 0;
+  try {
+    const { monthKey, monthStart } = parseFounderMonthKey(req.query.month || reportEngine.todayIst().slice(0, 7));
+    const factsVersion = await getReportFactsVersion();
+    const cacheKey = buildReportCacheKey("founder-pnl", {
+      fromDate: monthStart,
+      toDate: monthStart,
+      agentMode: "MONTH",
+      agentUserId: monthKey,
+      factsVersion
+    });
+    const canUseCache = String(req.query.refresh || "") !== "1";
+
+    if (canUseCache) {
+      const cached = readReportCache(cacheKey);
+      if (cached) {
+        applyReportCache(req, res);
+        res.setHeader("X-Report-Cache", "HIT");
+        return res.json(cached);
+      }
+    }
+
+    const queryStartedAt = Date.now();
+    const { data, error } = await supabase.rpc("get_founder_pnl_dashboard", {
+      p_month: monthStart
+    });
+    queryMs = Date.now() - queryStartedAt;
+
+    if (error) {
+      console.error("get_founder_pnl_dashboard failed", error);
+      return res.status(isStatementTimeoutError(error) ? 504 : 500).json({
+        success: false,
+        error: isStatementTimeoutError(error)
+          ? "Founder PNL query timed out for this month."
+          : (error.message || "Failed to load founder PNL dashboard"),
+        supabase_error: error
+      });
+    }
+
+    const dashboard = typeof data === "string" ? JSON.parse(data) : (data || {});
+    const responseBody = {
+      success: true,
+      month: monthKey,
+      dashboard
+    };
+    applyReportCache(req, res);
+    if (canUseCache) {
+      writeReportCache(cacheKey, responseBody);
+      res.setHeader("X-Report-Cache", "MISS");
+    }
+    res.json(responseBody);
+  } catch (err) {
+    res.status(err.statusCode || 500).json({ success: false, error: err.message });
+  } finally {
+    logReportTiming("founder-pnl", startedAt, queryMs, 1);
+  }
+});
+
+app.post("/api/founder/pnl/inputs", requireAuth, requireAdmin, async (req, res) => {
+  try {
+    const { monthStart } = parseFounderMonthKey(req.body?.month);
+    const notes = String(req.body?.notes || "").trim() || null;
+
+    const { data, error } = await supabase.rpc("save_founder_pnl_inputs", {
+      p_period_month: monthStart,
+      p_cost_of_product: parseFounderMoneyValue(req.body?.costOfProduct, "costOfProduct"),
+      p_ad_spends: parseFounderMoneyValue(req.body?.adSpends, "adSpends"),
+      p_shipping_charges: parseFounderMoneyValue(req.body?.shippingCharges, "shippingCharges"),
+      p_shiprocket_platform_fees: parseFounderMoneyValue(req.body?.shiprocketPlatformFees, "shiprocketPlatformFees"),
+      p_shopify_commission: parseFounderMoneyValue(req.body?.shopifyCommission, "shopifyCommission"),
+      p_shopify_platform_fees: parseFounderMoneyValue(req.body?.shopifyPlatformFees, "shopifyPlatformFees"),
+      p_shopify_apps_fees: parseFounderMoneyValue(req.body?.shopifyAppsFees, "shopifyAppsFees"),
+      p_gokwik_commission: parseFounderMoneyValue(req.body?.gokwikCommission, "gokwikCommission"),
+      p_gokwik_engage_fees: parseFounderMoneyValue(req.body?.gokwikEngageFees, "gokwikEngageFees"),
+      p_gokwik_engage_marketing: parseFounderMoneyValue(req.body?.gokwikEngageMarketing, "gokwikEngageMarketing"),
+      p_marketing_team_expense: parseFounderMoneyValue(req.body?.marketingTeamExpense, "marketingTeamExpense"),
+      p_shoot_cost: parseFounderMoneyValue(req.body?.shootCost, "shootCost"),
+      p_abandoned_cart_closing_team: parseFounderMoneyValue(req.body?.abandonedCartClosingTeam, "abandonedCartClosingTeam"),
+      p_agency_cost: parseFounderMoneyValue(req.body?.agencyCost, "agencyCost"),
+      p_website_team_cost: parseFounderMoneyValue(req.body?.websiteTeamCost, "websiteTeamCost"),
+      p_notes: notes,
+      p_updated_by_user_id: req.user?.id || null,
+      p_updated_by_name: req.user?.employeeName || null
+    });
+
+    if (error) {
+      return res.status(500).json({
+        success: false,
+        error: error.message || "Failed to save founder PNL inputs",
+        supabase_error: error
+      });
+    }
+
+    clearReportCache();
+    res.status(201).json({
+      success: true,
+      result: typeof data === "string" ? JSON.parse(data) : (data || {})
+    });
+  } catch (err) {
+    res.status(err.statusCode || 500).json({ success: false, error: err.message });
+  }
+});
+
+app.get("/api/founder/orders/targets/history", requireAuth, requireAdmin, async (req, res) => {
+  try {
+    const limit = Math.min(Math.max(parseInt(req.query.limit, 10) || 24, 1), 120);
+    const { data, error } = await supabase
+      .from("founder_dashboard_targets")
+      .select("kpi_key, target_value, target_direction, effective_from, effective_until, notes, created_by_user_id, created_by_name, created_at, updated_at")
+      .eq("dashboard_name", "ORDERS")
+      .order("effective_from", { ascending: false })
+      .order("created_at", { ascending: false })
+      .limit(limit * 3);
+
+    if (error) throw error;
+
+    res.json({
+      success: true,
+      history: buildFounderTargetHistory(data).slice(0, limit)
+    });
+  } catch (err) {
+    res.status(err.statusCode || 500).json({ success: false, error: err.message });
+  }
+});
+
+app.post("/api/founder/orders/targets", requireAuth, requireAdmin, async (req, res) => {
+  try {
+    const effectiveFrom = String(req.body?.effectiveFrom || "").trim();
+    if (!isValidDateKey(effectiveFrom)) {
+      return res.status(400).json({ success: false, error: "Valid effectiveFrom date is required" });
+    }
+
+    const deliveredTarget = parseFounderTargetValue(req.body?.deliveredTarget, "deliveredTarget");
+    const cancelledTarget = parseFounderTargetValue(req.body?.cancelledTarget, "cancelledTarget");
+    const rtoTarget = parseFounderTargetValue(req.body?.rtoTarget, "rtoTarget");
+    const notes = String(req.body?.notes || "").trim() || null;
+
+    const { data, error } = await supabase.rpc("save_founder_orders_targets", {
+      p_effective_from: effectiveFrom,
+      p_delivered_target: deliveredTarget,
+      p_cancelled_target: cancelledTarget,
+      p_rto_target: rtoTarget,
+      p_notes: notes,
+      p_created_by_user_id: req.user?.id || null,
+      p_created_by_name: req.user?.employeeName || null
+    });
+
+    if (error) {
+      const statusCode = /effective_from/i.test(String(error.message || "")) ? 400 : 500;
+      return res.status(statusCode).json({
+        success: false,
+        error: error.message || "Failed to save founder dashboard targets",
+        supabase_error: error
+      });
+    }
+
+    clearReportCache();
+    res.status(201).json({
+      success: true,
+      result: typeof data === "string" ? JSON.parse(data) : (data || {})
+    });
+  } catch (err) {
+    res.status(err.statusCode || 500).json({ success: false, error: err.message });
   }
 });
 

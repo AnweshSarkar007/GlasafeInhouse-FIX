@@ -59,6 +59,7 @@ base as (
   select
     mo.*,
     upper(replace(trim(coalesce(mo.current_status, '')), '_', ' ')) as normalized_status,
+    nullif(trim(coalesce(mo.delivered_date::text, '')), '') is not null as has_delivered_signal,
     upper(replace(trim(coalesce(mo.current_status, '')), '_', ' ')) in (
       'READY FOR PICKUP',
       'READY TO SHIP',
@@ -119,13 +120,14 @@ queue_filtered as (
     (
       p.type = 'SEARCH'
       or (
-        p.type = 'NDR'
-        and b.normalized_status like '%NDR%'
-        and b.normalized_status not in ('DELIVERED', 'RETURN DELIVERED', 'RTO DELIVERED')
+      p.type = 'NDR'
+      and b.normalized_status like '%NDR%'
+      and not b.has_delivered_signal
       )
       or (
         p.type = 'OFD'
         and b.normalized_status in ('OUT FOR DELIVERY', 'OFD')
+        and not b.has_delivered_signal
       )
       or (
         p.type = 'RTO'
@@ -137,7 +139,7 @@ queue_filtered as (
       )
     )
     and not (
-      b.normalized_status in ('DELIVERED', 'RETURN DELIVERED', 'RTO DELIVERED')
+      b.has_delivered_signal
       and p.type in ('NDR', 'OFD')
     )
 ),

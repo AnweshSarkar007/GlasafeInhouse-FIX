@@ -22,6 +22,14 @@ active_emps as (
   where eu.is_active = true
     and nullif(trim(coalesce(eu.employee_name, '')), '') is not null
 ),
+shopify_agg as (
+  select
+    replace(s.name, '#', '') as order_id_clean,
+    max(s.tags) as tags,
+    max(s.payment_method) as payment_method
+  from public.shopify s
+  group by replace(s.name, '#', '')
+),
 oz_calls as (
   select
     public.normalize_agent_name(s.agent_name) as name_key,
@@ -105,36 +113,202 @@ kwik as (
   where nullif(trim(coalesce(k.agent_name, '')), '') is not null
   group by 1
 ),
-cod_facts as (
+cod_targets as (
   select
-    agent_user_id,
-    count(*)::int as cod_confirmed,
-    count(*) filter (where f.is_c2p)::int as cod_c2p,
-    count(*) filter (where f.current_is_cancelled and not f.current_is_rto and not f.is_c2p)::int as cod_cancelled,
-    count(*) filter (where f.current_is_rto)::int as cod_rto,
-    count(*) filter (where f.journey_rto_recovery)::int as cod_recovered,
-    (count(*) - count(*) filter (where f.current_is_rto) - count(*) filter (where f.current_is_cancelled and not f.current_is_rto and not f.is_c2p) - count(*) filter (where f.is_c2p))::int as cod_net,
-    round(100.0 * count(*) filter (where f.current_is_rto)::numeric / nullif(count(*), 0), 2) as cod_rto_pct
+    eu.id as agent_user_id,
+    eu.cod_report_tags as report_tags
+  from public.employee_users eu
+  where eu.is_active = true
+    and coalesce(cardinality(eu.cod_report_tags), 0) > 0
+),
+cod_base_orders as (
+  select
+    ct.agent_user_id,
+    mo.order_id_clean,
+    mo.order_id,
+    mo.order_date,
+    mo.payment_method,
+    mo.shopify_status,
+    mo.cancelled_at,
+    mo.current_status,
+    sa.tags
+  from public.master_orders mo
+  join shopify_agg sa
+    on sa.order_id_clean = mo.order_id_clean
+  join cod_targets ct
+    on exists (
+      select 1
+      from unnest(ct.report_tags) as rt(tag)
+      where coalesce(sa.tags, '') ilike '%' || rt.tag || '%'
+    )
+  where mo.order_date >= (select ts_start from ist_bounds)
+    and mo.order_date < (select ts_end_exclusive from ist_bounds)
+    and upper(trim(coalesce(mo.payment_method, ''))) = 'COD'
+),
+cod_c2p_orders as (
+  select
+    ct.agent_user_id,
+    mo.order_id_clean,
+    mo.order_date
+  from public.master_orders mo
+  join shopify_agg sa
+    on sa.order_id_clean = mo.order_id_clean
+  join cod_targets ct
+    on exists (
+      select 1
+      from unnest(ct.report_tags) as rt(tag)
+      where coalesce(sa.tags, '') ilike '%' || rt.tag || '_C2P%'
+    )
+  where mo.order_date >= (select ts_start from ist_bounds)
+    and mo.order_date < (select ts_end_exclusive from ist_bounds)
+),
+cod_final_data as (
+  select
+    cbo.agent_user_id,
+    cbo.order_id_clean,
+    cbo.order_id,
+    cbo.order_date,
+    case
+      when cbo.cancelled_at is not null
+        and trim(cbo.cancelled_at::text) <> ''
+        and upper(trim(coalesce(cbo.shopify_status, ''))) = 'UNFULFILLED'
+      then 'Cancelled'
+      when upper(trim(coalesce(cbo.current_status, ''))) in (
+        'RTO',
+        'RTO IN TRANSIT',
+        'REACHED BACK AT_SELLER_CITY',
+        'REACHED BACK AT SELLER CITY',
+        'DESTROYED'
+      )
+      then 'RTO'
+      when upper(trim(coalesce(cbo.current_status, ''))) = 'DELIVERED'
+      then 'Delivered'
+      else 'Not RTO'
+    end as final_status
+  from cod_base_orders cbo
+),
+cod_recovery_facts as (
+  select
+    u.agent_user_id,
+    count(*) filter (where f.journey_rto_recovery)::int as cod_recovered
   from public.report_order_facts f
   cross join lateral unnest(coalesce(f.cod_agent_user_ids, '{}'::uuid[])) as u(agent_user_id)
-  where f.order_date_ist between p_start_date and p_end_date
-    and (upper(trim(coalesce(f.payment_method, ''))) = 'COD' or f.is_c2p)
+  where f.order_date >= (select ts_start from ist_bounds)
+    and f.order_date < (select ts_end_exclusive from ist_bounds)
+    and (f.payment_group = 'COD' or f.is_c2p)
   group by 1
+),
+cod_c2p_facts as (
+  select
+    cco.agent_user_id,
+    count(*)::int as cod_c2p
+  from cod_c2p_orders cco
+  group by 1
+),
+cod_facts as (
+  select
+    cbm.agent_user_id,
+    cbm.cod_confirmed,
+    coalesce(ccf.cod_c2p, 0) as cod_c2p,
+    cbm.cod_cancelled,
+    cbm.cod_rto,
+    coalesce(crf.cod_recovered, 0) as cod_recovered,
+    cbm.cod_net,
+    cbm.cod_rto_pct
+  from (
+    select
+      cfd.agent_user_id,
+      count(*)::int as cod_confirmed,
+      count(*) filter (where cfd.final_status = 'Cancelled')::int as cod_cancelled,
+      count(*) filter (where cfd.final_status = 'RTO')::int as cod_rto,
+      (
+        count(*)
+        - count(*) filter (where cfd.final_status = 'Cancelled')
+      )::int as cod_net,
+      round(
+        100.0 * count(*) filter (where cfd.final_status = 'RTO')::numeric
+        / nullif(
+          count(*) - count(*) filter (where cfd.final_status = 'Cancelled'),
+          0
+        ),
+        2
+      ) as cod_rto_pct
+    from cod_final_data cfd
+    group by 1
+  ) cbm
+  left join cod_recovery_facts crf
+    on crf.agent_user_id = cbm.agent_user_id
+  left join cod_c2p_facts ccf
+    on ccf.agent_user_id = cbm.agent_user_id
+),
+abc_targets as (
+  select
+    eu.id as agent_user_id,
+    eu.abc_report_tags as report_tags
+  from public.employee_users eu
+  where eu.is_active = true
+    and coalesce(cardinality(eu.abc_report_tags), 0) > 0
+),
+abc_base_orders as (
+  select
+    at.agent_user_id,
+    mo.order_id_clean,
+    mo.order_id,
+    mo.order_date,
+    mo.order_total::numeric(12,2) as order_total,
+    mo.cancelled_at,
+    mo.current_status,
+    mo.shopify_status,
+    sa.payment_method
+  from public.master_orders mo
+  join shopify_agg sa
+    on sa.order_id_clean = mo.order_id_clean
+  join abc_targets at
+    on exists (
+      select 1
+      from unnest(at.report_tags) as rt(tag)
+      where coalesce(sa.tags, '') ilike '%' || rt.tag || '%'
+    )
+  where mo.order_date >= (select ts_start from ist_bounds)
+    and mo.order_date < (select ts_end_exclusive from ist_bounds)
+),
+abc_marked_orders as (
+  select
+    abo.agent_user_id,
+    abo.order_id_clean,
+    abo.order_id,
+    abo.order_date,
+    abo.order_total,
+    abo.payment_method,
+    case
+      when abo.cancelled_at is not null
+        and trim(abo.cancelled_at::text) <> ''
+        and upper(trim(coalesce(abo.shopify_status, ''))) = 'UNFULFILLED'
+      then 'Cancelled'
+      when upper(trim(coalesce(abo.current_status, ''))) in (
+        'RTO',
+        'RTO IN TRANSIT',
+        'REACHED BACK AT_SELLER_CITY',
+        'REACHED BACK AT SELLER CITY',
+        'DESTROYED'
+      )
+      then 'RTO'
+      else 'Delivered'
+    end as order_status
+  from abc_base_orders abo
 ),
 abc_facts as (
   select
-    u.agent_user_id,
+    amo.agent_user_id,
     count(*)::int as abc_total_orders,
     count(*) filter (
-      where upper(trim(coalesce(f.payment_method, ''))) = 'COD'
+      where upper(trim(coalesce(amo.payment_method, ''))) = 'COD'
     )::int as abc_cod_orders,
     count(*) filter (
-      where upper(trim(coalesce(f.payment_method, ''))) <> 'COD'
+      where upper(trim(coalesce(amo.payment_method, ''))) <> 'COD'
     )::int as abc_prepaid_orders,
-    coalesce(sum(f.order_total), 0)::numeric(12,2) as abc_total_order_value
-  from public.report_order_facts f
-  cross join lateral unnest(coalesce(f.abc_agent_user_ids, '{}'::uuid[])) as u(agent_user_id)
-  where f.order_date_ist between p_start_date and p_end_date
+    coalesce(sum(amo.order_total), 0)::numeric(12,2) as abc_total_order_value
+  from abc_marked_orders amo
   group by 1
 ),
 ops_facts as (
@@ -188,14 +362,16 @@ ops_facts as (
       f.punched_by_user_id is null
       and public.normalize_agent_name(f.punched_by_name) = ae.name_key
     )
-  where f.order_date_ist between p_start_date and p_end_date
+  where f.order_date >= (select ts_start from ist_bounds)
+    and f.order_date < (select ts_end_exclusive from ist_bounds)
   group by ae.id
 ),
 ofd_team_summary as (
   select
     count(*)::int as ofd_orders,
     count(*) filter (where f.journey_delivered)::int as ofd_to_delivered_orders,
-    count(*) filter (where f.journey_ofd_to_ndr)::int as ofd_to_ndr_orders,
+    count(*) filter (where not f.journey_delivered and not f.journey_rto)::int as ofd_to_ndr_orders,
+    count(*) filter (where f.journey_rto)::int as ofd_to_rto_orders,
     count(*) filter (
       where f.journey_ndr1
          or f.journey_ndr2
@@ -217,10 +393,15 @@ ofd_team_summary as (
       2
     ) as ofd_to_delivered_pct,
     round(
-      100.0 * count(*) filter (where f.journey_ofd_to_ndr)::numeric
+      100.0 * count(*) filter (where not f.journey_delivered and not f.journey_rto)::numeric
       / nullif(count(*), 0),
       2
     ) as ofd_to_ndr_pct,
+    round(
+      100.0 * count(*) filter (where f.journey_rto)::numeric
+      / nullif(count(*), 0),
+      2
+    ) as ofd_to_rto_pct,
     round(
       100.0 * count(*) filter (
         where (f.journey_ndr1 or f.journey_ndr2 or f.journey_ndr3 or f.journey_ndr4 or f.journey_ofd_to_ndr)
@@ -256,7 +437,8 @@ ofd_facts as (
   select
     ae.id as agent_user_id,
     count(*)::int as ofd_orders,
-    count(*) filter (where f.journey_ofd_to_ndr)::int as ofd_to_ndr_orders,
+    count(*) filter (where not f.journey_delivered and not f.journey_rto)::int as ofd_to_ndr_orders,
+    count(*) filter (where f.journey_rto)::int as ofd_to_rto_orders,
     count(*) filter (
       where f.journey_ndr1
          or f.journey_ndr2
@@ -279,10 +461,15 @@ ofd_facts as (
       2
     ) as ofd_to_delivered_pct,
     round(
-      100.0 * count(*) filter (where f.journey_ofd_to_ndr)::numeric
+      100.0 * count(*) filter (where not f.journey_delivered and not f.journey_rto)::numeric
       / nullif(count(*), 0),
       2
     ) as ofd_to_ndr_pct,
+    round(
+      100.0 * count(*) filter (where f.journey_rto)::numeric
+      / nullif(count(*), 0),
+      2
+    ) as ofd_to_rto_pct,
     round(
       100.0 * count(*) filter (
         where (f.journey_ndr1 or f.journey_ndr2 or f.journey_ndr3 or f.journey_ndr4 or f.journey_ofd_to_ndr)
@@ -388,6 +575,7 @@ agent_metrics as (
     coalesce(af.abc_total_order_value, 0)::numeric(12,2) as abc_total_order_value,
     coalesce(ofd.ofd_to_delivered_pct, 0) as ofd_to_delivered_pct,
     coalesce(ofd.ofd_to_ndr_pct, 0) as ofd_to_ndr_pct,
+    coalesce(ofd.ofd_to_rto_pct, 0) as ofd_to_rto_pct,
     coalesce(ofd.ndr_to_delivered_pct, 0) as ndr_to_delivered_pct,
     coalesce(ofd.ndr_to_rto_pct, 0) as ndr_to_rto_pct,
     coalesce(ops.ops_net_orders, 0) as ops_net_orders,
@@ -445,6 +633,7 @@ team_rows as (
           'abc_total_order_value', am.abc_total_order_value,
           'ofd_to_delivered_pct', am.ofd_to_delivered_pct,
           'ofd_to_ndr_pct', am.ofd_to_ndr_pct,
+          'ofd_to_rto_pct', am.ofd_to_rto_pct,
           'ndr_to_delivered_pct', am.ndr_to_delivered_pct,
           'ndr_to_rto_pct', am.ndr_to_rto_pct,
           'ops_net_orders', am.ops_net_orders,
@@ -476,7 +665,12 @@ team_rows as (
       'cod_c2p', sum(am.cod_c2p)::int,
       'cod_cancelled', sum(am.cod_cancelled)::int,
       'cod_rto', sum(am.cod_rto)::int,
-      'cod_rto_pct', round(avg(am.cod_rto_pct)::numeric, 2),
+      'cod_rto_pct',
+        round(
+          100.0 * sum(am.cod_rto)::numeric
+          / nullif(sum(am.cod_confirmed - am.cod_cancelled), 0),
+          2
+        ),
       'cod_recovered', sum(am.cod_recovered)::int,
       'cod_net', sum(am.cod_net)::int,
       'abc_total_orders', sum(am.abc_total_orders)::int,
@@ -485,6 +679,7 @@ team_rows as (
       'abc_total_order_value', coalesce(sum(am.abc_total_order_value), 0)::numeric(12,2),
       'ofd_to_delivered_pct', round(avg(am.ofd_to_delivered_pct)::numeric, 2),
       'ofd_to_ndr_pct', round(avg(am.ofd_to_ndr_pct)::numeric, 2),
+      'ofd_to_rto_pct', round(avg(am.ofd_to_rto_pct)::numeric, 2),
       'ndr_to_delivered_pct', round(avg(am.ndr_to_delivered_pct)::numeric, 2),
       'ndr_to_rto_pct', round(avg(am.ndr_to_rto_pct)::numeric, 2),
       'ops_net_orders', sum(am.ops_net_orders)::int,
@@ -533,11 +728,13 @@ select jsonb_build_object(
       'ofd_orders', s.ofd_orders,
       'ofd_to_delivered_orders', s.ofd_to_delivered_orders,
       'ofd_to_ndr_orders', s.ofd_to_ndr_orders,
+      'ofd_to_rto_orders', s.ofd_to_rto_orders,
       'ndr_base_orders', s.ndr_base_orders,
       'ndr_to_delivered_orders', s.ndr_to_delivered_orders,
       'ndr_to_rto_orders', s.ndr_to_rto_orders,
       'ofd_to_delivered_pct', s.ofd_to_delivered_pct,
       'ofd_to_ndr_pct', s.ofd_to_ndr_pct,
+      'ofd_to_rto_pct', s.ofd_to_rto_pct,
       'ndr_to_delivered_pct', s.ndr_to_delivered_pct,
       'ndr_to_rto_pct', s.ndr_to_rto_pct
     )

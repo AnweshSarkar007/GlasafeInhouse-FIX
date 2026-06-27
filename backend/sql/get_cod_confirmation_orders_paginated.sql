@@ -47,6 +47,12 @@ with params as (
     trim(coalesce(p_search, '')) as search,
     p_date_from as date_from,
     p_date_to as date_to,
+    case
+      when p_date_from is not null then (p_date_from::timestamp at time zone 'Asia/Kolkata')
+    end as start_at,
+    case
+      when p_date_to is not null then ((p_date_to + 1)::timestamp at time zone 'Asia/Kolkata')
+    end as end_at,
     upper(trim(coalesce(p_payment_filter, 'ALL'))) as payment_filter,
     upper(trim(coalesce(p_fulfillment_filter, 'UNFULFILLED'))) as fulfillment_filter,
     upper(trim(coalesce(p_active_filter, 'ACTIVE'))) as active_filter,
@@ -139,12 +145,12 @@ base_filtered as (
       )
     )
     and (
-      p.date_from is null
-      or (mo.order_date is not null and mo.order_date::timestamptz::date >= p.date_from)
+      p.start_at is null
+      or (mo.order_date is not null and mo.order_date >= p.start_at)
     )
     and (
-      p.date_to is null
-      or (mo.order_date is not null and mo.order_date::timestamptz::date <= p.date_to)
+      p.end_at is null
+      or (mo.order_date is not null and mo.order_date < p.end_at)
     )
     and (
       p.fulfillment_filter = 'ALL'
@@ -242,12 +248,12 @@ summary_scope as (
       )
     )
     and (
-      p.date_from is null
-      or (mo.order_date is not null and mo.order_date::timestamptz::date >= p.date_from)
+      p.start_at is null
+      or (mo.order_date is not null and mo.order_date >= p.start_at)
     )
     and (
-      p.date_to is null
-      or (mo.order_date is not null and mo.order_date::timestamptz::date <= p.date_to)
+      p.end_at is null
+      or (mo.order_date is not null and mo.order_date < p.end_at)
     )
     and (
       p.fulfillment_filter = 'ALL'
