@@ -282,16 +282,30 @@ async function main() {
 
   let afterCursor = null;
   let hasNextPage = true;
-  let totalCustomers = 0;
+  let totalFetchedCustomers = 0;
+  let totalSyncedCustomers = 0;
   let batchNo = 0;
-  const customers = [];
 
   while (hasNextPage) {
     batchNo += 1;
     const page = await fetchCustomersPage(config, afterCursor);
-    customers.push(...page.customers);
-    totalCustomers += page.customers.length;
-    console.log(`Customer batch ${batchNo} fetched | Rows: ${page.customers.length} | Total customers: ${totalCustomers}`);
+    totalFetchedCustomers += page.customers.length;
+    console.log(`Customer batch ${batchNo} fetched | Rows: ${page.customers.length} | Total customers: ${totalFetchedCustomers}`);
+
+    console.log(`Customer batch ${batchNo} store credit phase started | Customers: ${page.customers.length}`);
+    const rows = (await mapWithConcurrency(page.customers, STORE_CREDIT_CONCURRENCY, async customer => {
+      const customerId = numericCustomerId(customer);
+      if (!customerId) return null;
+
+      const storeCredit = await getCustomerStoreCredit(customerId);
+      return buildCustomerRow(customer, storeCredit);
+    })).filter(Boolean);
+
+    console.log(`Customer batch ${batchNo} upsert phase started | Rows: ${rows.length}`);
+    await uploadCustomers(rows);
+    totalSyncedCustomers += rows.length;
+    console.log(`Customer batch ${batchNo} completed | Synced rows: ${rows.length} | Total synced: ${totalSyncedCustomers}`);
+
     hasNextPage = page.hasNextPage;
     afterCursor = page.endCursor;
 
@@ -300,18 +314,8 @@ async function main() {
     }
   }
 
-  const rows = (await mapWithConcurrency(customers, STORE_CREDIT_CONCURRENCY, async customer => {
-    const customerId = numericCustomerId(customer);
-    if (!customerId) return null;
-
-    const storeCredit = await getCustomerStoreCredit(customerId);
-    return buildCustomerRow(customer, storeCredit);
-  })).filter(Boolean);
-
-  await uploadCustomers(rows);
-
-  console.log(`SYNC_COUNT_JSON:${rows.length}`);
-  console.log(`Done. Shopify customers synced: ${rows.length}`);
+  console.log(`SYNC_COUNT_JSON:${totalSyncedCustomers}`);
+  console.log(`Done. Shopify customers synced: ${totalSyncedCustomers}`);
 }
 
 module.exports = {
