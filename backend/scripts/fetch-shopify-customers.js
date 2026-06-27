@@ -147,6 +147,24 @@ async function verifyStoreCreditAccess() {
   await shopifyGraphqlRequest(query, {});
 }
 
+async function fetchGrantedAccessScopes() {
+  const query = `
+    query fetchGrantedAccessScopes {
+      appInstallation {
+        accessScopes {
+          handle
+        }
+      }
+    }
+  `;
+
+  const data = await shopifyGraphqlRequest(query, {});
+  return (data?.appInstallation?.accessScopes || [])
+    .map(scope => String(scope?.handle || "").trim())
+    .filter(Boolean)
+    .sort();
+}
+
 async function fetchCustomersPage(config, afterCursor = null) {
   const search = buildCustomerSearch(config);
   const queryArg = search ? `, query: ${JSON.stringify(search)}` : "";
@@ -252,6 +270,12 @@ async function main() {
   if (config.startDate && config.endDate) {
     console.log(`Customer sync window: ${config.startDate} to ${config.endDate}`);
   }
+
+  const grantedScopes = await fetchGrantedAccessScopes();
+  console.log(`Granted access scopes: ${grantedScopes.join(", ") || "(none)"}`);
+  console.log(
+    `Store credit scope present: ${grantedScopes.includes("read_store_credit_accounts") ? "YES" : "NO"}`
+  );
 
   await verifyStoreCreditAccess();
   console.log("Store credit access verified.");
