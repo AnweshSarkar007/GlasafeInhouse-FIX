@@ -158,6 +158,66 @@ final_metrics as (
     round(m.overall_rto::numeric * 100 / nullif(m.total_orders, 0), 2) as overall_rto_percent
   from metrics m
 ),
+daily_metrics as (
+  select
+    d.day,
+    coalesce(count(*) filter (where c.order_date_ist = d.day), 0)::int as total_orders,
+    coalesce(count(*) filter (where c.order_date_ist = d.day and c.payment_cohort = 'PREPAID'), 0)::int as prepaid_orders,
+    coalesce(count(*) filter (where c.order_date_ist = d.day and c.payment_cohort = 'COD'), 0)::int as cod_orders,
+    coalesce(count(*) filter (where c.order_date_ist = d.day and c.payment_cohort = 'PARTIALLY_PAID'), 0)::int as partially_paid_orders,
+    coalesce(count(*) filter (where c.order_date_ist = d.day and c.payment_cohort = 'COD' and c.is_c2p), 0)::int as cod_c2p_converted,
+    coalesce(count(*) filter (where c.order_date_ist = d.day and c.payment_cohort = 'COD'), 0)::int as cod_confirmed,
+    coalesce(count(*) filter (where c.order_date_ist = d.day and c.payment_cohort = 'COD' and c.actual_is_cancelled), 0)::int as cod_cancelled,
+    coalesce(count(*) filter (where c.order_date_ist = d.day and c.payment_cohort = 'COD' and c.final_status = 'DELIVERED'), 0)::int as cod_delivered,
+    coalesce(count(*) filter (where c.order_date_ist = d.day and c.payment_cohort = 'COD' and c.final_status = 'RTO'), 0)::int as cod_rto,
+    coalesce(count(*) filter (where c.order_date_ist = d.day and c.payment_cohort = 'PREPAID' and c.actual_is_cancelled), 0)::int as prepaid_cancelled,
+    coalesce(count(*) filter (where c.order_date_ist = d.day and c.payment_cohort = 'PREPAID' and c.final_status = 'DELIVERED'), 0)::int as prepaid_delivered,
+    coalesce(count(*) filter (where c.order_date_ist = d.day and c.payment_cohort = 'PREPAID' and c.final_status = 'RTO'), 0)::int as prepaid_rto,
+    coalesce(count(*) filter (where c.order_date_ist = d.day and c.payment_cohort = 'PARTIALLY_PAID' and c.actual_is_cancelled), 0)::int as partially_paid_cancelled,
+    coalesce(count(*) filter (where c.order_date_ist = d.day and c.payment_cohort = 'PARTIALLY_PAID' and c.final_status = 'DELIVERED'), 0)::int as partially_paid_delivered,
+    coalesce(count(*) filter (where c.order_date_ist = d.day and c.payment_cohort = 'PARTIALLY_PAID' and c.final_status = 'RTO'), 0)::int as partially_paid_rto,
+    coalesce(count(*) filter (where c.order_date_ist = d.day and c.actual_is_cancelled), 0)::int as overall_cancelled,
+    coalesce(count(*) filter (where c.order_date_ist = d.day and c.final_status = 'DELIVERED'), 0)::int as overall_delivered,
+    coalesce(count(*) filter (where c.order_date_ist = d.day and c.final_status = 'RTO'), 0)::int as overall_rto
+  from (
+    select gs::date as day
+    from params p
+    cross join generate_series(p.start_date, p.end_date, interval '1 day') gs
+  ) d
+  left join cohorts c
+    on c.order_date_ist = d.day
+  group by d.day
+),
+daily_json as (
+  select coalesce(
+    jsonb_agg(
+      jsonb_build_object(
+        'date', to_char(dm.day, 'YYYY-MM-DD'),
+        'totalOrders', dm.total_orders,
+        'prepaidOrders', dm.prepaid_orders,
+        'codOrders', dm.cod_orders,
+        'partiallyPaidOrders', dm.partially_paid_orders,
+        'codC2pConverted', dm.cod_c2p_converted,
+        'codConfirmed', dm.cod_confirmed,
+        'codDelivered', dm.cod_delivered,
+        'codCancelled', dm.cod_cancelled,
+        'codRto', dm.cod_rto,
+        'prepaidDelivered', dm.prepaid_delivered,
+        'prepaidCancelled', dm.prepaid_cancelled,
+        'prepaidRto', dm.prepaid_rto,
+        'partiallyPaidDelivered', dm.partially_paid_delivered,
+        'partiallyPaidCancelled', dm.partially_paid_cancelled,
+        'partiallyPaidRto', dm.partially_paid_rto,
+        'overallDelivered', dm.overall_delivered,
+        'overallCancelled', dm.overall_cancelled,
+        'overallRto', dm.overall_rto
+      )
+      order by dm.day
+    ),
+    '[]'::jsonb
+  ) as value
+  from daily_metrics dm
+),
 target_metrics as (
   select
     'overall_delivered_percent'::text as kpi_key,
@@ -343,6 +403,7 @@ select jsonb_build_object(
     'rtoPercent', fm.overall_rto_percent,
     'openOrders', fm.open_orders
   ),
+  'dailyTrend', dj.value,
   'targets', tj.value,
   'reconciliation', jsonb_build_object(
     'paymentSplitMatches',
@@ -359,6 +420,7 @@ select jsonb_build_object(
 )
 from params p
 cross join final_metrics fm
+cross join daily_json dj
 cross join targets_json tj;
 $$;
 

@@ -1,0 +1,2773 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>Founder Dashboard</title>
+  <link rel="stylesheet" href="./css/premium-ux.css?v=20260618">
+  <link rel="stylesheet" href="./css/workspace-theme.css?v=20260618">
+  <style>
+    * { box-sizing: border-box; }
+    :root {
+      --bg: #edf1f6;
+      --surface: rgba(255, 255, 255, 0.9);
+      --surface-strong: #ffffff;
+      --ink: #0f172a;
+      --muted: #64748b;
+      --border: rgba(148, 163, 184, 0.26);
+      --shadow: 0 18px 44px rgba(15, 23, 42, 0.10);
+      --blue: #2563eb;
+      --teal: #0f766e;
+      --green: #15803d;
+      --amber: #b45309;
+      --red: #b91c1c;
+      --slate: #1e293b;
+      --gold: #ca8a04;
+      --cream: #fffaf0;
+    }
+    body {
+      margin: 0;
+      color: var(--ink);
+      font-family: "Segoe UI", "Inter", Arial, sans-serif;
+      min-height: 100vh;
+      background:
+        radial-gradient(circle at top left, rgba(37, 99, 235, 0.14), transparent 28%),
+        radial-gradient(circle at top right, rgba(13, 148, 136, 0.12), transparent 24%),
+        linear-gradient(180deg, #f8fafc 0%, var(--bg) 100%);
+    }
+    .founder-shell {
+      max-width: 1820px;
+      margin: 0 auto;
+      padding: clamp(16px, 2vw, 24px);
+      display: grid;
+      grid-template-columns: 220px minmax(0, 1fr);
+      gap: 18px;
+      align-items: start;
+    }
+    .founder-sidebar {
+      position: sticky;
+      top: 16px;
+      border-radius: 18px;
+      border: 1px solid var(--border);
+      background: rgba(255, 255, 255, 0.78);
+      box-shadow: 0 12px 32px rgba(15, 23, 42, 0.08);
+      backdrop-filter: blur(12px);
+      padding: 14px;
+      display: grid;
+      gap: 12px;
+    }
+    .sidebar-title {
+      font-size: 12px;
+      font-weight: 800;
+      letter-spacing: 0.08em;
+      text-transform: uppercase;
+      color: var(--muted);
+      padding: 4px 6px;
+    }
+    .section-nav {
+      display: grid;
+      gap: 8px;
+    }
+    .section-nav button {
+      min-height: 42px;
+      border-radius: 10px;
+      border: 1px solid rgba(148, 163, 184, 0.2);
+      background: rgba(248, 250, 252, 0.9);
+      color: var(--ink);
+      font: inherit;
+      font-weight: 700;
+      text-align: left;
+      padding: 0 12px;
+      cursor: pointer;
+      transition: background-color 150ms ease, border-color 150ms ease, transform 150ms ease;
+    }
+    .section-nav button.active {
+      background: linear-gradient(135deg, rgba(37, 99, 235, 0.12), rgba(13, 148, 136, 0.12));
+      border-color: rgba(37, 99, 235, 0.22);
+    }
+    .page-shell {
+      display: grid;
+      gap: 16px;
+    }
+    .dashboard-view.is-hidden {
+      display: none;
+    }
+    .hero {
+      position: relative;
+      overflow: hidden;
+      border-radius: 28px;
+      padding: 24px;
+      border: 1px solid rgba(255, 255, 255, 0.16);
+      background:
+        radial-gradient(circle at top right, rgba(250, 204, 21, 0.24), transparent 28%),
+        linear-gradient(140deg, #0f172a 0%, #1e293b 52%, #155e75 100%);
+      color: #f8fafc;
+      box-shadow: var(--shadow);
+    }
+    .hero::before,
+    .hero::after {
+      content: "";
+      position: absolute;
+      border-radius: 999px;
+      pointer-events: none;
+      background: radial-gradient(circle, rgba(255,255,255,0.18), transparent 64%);
+    }
+    .hero::before { width: 240px; height: 240px; top: -90px; right: -60px; }
+    .hero::after { width: 170px; height: 170px; bottom: -90px; left: 40%; }
+    .hero-grid {
+      position: relative;
+      z-index: 1;
+      display: grid;
+      grid-template-columns: minmax(0, 1.5fr) minmax(260px, 0.85fr);
+      gap: 16px;
+      align-items: end;
+    }
+    .eyebrow {
+      display: inline-flex;
+      align-items: center;
+      gap: 8px;
+      min-height: 30px;
+      padding: 0 12px;
+      border-radius: 999px;
+      background: rgba(255, 255, 255, 0.10);
+      border: 1px solid rgba(255, 255, 255, 0.16);
+      font-size: 12px;
+      font-weight: 800;
+      letter-spacing: 0.06em;
+      text-transform: uppercase;
+    }
+    h1 {
+      margin: 12px 0 8px;
+      font-size: clamp(30px, 2.8vw, 46px);
+      line-height: 1.02;
+      letter-spacing: -0.04em;
+    }
+    .hero p {
+      margin: 0;
+      max-width: 760px;
+      font-size: 14px;
+      line-height: 1.6;
+      color: rgba(226, 232, 240, 0.90);
+    }
+    .hero-meta {
+      display: grid;
+      gap: 10px;
+    }
+    .hero-pill {
+      padding: 14px 16px;
+      border-radius: 18px;
+      border: 1px solid rgba(255, 255, 255, 0.16);
+      background: rgba(255, 255, 255, 0.08);
+      backdrop-filter: blur(12px);
+    }
+    .hero-pill span {
+      display: block;
+      color: rgba(226, 232, 240, 0.76);
+      font-size: 11px;
+      text-transform: uppercase;
+      letter-spacing: 0.06em;
+      font-weight: 800;
+    }
+    .hero-pill strong {
+      display: block;
+      margin-top: 6px;
+      font-size: 20px;
+      letter-spacing: -0.03em;
+    }
+    .surface {
+      border-radius: 24px;
+      border: 1px solid var(--border);
+      background: var(--surface);
+      box-shadow: var(--shadow);
+      backdrop-filter: blur(10px);
+    }
+    .surface-head {
+      display: flex;
+      justify-content: space-between;
+      align-items: flex-start;
+      gap: 12px;
+      padding: 18px 20px 0;
+    }
+    .surface-title {
+      font-size: 16px;
+      font-weight: 800;
+      letter-spacing: -0.02em;
+    }
+    .surface-sub {
+      margin-top: 4px;
+      color: var(--muted);
+      font-size: 12px;
+      line-height: 1.5;
+    }
+    .surface-body { padding: 18px 20px 20px; }
+    .panel {
+      border-radius: 24px;
+      border: 1px solid var(--border);
+      background: var(--surface);
+      box-shadow: var(--shadow);
+      backdrop-filter: blur(10px);
+      overflow: hidden;
+    }
+    .panel-head {
+      display: flex;
+      justify-content: space-between;
+      align-items: flex-start;
+      gap: 12px;
+      padding: 16px 18px 0;
+    }
+    .panel-title {
+      font-size: 16px;
+      font-weight: 800;
+      letter-spacing: -0.02em;
+    }
+    .panel-sub {
+      margin-top: 4px;
+      color: var(--muted);
+      font-size: 12px;
+      line-height: 1.5;
+    }
+    .panel-body {
+      padding: 16px 18px 18px;
+    }
+    .filters {
+      display: grid;
+      gap: 12px;
+    }
+    .filter-row {
+      display: grid;
+      grid-template-columns: minmax(0, 1fr);
+      gap: 12px;
+      align-items: start;
+    }
+    .field-group {
+      display: grid;
+      gap: 8px;
+    }
+    .field-label {
+      color: var(--muted);
+      font-size: 12px;
+      font-weight: 800;
+      text-transform: uppercase;
+      letter-spacing: 0.05em;
+    }
+    .segmented {
+      display: inline-flex;
+      flex-wrap: wrap;
+      gap: 8px;
+      padding: 6px;
+      border-radius: 16px;
+      background: rgba(15, 23, 42, 0.04);
+      border: 1px solid rgba(148, 163, 184, 0.22);
+    }
+    .segmented button {
+      min-height: 38px;
+      padding: 0 14px;
+      border-radius: 12px;
+      border: 1px solid transparent;
+      background: #f3f4f6;
+      color: #374151;
+      font-weight: 800;
+      cursor: pointer;
+      font-family: inherit;
+      white-space: nowrap;
+      transition: transform 150ms ease, background-color 150ms ease, color 150ms ease, box-shadow 150ms ease;
+    }
+    .segmented button:hover {
+      transform: translateY(-1px);
+    }
+    .segmented button.active {
+      background: #d1d5db;
+      color: #1f2937;
+    }
+    .date-range-inputs {
+      display: none;
+      gap: 10px;
+      flex-wrap: wrap;
+    }
+    .date-range-inputs.visible {
+      display: flex;
+    }
+    .field-inline {
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+      gap: 12px;
+      flex-wrap: wrap;
+    }
+    .footer-note {
+      color: var(--muted);
+      font-size: 12px;
+      line-height: 1.5;
+    }
+    .actions {
+      display: flex;
+      gap: 8px;
+      flex-wrap: wrap;
+      justify-content: flex-end;
+    }
+    .btn-ghost {
+      background: #e2e8f0;
+      color: #0f172a;
+    }
+    .btn-refresh {
+      background: #0f172a;
+      color: #fff;
+    }
+    .toolbar {
+      display: grid;
+      gap: 14px;
+    }
+    .toolbar-row {
+      display: flex;
+      justify-content: space-between;
+      align-items: flex-start;
+      gap: 14px;
+      flex-wrap: wrap;
+    }
+    .toolbar-cluster {
+      display: flex;
+      flex-wrap: wrap;
+      gap: 10px;
+      align-items: center;
+    }
+    .segmented {
+      display: inline-flex;
+      flex-wrap: wrap;
+      gap: 8px;
+      padding: 6px;
+      border-radius: 16px;
+      background: rgba(15, 23, 42, 0.04);
+      border: 1px solid rgba(148, 163, 184, 0.22);
+    }
+    .btn,
+    .segmented button,
+    .drawer-head button,
+    .drawer-actions button {
+      min-height: 40px;
+      border-radius: 12px;
+      border: 1px solid transparent;
+      padding: 0 14px;
+      font-weight: 800;
+      cursor: pointer;
+      font-family: inherit;
+      transition: transform 150ms ease, box-shadow 150ms ease, background-color 150ms ease, color 150ms ease;
+    }
+    .btn:hover,
+    .segmented button:hover,
+    .drawer-head button:hover,
+    .drawer-actions button:hover {
+      transform: translateY(-1px);
+    }
+    .segmented button {
+      background: #f3f4f6;
+      color: #475569;
+    }
+    .segmented button.active {
+      background: linear-gradient(135deg, rgba(37, 99, 235, 0.14), rgba(13, 148, 136, 0.18));
+      color: #0f172a;
+      border-color: rgba(37, 99, 235, 0.22);
+    }
+    .btn.primary {
+      color: #fff;
+      background: linear-gradient(135deg, #1d4ed8, #0f766e);
+      box-shadow: 0 12px 24px rgba(29, 78, 216, 0.18);
+    }
+    .btn.secondary {
+      color: #0f172a;
+      background: #e2e8f0;
+      border-color: #d7dfe9;
+    }
+    .btn.ghost {
+      background: rgba(15, 23, 42, 0.04);
+      border-color: rgba(148, 163, 184, 0.22);
+      color: #0f172a;
+    }
+    .btn:disabled,
+    .segmented button:disabled,
+    .drawer-head button:disabled,
+    .drawer-actions button:disabled {
+      opacity: 0.6;
+      cursor: default;
+      transform: none;
+    }
+    .field {
+      display: grid;
+      gap: 6px;
+      min-width: 160px;
+    }
+    .field label {
+      color: var(--muted);
+      font-size: 11px;
+      font-weight: 800;
+      letter-spacing: 0.06em;
+      text-transform: uppercase;
+    }
+    input,
+    textarea {
+      width: 100%;
+      border-radius: 12px;
+      border: 1px solid #cbd5e1;
+      background: #fff;
+      padding: 10px 12px;
+      font: inherit;
+      color: var(--ink);
+      outline: none;
+    }
+    textarea {
+      min-height: 96px;
+      resize: vertical;
+    }
+    input:focus,
+    textarea:focus {
+      border-color: var(--blue);
+      box-shadow: 0 0 0 4px rgba(37, 99, 235, 0.12);
+    }
+    .toolbar-meta {
+      display: flex;
+      gap: 10px;
+      flex-wrap: wrap;
+      align-items: center;
+      color: var(--muted);
+      font-size: 12px;
+    }
+    .meta-pill {
+      display: inline-flex;
+      align-items: center;
+      gap: 8px;
+      min-height: 34px;
+      padding: 0 12px;
+      border-radius: 999px;
+      background: rgba(15, 23, 42, 0.04);
+      border: 1px solid rgba(148, 163, 184, 0.18);
+    }
+    .warning {
+      display: none;
+      padding: 14px 16px;
+      border-radius: 16px;
+      border: 1px solid rgba(202, 138, 4, 0.28);
+      background: rgba(255, 251, 235, 0.92);
+      color: #854d0e;
+      font-size: 13px;
+      line-height: 1.6;
+    }
+    .warning.visible { display: block; }
+    .pnl-summary-grid {
+      display: grid;
+      grid-template-columns: repeat(4, minmax(0, 1fr));
+      gap: 12px;
+    }
+    .mini-stat {
+      border-radius: 14px;
+      border: 1px solid rgba(148, 163, 184, 0.18);
+      background: rgba(248, 250, 252, 0.9);
+      padding: 14px;
+      display: grid;
+      gap: 6px;
+    }
+    .mini-stat-label {
+      font-size: 11px;
+      font-weight: 800;
+      letter-spacing: 0.06em;
+      text-transform: uppercase;
+      color: var(--muted);
+    }
+    .mini-stat-value {
+      font-size: 22px;
+      font-weight: 800;
+      letter-spacing: 0;
+    }
+    .mini-stat-note {
+      font-size: 12px;
+      color: var(--muted);
+      line-height: 1.45;
+    }
+    .pnl-form-grid {
+      display: grid;
+      grid-template-columns: repeat(3, minmax(0, 1fr));
+      gap: 12px;
+    }
+    .pnl-sheet {
+      width: 100%;
+      border-collapse: collapse;
+      border-spacing: 0;
+    }
+    .pnl-sheet th,
+    .pnl-sheet td {
+      border-bottom: 1px solid rgba(148, 163, 184, 0.14);
+      padding: 12px 10px;
+      font-size: 13px;
+      vertical-align: middle;
+      text-align: left;
+    }
+    .pnl-sheet th {
+      font-size: 11px;
+      font-weight: 800;
+      text-transform: uppercase;
+      letter-spacing: 0.06em;
+      color: var(--muted);
+      background: rgba(248, 250, 252, 0.92);
+    }
+    .pnl-sheet tr.section-row td {
+      background: rgba(241, 245, 249, 0.92);
+      font-size: 12px;
+      font-weight: 800;
+      letter-spacing: 0.05em;
+      text-transform: uppercase;
+      color: var(--slate);
+    }
+    .pnl-sheet .metric-name {
+      font-weight: 700;
+      color: var(--ink);
+    }
+    .pnl-sheet .metric-type {
+      width: 110px;
+      color: var(--muted);
+      font-size: 12px;
+    }
+    .pnl-sheet .metric-note {
+      color: var(--muted);
+      font-size: 12px;
+      line-height: 1.45;
+    }
+    .pnl-sheet .metric-value {
+      width: 220px;
+      font-variant-numeric: tabular-nums;
+    }
+    .pnl-sheet .metric-value input,
+    .pnl-sheet .metric-value textarea {
+      width: 100%;
+    }
+    .pnl-sheet .metric-value textarea {
+      min-height: 84px;
+    }
+    .status-strip {
+      display: flex;
+      flex-wrap: wrap;
+      gap: 10px;
+      align-items: center;
+    }
+    .status-strip .meta-pill.pending {
+      color: var(--amber);
+      border-color: rgba(180, 83, 9, 0.24);
+      background: rgba(255, 247, 237, 0.92);
+    }
+    .status-strip .meta-pill.good {
+      color: var(--green);
+      border-color: rgba(21, 128, 61, 0.24);
+      background: rgba(240, 253, 244, 0.92);
+    }
+    .section-grid {
+      display: grid;
+      gap: 16px;
+    }
+    .section {
+      display: grid;
+      gap: 12px;
+    }
+    .section h2 {
+      margin: 0;
+      font-size: 15px;
+      letter-spacing: -0.01em;
+    }
+    .section-note {
+      color: var(--muted);
+      font-size: 12px;
+      line-height: 1.5;
+    }
+    .kpi-grid {
+      display: grid;
+      grid-template-columns: repeat(auto-fit, minmax(180px, 1fr));
+      gap: 14px;
+    }
+    .kpi-grid.five {
+      grid-template-columns: repeat(auto-fit, minmax(168px, 1fr));
+    }
+    .kpi-card {
+      position: relative;
+      overflow: hidden;
+      min-height: 164px;
+      padding: 16px;
+      border-radius: 18px;
+      border: 1px solid var(--border);
+      background:
+        linear-gradient(180deg, rgba(255, 255, 255, 0.98), rgba(248, 250, 252, 0.94));
+      box-shadow: 0 14px 28px rgba(15, 23, 42, 0.06);
+      display: grid;
+      gap: 12px;
+      align-content: start;
+    }
+    .kpi-card::before {
+      content: "";
+      position: absolute;
+      inset: 0 auto auto 0;
+      width: 72px;
+      height: 72px;
+      border-radius: 0 0 999px 0;
+      background: var(--card-accent, rgba(37, 99, 235, 0.08));
+      pointer-events: none;
+    }
+    .card-top {
+      position: relative;
+      display: flex;
+      justify-content: space-between;
+      gap: 10px;
+      align-items: flex-start;
+    }
+    .card-title {
+      font-size: 13px;
+      font-weight: 800;
+      letter-spacing: 0.02em;
+      text-transform: uppercase;
+      color: var(--muted);
+    }
+    .card-flag {
+      display: inline-flex;
+      min-height: 30px;
+      align-items: center;
+      padding: 0 10px;
+      border-radius: 999px;
+      font-size: 11px;
+      font-weight: 800;
+      background: rgba(15, 23, 42, 0.05);
+      color: #334155;
+    }
+    .card-value {
+      position: relative;
+      display: grid;
+      gap: 4px;
+    }
+    .card-count {
+      font-size: clamp(28px, 2.2vw, 38px);
+      line-height: 1;
+      letter-spacing: -0.04em;
+      font-weight: 900;
+    }
+    .card-percent {
+      font-size: 16px;
+      font-weight: 800;
+      color: #0f172a;
+    }
+    .card-sub {
+      color: var(--muted);
+      font-size: 12px;
+      line-height: 1.55;
+    }
+    .chart-panel {
+      display: grid;
+      gap: 10px;
+      padding: 12px 14px 14px;
+      border-radius: 18px;
+      border: 1px solid rgba(148, 163, 184, 0.18);
+      background:
+        linear-gradient(180deg, rgba(255, 255, 255, 0.98), rgba(248, 250, 252, 0.94));
+      box-shadow: 0 12px 28px rgba(15, 23, 42, 0.05);
+    }
+    .chart-meta {
+      display: flex;
+      justify-content: space-between;
+      gap: 10px;
+      align-items: center;
+      flex-wrap: wrap;
+    }
+    .chart-title {
+      font-size: 13px;
+      font-weight: 800;
+      color: var(--slate);
+      letter-spacing: 0.01em;
+    }
+    .chart-note {
+      font-size: 11px;
+      color: var(--muted);
+    }
+    .trend-legend {
+      display: flex;
+      flex-wrap: wrap;
+      gap: 8px;
+    }
+    .legend-pill {
+      display: inline-flex;
+      align-items: center;
+      gap: 8px;
+      min-height: 30px;
+      padding: 0 10px;
+      border-radius: 999px;
+      border: 1px solid rgba(148, 163, 184, 0.2);
+      background: rgba(255, 255, 255, 0.78);
+      color: var(--slate);
+      font-size: 11px;
+      font-weight: 800;
+    }
+    .legend-swatch {
+      width: 10px;
+      height: 10px;
+      border-radius: 999px;
+      flex: 0 0 auto;
+    }
+    .chart-shell {
+      position: relative;
+      min-height: 320px;
+      border-radius: 16px;
+      border: 1px solid rgba(148, 163, 184, 0.2);
+      background:
+        linear-gradient(180deg, rgba(15, 23, 42, 0.02), rgba(15, 23, 42, 0)),
+        #fff;
+      overflow: hidden;
+    }
+    .chart-frame {
+      position: relative;
+      min-height: 320px;
+    }
+    .chart-frame.is-hidden {
+      display: none;
+    }
+    .chart-svg {
+      width: 100%;
+      height: 320px;
+      display: block;
+    }
+    .chart-tooltip {
+      position: absolute;
+      z-index: 30;
+      transform: translate(12px, 12px);
+      pointer-events: none;
+      opacity: 0;
+      transition: opacity 120ms ease;
+      border-radius: 14px;
+      background: linear-gradient(180deg, rgba(15, 23, 42, 0.96), rgba(30, 41, 59, 0.94));
+      color: #fff;
+      padding: 10px 12px;
+      font-size: 12px;
+      line-height: 1.45;
+      max-width: 300px;
+      box-shadow: 0 18px 44px rgba(15, 23, 42, 0.24);
+      backdrop-filter: blur(10px);
+      border: 1px solid rgba(255, 255, 255, 0.12);
+    }
+    .chart-tooltip.visible {
+      opacity: 1;
+    }
+    .chart-tooltip strong {
+      display: block;
+      margin-bottom: 4px;
+      font-size: 13px;
+    }
+    .chart-dot {
+      transition: transform 120ms ease, r 120ms ease;
+    }
+    .chart-dot:hover {
+      transform: scale(1.15);
+    }
+    .empty-state {
+      display: grid;
+      place-items: center;
+      min-height: 320px;
+      padding: 28px;
+      color: var(--muted);
+      text-align: center;
+      font-size: 14px;
+      line-height: 1.55;
+    }
+    .empty-state.is-hidden {
+      display: none;
+    }
+    .target-block {
+      display: grid;
+      gap: 10px;
+      margin-top: auto;
+      padding-top: 2px;
+    }
+    .target-line,
+    .gap-line {
+      font-size: 12px;
+      line-height: 1.55;
+      color: var(--muted);
+    }
+    .progress {
+      height: 10px;
+      border-radius: 999px;
+      overflow: hidden;
+      background: rgba(148, 163, 184, 0.18);
+    }
+    .progress span {
+      display: block;
+      height: 100%;
+      width: 0;
+      border-radius: inherit;
+      background: var(--progress-color, #2563eb);
+    }
+    .badge {
+      display: inline-flex;
+      align-items: center;
+      min-height: 30px;
+      padding: 0 10px;
+      border-radius: 999px;
+      font-size: 11px;
+      font-weight: 900;
+      width: fit-content;
+    }
+    .badge.good {
+      background: rgba(21, 128, 61, 0.12);
+      color: var(--green);
+    }
+    .badge.warn {
+      background: rgba(180, 83, 9, 0.12);
+      color: var(--amber);
+    }
+    .badge.bad {
+      background: rgba(185, 28, 28, 0.12);
+      color: var(--red);
+    }
+    .badge.neutral {
+      background: rgba(100, 116, 139, 0.12);
+      color: #475569;
+    }
+    .state-shell {
+      padding: 36px 18px;
+      text-align: center;
+      color: var(--muted);
+      font-size: 14px;
+      line-height: 1.7;
+    }
+    .reconciliation {
+      display: flex;
+      gap: 10px;
+      flex-wrap: wrap;
+    }
+    .reconciliation .meta-pill.good {
+      border-color: rgba(21, 128, 61, 0.22);
+      color: var(--green);
+      background: rgba(21, 128, 61, 0.06);
+    }
+    .reconciliation .meta-pill.bad {
+      border-color: rgba(185, 28, 28, 0.22);
+      color: var(--red);
+      background: rgba(185, 28, 28, 0.06);
+    }
+    .drawer-backdrop {
+      position: fixed;
+      inset: 0;
+      display: none;
+      background: rgba(15, 23, 42, 0.42);
+      backdrop-filter: blur(6px);
+      z-index: 80;
+    }
+    .drawer-backdrop.open { display: block; }
+    .drawer {
+      position: fixed;
+      top: 0;
+      right: 0;
+      width: min(540px, 100%);
+      height: 100vh;
+      background: linear-gradient(180deg, #fffdf8 0%, #f8fafc 100%);
+      box-shadow: -22px 0 44px rgba(15, 23, 42, 0.18);
+      border-left: 1px solid rgba(148, 163, 184, 0.24);
+      transform: translateX(100%);
+      transition: transform 180ms ease;
+      z-index: 90;
+      display: grid;
+      grid-template-rows: auto 1fr auto;
+    }
+    .drawer.open { transform: translateX(0); }
+    .drawer-head,
+    .drawer-foot {
+      padding: 18px 20px;
+      border-bottom: 1px solid rgba(148, 163, 184, 0.16);
+      background: rgba(255, 255, 255, 0.86);
+      backdrop-filter: blur(10px);
+    }
+    .drawer-foot {
+      border-bottom: none;
+      border-top: 1px solid rgba(148, 163, 184, 0.16);
+    }
+    .drawer-title {
+      margin: 0;
+      font-size: 22px;
+      letter-spacing: -0.03em;
+    }
+    .drawer-sub {
+      margin-top: 6px;
+      color: var(--muted);
+      font-size: 13px;
+      line-height: 1.6;
+    }
+    .drawer-body {
+      overflow: auto;
+      padding: 18px 20px 24px;
+      display: grid;
+      gap: 18px;
+    }
+    .drawer-grid {
+      display: grid;
+      gap: 14px;
+    }
+    .drawer-card {
+      border-radius: 18px;
+      border: 1px solid rgba(148, 163, 184, 0.18);
+      background: rgba(255, 255, 255, 0.86);
+      padding: 16px;
+      display: grid;
+      gap: 12px;
+    }
+    .drawer-card h3 {
+      margin: 0;
+      font-size: 14px;
+      letter-spacing: -0.01em;
+    }
+    .drawer-actions {
+      display: flex;
+      justify-content: flex-end;
+      gap: 10px;
+      flex-wrap: wrap;
+    }
+    .history-list {
+      display: grid;
+      gap: 10px;
+    }
+    .history-item {
+      border-radius: 16px;
+      border: 1px solid rgba(148, 163, 184, 0.16);
+      background: rgba(248, 250, 252, 0.92);
+      padding: 14px;
+      display: grid;
+      gap: 8px;
+    }
+    .history-head {
+      display: flex;
+      justify-content: space-between;
+      gap: 10px;
+      align-items: flex-start;
+      flex-wrap: wrap;
+    }
+    .history-date {
+      font-size: 15px;
+      font-weight: 800;
+    }
+    .history-meta,
+    .history-values,
+    .drawer-note {
+      color: var(--muted);
+      font-size: 12px;
+      line-height: 1.6;
+    }
+    .drawer-note.error {
+      color: var(--red);
+      min-height: 18px;
+      font-weight: 800;
+    }
+    @media (max-width: 1220px) {
+      .founder-shell {
+        grid-template-columns: 1fr;
+      }
+      .founder-sidebar {
+        position: static;
+      }
+      .pnl-summary-grid,
+      .pnl-form-grid,
+      .kpi-grid,
+      .kpi-grid.five {
+        grid-template-columns: repeat(2, minmax(0, 1fr));
+      }
+    }
+    @media (max-width: 820px) {
+      .hero-grid {
+        grid-template-columns: 1fr;
+      }
+      .panel-head,
+      .field-inline {
+        align-items: stretch;
+      }
+      .panel-head {
+        width: 100%;
+      }
+      .actions,
+      .panel-head .btn,
+      .segmented,
+      .date-range-inputs,
+      .field-inline {
+        width: 100%;
+      }
+      .date-range-inputs.visible {
+        display: grid;
+      }
+      .actions {
+        justify-content: stretch;
+      }
+      .actions .btn {
+        flex: 1 1 0;
+      }
+      .pnl-summary-grid,
+      .pnl-form-grid,
+      .kpi-grid,
+      .kpi-grid.five {
+        grid-template-columns: 1fr;
+      }
+      .pnl-sheet,
+      .pnl-sheet tbody,
+      .pnl-sheet tr,
+      .pnl-sheet td,
+      .pnl-sheet th {
+        display: block;
+        width: 100%;
+      }
+      .pnl-sheet thead {
+        display: none;
+      }
+      .pnl-sheet tr {
+        padding: 10px 0;
+      }
+      .pnl-sheet td {
+        border-bottom: none;
+        padding: 6px 0;
+      }
+      .pnl-sheet tr.section-row td {
+        padding: 12px 0 6px;
+      }
+    }
+  </style>
+</head>
+<body>
+
+<header class="app-nav">
+  <a class="app-nav__brand" href="/index.html">
+    <img class="brand-logo" src="./assets/glasafe-logo.png" alt="Glasafe Operations Portal">
+  </a>
+  <nav class="app-nav__links">
+    <a href="/index.html">Upload</a>
+    <a href="/work.html">NDR/OFD/RTO</a>
+    <a href="/ops-workspace.html">OPS</a>
+    <a href="/cod-confirmation.html">COD</a>
+    <a href="/abc-workspace.html">ABC</a>
+    <a href="/cs-workspace.html">CS</a>
+    <a href="/report.html">Report</a>
+    <a href="/founder-dashboard.html" class="founder-link">Founder Dashboard</a>
+    <a href="/users.html" class="users-link">Users</a>
+  </nav>
+  <div class="app-nav__account">
+    <a href="#" class="btn ghost logout-link">Logout</a>
+  </div>
+</header>
+
+<div class="founder-shell">
+  <aside class="founder-sidebar">
+    <div class="sidebar-title">Founder Sections</div>
+    <div class="section-nav" id="sectionNav">
+      <button type="button" data-section="orders" class="active">Orders</button>
+      <button type="button" data-section="pnl">PNL</button>
+    </div>
+  </aside>
+
+<div class="page-shell">
+  <section class="hero">
+    <div class="hero-grid">
+      <div>
+        <div class="eyebrow" id="heroEyebrow">Founder Dashboard</div>
+        <h1 id="heroTitle">Founder Dashboard - Orders</h1>
+        <p id="heroSubtitle">Clean founder view for order volume, payment mix, COD performance, delivery outcomes, and target tracking. Every metric is computed on unique orders for the selected IST date range.</p>
+      </div>
+      <div class="hero-meta">
+        <div class="hero-pill">
+          <span id="heroMetaLabel">Selected Range</span>
+          <strong id="heroRange">-</strong>
+        </div>
+        <div class="hero-pill">
+          <span>Last Refreshed</span>
+          <strong id="heroRefresh">-</strong>
+        </div>
+      </div>
+    </div>
+  </section>
+
+  <section id="ordersView" class="dashboard-view">
+  <section class="panel" id="filtersPanel">
+    <div class="panel-head">
+      <div>
+        <div class="panel-title">Filters</div>
+        <div class="panel-sub" id="filtersSubtitle">Select Today, Yesterday, or a custom range. Today loads immediately. Yesterday and Custom wait for Apply.</div>
+      </div>
+      <button type="button" class="btn secondary" id="targetsBtn">Target Settings</button>
+    </div>
+    <div class="panel-body">
+      <div class="filters">
+        <div class="filter-row">
+          <div class="field-group">
+            <div class="field-label">Date Range</div>
+            <div class="segmented" id="rangeButtons" role="tablist" aria-label="Date range">
+              <button type="button" data-range="today" class="active">Today</button>
+              <button type="button" data-range="yesterday">Yesterday</button>
+              <button type="button" data-range="custom">Custom Range</button>
+            </div>
+            <div class="date-range-inputs" id="customRange">
+              <div class="field">
+                <label for="fromDate">Start Date</label>
+                <input type="date" id="fromDate" />
+              </div>
+              <div class="field">
+                <label for="toDate">End Date</label>
+                <input type="date" id="toDate" />
+              </div>
+            </div>
+          </div>
+        </div>
+        <div class="field-inline">
+          <div class="footer-note" id="filterHint">Today loads immediately. Yesterday and Custom wait for Apply.</div>
+          <div class="actions">
+            <button type="button" class="btn btn-ghost" id="resetBtn">Reset</button>
+            <button type="button" class="btn btn-refresh" id="refreshBtn">Refresh</button>
+            <button type="button" class="btn btn-ghost" id="applyRangeBtn">Apply</button>
+          </div>
+        </div>
+        <div class="toolbar-meta">
+          <div class="meta-pill" id="selectedRangePill">Range: -</div>
+          <div class="meta-pill" id="timezonePill">Timezone: Asia/Kolkata</div>
+          <div class="meta-pill" id="refreshPill">Last refreshed: -</div>
+          <div class="meta-pill" id="queryState">Ready</div>
+        </div>
+      </div>
+    </div>
+  </section>
+
+  <div id="warningBox" class="warning"></div>
+
+  <section class="surface">
+    <div class="surface-head">
+      <div>
+        <div class="surface-title">Dashboard</div>
+        <div class="surface-sub">Counts are distinct orders. Targeted cards compare percentage points against the active target on the selected range end date.</div>
+      </div>
+    </div>
+    <div class="surface-body">
+      <div id="dashboardStates" class="state-shell">Loading dashboard...</div>
+      <div id="dashboardContent" class="section-grid" style="display:none;">
+        <section class="section">
+          <div>
+            <h2>Order Volume and Composition</h2>
+            <div class="section-note">Acquisition volume and payment-method mix for the selected order creation window.</div>
+          </div>
+          <div class="kpi-grid five" id="rowVolume"></div>
+          <div class="chart-panel">
+            <div class="chart-meta">
+              <div class="chart-title">Trend</div>
+              <div class="chart-note">Daily hover values inside the selected range.</div>
+            </div>
+            <div class="trend-legend" id="legendVolume"></div>
+            <div class="chart-shell" id="chartVolumeShell">
+              <div class="empty-state" id="chartVolumeEmpty">Loading trend...</div>
+              <div class="chart-frame is-hidden" id="chartVolumeFrame">
+                <svg class="chart-svg" id="chartVolumeSvg" viewBox="0 0 960 320" preserveAspectRatio="none" aria-label="Order volume trend chart" role="img"></svg>
+                <div class="chart-tooltip" id="chartVolumeTooltip"></div>
+              </div>
+            </div>
+          </div>
+        </section>
+
+        <section class="section">
+          <div>
+            <h2>COD Performance</h2>
+            <div class="section-note">Confirmation and post-order COD outcomes on original COD orders, with actual cancellations excluding RTO and valid C2P overlaps.</div>
+          </div>
+          <div class="kpi-grid" id="rowCod"></div>
+          <div class="chart-panel">
+            <div class="chart-meta">
+              <div class="chart-title">Trend</div>
+              <div class="chart-note">COD daily performance counts.</div>
+            </div>
+            <div class="trend-legend" id="legendCod"></div>
+            <div class="chart-shell" id="chartCodShell">
+              <div class="empty-state" id="chartCodEmpty">Loading trend...</div>
+              <div class="chart-frame is-hidden" id="chartCodFrame">
+                <svg class="chart-svg" id="chartCodSvg" viewBox="0 0 960 320" preserveAspectRatio="none" aria-label="COD performance trend chart" role="img"></svg>
+                <div class="chart-tooltip" id="chartCodTooltip"></div>
+              </div>
+            </div>
+          </div>
+        </section>
+
+        <section class="section">
+          <div>
+            <h2>Prepaid Performance</h2>
+            <div class="section-note">Prepaid orders broken out the same way as COD, with cancellations removed from delivery and RTO denominators.</div>
+          </div>
+          <div class="kpi-grid" id="rowPrepaid"></div>
+          <div class="chart-panel">
+            <div class="chart-meta">
+              <div class="chart-title">Trend</div>
+              <div class="chart-note">Prepaid daily performance counts.</div>
+            </div>
+            <div class="trend-legend" id="legendPrepaid"></div>
+            <div class="chart-shell" id="chartPrepaidShell">
+              <div class="empty-state" id="chartPrepaidEmpty">Loading trend...</div>
+              <div class="chart-frame is-hidden" id="chartPrepaidFrame">
+                <svg class="chart-svg" id="chartPrepaidSvg" viewBox="0 0 960 320" preserveAspectRatio="none" aria-label="Prepaid performance trend chart" role="img"></svg>
+                <div class="chart-tooltip" id="chartPrepaidTooltip"></div>
+              </div>
+            </div>
+          </div>
+        </section>
+
+        <section class="section">
+          <div>
+            <h2>Partially Paid Performance</h2>
+            <div class="section-note">Partially paid orders broken out separately so PP performance does not get buried inside prepaid numbers.</div>
+          </div>
+          <div class="kpi-grid" id="rowPartiallyPaid"></div>
+          <div class="chart-panel">
+            <div class="chart-meta">
+              <div class="chart-title">Trend</div>
+              <div class="chart-note">Partially paid daily performance counts.</div>
+            </div>
+            <div class="trend-legend" id="legendPartiallyPaid"></div>
+            <div class="chart-shell" id="chartPartiallyPaidShell">
+              <div class="empty-state" id="chartPartiallyPaidEmpty">Loading trend...</div>
+              <div class="chart-frame is-hidden" id="chartPartiallyPaidFrame">
+                <svg class="chart-svg" id="chartPartiallyPaidSvg" viewBox="0 0 960 320" preserveAspectRatio="none" aria-label="Partially paid performance trend chart" role="img"></svg>
+                <div class="chart-tooltip" id="chartPartiallyPaidTooltip"></div>
+              </div>
+            </div>
+          </div>
+        </section>
+
+        <section class="section">
+          <div>
+            <h2>Overall Performance</h2>
+            <div class="section-note">Delivered, cancelled, and RTO rates across all orders.</div>
+          </div>
+          <div class="kpi-grid" id="rowOverall"></div>
+          <div class="chart-panel">
+            <div class="chart-meta">
+              <div class="chart-title">Trend</div>
+              <div class="chart-note">Overall outcome counts across the selected range.</div>
+            </div>
+            <div class="trend-legend" id="legendOverall"></div>
+            <div class="chart-shell" id="chartOverallShell">
+              <div class="empty-state" id="chartOverallEmpty">Loading trend...</div>
+              <div class="chart-frame is-hidden" id="chartOverallFrame">
+                <svg class="chart-svg" id="chartOverallSvg" viewBox="0 0 960 320" preserveAspectRatio="none" aria-label="Overall performance trend chart" role="img"></svg>
+                <div class="chart-tooltip" id="chartOverallTooltip"></div>
+              </div>
+            </div>
+          </div>
+        </section>
+
+        <section class="section">
+          <div>
+            <h2>Reconciliation</h2>
+            <div class="section-note">Quick backend validation checks returned by the dashboard RPC.</div>
+          </div>
+          <div class="reconciliation" id="reconciliation"></div>
+        </section>
+      </div>
+    </div>
+  </section>
+  </section>
+
+  <section id="pnlView" class="dashboard-view is-hidden">
+    <section class="panel">
+      <div class="panel-head">
+        <div>
+          <div class="panel-title">PNL Controls</div>
+          <div class="panel-sub">Load one month at a time, edit manual finance inputs, and review the combined PNL view from automatic sales data plus monthly expenses.</div>
+        </div>
+      </div>
+      <div class="panel-body">
+        <div class="filters">
+          <div class="filter-row">
+            <div class="field-group">
+              <div class="field-label">Month</div>
+              <div class="date-range-inputs visible" style="display:flex;">
+                <div class="field">
+                  <label for="pnlMonth">Selected Month</label>
+                  <input type="month" id="pnlMonth" />
+                </div>
+              </div>
+            </div>
+          </div>
+          <div class="field-inline">
+            <div class="footer-note" id="pnlHint">Load one month, then update manual cost inputs and save.</div>
+            <div class="actions">
+              <button type="button" class="btn btn-ghost" id="pnlLoadBtn">Load</button>
+              <button type="button" class="btn btn-refresh" id="pnlRefreshBtn">Refresh</button>
+              <button type="button" class="btn btn-ghost" id="pnlSaveBtn">Save Inputs</button>
+            </div>
+          </div>
+          <div class="toolbar-meta">
+            <div class="meta-pill" id="pnlSelectedMonthPill">Month: -</div>
+            <div class="meta-pill" id="pnlRefreshPill">Last refreshed: -</div>
+            <div class="meta-pill" id="pnlInputsPill">Inputs updated: -</div>
+            <div class="meta-pill" id="pnlQueryState">Ready</div>
+          </div>
+        </div>
+      </div>
+    </section>
+
+    <section class="surface">
+      <div class="surface-head">
+        <div>
+          <div class="surface-title">Summary</div>
+          <div class="surface-sub">Automatic sales indicators for the selected month.</div>
+        </div>
+      </div>
+      <div class="surface-body">
+        <div id="pnlStates" class="state-shell">Loading PNL...</div>
+        <div id="pnlContent" style="display:none;" class="section-grid">
+          <div class="pnl-summary-grid" id="pnlSummaryGrid"></div>
+
+          <section class="section">
+            <div>
+              <h2>Profit and Loss Sheet</h2>
+              <div class="section-note">Manual rows are editable. Automatic rows come from monthly order data. Pending metrics stay visible without forcing placeholder values into the PNL.</div>
+            </div>
+            <div class="status-strip">
+              <div class="meta-pill pending" id="pnlPreliminaryPill">Preliminary: Packaging cost formula pending</div>
+              <div class="meta-pill" id="pnlPendingPill">Pending automatic metrics: PCS sold and packaging cost</div>
+            </div>
+            <div class="surface" style="border-radius:18px;">
+              <div class="surface-body">
+                <table class="pnl-sheet">
+                  <thead>
+                    <tr>
+                      <th>Metric</th>
+                      <th>Type</th>
+                      <th>Value</th>
+                      <th>Note</th>
+                    </tr>
+                  </thead>
+                  <tbody id="pnlSheetBody"></tbody>
+                </table>
+              </div>
+            </div>
+          </section>
+        </div>
+      </div>
+    </section>
+  </section>
+</div>
+</div>
+
+<div class="drawer-backdrop" id="drawerBackdrop"></div>
+<aside class="drawer" id="drawer">
+  <div class="drawer-head">
+    <div style="display:flex; justify-content:space-between; gap:12px; align-items:flex-start;">
+      <div>
+        <h2 class="drawer-title">Orders Performance Targets</h2>
+        <div class="drawer-sub">One target version saves all three tracked rates together. The next version must use a later effective date.</div>
+      </div>
+      <button type="button" class="btn ghost" id="closeDrawerBtn">Close</button>
+    </div>
+  </div>
+  <div class="drawer-body">
+    <section class="drawer-card">
+      <h3>Current Target Snapshot</h3>
+      <div class="drawer-note" id="currentTargetMeta">No active target in the selected range.</div>
+      <div class="drawer-note" id="currentTargetValues">Target not set.</div>
+    </section>
+
+    <section class="drawer-card">
+      <h3>Save New Target Version</h3>
+      <div class="drawer-grid">
+        <div class="field">
+          <label for="deliveredTargetInput">Minimum Delivered Rate %</label>
+          <input type="number" id="deliveredTargetInput" min="0" max="100" step="0.01" placeholder="80.00" />
+        </div>
+        <div class="field">
+          <label for="cancelledTargetInput">Maximum Cancellation Rate %</label>
+          <input type="number" id="cancelledTargetInput" min="0" max="100" step="0.01" placeholder="5.00" />
+        </div>
+        <div class="field">
+          <label for="rtoTargetInput">Maximum RTO Rate %</label>
+          <input type="number" id="rtoTargetInput" min="0" max="100" step="0.01" placeholder="15.00" />
+        </div>
+        <div class="field">
+          <label for="effectiveFromInput">Effective From</label>
+          <input type="date" id="effectiveFromInput" />
+        </div>
+        <div class="field">
+          <label for="notesInput">Notes</label>
+          <textarea id="notesInput" placeholder="Optional explanation"></textarea>
+        </div>
+      </div>
+      <div class="drawer-note error" id="drawerError"></div>
+    </section>
+
+    <section class="drawer-card">
+      <h3>Target History</h3>
+      <div class="history-list" id="historyList">
+        <div class="drawer-note">Loading history...</div>
+      </div>
+    </section>
+  </div>
+  <div class="drawer-foot">
+    <div class="drawer-actions">
+      <button type="button" class="btn ghost" id="cancelSaveBtn">Cancel</button>
+      <button type="button" class="btn primary" id="saveTargetsBtn">Save Targets</button>
+    </div>
+  </div>
+</aside>
+
+<script>
+  const SECTION_META = {
+    orders: {
+      title: "Founder Dashboard - Orders",
+      subtitle: "Clean founder view for order volume, payment mix, COD performance, delivery outcomes, and target tracking. Every metric is computed on unique orders for the selected IST date range.",
+      metaLabel: "Selected Range"
+    },
+    pnl: {
+      title: "Founder Dashboard - PNL",
+      subtitle: "Month-wise profit and loss view with automatic sales values from report facts and monthly manual finance inputs saved for reuse and edits.",
+      metaLabel: "Selected Month"
+    }
+  };
+
+  const PNL_MANUAL_FIELDS = [
+    ["costOfProduct", "Cost of Product"],
+    ["adSpends", "Ad Spends"],
+    ["shippingCharges", "Shipping Charges"],
+    ["shiprocketPlatformFees", "Shiprocket Platform Fees"],
+    ["shopifyCommission", "Shopify Commission"],
+    ["shopifyPlatformFees", "Shopify Platform Fees"],
+    ["shopifyAppsFees", "Shopify Apps Fees"],
+    ["gokwikCommission", "GoKwik Commission"],
+    ["gokwikEngageFees", "GoKwik Engage Fees"],
+    ["gokwikEngageMarketing", "GoKwik Engage Marketing"],
+    ["marketingTeamExpense", "Marketing Team Expense"],
+    ["shootCost", "Shoot Cost"],
+    ["abandonedCartClosingTeam", "Abandoned Cart Closing Team"],
+    ["agencyCost", "Agency Cost"],
+    ["websiteTeamCost", "Website Team Cost"]
+  ];
+
+  const state = {
+    currentUser: null,
+    section: "orders",
+    range: "today",
+    fromDate: "",
+    toDate: "",
+    appliedRange: "today",
+    appliedFromDate: "",
+    appliedToDate: "",
+    dashboard: null,
+    loading: false,
+    savingTargets: false,
+    drawerOpen: false,
+    history: [],
+    historyLoaded: false,
+    requestController: null,
+    requestId: 0,
+    pnlMonthKey: "",
+    appliedPnlMonthKey: "",
+    pnlDashboard: null,
+    pnlLoading: false,
+    pnlSaving: false,
+    pnlLoadedOnce: false,
+    pnlRequestController: null,
+    pnlRequestId: 0
+  };
+
+  const el = {
+    sectionNav: document.getElementById("sectionNav"),
+    ordersView: document.getElementById("ordersView"),
+    pnlView: document.getElementById("pnlView"),
+    heroTitle: document.getElementById("heroTitle"),
+    heroSubtitle: document.getElementById("heroSubtitle"),
+    heroMetaLabel: document.getElementById("heroMetaLabel"),
+    rangeButtons: document.getElementById("rangeButtons"),
+    customRange: document.getElementById("customRange"),
+    fromDate: document.getElementById("fromDate"),
+    toDate: document.getElementById("toDate"),
+    applyRangeBtn: document.getElementById("applyRangeBtn"),
+    refreshBtn: document.getElementById("refreshBtn"),
+    resetBtn: document.getElementById("resetBtn"),
+    targetsBtn: document.getElementById("targetsBtn"),
+    dashboardStates: document.getElementById("dashboardStates"),
+    dashboardContent: document.getElementById("dashboardContent"),
+    warningBox: document.getElementById("warningBox"),
+    heroRange: document.getElementById("heroRange"),
+    heroRefresh: document.getElementById("heroRefresh"),
+    selectedRangePill: document.getElementById("selectedRangePill"),
+    refreshPill: document.getElementById("refreshPill"),
+    filterHint: document.getElementById("filterHint"),
+    queryState: document.getElementById("queryState"),
+    rowVolume: document.getElementById("rowVolume"),
+    rowCod: document.getElementById("rowCod"),
+    rowPrepaid: document.getElementById("rowPrepaid"),
+    rowPartiallyPaid: document.getElementById("rowPartiallyPaid"),
+    rowOverall: document.getElementById("rowOverall"),
+    legendVolume: document.getElementById("legendVolume"),
+    legendCod: document.getElementById("legendCod"),
+    legendPrepaid: document.getElementById("legendPrepaid"),
+    legendPartiallyPaid: document.getElementById("legendPartiallyPaid"),
+    legendOverall: document.getElementById("legendOverall"),
+    chartVolumeEmpty: document.getElementById("chartVolumeEmpty"),
+    chartVolumeFrame: document.getElementById("chartVolumeFrame"),
+    chartVolumeSvg: document.getElementById("chartVolumeSvg"),
+    chartVolumeTooltip: document.getElementById("chartVolumeTooltip"),
+    chartCodEmpty: document.getElementById("chartCodEmpty"),
+    chartCodFrame: document.getElementById("chartCodFrame"),
+    chartCodSvg: document.getElementById("chartCodSvg"),
+    chartCodTooltip: document.getElementById("chartCodTooltip"),
+    chartPrepaidEmpty: document.getElementById("chartPrepaidEmpty"),
+    chartPrepaidFrame: document.getElementById("chartPrepaidFrame"),
+    chartPrepaidSvg: document.getElementById("chartPrepaidSvg"),
+    chartPrepaidTooltip: document.getElementById("chartPrepaidTooltip"),
+    chartPartiallyPaidEmpty: document.getElementById("chartPartiallyPaidEmpty"),
+    chartPartiallyPaidFrame: document.getElementById("chartPartiallyPaidFrame"),
+    chartPartiallyPaidSvg: document.getElementById("chartPartiallyPaidSvg"),
+    chartPartiallyPaidTooltip: document.getElementById("chartPartiallyPaidTooltip"),
+    chartOverallEmpty: document.getElementById("chartOverallEmpty"),
+    chartOverallFrame: document.getElementById("chartOverallFrame"),
+    chartOverallSvg: document.getElementById("chartOverallSvg"),
+    chartOverallTooltip: document.getElementById("chartOverallTooltip"),
+    reconciliation: document.getElementById("reconciliation"),
+    pnlMonth: document.getElementById("pnlMonth"),
+    pnlLoadBtn: document.getElementById("pnlLoadBtn"),
+    pnlRefreshBtn: document.getElementById("pnlRefreshBtn"),
+    pnlSaveBtn: document.getElementById("pnlSaveBtn"),
+    pnlSelectedMonthPill: document.getElementById("pnlSelectedMonthPill"),
+    pnlRefreshPill: document.getElementById("pnlRefreshPill"),
+    pnlInputsPill: document.getElementById("pnlInputsPill"),
+    pnlQueryState: document.getElementById("pnlQueryState"),
+    pnlHint: document.getElementById("pnlHint"),
+    pnlStates: document.getElementById("pnlStates"),
+    pnlContent: document.getElementById("pnlContent"),
+    pnlSummaryGrid: document.getElementById("pnlSummaryGrid"),
+    pnlSheetBody: document.getElementById("pnlSheetBody"),
+    pnlPreliminaryPill: document.getElementById("pnlPreliminaryPill"),
+    pnlPendingPill: document.getElementById("pnlPendingPill"),
+    drawerBackdrop: document.getElementById("drawerBackdrop"),
+    drawer: document.getElementById("drawer"),
+    closeDrawerBtn: document.getElementById("closeDrawerBtn"),
+    cancelSaveBtn: document.getElementById("cancelSaveBtn"),
+    saveTargetsBtn: document.getElementById("saveTargetsBtn"),
+    historyList: document.getElementById("historyList"),
+    currentTargetMeta: document.getElementById("currentTargetMeta"),
+    currentTargetValues: document.getElementById("currentTargetValues"),
+    deliveredTargetInput: document.getElementById("deliveredTargetInput"),
+    cancelledTargetInput: document.getElementById("cancelledTargetInput"),
+    rtoTargetInput: document.getElementById("rtoTargetInput"),
+    effectiveFromInput: document.getElementById("effectiveFromInput"),
+    notesInput: document.getElementById("notesInput"),
+    drawerError: document.getElementById("drawerError")
+  };
+
+  function escapeHtml(value) {
+    return String(value ?? "").replace(/[&<>\"']/g, ch => ({
+      "&": "&amp;",
+      "<": "&lt;",
+      ">": "&gt;",
+      "\"": "&quot;",
+      "'": "&#39;"
+    }[ch]));
+  }
+
+  async function apiFetch(url, options = {}) {
+    const response = await fetch(url, {
+      credentials: "include",
+      headers: { "Content-Type": "application/json", ...(options.headers || {}) },
+      ...options
+    });
+    const text = await response.text();
+    let data = {};
+    try {
+      data = text ? JSON.parse(text) : {};
+    } catch {
+      data = { success: false, error: text || "Invalid server response" };
+    }
+    if (!response.ok || data.success === false) {
+      const message = data.error || `Request failed (${response.status})`;
+      const error = new Error(message);
+      error.status = response.status;
+      throw error;
+    }
+    return data;
+  }
+
+  function getIstDateKey(date = new Date()) {
+    const parts = new Intl.DateTimeFormat("en-CA", {
+      timeZone: "Asia/Kolkata",
+      year: "numeric",
+      month: "2-digit",
+      day: "2-digit"
+    }).formatToParts(date);
+    const value = type => parts.find(part => part.type === type)?.value || "";
+    return `${value("year")}-${value("month")}-${value("day")}`;
+  }
+
+  function getIstMonthKey(date = new Date()) {
+    return getIstDateKey(date).slice(0, 7);
+  }
+
+  function shiftIstDate(dateKey, deltaDays) {
+    const [year, month, day] = String(dateKey).split("-").map(Number);
+    const date = new Date(Date.UTC(year, month - 1, day));
+    date.setUTCDate(date.getUTCDate() + deltaDays);
+    return getIstDateKey(date);
+  }
+
+  function getMonthStart(monthKey) {
+    return /^\d{4}-\d{2}$/.test(String(monthKey || "")) ? `${monthKey}-01` : "";
+  }
+
+  function formatDateLabel(dateKey) {
+    if (!dateKey) return "-";
+    const date = new Date(`${dateKey}T00:00:00Z`);
+    if (Number.isNaN(date.getTime())) return String(dateKey);
+    return new Intl.DateTimeFormat("en-IN", {
+      day: "2-digit",
+      month: "short",
+      year: "numeric",
+      timeZone: "UTC"
+    }).format(date);
+  }
+
+  function formatMonthLabel(monthKey) {
+    const monthStart = getMonthStart(monthKey);
+    if (!monthStart) return "-";
+    const date = new Date(`${monthStart}T00:00:00Z`);
+    if (Number.isNaN(date.getTime())) return String(monthKey || "-");
+    return new Intl.DateTimeFormat("en-IN", {
+      month: "long",
+      year: "numeric",
+      timeZone: "UTC"
+    }).format(date);
+  }
+
+  function formatTimestamp(value) {
+    if (!value) return "-";
+    const date = new Date(value);
+    if (Number.isNaN(date.getTime())) return String(value);
+    return new Intl.DateTimeFormat("en-IN", {
+      dateStyle: "medium",
+      timeStyle: "medium",
+      timeZone: "Asia/Kolkata"
+    }).format(date);
+  }
+
+  function formatCount(value) {
+    return Number(value || 0).toLocaleString("en-IN", { maximumFractionDigits: 0 });
+  }
+
+  function formatRate(value) {
+    if (value === null || value === undefined || value === "") return "No data";
+    return `${Number(value).toLocaleString("en-IN", { minimumFractionDigits: 1, maximumFractionDigits: 2 })}%`;
+  }
+
+  function formatRateCompact(value) {
+    if (value === null || value === undefined || value === "") return "-";
+    return `${Number(value).toLocaleString("en-IN", { minimumFractionDigits: 2, maximumFractionDigits: 2 })}%`;
+  }
+
+  function formatMoney(value) {
+    if (value === null || value === undefined || value === "") return "Pending";
+    return `Rs ${Number(value || 0).toLocaleString("en-IN", { minimumFractionDigits: 2, maximumFractionDigits: 2 })}`;
+  }
+
+  function getRangeLabel(range, fromDate, toDate) {
+    if (range === "today") return "Today";
+    if (range === "yesterday") return "Yesterday";
+    if (!fromDate || !toDate) return "Custom";
+    if (fromDate === toDate) return formatDateLabel(fromDate);
+    return `${formatDateLabel(fromDate)} to ${formatDateLabel(toDate)}`;
+  }
+
+  function getAppliedRangeLabel() {
+    return getRangeLabel(state.appliedRange, state.appliedFromDate, state.appliedToDate);
+  }
+
+  function rangesMatch() {
+    if (state.range !== state.appliedRange) return false;
+    if (state.range !== "custom") return true;
+    return state.fromDate === state.appliedFromDate && state.toDate === state.appliedToDate;
+  }
+
+  function hasPendingRangeChanges() {
+    return !rangesMatch();
+  }
+
+  function isValidCustomDraft() {
+    return Boolean(state.fromDate && state.toDate && state.fromDate <= state.toDate);
+  }
+
+  function getOrdersQueryString(refresh = false, rangeConfig = null) {
+    const activeRange = rangeConfig?.range || state.appliedRange;
+    const activeFromDate = rangeConfig?.fromDate || state.appliedFromDate;
+    const activeToDate = rangeConfig?.toDate || state.appliedToDate;
+    const params = new URLSearchParams();
+    params.set("range", activeRange);
+    if (activeRange === "custom") {
+      params.set("from", activeFromDate);
+      params.set("to", activeToDate);
+    }
+    if (refresh) params.set("refresh", "1");
+    return params.toString();
+  }
+
+  function getPnlQueryString(refresh = false, monthKey = null) {
+    const activeMonth = monthKey || state.appliedPnlMonthKey;
+    const params = new URLSearchParams();
+    params.set("month", activeMonth);
+    if (refresh) params.set("refresh", "1");
+    return params.toString();
+  }
+
+  const ORDER_CHARTS = {
+    volume: {
+      target: { empty: el.chartVolumeEmpty, frame: el.chartVolumeFrame, svg: el.chartVolumeSvg, tooltip: el.chartVolumeTooltip },
+      legend: el.legendVolume,
+      emptyMessage: "No order trend data matched the selected range.",
+      series: [
+        { key: "totalOrders", color: "#dc2626", label: "Total Orders" },
+        { key: "prepaidOrders", color: "#2563eb", label: "Prepaid Orders" },
+        { key: "codOrders", color: "#eab308", label: "COD Orders" },
+        { key: "partiallyPaidOrders", color: "#16a34a", label: "Partially Paid" },
+        { key: "codC2pConverted", color: "#7c3aed", label: "COD to Prepaid" }
+      ]
+    },
+    cod: {
+      target: { empty: el.chartCodEmpty, frame: el.chartCodFrame, svg: el.chartCodSvg, tooltip: el.chartCodTooltip },
+      legend: el.legendCod,
+      emptyMessage: "No COD trend data matched the selected range.",
+      series: [
+        { key: "codConfirmed", color: "#2563eb", label: "COD Confirmed" },
+        { key: "codDelivered", color: "#16a34a", label: "COD Delivered" },
+        { key: "codCancelled", color: "#dc2626", label: "COD Cancelled" },
+        { key: "codRto", color: "#f59e0b", label: "COD RTO" }
+      ]
+    },
+    prepaid: {
+      target: { empty: el.chartPrepaidEmpty, frame: el.chartPrepaidFrame, svg: el.chartPrepaidSvg, tooltip: el.chartPrepaidTooltip },
+      legend: el.legendPrepaid,
+      emptyMessage: "No prepaid trend data matched the selected range.",
+      series: [
+        { key: "prepaidOrders", color: "#2563eb", label: "Prepaid Orders" },
+        { key: "prepaidDelivered", color: "#16a34a", label: "Prepaid Delivered" },
+        { key: "prepaidCancelled", color: "#dc2626", label: "Prepaid Cancelled" },
+        { key: "prepaidRto", color: "#f59e0b", label: "Prepaid RTO" }
+      ]
+    },
+    partiallyPaid: {
+      target: { empty: el.chartPartiallyPaidEmpty, frame: el.chartPartiallyPaidFrame, svg: el.chartPartiallyPaidSvg, tooltip: el.chartPartiallyPaidTooltip },
+      legend: el.legendPartiallyPaid,
+      emptyMessage: "No partially paid trend data matched the selected range.",
+      series: [
+        { key: "partiallyPaidOrders", color: "#2563eb", label: "PP Orders" },
+        { key: "partiallyPaidDelivered", color: "#16a34a", label: "PP Delivered" },
+        { key: "partiallyPaidCancelled", color: "#dc2626", label: "PP Cancelled" },
+        { key: "partiallyPaidRto", color: "#f59e0b", label: "PP RTO" }
+      ]
+    },
+    overall: {
+      target: { empty: el.chartOverallEmpty, frame: el.chartOverallFrame, svg: el.chartOverallSvg, tooltip: el.chartOverallTooltip },
+      legend: el.legendOverall,
+      emptyMessage: "No overall trend data matched the selected range.",
+      series: [
+        { key: "overallDelivered", color: "#16a34a", label: "Overall Delivered" },
+        { key: "overallCancelled", color: "#dc2626", label: "Overall Cancelled" },
+        { key: "overallRto", color: "#f59e0b", label: "Overall RTO" }
+      ]
+    }
+  };
+
+  function renderLegend(container, series) {
+    container.innerHTML = series.map(item => `
+      <span class="legend-pill">
+        <span class="legend-swatch" style="background:${escapeHtml(item.color)};"></span>
+        ${escapeHtml(item.label)}
+      </span>
+    `).join("");
+  }
+
+  function setTooltipPosition(node, x, y, container) {
+    if (!node || !container) return;
+    const bounds = container.getBoundingClientRect();
+    const localX = x - bounds.left;
+    const localY = y - bounds.top;
+    const pad = 12;
+    const maxX = Math.max(bounds.width - node.offsetWidth - pad, pad);
+    const maxY = Math.max(bounds.height - node.offsetHeight - pad, pad);
+    node.style.left = `${Math.max(pad, Math.min(localX + 14, maxX))}px`;
+    node.style.top = `${Math.max(pad, Math.min(localY + 14, maxY))}px`;
+  }
+
+  function showTooltip(node, html, x, y, container) {
+    if (!node) return;
+    node.innerHTML = html;
+    node.classList.add("visible");
+    setTooltipPosition(node, x, y, container);
+  }
+
+  function hideTooltip(node) {
+    if (!node) return;
+    node.classList.remove("visible");
+  }
+
+  function getChartLabelIndexes(rows) {
+    const indexes = new Set();
+    if (!Array.isArray(rows) || rows.length === 0) return indexes;
+    indexes.add(0);
+    indexes.add(rows.length - 1);
+    rows.forEach((row, index) => {
+      const prev = rows[index - 1];
+      if (!prev || String(prev.date || "").slice(0, 7) !== String(row.date || "").slice(0, 7)) {
+        indexes.add(index);
+      }
+    });
+    const interval = Math.max(1, Math.ceil(rows.length / 6));
+    rows.forEach((_, index) => {
+      if (index % interval === 0) indexes.add(index);
+    });
+    return indexes;
+  }
+
+  function formatChartAxisLabel(row, index, rows, visibleLabels) {
+    if (!visibleLabels.has(index)) return "";
+    const dateKey = row?.date || "";
+    const monthKey = dateKey.slice(0, 7);
+    const prevMonthKey = index > 0 ? String(rows[index - 1]?.date || "").slice(0, 7) : "";
+    if (rows.length > 35 && monthKey !== prevMonthKey) return formatMonthLabel(monthKey);
+    const date = new Date(`${dateKey}T00:00:00Z`);
+    if (Number.isNaN(date.getTime())) return escapeHtml(dateKey);
+    return new Intl.DateTimeFormat("en-IN", {
+      day: "2-digit",
+      month: rows.length > 18 ? "short" : "short",
+      timeZone: "UTC"
+    }).format(date);
+  }
+
+  function buildChartTooltip(row, series) {
+    return `
+      <strong>${escapeHtml(formatDateLabel(row.date))}</strong>
+      ${series.map(item => `${escapeHtml(item.label)}: ${escapeHtml(formatCount(row[item.key]))}`).join("<br>")}
+    `;
+  }
+
+  function renderLineChart(target, rows, series, emptyMessage) {
+    if (!Array.isArray(rows) || rows.length === 0) {
+      target.empty.textContent = emptyMessage;
+      target.empty.classList.remove("is-hidden");
+      target.frame.classList.add("is-hidden");
+      target.svg.innerHTML = "";
+      hideTooltip(target.tooltip);
+      return;
+    }
+
+    const width = 960;
+    const height = 320;
+    const margin = { top: 20, right: 20, bottom: 50, left: 58 };
+    const plotW = width - margin.left - margin.right;
+    const plotH = height - margin.top - margin.bottom;
+    const maxValue = Math.max(1, ...rows.flatMap(row => series.map(s => Number(row[s.key] || 0))));
+    const isSinglePoint = rows.length === 1;
+    const centerX = margin.left + plotW / 2;
+    const step = isSinglePoint ? 0 : plotW / Math.max(rows.length - 1, 1);
+    const ticks = [0, 0.25, 0.5, 0.75, 1].map(ratio => ({
+      value: Math.round(maxValue * ratio),
+      y: margin.top + plotH - (plotH * ratio)
+    }));
+    const visibleLabels = getChartLabelIndexes(rows);
+    const points = series.map(s => ({
+      ...s,
+      rows: rows.map((row, index) => {
+        const value = Math.max(0, Number(row[s.key] || 0));
+        const x = isSinglePoint ? centerX : (margin.left + (step * index));
+        const y = margin.top + plotH - ((value / maxValue) * plotH);
+        return { row, index, value, x, y };
+      })
+    }));
+    const pathD = pts => pts.length
+      ? pts.map((point, index) => `${index === 0 ? "M" : "L"} ${point.x.toFixed(2))} ${point.y.toFixed(2)}`).join(" ")
+      : "";
+
+    target.empty.classList.add("is-hidden");
+    target.frame.classList.remove("is-hidden");
+    hideTooltip(target.tooltip);
+    target.svg.innerHTML = `
+      ${ticks.map(tick => `
+        <g>
+          <line x1="${margin.left}" y1="${tick.y.toFixed(2)}" x2="${width - margin.right}" y2="${tick.y.toFixed(2)}" stroke="rgba(148,163,184,0.24)" stroke-dasharray="4 4"></line>
+          <text x="${margin.left - 10}" y="${(tick.y + 4).toFixed(2)}" text-anchor="end" font-size="11" fill="#64748b">${escapeHtml(formatCount(tick.value))}</text>
+        </g>
+      `).join("")}
+      ${points.map(s => `
+        <path d="${pathD(s.rows)}" fill="none" stroke="${s.color}" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round"></path>
+        ${isSinglePoint ? s.rows.map(point => `<line x1="${(point.x - 60).toFixed(2)}" y1="${point.y.toFixed(2)}" x2="${(point.x + 60).toFixed(2)}" y2="${point.y.toFixed(2)}" stroke="${s.color}" stroke-width="1.8" opacity="0.3"></line>`).join("") : ""}
+        ${s.rows.map(point => `
+          <circle class="chart-dot" cx="${point.x.toFixed(2)}" cy="${point.y.toFixed(2)}" r="4.2" fill="${s.color}" stroke="#fff" stroke-width="2"></circle>
+        `).join("")}
+      `).join("")}
+      ${rows.map((row, index) => {
+        const label = formatChartAxisLabel(row, index, rows, visibleLabels);
+        const labelX = isSinglePoint ? centerX : (margin.left + (step * index));
+        return label
+          ? `<text x="${labelX.toFixed(2)}" y="${height - 18}" text-anchor="middle" font-size="11" fill="#64748b">${escapeHtml(label)}</text>`
+          : "";
+      }).join("")}
+      ${rows.map((row, index) => {
+        const hitX = isSinglePoint ? (centerX - 14) : (margin.left + (step * index) - 14);
+        return `<rect data-row-index="${index}" x="${hitX.toFixed(2)}" y="${margin.top.toFixed(2)}" width="28" height="${plotH.toFixed(2)}" fill="transparent" pointer-events="all" tabindex="0"></rect>`;
+      }).join("")}
+      <line x1="${margin.left}" y1="${height - margin.bottom}" x2="${width - margin.right}" y2="${height - margin.bottom}" stroke="rgba(15,23,42,0.25)" stroke-width="1.2"></line>
+    `;
+
+    const hitRects = target.svg.querySelectorAll("[data-row-index]");
+    hitRects.forEach(hit => {
+      const index = Number(hit.dataset.rowIndex);
+      const row = rows[index];
+      const payload = buildChartTooltip(row, series);
+      const getPointerPosition = event => {
+        if (Number.isFinite(event.clientX) && Number.isFinite(event.clientY)) {
+          return { x: event.clientX, y: event.clientY };
+        }
+        const bounds = hit.getBoundingClientRect();
+        return { x: bounds.left + (bounds.width / 2), y: bounds.top + 24 };
+      };
+      const enter = event => {
+        const point = getPointerPosition(event);
+        showTooltip(target.tooltip, payload, point.x, point.y, target.frame);
+      };
+      const move = event => {
+        const point = getPointerPosition(event);
+        setTooltipPosition(target.tooltip, point.x, point.y, target.frame);
+      };
+      const leave = () => hideTooltip(target.tooltip);
+      hit.addEventListener("mouseenter", enter);
+      hit.addEventListener("mousemove", move);
+      hit.addEventListener("mouseleave", leave);
+      hit.addEventListener("focus", enter);
+      hit.addEventListener("blur", leave);
+    });
+  }
+
+  function renderOrdersCharts() {
+    const rows = Array.isArray(state.dashboard?.dailyTrend) ? state.dashboard.dailyTrend : [];
+    Object.values(ORDER_CHARTS).forEach(chart => {
+      renderLegend(chart.legend, chart.series);
+      renderLineChart(chart.target, rows, chart.series, chart.emptyMessage);
+    });
+  }
+
+  function getTargetMeta(targets) {
+    return {
+      delivered: targets?.overall_delivered_percent || null,
+      cancelled: targets?.overall_cancelled_percent || null,
+      rto: targets?.overall_rto_percent || null
+    };
+  }
+
+  function getCurrentTargetSummary() {
+    const targets = getTargetMeta(state.dashboard?.targets);
+    const anyTarget = [targets.delivered, targets.cancelled, targets.rto].some(item => item?.targetValue !== null && item?.targetValue !== undefined);
+    if (!anyTarget) {
+      return {
+        meta: "No active target in the selected range.",
+        values: "Target not set."
+      };
+    }
+    const sample = [targets.delivered, targets.cancelled, targets.rto].find(item => item?.targetValue !== null && item?.targetValue !== undefined);
+    return {
+      meta: `Effective from ${formatDateLabel(sample?.effectiveFrom)} | Last updated by ${sample?.createdByName || "Unknown"} on ${formatTimestamp(sample?.createdAt)}`,
+      values: `Delivered ${formatRateCompact(targets.delivered?.targetValue)} | Cancelled ${formatRateCompact(targets.cancelled?.targetValue)} | RTO ${formatRateCompact(targets.rto?.targetValue)}`
+    };
+  }
+
+  function getStatusTone(status) {
+    if (status === "TARGET_ACHIEVED" || status === "WITHIN_TARGET") return "good";
+    if (status === "SLIGHTLY_BEHIND" || status === "SLIGHTLY_ABOVE_LIMIT") return "warn";
+    if (status === "NEEDS_ATTENTION") return "bad";
+    return "neutral";
+  }
+
+  function getProgressValue(target) {
+    if (!target || target.targetValue === null || target.targetValue === undefined || target.actualValue === null || target.actualValue === undefined) return 0;
+    const actual = Number(target.actualValue || 0);
+    const goal = Number(target.targetValue || 0);
+    if (goal <= 0) return 0;
+    if (target.targetDirection === "HIGHER_IS_BETTER") return Math.max(0, Math.min((actual / goal) * 100, 100));
+    if (actual <= 0) return 100;
+    return Math.max(0, Math.min((goal / actual) * 100, 100));
+  }
+
+  function getProgressColor(status) {
+    if (status === "TARGET_ACHIEVED" || status === "WITHIN_TARGET") return "#15803d";
+    if (status === "SLIGHTLY_BEHIND" || status === "SLIGHTLY_ABOVE_LIMIT") return "#b45309";
+    if (status === "NEEDS_ATTENTION") return "#b91c1c";
+    return "#64748b";
+  }
+
+  function buildGapText(target) {
+    if (!target || target.targetValue === null || target.targetValue === undefined) return "Target not set";
+    if (target.actualValue === null || target.actualValue === undefined) return "No comparable rate for the selected range";
+    const gap = Math.abs(Number(target.gapPercentagePoints || 0));
+    const gapText = `${gap.toLocaleString("en-IN", { minimumFractionDigits: 1, maximumFractionDigits: 2 })} percentage points`;
+    if (target.targetDirection === "HIGHER_IS_BETTER") {
+      return Number(target.gapPercentagePoints || 0) >= 0 ? `${gapText} above target` : `${gapText} below target`;
+    }
+    return Number(target.gapPercentagePoints || 0) <= 0 ? `${gapText} within target` : `${gapText} above limit`;
+  }
+
+  function setHero(section) {
+    const meta = SECTION_META[section] || SECTION_META.orders;
+    document.title = meta.title;
+    el.heroTitle.textContent = meta.title;
+    el.heroSubtitle.textContent = meta.subtitle;
+    el.heroMetaLabel.textContent = meta.metaLabel;
+
+    if (section === "pnl") {
+      const dashboard = state.pnlDashboard;
+      el.heroRange.textContent = formatMonthLabel(state.appliedPnlMonthKey || state.pnlMonthKey);
+      el.heroRefresh.textContent = formatTimestamp(dashboard?.period?.lastRefreshedAt);
+      return;
+    }
+
+    el.heroRange.textContent = getAppliedRangeLabel();
+    el.heroRefresh.textContent = formatTimestamp(state.dashboard?.dateRange?.lastRefreshedAt);
+  }
+
+  function setSection(section, syncHash = true) {
+    state.section = section === "pnl" ? "pnl" : "orders";
+    el.ordersView.classList.toggle("is-hidden", state.section !== "orders");
+    el.pnlView.classList.toggle("is-hidden", state.section !== "pnl");
+    el.sectionNav.querySelectorAll("button").forEach(button => {
+      button.classList.toggle("active", button.dataset.section === state.section);
+    });
+    setHero(state.section);
+    if (syncHash) {
+      history.replaceState(null, "", state.section === "orders" ? "#orders" : "#pnl");
+    }
+    if (state.section === "pnl" && !state.pnlLoadedOnce && !state.pnlLoading) {
+      loadPnlDashboard(false, state.appliedPnlMonthKey);
+    }
+  }
+
+  function renderCard(container, config) {
+    const percentHtml = config.percent === null || config.percent === undefined
+      ? `<div class="card-percent">No data</div>`
+      : `<div class="card-percent">${escapeHtml(formatRate(config.percent))}</div>`;
+    const flagHtml = config.flag ? `<div class="card-flag">${escapeHtml(config.flag)}</div>` : "";
+    const target = config.target || null;
+    const targetHtml = target ? `
+      <div class="target-block">
+        <div class="target-line">${escapeHtml(target.targetDirection === "HIGHER_IS_BETTER" ? "Target" : "Maximum Target")}: ${escapeHtml(formatRateCompact(target.targetValue))}</div>
+        <div class="gap-line">${escapeHtml(buildGapText(target))}</div>
+        <div class="progress" style="--progress-color:${escapeHtml(getProgressColor(target.status))};">
+          <span style="width:${getProgressValue(target).toFixed(2)}%; background:${escapeHtml(getProgressColor(target.status))};"></span>
+        </div>
+        <div class="badge ${escapeHtml(getStatusTone(target.status))}">${escapeHtml(target.statusLabel || "Target")}</div>
+      </div>
+    ` : "";
+
+    container.insertAdjacentHTML("beforeend", `
+      <article class="kpi-card" style="--card-accent:${escapeHtml(config.accent)};">
+        <div class="card-top">
+          <div class="card-title">${escapeHtml(config.title)}</div>
+          ${flagHtml}
+        </div>
+        <div class="card-value">
+          <div class="card-count">${escapeHtml(formatCount(config.count))}</div>
+          ${percentHtml}
+          <div class="card-sub">${escapeHtml(config.sub || "")}</div>
+        </div>
+        ${targetHtml}
+      </article>
+    `);
+  }
+
+  function renderOrdersRows() {
+    const dashboard = state.dashboard;
+    const targets = dashboard.targets || {};
+    const overallTargets = {
+      delivered: targets.overall_delivered_percent || null,
+      cancelled: targets.overall_cancelled_percent || null,
+      rto: targets.overall_rto_percent || null
+    };
+
+    el.rowVolume.innerHTML = "";
+    el.rowCod.innerHTML = "";
+    el.rowPrepaid.innerHTML = "";
+    el.rowPartiallyPaid.innerHTML = "";
+    el.rowOverall.innerHTML = "";
+
+    [
+      { title: "Total Orders", count: dashboard.orderVolume.totalOrders, percent: null, sub: "Distinct orders created in the applied range", accent: "rgba(37, 99, 235, 0.12)" },
+      { title: "Prepaid Orders", count: dashboard.prepaid.orders, percent: dashboard.prepaid.orderPercent, sub: "of total orders", accent: "rgba(15, 118, 110, 0.12)" },
+      { title: "COD Orders", count: dashboard.cod.orders, percent: dashboard.cod.orderPercent, sub: "of total orders", accent: "rgba(180, 83, 9, 0.12)" },
+      { title: "Partially Paid", count: dashboard.partiallyPaid.orders, percent: dashboard.partiallyPaid.orderPercent, sub: "of total orders", accent: "rgba(202, 138, 4, 0.12)" },
+      { title: "COD to Prepaid", count: dashboard.cod.c2pConverted, percent: dashboard.cod.c2pConversionPercent, sub: "of original COD orders", accent: "rgba(125, 211, 252, 0.16)" }
+    ].forEach(card => renderCard(el.rowVolume, card));
+
+    [
+      { title: "COD Confirmed", count: dashboard.cod.confirmed, percent: dashboard.cod.confirmedPercent, sub: "of COD orders", accent: "rgba(37, 99, 235, 0.12)" },
+      { title: "COD Delivered", count: dashboard.cod.delivered, percent: dashboard.cod.deliveredPercent, sub: "of COD net orders", accent: "rgba(21, 128, 61, 0.12)" },
+      { title: "COD Cancelled", count: dashboard.cod.cancelled, percent: dashboard.cod.cancelledPercent, sub: "of COD orders", accent: "rgba(185, 28, 28, 0.12)" },
+      { title: "COD RTO", count: dashboard.cod.rto, percent: dashboard.cod.rtoPercent, sub: "of COD net orders", accent: "rgba(180, 83, 9, 0.12)" }
+    ].forEach(card => renderCard(el.rowCod, card));
+
+    [
+      { title: "Prepaid Orders", count: dashboard.prepaid.orders, percent: dashboard.prepaid.orderPercent, sub: "of total orders", accent: "rgba(15, 118, 110, 0.12)" },
+      { title: "Prepaid Delivered", count: dashboard.prepaid.delivered, percent: dashboard.prepaid.deliveredPercent, sub: "of prepaid net orders", accent: "rgba(21, 128, 61, 0.12)" },
+      { title: "Prepaid Cancelled", count: dashboard.prepaid.cancelled, percent: dashboard.prepaid.cancelledPercent, sub: "of prepaid orders", accent: "rgba(185, 28, 28, 0.12)" },
+      { title: "Prepaid RTO", count: dashboard.prepaid.rto, percent: dashboard.prepaid.rtoPercent, sub: "of prepaid net orders", accent: "rgba(180, 83, 9, 0.12)" }
+    ].forEach(card => renderCard(el.rowPrepaid, card));
+
+    [
+      { title: "PP Orders", count: dashboard.partiallyPaid.orders, percent: dashboard.partiallyPaid.orderPercent, sub: "of total orders", accent: "rgba(202, 138, 4, 0.12)" },
+      { title: "PP Delivered", count: dashboard.partiallyPaid.delivered, percent: dashboard.partiallyPaid.deliveredPercent, sub: "of partially paid net orders", accent: "rgba(21, 128, 61, 0.12)" },
+      { title: "PP Cancelled", count: dashboard.partiallyPaid.cancelled, percent: dashboard.partiallyPaid.cancelledPercent, sub: "of partially paid orders", accent: "rgba(185, 28, 28, 0.12)" },
+      { title: "PP RTO", count: dashboard.partiallyPaid.rto, percent: dashboard.partiallyPaid.rtoPercent, sub: "of partially paid net orders", accent: "rgba(180, 83, 9, 0.12)" }
+    ].forEach(card => renderCard(el.rowPartiallyPaid, card));
+
+    [
+      { title: "Overall Delivered", count: dashboard.overall.delivered, percent: dashboard.overall.deliveredPercent, sub: "of total orders", accent: "rgba(21, 128, 61, 0.12)", target: overallTargets.delivered },
+      { title: "Overall Cancelled", count: dashboard.overall.cancelled, percent: dashboard.overall.cancelledPercent, sub: "of total orders", accent: "rgba(185, 28, 28, 0.12)", target: overallTargets.cancelled },
+      { title: "Overall RTO", count: dashboard.overall.rto, percent: dashboard.overall.rtoPercent, sub: "of total orders", accent: "rgba(180, 83, 9, 0.12)", target: overallTargets.rto }
+    ].forEach(card => renderCard(el.rowOverall, card));
+  }
+
+  function renderOrdersReconciliation() {
+    el.reconciliation.innerHTML = "";
+    const reconciliation = state.dashboard?.reconciliation || {};
+    const labels = [
+      ["paymentSplitMatches", "Payment Split"],
+      ["overallNetMatches", "Overall Net"],
+      ["prepaidNetMatches", "Prepaid Net"],
+      ["partiallyPaidNetMatches", "Partially Paid Net"],
+      ["codNetMatches", "COD Net"]
+    ];
+    labels.forEach(([key, label]) => {
+      const ok = reconciliation[key] === true;
+      el.reconciliation.insertAdjacentHTML("beforeend", `<div class="meta-pill ${ok ? "good" : "bad"}">${escapeHtml(label)}: ${ok ? "OK" : "Mismatch"}</div>`);
+    });
+  }
+
+  function renderOrdersWarning() {
+    const warnings = [];
+    const undefinedPaymentCount = Number(state.dashboard?.orderVolume?.undefinedPaymentOrders || 0);
+    const cancelledExcludedRto = Number(state.dashboard?.overall?.cancelledExcludedRto || 0);
+    const cancelledExcludedC2p = Number(state.dashboard?.overall?.cancelledExcludedC2p || 0);
+    const cancelledExcludedBoth = Number(state.dashboard?.overall?.cancelledExcludedBoth || 0);
+    const cancelledExcludedTotal = Number(state.dashboard?.overall?.cancelledExcludedTotal || 0);
+
+    if (undefinedPaymentCount > 0) {
+      warnings.push(`${formatCount(undefinedPaymentCount)} order(s) have undefined payment method classification. They are excluded from prepaid and COD metrics and remain visible here as a data-quality warning.`);
+    }
+    if (cancelledExcludedRto > 0 || cancelledExcludedC2p > 0) {
+      warnings.push(`Actual cancelled excludes ${formatCount(cancelledExcludedRto)} RTO overlap order(s), ${formatCount(cancelledExcludedC2p)} COD-to-prepaid overlap order(s), and ${formatCount(cancelledExcludedBoth)} order(s) that appear in both overlap groups. Unique orders removed from cancelled: ${formatCount(cancelledExcludedTotal)}.`);
+    }
+
+    if (!warnings.length) {
+      el.warningBox.classList.remove("visible");
+      el.warningBox.innerHTML = "";
+      return;
+    }
+
+    el.warningBox.classList.add("visible");
+    el.warningBox.innerHTML = warnings.map(message => `<div>${escapeHtml(message)}</div>`).join("");
+  }
+
+  function renderOrdersDashboard() {
+    const dashboard = state.dashboard;
+    if (!dashboard) {
+      el.dashboardContent.style.display = "none";
+      el.dashboardStates.style.display = "";
+      el.dashboardStates.textContent = "No dashboard data available.";
+      return;
+    }
+
+    const totalOrders = Number(dashboard.orderVolume?.totalOrders || 0);
+    el.selectedRangePill.textContent = `Range: ${getAppliedRangeLabel()}`;
+    el.refreshPill.textContent = `Last refreshed: ${formatTimestamp(dashboard.dateRange?.lastRefreshedAt)}`;
+    const targetSummary = getCurrentTargetSummary();
+    el.currentTargetMeta.textContent = targetSummary.meta;
+    el.currentTargetValues.textContent = targetSummary.values;
+
+    el.dashboardStates.style.display = "none";
+    el.dashboardContent.style.display = "";
+
+    if (totalOrders === 0) {
+      el.dashboardStates.style.display = "";
+      el.dashboardContent.style.display = "none";
+      el.dashboardStates.textContent = "No orders matched the applied range.";
+      renderOrdersWarning();
+      setHero("orders");
+      return;
+    }
+
+    renderOrdersWarning();
+    renderOrdersRows();
+    renderOrdersCharts();
+    renderOrdersReconciliation();
+    if (state.section === "orders") setHero("orders");
+  }
+
+  function setOrdersQueryState(message) {
+    el.queryState.textContent = message;
+  }
+
+  function syncOrdersQueryState() {
+    if (state.loading) return;
+    if (state.range === "custom" && !isValidCustomDraft()) {
+      setOrdersQueryState("Choose valid custom range");
+      return;
+    }
+    if (hasPendingRangeChanges()) {
+      if (state.range === "custom") setOrdersQueryState("Custom range ready to apply");
+      else if (state.range === "yesterday") setOrdersQueryState("Yesterday selected. Click Apply.");
+      else setOrdersQueryState("Selected range changed");
+      return;
+    }
+    setOrdersQueryState(state.dashboard ? "Up to date" : "Ready");
+  }
+
+  function syncOrdersRangeControls() {
+    el.customRange.classList.toggle("visible", state.range === "custom");
+    el.rangeButtons.querySelectorAll("button").forEach(button => {
+      button.classList.toggle("active", button.dataset.range === state.range);
+    });
+    if (!state.fromDate || !state.toDate) {
+      const today = getIstDateKey();
+      state.fromDate = today;
+      state.toDate = today;
+    }
+    el.fromDate.value = state.fromDate;
+    el.toDate.value = state.toDate;
+    el.applyRangeBtn.disabled = state.loading || !hasPendingRangeChanges() || (state.range === "custom" && !isValidCustomDraft());
+    el.refreshBtn.disabled = state.loading;
+    el.resetBtn.disabled = state.loading;
+    el.filterHint.textContent = state.range === "custom"
+      ? "Custom range changes wait for Apply. Refresh reloads the applied range only."
+      : state.range === "yesterday"
+        ? "Yesterday is selected but not applied yet. Click Apply to load it."
+        : "Today loads immediately. Refresh reloads the applied range only.";
+    syncOrdersQueryState();
+  }
+
+  async function loadOrdersDashboard(refresh = false, nextRange = null) {
+    if (state.requestController) state.requestController.abort();
+
+    const requestId = ++state.requestId;
+    const controller = new AbortController();
+    state.requestController = controller;
+    state.loading = true;
+    el.applyRangeBtn.disabled = true;
+    el.refreshBtn.disabled = true;
+
+    if (!state.dashboard) {
+      el.dashboardContent.style.display = "none";
+      el.dashboardStates.style.display = "";
+      el.dashboardStates.textContent = "Loading dashboard...";
+    }
+    setOrdersQueryState(refresh ? "Refreshing" : "Loading");
+
+    try {
+      const result = await apiFetch(`/api/founder/orders?${getOrdersQueryString(refresh, nextRange)}`, {
+        signal: controller.signal
+      });
+      if (requestId !== state.requestId) return;
+      if (nextRange) {
+        state.appliedRange = nextRange.range;
+        state.appliedFromDate = nextRange.fromDate;
+        state.appliedToDate = nextRange.toDate;
+      }
+      state.dashboard = result.dashboard || null;
+      renderOrdersDashboard();
+      setOrdersQueryState("Up to date");
+    } catch (error) {
+      if (error?.name === "AbortError" || requestId !== state.requestId) return;
+      if (!state.dashboard) {
+        el.dashboardContent.style.display = "none";
+        el.dashboardStates.style.display = "";
+        el.dashboardStates.textContent = error.message || "Failed to load dashboard.";
+      }
+      setOrdersQueryState("Load failed");
+    } finally {
+      if (requestId !== state.requestId) return;
+      state.loading = false;
+      if (state.requestController === controller) state.requestController = null;
+      syncOrdersRangeControls();
+    }
+  }
+
+  function populateTargetFormFromCurrent() {
+    const targets = getTargetMeta(state.dashboard?.targets);
+    el.deliveredTargetInput.value = targets.delivered?.targetValue ?? "";
+    el.cancelledTargetInput.value = targets.cancelled?.targetValue ?? "";
+    el.rtoTargetInput.value = targets.rto?.targetValue ?? "";
+    el.effectiveFromInput.value = getIstDateKey();
+    el.notesInput.value = "";
+    el.drawerError.textContent = "";
+  }
+
+  function renderHistory() {
+    if (!state.historyLoaded) {
+      el.historyList.innerHTML = `<div class="drawer-note">Loading history...</div>`;
+      return;
+    }
+    if (!state.history.length) {
+      el.historyList.innerHTML = `<div class="drawer-note">No target history saved yet.</div>`;
+      return;
+    }
+    el.historyList.innerHTML = state.history.map(item => `
+      <article class="history-item">
+        <div class="history-head">
+          <div class="history-date">Effective ${escapeHtml(formatDateLabel(item.effectiveFrom))}</div>
+          <div class="badge neutral">${escapeHtml(item.effectiveUntil ? `Until ${formatDateLabel(item.effectiveUntil)}` : "Active")}</div>
+        </div>
+        <div class="history-values">
+          Delivered ${escapeHtml(formatRateCompact(item.targets.overall_delivered_percent?.value))} |
+          Cancelled ${escapeHtml(formatRateCompact(item.targets.overall_cancelled_percent?.value))} |
+          RTO ${escapeHtml(formatRateCompact(item.targets.overall_rto_percent?.value))}
+        </div>
+        <div class="history-meta">Updated by ${escapeHtml(item.createdByName || "Unknown")} on ${escapeHtml(formatTimestamp(item.createdAt))}</div>
+        <div class="drawer-note">${escapeHtml(item.notes || "No notes")}</div>
+      </article>
+    `).join("");
+  }
+
+  async function loadHistory(force = false) {
+    if (state.historyLoaded && !force) {
+      renderHistory();
+      return;
+    }
+    state.historyLoaded = false;
+    renderHistory();
+    try {
+      const result = await apiFetch("/api/founder/orders/targets/history?limit=24");
+      state.history = Array.isArray(result.history) ? result.history : [];
+      state.historyLoaded = true;
+      renderHistory();
+    } catch (error) {
+      state.history = [];
+      state.historyLoaded = true;
+      el.historyList.innerHTML = `<div class="drawer-note error">${escapeHtml(error.message || "Failed to load history.")}</div>`;
+    }
+  }
+
+  function setDrawerOpen(open) {
+    state.drawerOpen = open;
+    el.drawer.classList.toggle("open", open);
+    el.drawerBackdrop.classList.toggle("open", open);
+    document.body.style.overflow = open ? "hidden" : "";
+    if (open) {
+      populateTargetFormFromCurrent();
+      loadHistory(false);
+    }
+  }
+
+  async function saveTargets() {
+    if (state.savingTargets) return;
+    el.drawerError.textContent = "";
+
+    const payload = {
+      deliveredTarget: el.deliveredTargetInput.value,
+      cancelledTarget: el.cancelledTargetInput.value,
+      rtoTarget: el.rtoTargetInput.value,
+      effectiveFrom: el.effectiveFromInput.value,
+      notes: el.notesInput.value
+    };
+
+    if (!payload.deliveredTarget || !payload.cancelledTarget || !payload.rtoTarget || !payload.effectiveFrom) {
+      el.drawerError.textContent = "All target fields and the effective date are required.";
+      return;
+    }
+
+    state.savingTargets = true;
+    el.saveTargetsBtn.disabled = true;
+    el.saveTargetsBtn.textContent = "Saving...";
+
+    try {
+      await apiFetch("/api/founder/orders/targets", {
+        method: "POST",
+        body: JSON.stringify(payload)
+      });
+      await Promise.all([loadHistory(true), loadOrdersDashboard(true)]);
+      populateTargetFormFromCurrent();
+      el.drawerError.textContent = "";
+    } catch (error) {
+      el.drawerError.textContent = error.message || "Failed to save targets.";
+    } finally {
+      state.savingTargets = false;
+      el.saveTargetsBtn.disabled = false;
+      el.saveTargetsBtn.textContent = "Save Targets";
+    }
+  }
+
+  function syncPnlControls() {
+    el.pnlMonth.value = state.pnlMonthKey;
+    const hasPendingMonth = state.pnlMonthKey !== state.appliedPnlMonthKey;
+    el.pnlLoadBtn.disabled = state.pnlLoading || !state.pnlMonthKey || !hasPendingMonth;
+    el.pnlRefreshBtn.disabled = state.pnlLoading || !state.appliedPnlMonthKey;
+    el.pnlSaveBtn.disabled = state.pnlLoading || state.pnlSaving || !state.pnlDashboard || state.pnlMonthKey !== state.appliedPnlMonthKey;
+    el.pnlHint.textContent = hasPendingMonth
+      ? `Month changed to ${formatMonthLabel(state.pnlMonthKey)}. Click Load to switch the PNL sheet.`
+      : "Load one month, review the automatic figures, edit manual finance inputs, and save.";
+    el.pnlSelectedMonthPill.textContent = `Month: ${formatMonthLabel(state.appliedPnlMonthKey || state.pnlMonthKey)}`;
+    el.pnlQueryState.textContent = state.pnlLoading ? el.pnlQueryState.textContent : (hasPendingMonth ? "Month changed. Click Load." : (state.pnlDashboard ? "Up to date" : "Ready"));
+  }
+
+  function renderPnlSummary() {
+    const dashboard = state.pnlDashboard || {};
+    const automatic = dashboard.automatic || {};
+    const derived = dashboard.derived || {};
+    const summaryCards = [
+      { label: "Total Orders", value: formatCount(automatic.totalOrders), note: "Monthly order count" },
+      { label: "Delivered Orders", value: formatCount(automatic.deliveredOrders), note: "Monthly delivered order count" },
+      { label: "Gross Sale", value: formatMoney(automatic.grossSale), note: "All monthly order value" },
+      { label: "Net Sales", value: formatMoney(automatic.netSales), note: "Delivered order value" },
+      { label: "Net Sales ex GST", value: formatMoney(automatic.netSalesWithoutGst), note: "Computed as net sales / 1.18" },
+      { label: "AOV", value: formatMoney(automatic.aov), note: "Gross sale / total orders" },
+      { label: "Final Performance", value: formatMoney(derived.finalPerformance), note: derived.isPreliminary ? "Preliminary while packaging formula is pending" : "Profit after costs and expenses" },
+      { label: "ROAS", value: derived.roas === null || derived.roas === undefined ? "Pending" : `${Number(derived.roas).toLocaleString("en-IN", { minimumFractionDigits: 2, maximumFractionDigits: 2 })}x`, note: "Net sales / ad spends" }
+    ];
+
+    el.pnlSummaryGrid.innerHTML = summaryCards.map(card => `
+      <article class="mini-stat">
+        <div class="mini-stat-label">${escapeHtml(card.label)}</div>
+        <div class="mini-stat-value">${escapeHtml(card.value)}</div>
+        <div class="mini-stat-note">${escapeHtml(card.note)}</div>
+      </article>
+    `).join("");
+  }
+
+  function buildPnlRows() {
+    const dashboard = state.pnlDashboard || {};
+    const automatic = dashboard.automatic || {};
+    const manual = dashboard.manualInputs || {};
+    const derived = dashboard.derived || {};
+    const pending = dashboard.pending || {};
+
+    const rows = [];
+    rows.push({ kind: "section", label: "Automatic Sales" });
+    rows.push({ name: "Total Orders", type: "AUTO", value: formatCount(automatic.totalOrders), note: "Distinct monthly orders" });
+    rows.push({ name: "Delivered Orders", type: "AUTO", value: formatCount(automatic.deliveredOrders), note: "Delivered order count" });
+    rows.push({ name: "No. of PCS Sold", type: "AUTO", value: pending.pcsSold ? "Pending" : formatCount(automatic.pcsSold), note: "Formula will be added after source confirmation" });
+    rows.push({ name: "1 PC Sold", type: "FORMULA", value: pending.pcsBreakup ? "Pending" : formatCount(automatic.onePcSold), note: "Pending product quantity logic" });
+    rows.push({ name: "2 PCS Sold", type: "FORMULA", value: pending.pcsBreakup ? "Pending" : formatCount(automatic.twoPcSold), note: "Pending product quantity logic" });
+    rows.push({ name: "3 PCS Sold", type: "FORMULA", value: pending.pcsBreakup ? "Pending" : formatCount(automatic.threePcsSold), note: "Pending product quantity logic" });
+    rows.push({ name: "Above 3 PCS Sold", type: "FORMULA", value: pending.pcsBreakup ? "Pending" : formatCount(automatic.aboveThreePcsSold), note: "Pending product quantity logic" });
+    rows.push({ name: "Gross Sale", type: "AUTO", value: formatMoney(automatic.grossSale), note: "Sum of monthly order_total" });
+    rows.push({ name: "Cancelled", type: "AUTO", value: formatMoney(automatic.cancelled), note: "Actual cancelled value excluding RTO and C2P overlaps" });
+    rows.push({ name: "RTO", type: "AUTO", value: formatMoney(automatic.rto), note: "Monthly RTO order value" });
+    rows.push({ name: "Delivered / Net Sales", type: "AUTO", value: formatMoney(automatic.netSales), note: "Delivered order value" });
+    rows.push({ name: "Net Sales without GST", type: "FORMULA", value: formatMoney(automatic.netSalesWithoutGst), note: "Net sales / 1.18" });
+    rows.push({ name: "AOV", type: "FORMULA", value: formatMoney(automatic.aov), note: "Gross sale / total orders" });
+
+    rows.push({ kind: "section", label: "Manual Inputs" });
+    PNL_MANUAL_FIELDS.forEach(([key, label]) => {
+      rows.push({
+        name: label,
+        type: "MANUAL",
+        key,
+        inputType: "number",
+        inputValue: manual[key] ?? 0,
+        note: "Saved month-wise"
+      });
+    });
+
+    rows.push({ kind: "section", label: "Derived PNL" });
+    rows.push({ name: "Packaging Cost", type: "AUTO", value: pending.packagingCost ? "Pending" : formatMoney(automatic.packagingCost), note: "Formula will be added later" });
+    rows.push({ name: "Platform Level", type: "FORMULA", value: formatMoney(derived.platformLevel), note: "Shipping and platform-related fees" });
+    rows.push({ name: "Total Indirect Expense", type: "FORMULA", value: formatMoney(derived.totalIndirectExpense), note: "Team and overhead costs" });
+    rows.push({ name: "Bleed on Sales %", type: "FORMULA", value: formatRateCompact(derived.bleedOnSalesPercent), note: "Zero when final performance is positive" });
+    rows.push({ name: "Final Performance", type: "FORMULA", value: formatMoney(derived.finalPerformance), note: derived.isPreliminary ? "Preliminary while packaging cost is pending" : "Final monthly profit / loss" });
+    rows.push({ name: "ROAS", type: "FORMULA", value: derived.roas === null || derived.roas === undefined ? "Pending" : `${Number(derived.roas).toLocaleString("en-IN", { minimumFractionDigits: 2, maximumFractionDigits: 2 })}x`, note: "Net sales / ad spends" });
+    rows.push({ kind: "section", label: "Notes" });
+    rows.push({ name: "Notes", type: "MANUAL", key: "notes", inputType: "textarea", inputValue: manual.notes || "", note: "Optional monthly context" });
+    return rows;
+  }
+
+  function renderPnlSheet() {
+    el.pnlSheetBody.innerHTML = buildPnlRows().map(row => {
+      if (row.kind === "section") {
+        return `<tr class="section-row"><td colspan="4">${escapeHtml(row.label)}</td></tr>`;
+      }
+      if (row.type === "MANUAL") {
+        if (row.inputType === "textarea") {
+          return `
+            <tr>
+              <td class="metric-name">${escapeHtml(row.name)}</td>
+              <td class="metric-type">${escapeHtml(row.type)}</td>
+              <td class="metric-value"><textarea id="pnl-${escapeHtml(row.key)}" placeholder="Optional notes">${escapeHtml(row.inputValue)}</textarea></td>
+              <td class="metric-note">${escapeHtml(row.note)}</td>
+            </tr>
+          `;
+        }
+        return `
+          <tr>
+            <td class="metric-name">${escapeHtml(row.name)}</td>
+            <td class="metric-type">${escapeHtml(row.type)}</td>
+            <td class="metric-value"><input id="pnl-${escapeHtml(row.key)}" type="number" min="0" step="0.01" value="${escapeHtml(row.inputValue)}" /></td>
+            <td class="metric-note">${escapeHtml(row.note)}</td>
+          </tr>
+        `;
+      }
+      return `
+        <tr>
+          <td class="metric-name">${escapeHtml(row.name)}</td>
+          <td class="metric-type">${escapeHtml(row.type)}</td>
+          <td class="metric-value">${escapeHtml(row.value)}</td>
+          <td class="metric-note">${escapeHtml(row.note)}</td>
+        </tr>
+      `;
+    }).join("");
+  }
+
+  function renderPnlDashboard() {
+    const dashboard = state.pnlDashboard;
+    if (!dashboard) {
+      el.pnlContent.style.display = "none";
+      el.pnlStates.style.display = "";
+      el.pnlStates.textContent = "No PNL data available.";
+      return;
+    }
+
+    el.pnlStates.style.display = "none";
+    el.pnlContent.style.display = "";
+    el.pnlRefreshPill.textContent = `Last refreshed: ${formatTimestamp(dashboard.period?.lastRefreshedAt)}`;
+    el.pnlInputsPill.textContent = `Inputs updated: ${dashboard.period?.inputsUpdatedAt ? `${formatTimestamp(dashboard.period.inputsUpdatedAt)}${dashboard.period?.inputsUpdatedByName ? ` by ${dashboard.period.inputsUpdatedByName}` : ""}` : "Not saved yet"}`;
+    el.pnlPreliminaryPill.textContent = dashboard.derived?.isPreliminary
+      ? "Preliminary: Packaging cost formula pending"
+      : "Final PNL";
+    el.pnlPendingPill.textContent = "Pending automatic metrics: PCS sold and packaging cost";
+    renderPnlSummary();
+    renderPnlSheet();
+    syncPnlControls();
+    if (state.section === "pnl") setHero("pnl");
+  }
+
+  async function loadPnlDashboard(refresh = false, monthKey = null) {
+    const targetMonth = monthKey || state.appliedPnlMonthKey;
+    if (!targetMonth) return;
+    if (state.pnlRequestController) state.pnlRequestController.abort();
+
+    const requestId = ++state.pnlRequestId;
+    const controller = new AbortController();
+    state.pnlRequestController = controller;
+    state.pnlLoading = true;
+    el.pnlQueryState.textContent = refresh ? "Refreshing" : "Loading";
+    syncPnlControls();
+
+    if (!state.pnlDashboard) {
+      el.pnlContent.style.display = "none";
+      el.pnlStates.style.display = "";
+      el.pnlStates.textContent = "Loading PNL...";
+    }
+
+    try {
+      const result = await apiFetch(`/api/founder/pnl?${getPnlQueryString(refresh, targetMonth)}`, {
+        signal: controller.signal
+      });
+      if (requestId !== state.pnlRequestId) return;
+      state.appliedPnlMonthKey = targetMonth;
+      state.pnlMonthKey = targetMonth;
+      state.pnlDashboard = result.dashboard || null;
+      state.pnlLoadedOnce = true;
+      el.pnlQueryState.textContent = "Up to date";
+      renderPnlDashboard();
+    } catch (error) {
+      if (error?.name === "AbortError" || requestId !== state.pnlRequestId) return;
+      if (!state.pnlDashboard) {
+        el.pnlContent.style.display = "none";
+        el.pnlStates.style.display = "";
+        el.pnlStates.textContent = error.message || "Failed to load PNL.";
+      }
+      el.pnlQueryState.textContent = "Load failed";
+    } finally {
+      if (requestId !== state.pnlRequestId) return;
+      state.pnlLoading = false;
+      if (state.pnlRequestController === controller) state.pnlRequestController = null;
+      syncPnlControls();
+      if (state.section === "pnl") setHero("pnl");
+    }
+  }
+
+  function getPnlPayload() {
+    const payload = {
+      month: state.appliedPnlMonthKey,
+      notes: document.getElementById("pnl-notes")?.value || ""
+    };
+    PNL_MANUAL_FIELDS.forEach(([key]) => {
+      payload[key] = document.getElementById(`pnl-${key}`)?.value || 0;
+    });
+    return payload;
+  }
+
+  async function savePnlInputs() {
+    if (state.pnlSaving || !state.appliedPnlMonthKey || !state.pnlDashboard) return;
+    state.pnlSaving = true;
+    el.pnlSaveBtn.disabled = true;
+    el.pnlSaveBtn.textContent = "Saving...";
+    el.pnlQueryState.textContent = "Saving";
+
+    try {
+      await apiFetch("/api/founder/pnl/inputs", {
+        method: "POST",
+        body: JSON.stringify(getPnlPayload())
+      });
+      await loadPnlDashboard(true, state.appliedPnlMonthKey);
+      el.pnlQueryState.textContent = "Saved";
+    } catch (error) {
+      el.pnlQueryState.textContent = error.message || "Save failed";
+    } finally {
+      state.pnlSaving = false;
+      el.pnlSaveBtn.textContent = "Save Inputs";
+      syncPnlControls();
+    }
+  }
+
+  async function loadCurrentUser() {
+    const result = await apiFetch("/api/auth/me");
+    state.currentUser = result.user;
+    if (state.currentUser?.userRole !== "ADMIN") {
+      location.href = "/report.html";
+      return;
+    }
+    document.querySelectorAll('a[href="/index.html"]').forEach(node => node.style.display = state.currentUser.uploadPortalAccess ? "" : "none");
+    document.querySelectorAll('a[href="/report.html"]').forEach(node => node.style.display = ["VIEW", "FULL"].includes(state.currentUser.reportPermission) ? "" : "none");
+    document.querySelectorAll(".users-link").forEach(node => node.style.display = state.currentUser.userManagementAccess ? "" : "none");
+    document.querySelectorAll(".founder-link").forEach(node => node.style.display = state.currentUser.userRole === "ADMIN" ? "" : "none");
+  }
+
+  function setDefaultRange() {
+    const today = getIstDateKey();
+    state.range = "today";
+    state.fromDate = today;
+    state.toDate = today;
+    state.appliedRange = "today";
+    state.appliedFromDate = today;
+    state.appliedToDate = today;
+    syncOrdersRangeControls();
+  }
+
+  function setDefaultPnlMonth() {
+    const currentMonth = getIstMonthKey();
+    state.pnlMonthKey = currentMonth;
+    state.appliedPnlMonthKey = currentMonth;
+    syncPnlControls();
+  }
+
+  function handlePresetRange(range) {
+    state.range = range;
+    if (range === "today") {
+      const today = getIstDateKey();
+      state.fromDate = today;
+      state.toDate = today;
+      state.appliedRange = "today";
+      state.appliedFromDate = today;
+      state.appliedToDate = today;
+      syncOrdersRangeControls();
+      loadOrdersDashboard(false, { range: "today", fromDate: today, toDate: today });
+      return;
+    }
+
+    if (range === "yesterday") {
+      const yesterday = shiftIstDate(getIstDateKey(), -1);
+      state.fromDate = yesterday;
+      state.toDate = yesterday;
+      syncOrdersRangeControls();
+      return;
+    }
+
+    state.fromDate = state.appliedFromDate || getIstDateKey();
+    state.toDate = state.appliedToDate || state.fromDate;
+    syncOrdersRangeControls();
+  }
+
+  function applyDraftRange() {
+    if (state.range === "custom" && !isValidCustomDraft()) {
+      setOrdersQueryState("Choose valid custom range");
+      return;
+    }
+    if (!hasPendingRangeChanges()) return;
+    syncOrdersRangeControls();
+    loadOrdersDashboard(false, {
+      range: state.range,
+      fromDate: state.fromDate,
+      toDate: state.toDate
+    });
+  }
+
+  el.sectionNav.addEventListener("click", event => {
+    const button = event.target.closest("button[data-section]");
+    if (!button) return;
+    setSection(button.dataset.section);
+  });
+
+  el.rangeButtons.addEventListener("click", event => {
+    const button = event.target.closest("button[data-range]");
+    if (!button) return;
+    handlePresetRange(button.dataset.range);
+  });
+
+  el.fromDate.addEventListener("change", () => {
+    state.fromDate = el.fromDate.value;
+    syncOrdersRangeControls();
+  });
+
+  el.toDate.addEventListener("change", () => {
+    state.toDate = el.toDate.value;
+    syncOrdersRangeControls();
+  });
+
+  el.applyRangeBtn.addEventListener("click", applyDraftRange);
+  el.refreshBtn.addEventListener("click", () => loadOrdersDashboard(true));
+  el.resetBtn.addEventListener("click", () => handlePresetRange("today"));
+  el.targetsBtn.addEventListener("click", () => setDrawerOpen(true));
+  el.closeDrawerBtn.addEventListener("click", () => setDrawerOpen(false));
+  el.cancelSaveBtn.addEventListener("click", () => setDrawerOpen(false));
+  el.drawerBackdrop.addEventListener("click", () => setDrawerOpen(false));
+  el.saveTargetsBtn.addEventListener("click", saveTargets);
+
+  el.pnlMonth.addEventListener("change", () => {
+    state.pnlMonthKey = el.pnlMonth.value;
+    syncPnlControls();
+    if (state.section === "pnl") setHero("pnl");
+  });
+  el.pnlLoadBtn.addEventListener("click", () => loadPnlDashboard(false, state.pnlMonthKey));
+  el.pnlRefreshBtn.addEventListener("click", () => loadPnlDashboard(true, state.appliedPnlMonthKey));
+  el.pnlSaveBtn.addEventListener("click", savePnlInputs);
+
+  document.querySelectorAll(".logout-link").forEach(link => {
+    link.addEventListener("click", async event => {
+      event.preventDefault();
+      try {
+        await apiFetch("/api/auth/logout", { method: "POST" });
+      } finally {
+        location.href = "/login.html";
+      }
+    });
+  });
+
+  window.addEventListener("keydown", event => {
+    if (event.key === "Escape" && state.drawerOpen) {
+      setDrawerOpen(false);
+      return;
+    }
+    if (event.key === "Enter" && state.section === "orders" && state.range === "custom" && (document.activeElement === el.fromDate || document.activeElement === el.toDate)) {
+      event.preventDefault();
+      applyDraftRange();
+    }
+  });
+
+  window.addEventListener("hashchange", () => {
+    const nextSection = location.hash === "#pnl" ? "pnl" : "orders";
+    if (nextSection !== state.section) setSection(nextSection, false);
+  });
+
+  (async function init() {
+    try {
+      setDefaultRange();
+      setDefaultPnlMonth();
+      await loadCurrentUser();
+      await loadOrdersDashboard(false);
+      const initialSection = location.hash === "#pnl" ? "pnl" : "orders";
+      setSection(initialSection, false);
+    } catch (error) {
+      el.dashboardStates.style.display = "";
+      el.dashboardStates.textContent = error.message || "Failed to initialize founder dashboard.";
+      setOrdersQueryState("Init failed");
+      el.pnlStates.style.display = "";
+      el.pnlStates.textContent = error.message || "Failed to initialize founder PNL.";
+      el.pnlQueryState.textContent = "Init failed";
+    }
+  })();
+</script>
+</body>
+</html>
