@@ -1561,7 +1561,9 @@
     <a href="/ops-workspace.html">OPS</a>
     <a href="/cod-confirmation.html">COD</a>
     <a href="/abc-workspace.html">ABC</a>
+    <a href="/cs-workspace.html">CS</a>
     <a href="/report.html">Report</a>
+    <a href="/founder-dashboard.html" class="founder-link" style="display:none;">Founder Dashboard</a>
     <a href="/users.html" class="users-link">Users</a>
   </nav>
   <div class="app-nav__account">
@@ -1843,6 +1845,10 @@
     "HOLD"
   ];
 
+  const ndrOnlyRemarks = [
+    "CLAIMED FROM COURIER"
+  ];
+
   const TRANSITION_LABELS = {
     NDR_TO_DELIVERED: "NDR &rarr; Delivered",
     NDR_TO_RTO: "NDR &rarr; RTO",
@@ -2005,6 +2011,12 @@
     return String(value || "")
       .toLowerCase()
       .replace(/\b\w/g, ch => ch.toUpperCase());
+  }
+
+  function getRemarkOptionsForCurrentView() {
+    return currentView === "NDR"
+      ? [...commonRemarks, ...ndrOnlyRemarks]
+      : commonRemarks;
   }
 
   function showToast(message) {
@@ -2290,17 +2302,22 @@
   }
 
   function renderRemarksOptions(selectEl) {
+    const options = getRemarkOptionsForCurrentView();
+    const currentValue = selectEl.value;
     selectEl.innerHTML = `<option value="">Select remarks</option>`;
-    commonRemarks.forEach(item => {
+    options.forEach(item => {
       const opt = document.createElement("option");
       opt.value = item;
       opt.textContent = toTitleCase(item);
       selectEl.appendChild(opt);
     });
+    if (options.includes(currentValue)) {
+      selectEl.value = currentValue;
+    }
   }
 
   function renderRemarkFilterOptions() {
-    const options = commonRemarks;
+    const options = getRemarkOptionsForCurrentView();
     [...selectedRemarks].forEach(value => {
       if (!options.includes(value)) selectedRemarks.delete(value);
     });
@@ -2356,6 +2373,7 @@
     applyUserAccess();
     document.querySelectorAll('a[href="/index.html"]').forEach(el => el.style.display = currentUser.uploadPortalAccess ? "" : "none");
     document.querySelectorAll('a[href="/report.html"]').forEach(el => el.style.display = ["VIEW", "FULL"].includes(currentUser.reportPermission) ? "" : "none");
+    document.querySelectorAll(".founder-link").forEach(el => el.style.display = currentUser.userRole === "ADMIN" ? "" : "none");
     document.querySelectorAll(".users-link").forEach(el => el.style.display = currentUser.userManagementAccess ? "" : "none");
   }
 
@@ -3227,6 +3245,7 @@
       currentPage = 1;
       paymentFilter.value = paymentFilterState[currentView] || "ALL";
       selectedRemarks.clear();
+      renderFormOptions();
       renderRemarkFilterOptions();
       updateFilterVisibility();
       applyUserAccess();

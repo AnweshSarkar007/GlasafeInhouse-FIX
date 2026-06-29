@@ -46,7 +46,9 @@
     <a href="/ops-workspace.html">OPS</a>
     <a href="/cod-confirmation.html">COD</a>
     <a href="/abc-workspace.html">ABC</a>
+    <a href="/cs-workspace.html">CS</a>
     <a href="/report.html">Report</a>
+    <a href="/founder-dashboard.html" class="founder-link" style="display:none;">Founder Dashboard</a>
     <a href="/users.html" class="users-link">Users</a>
   </nav>
   <div class="app-nav__account">
@@ -160,6 +162,7 @@
       const result = await api("/api/auth/me");
       currentUser = result.user;
       if (!currentUser.userManagementAccess) location.href = "/work.html";
+      document.querySelectorAll(".founder-link").forEach(el => el.style.display = currentUser.userRole === "ADMIN" ? "" : "none");
       const userLine = document.getElementById("userLine");
       if (userLine) {
         userLine.textContent = `${currentUser.employeeName} | ${currentUser.designation || "-"} | ${currentUser.userRole}`;
@@ -171,7 +174,14 @@
       try {
         const result = await api("/api/admin/employees");
         employees = result.data || [];
-        employeeRows.innerHTML = employees.map(e => `
+        renderEmployees();
+      } finally {
+        PremiumUX.setSectionLoading(usersPanel, false);
+      }
+    }
+
+    function renderEmployees() {
+      employeeRows.innerHTML = employees.map(e => `
         <tr>
           <td>${escapeHtml(e.employee_name)}</td><td>${escapeHtml(e.email)}</td><td>${escapeHtml(e.designation || "-")}</td><td>${escapeHtml(e.user_role)}</td>
           <td>${formatTags(e.cod_report_tags)}</td><td>${formatTags(e.abc_report_tags)}</td>
@@ -185,8 +195,20 @@
             <button class="${e.is_active ? 'danger' : ''}" onclick="toggleActive('${e.id}', ${!e.is_active})">${e.is_active ? 'Deactivate' : 'Activate'}</button>
           </div></td>
         </tr>`).join("");
-      } finally {
-        PremiumUX.setSectionLoading(usersPanel, false);
+    }
+
+    function upsertEmployee(row) {
+      const index = employees.findIndex(item => String(item.id) === String(row.id));
+      if (index >= 0) employees[index] = row;
+      else employees.unshift(row);
+      renderEmployees();
+    }
+
+    async function refreshEmployeesAfterSave() {
+      try {
+        await loadEmployees();
+      } catch (_) {
+        PremiumUX.toast("Saved, but list refresh failed. Please refresh the page.", "error");
       }
     }
 
@@ -249,10 +271,11 @@
         if (!editing && employeePassword.value !== confirmPassword.value) throw new Error("Passwords do not match");
         const url = editing ? `/api/admin/employees/${employeeId.value}` : "/api/admin/employees";
         const method = editing ? "PATCH" : "POST";
-        await api(url, { method, body: JSON.stringify(formPayload(!editing)) });
+        const result = await api(url, { method, body: JSON.stringify(formPayload(!editing)) });
+        upsertEmployee(result.data);
         employeeDialog.close();
-        await loadEmployees();
         PremiumUX.toast("Employee saved.", "success");
+        void refreshEmployeesAfterSave();
       } catch (err) {
         formError.textContent = err.message;
       } finally {
@@ -290,12 +313,13 @@
 
     window.toggleActive = async (id, isActive) => {
       try {
-        await api(`/api/admin/employees/${id}/toggle-active`, {
+        const result = await api(`/api/admin/employees/${id}/toggle-active`, {
           method: "POST",
           body: JSON.stringify({ is_active: isActive })
         });
-        await loadEmployees();
+        upsertEmployee(result.data);
         PremiumUX.toast(isActive ? "User activated." : "User deactivated.", "success");
+        void refreshEmployeesAfterSave();
       } catch (err) {
         PremiumUX.toast(err.message, "error");
       }

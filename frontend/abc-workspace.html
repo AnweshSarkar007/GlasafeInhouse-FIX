@@ -484,7 +484,9 @@
     <a href="/ops-workspace.html">OPS</a>
     <a href="/cod-confirmation.html">COD</a>
     <a href="/abc-workspace.html">ABC</a>
+    <a href="/cs-workspace.html">CS</a>
     <a href="/report.html">Report</a>
+    <a href="/founder-dashboard.html" class="founder-link" style="display:none;">Founder Dashboard</a>
     <a href="/users.html" class="users-link">Users</a>
   </nav>
   <div class="app-nav__account">
@@ -1372,6 +1374,7 @@
       }
       document.querySelectorAll('a[href="/index.html"]').forEach(el => el.style.display = currentUser.uploadPortalAccess ? "" : "none");
       document.querySelectorAll('a[href="/report.html"]').forEach(el => el.style.display = ["VIEW", "FULL"].includes(currentUser.reportPermission) ? "" : "none");
+      document.querySelectorAll(".founder-link").forEach(el => el.style.display = currentUser.userRole === "ADMIN" ? "" : "none");
       document.querySelectorAll(".users-link").forEach(el => el.style.display = currentUser.userManagementAccess ? "" : "none");
       return true;
     } catch {

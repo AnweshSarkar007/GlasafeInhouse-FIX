@@ -2,11 +2,20 @@ drop function if exists public.get_cs_workspace_orders_paginated(
   text, text, text, text, text, uuid, integer, integer, text
 );
 
-create or replace function public.get_cs_workspace_orders_paginated(
+drop function if exists public.get_cs_workspace_orders_paginated(
+  text, text, text, text, text, text, uuid, integer, integer, text
+);
+
+drop function if exists public.get_cs_workspace_orders_paginated_v2(
+  text, text, text, text, text, text, uuid, integer, integer, text
+);
+
+create or replace function public.get_cs_workspace_orders_paginated_v2(
   p_search text default '',
   p_payment text default 'ALL',
   p_action_type text default 'ALL',
   p_work_status text default 'ALL',
+  p_store_credit_filter text default 'ALL',
   p_assignment text default 'ALL',
   p_current_user_id uuid default null,
   p_page integer default 1,
@@ -23,15 +32,31 @@ with params as (
     upper(trim(coalesce(p_payment, 'ALL'))) as payment,
     upper(trim(coalesce(p_action_type, 'ALL'))) as action_type,
     upper(trim(coalesce(p_work_status, 'ALL'))) as work_status,
+    upper(trim(coalesce(p_store_credit_filter, 'ALL'))) as store_credit_filter,
     upper(trim(coalesce(p_assignment, 'ALL'))) as assignment,
     p_current_user_id as current_user_id,
     greatest(coalesce(p_page, 1), 1) as page,
     least(greatest(coalesce(p_page_size, 50), 1), 1000) as page_size,
     case when lower(trim(coalesce(p_sort_dir, 'desc'))) = 'asc' then 'asc' else 'desc' end as sort_dir
 ),
+latest_shopify as (
+  select distinct on (s.order_id_clean)
+    s.order_id_clean,
+    s.customer_id
+  from public.shopify s
+  where s.order_id_clean is not null
+    and trim(s.order_id_clean) <> ''
+  order by
+    s.order_id_clean,
+    s.updated_at desc nulls last,
+    s.created_at desc nulls last,
+    s.auto_id desc
+),
 base as (
   select
     mo.*,
+    ls.customer_id,
+    sc.store_credit,
     greatest(
       coalesce(mo.cs_lead_replacement_at, 'epoch'::timestamptz),
       coalesce(mo.cs_warehouse_debit_note_at, 'epoch'::timestamptz),
@@ -39,6 +64,12 @@ base as (
       coalesce(mo.cs_refund_issued_at, 'epoch'::timestamptz)
     ) as cs_latest_at,
     case
+      when greatest(
+        coalesce(mo.cs_lead_replacement_at, 'epoch'::timestamptz),
+        coalesce(mo.cs_warehouse_debit_note_at, 'epoch'::timestamptz),
+        coalesce(mo.cs_store_credit_issued_at, 'epoch'::timestamptz),
+        coalesce(mo.cs_refund_issued_at, 'epoch'::timestamptz)
+      ) = 'epoch'::timestamptz then ''
       when coalesce(mo.cs_lead_replacement_at, 'epoch'::timestamptz) >= coalesce(mo.cs_warehouse_debit_note_at, 'epoch'::timestamptz)
        and coalesce(mo.cs_lead_replacement_at, 'epoch'::timestamptz) >= coalesce(mo.cs_store_credit_issued_at, 'epoch'::timestamptz)
        and coalesce(mo.cs_lead_replacement_at, 'epoch'::timestamptz) >= coalesce(mo.cs_refund_issued_at, 'epoch'::timestamptz)
@@ -48,11 +79,15 @@ base as (
         then 'WAREHOUSE_DEBIT_NOTE_RAISED'
       when coalesce(mo.cs_store_credit_issued_at, 'epoch'::timestamptz) >= coalesce(mo.cs_refund_issued_at, 'epoch'::timestamptz)
         then 'STORE_CREDIT_ISSUED'
-      when mo.cs_refund_issued_at is not null
-        then 'REFUND_ISSUED'
-      else ''
+      else 'REFUND_ISSUED'
     end as cs_latest_action_type,
     case
+      when greatest(
+        coalesce(mo.cs_lead_replacement_at, 'epoch'::timestamptz),
+        coalesce(mo.cs_warehouse_debit_note_at, 'epoch'::timestamptz),
+        coalesce(mo.cs_store_credit_issued_at, 'epoch'::timestamptz),
+        coalesce(mo.cs_refund_issued_at, 'epoch'::timestamptz)
+      ) = 'epoch'::timestamptz then ''
       when coalesce(mo.cs_lead_replacement_at, 'epoch'::timestamptz) >= coalesce(mo.cs_warehouse_debit_note_at, 'epoch'::timestamptz)
        and coalesce(mo.cs_lead_replacement_at, 'epoch'::timestamptz) >= coalesce(mo.cs_store_credit_issued_at, 'epoch'::timestamptz)
        and coalesce(mo.cs_lead_replacement_at, 'epoch'::timestamptz) >= coalesce(mo.cs_refund_issued_at, 'epoch'::timestamptz)
@@ -62,11 +97,13 @@ base as (
         then 'Warehouse Debit Note Raised'
       when coalesce(mo.cs_store_credit_issued_at, 'epoch'::timestamptz) >= coalesce(mo.cs_refund_issued_at, 'epoch'::timestamptz)
         then 'Store Credit Issued'
-      when mo.cs_refund_issued_at is not null
-        then 'Refund Issued'
-      else ''
+      else 'Refund Issued'
     end as cs_latest_action_label
   from public.master_orders mo
+  left join latest_shopify ls
+    on ls.order_id_clean = mo.order_id_clean
+  left join public.shopify_customers sc
+    on sc.customer_id = ls.customer_id
 ),
 filtered as (
   select b.*
@@ -94,6 +131,11 @@ filtered as (
       p.work_status = 'ALL'
       or (p.work_status = 'WORKED' and b.cs_latest_action_type <> '')
       or (p.work_status = 'UNWORKED' and b.cs_latest_action_type = '')
+    )
+    and (
+      p.store_credit_filter = 'ALL'
+      or (p.store_credit_filter = 'HAS_STORE_CREDIT' and coalesce(b.store_credit, 0) > 0)
+      or (p.store_credit_filter = 'NO_STORE_CREDIT' and coalesce(b.store_credit, 0) <= 0)
     )
     and (
       p.assignment = 'ALL'
@@ -137,6 +179,8 @@ select jsonb_build_object(
           'awb', o.awb,
           'courier_service', o.courier_service,
           'tracking_link', o.tracking_link,
+          'customer_id', o.customer_id,
+          'store_credit', o.store_credit,
           'cs_assigned_to_user_id', o.cs_assigned_to_user_id,
           'cs_assigned_to_name', o.cs_assigned_to_name,
           'cs_assigned_at', o.cs_assigned_at,
@@ -183,10 +227,7 @@ select jsonb_build_object(
     ),
     '[]'::jsonb
   )
-)
-from ordered
-cross join params p
-limit 1;
+);
 $$;
 
 notify pgrst, 'reload schema';

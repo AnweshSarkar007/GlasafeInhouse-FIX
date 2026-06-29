@@ -673,7 +673,9 @@
     <a href="/ops-workspace.html">OPS</a>
     <a href="/cod-confirmation.html">COD</a>
     <a href="/abc-workspace.html">ABC</a>
+    <a href="/cs-workspace.html">CS</a>
     <a href="/report.html">Report</a>
+    <a href="/founder-dashboard.html" class="founder-link" style="display:none;">Founder Dashboard</a>
     <a href="/users.html" class="users-link">Users</a>
   </nav>
   <div class="app-nav__account">
@@ -768,6 +770,7 @@
     </div>
     <div class="import-hint">
       Upload only orders you want to update. Fill the punch columns for punch rows and the quick-dispatch columns for dispatch rows.
+      Agent Name must exactly match an active registered user. For positive updates, use `Punched` in Punch Remarks and `Dispatched` in Quick Dispatch Remarks.
       You can also use the simple `Status` + `Agent Name` format if you prefer, but the downloaded template matches the full OPS columns.
     </div>
   </div>
@@ -1164,6 +1167,7 @@
     currentUser = result.user;
     document.querySelectorAll('a[href="/index.html"]').forEach(el => el.style.display = currentUser.uploadPortalAccess ? "" : "none");
     document.querySelectorAll('a[href="/report.html"]').forEach(el => el.style.display = ["VIEW", "FULL"].includes(currentUser.reportPermission) ? "" : "none");
+    document.querySelectorAll(".founder-link").forEach(el => el.style.display = currentUser.userRole === "ADMIN" ? "" : "none");
     document.querySelectorAll(".users-link").forEach(el => el.style.display = currentUser.userManagementAccess ? "" : "none");
     return true;
   }
@@ -1755,7 +1759,13 @@
         body: formData
       });
       const result = await res.json();
-      if (!res.ok || !result.success) throw new Error(result.error || "CSV import failed");
+      if (!res.ok || !result.success) {
+        const firstInvalidRow = Array.isArray(result.invalidRows) ? result.invalidRows[0] : null;
+        const detail = firstInvalidRow
+          ? ` (row ${Number(firstInvalidRow.row || 0)}${firstInvalidRow.orderId ? `, order ${firstInvalidRow.orderId}` : ""})`
+          : "";
+        throw new Error(`${result.error || "CSV import failed"}${detail}`);
+      }
       opsImportConfirmDialog.close("ok");
       PremiumUX.toast(`Imported ${Number(result.updated || 0)} order(s).${Number(result.skipped || 0) ? ` Skipped ${Number(result.skipped || 0)}.` : ""}`, "success");
       await loadOrders();

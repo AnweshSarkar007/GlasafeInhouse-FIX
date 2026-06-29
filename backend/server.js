@@ -620,6 +620,7 @@ function validateEmployeePayload(body, { requirePassword = false } = {}) {
 }
 
 app.post("/api/admin/employees", requireAuth, requireUserManagementAccess, async (req, res) => {
+  const startedAt = Date.now();
   try {
     const payload = validateEmployeePayload(req.body, { requirePassword: true });
     const password_hash = await bcrypt.hash(String(req.body.password), 12);
@@ -639,14 +640,18 @@ app.post("/api/admin/employees", requireAuth, requireUserManagementAccess, async
       .single();
 
     if (error) throw error;
-    await refreshReportFacts();
+    clearReportCache();
+    perfLog("user-management", "employee-create", startedAt, { success: true });
     res.json({ success: true, data: employeeListRow(data) });
   } catch (err) {
+    logServerError("user-management/employee-create", err);
+    perfLog("user-management", "employee-create", startedAt, { success: false, code: err?.code || "" });
     res.status(400).json({ success: false, error: err.message });
   }
 });
 
 app.patch("/api/admin/employees/:id", requireAuth, requireUserManagementAccess, async (req, res) => {
+  const startedAt = Date.now();
   try {
     const payload = validateEmployeePayload(req.body);
     const { data: existing } = await supabase
@@ -666,9 +671,12 @@ app.patch("/api/admin/employees/:id", requireAuth, requireUserManagementAccess, 
       .single();
 
     if (error) throw error;
-    await refreshReportFacts();
+    clearReportCache();
+    perfLog("user-management", "employee-update", startedAt, { success: true });
     res.json({ success: true, data: employeeListRow(data) });
   } catch (err) {
+    logServerError("user-management/employee-update", err);
+    perfLog("user-management", "employee-update", startedAt, { success: false, code: err?.code || "" });
     res.status(400).json({ success: false, error: err.message });
   }
 });
@@ -692,6 +700,7 @@ app.post("/api/admin/employees/:id/reset-password", requireAuth, requireUserMana
 });
 
 app.post("/api/admin/employees/:id/toggle-active", requireAuth, requireUserManagementAccess, async (req, res) => {
+  const startedAt = Date.now();
   try {
     if (String(req.params.id) === String(req.user.id)) {
       throw new Error("You cannot deactivate your own account");
@@ -706,9 +715,12 @@ app.post("/api/admin/employees/:id/toggle-active", requireAuth, requireUserManag
       .single();
 
     if (error) throw error;
-    await refreshReportFacts();
+    clearReportCache();
+    perfLog("user-management", "employee-toggle-active", startedAt, { success: true });
     res.json({ success: true, data: employeeListRow(data) });
   } catch (err) {
+    logServerError("user-management/employee-toggle-active", err);
+    perfLog("user-management", "employee-toggle-active", startedAt, { success: false, code: err?.code || "" });
     res.status(400).json({ success: false, error: err.message });
   }
 });
@@ -1007,6 +1019,8 @@ function mapCsWorkspaceOrder(row) {
     awb: row.awb || "",
     courier_service: row.courier_service || "",
     tracking_link: row.tracking_link || "",
+    customer_id: row.customer_id ?? null,
+    store_credit: row.store_credit ?? null,
     cs_assigned_to_user_id: row.cs_assigned_to_user_id || "",
     cs_assigned_to_name: row.cs_assigned_to_name || "",
     cs_assigned_at: row.cs_assigned_at || "",
@@ -1081,12 +1095,13 @@ function resolveCsWorkspaceFilters(query) {
     "REFUND_ISSUED"
   ], "ALL");
   const workStatus = normalizeAllowed(query.workStatus, ["ALL", "WORKED", "UNWORKED"], "ALL");
+  const storeCreditFilter = normalizeAllowed(query.storeCreditFilter, ["ALL", "HAS_STORE_CREDIT", "NO_STORE_CREDIT"], "ALL");
   const assignment = normalizeAllowed(query.assignment, ["ALL", "MINE", "UNASSIGNED", "OTHERS"], "ALL");
   const payment = normalizeAllowed(query.payment, ["ALL", "COD", "PREPAID", "UNDEFINED"], "ALL");
   const search = String(query.search || "").trim();
   const sortDir = parseSortDir(query.sortDir);
 
-  return { actionType, workStatus, assignment, payment, search, sortDir };
+  return { actionType, workStatus, storeCreditFilter, assignment, payment, search, sortDir };
 }
 
 function isTransitEligibleStatus(value) {
@@ -2629,6 +2644,14 @@ function appendImportNote(text) {
   return String(text || "").trim();
 }
 
+function normalizeEmployeeNameKey(value) {
+  return String(value || "").trim().toLowerCase();
+}
+
+function matchesOpsImportKeyword(value, keyword) {
+  return String(value || "").trim().toLowerCase() === String(keyword || "").trim().toLowerCase();
+}
+
 app.get("/api/ops-workspace/export", requireAuth, requireWorkspaceView, async (req, res) => {
   try {
     const cancelled = normalizeAllowed(req.query.cancelled, ["ALL", "YES", "NO"], "ALL");
@@ -2780,22 +2803,58 @@ app.post("/api/ops-workspace/import", requireAuth, upload.single("csvFile"), asy
       };
     });
 
-    const invalidRows = normalizedRows.filter(row => {
+    const { data: employeeRows, error: employeeError } = await supabase
+      .from("employee_users")
+      .select("id, employee_name")
+      .eq("is_active", true);
+    if (employeeError) throw employeeError;
+
+    const employeeByName = new Map(
+      (employeeRows || []).map(row => [normalizeEmployeeNameKey(row.employee_name), row])
+    );
+
+    const invalidRows = normalizedRows.flatMap(row => {
+      const reasons = [];
       const badPunch = row.punchStatus && !["PUNCHED", "NOT PUNCHED"].includes(row.punchStatus);
       const badDispatch = row.quickDispatchStatus && !["DISPATCHED", "NOT DISPATCHED"].includes(row.quickDispatchStatus);
-      return !row.orderId || badPunch || badDispatch;
+
+      if (!row.orderId) reasons.push("Missing order ID");
+      if (badPunch) reasons.push("Punch status must be PUNCHED or NOT PUNCHED");
+      if (badDispatch) reasons.push("Quick dispatch status must be DISPATCHED or NOT DISPATCHED");
+      if (row.punchedByName && !employeeByName.has(normalizeEmployeeNameKey(row.punchedByName))) {
+        reasons.push("User not matching");
+      }
+      if (row.quickDispatchByName && !employeeByName.has(normalizeEmployeeNameKey(row.quickDispatchByName))) {
+        reasons.push("User not matching");
+      }
+      if (row.punchStatus === "PUNCHED" && !matchesOpsImportKeyword(row.punchRemarks, "punched")) {
+        reasons.push("Punch remarks must be exactly 'Punched'");
+      }
+      if (row.quickDispatchStatus === "DISPATCHED" && !matchesOpsImportKeyword(row.quickDispatchRemarks, "dispatched")) {
+        reasons.push("Quick dispatch remarks must be exactly 'Dispatched'");
+      }
+
+      return reasons.length ? [{
+        row: row.index + 1,
+        orderId: row.orderId,
+        punchStatus: row.punchStatus,
+        quickDispatchStatus: row.quickDispatchStatus,
+        reasons: [...new Set(reasons)]
+      }] : [];
     });
     if (invalidRows.length) {
-      return res.status(400).json({
-        success: false,
-        error: "CSV contains invalid or missing values",
-        invalidRows: invalidRows.map(row => ({
-          row: row.index + 1,
-          orderId: row.orderId,
-          punchStatus: row.punchStatus,
-          quickDispatchStatus: row.quickDispatchStatus
-        }))
-      });
+      const hasUserMismatch = invalidRows.some(row => row.reasons.includes("User not matching"));
+      const hasPunchRemarkMismatch = invalidRows.some(row => row.reasons.includes("Punch remarks must be exactly 'Punched'"));
+      const hasDispatchRemarkMismatch = invalidRows.some(row => row.reasons.includes("Quick dispatch remarks must be exactly 'Dispatched'"));
+
+      let error = "CSV contains invalid or missing values";
+      if (hasUserMismatch) {
+        error = "User not matching";
+      } else if (hasPunchRemarkMismatch || hasDispatchRemarkMismatch) {
+        error = "CSV contains invalid remarks";
+      }
+
+      return res.status(400).json({ success: false, error, invalidRows });
     }
 
     const uniqueOrderIds = [...new Set(normalizedRows.map(row => row.orderId))];
@@ -2804,16 +2863,6 @@ app.post("/api/ops-workspace/import", requireAuth, upload.single("csvFile"), asy
       .select("order_id_clean, ops_assigned_to_user_id, punch_status, punched_by_user_id, quick_dispatch_status, quick_dispatch_by_user_id")
       .in("order_id_clean", uniqueOrderIds);
     if (fetchError) throw fetchError;
-
-    const { data: employeeRows, error: employeeError } = await supabase
-      .from("employee_users")
-      .select("id, employee_name")
-      .eq("is_active", true);
-    if (employeeError) throw employeeError;
-
-    const employeeByName = new Map(
-      (employeeRows || []).map(row => [String(row.employee_name || "").trim().toLowerCase(), row])
-    );
 
     const existingById = new Map((existingRows || []).map(row => [String(row.order_id_clean || ""), row]));
     const missingOrders = normalizedRows.filter(row => !existingById.has(row.orderId)).map(row => row.orderId);
@@ -2841,7 +2890,7 @@ app.post("/api/ops-workspace/import", requireAuth, upload.single("csvFile"), asy
           patch.punch_status = "PUNCHED";
           patch.punched_at = now;
           patch.punched_by_name = row.punchedByName || null;
-          patch.punched_by_user_id = employeeByName.get(String(row.punchedByName || "").trim().toLowerCase())?.id || null;
+          patch.punched_by_user_id = employeeByName.get(normalizeEmployeeNameKey(row.punchedByName))?.id || null;
           patch.ops_assigned_to_user_id = null;
           patch.ops_assigned_to_name = null;
           patch.ops_assigned_at = null;
@@ -2865,7 +2914,7 @@ app.post("/api/ops-workspace/import", requireAuth, upload.single("csvFile"), asy
           patch.quick_dispatch_status = "DISPATCHED";
           patch.quick_dispatch_at = now;
           patch.quick_dispatch_by_name = row.quickDispatchByName || null;
-          patch.quick_dispatch_by_user_id = employeeByName.get(String(row.quickDispatchByName || "").trim().toLowerCase())?.id || null;
+          patch.quick_dispatch_by_user_id = employeeByName.get(normalizeEmployeeNameKey(row.quickDispatchByName))?.id || null;
           patch.ops_assigned_to_user_id = null;
           patch.ops_assigned_to_name = null;
           patch.ops_assigned_at = null;
@@ -3524,6 +3573,7 @@ async function getCsWorkspaceOrdersPage(filters, page, pageSize, currentUserId) 
     p_payment: filters.payment,
     p_action_type: filters.actionType,
     p_work_status: filters.workStatus,
+    p_store_credit_filter: filters.storeCreditFilter,
     p_assignment: filters.assignment,
     p_current_user_id: currentUserId || null,
     p_page: page,
@@ -3531,7 +3581,7 @@ async function getCsWorkspaceOrdersPage(filters, page, pageSize, currentUserId) 
     p_sort_dir: filters.sortDir || "desc"
   };
 
-  const { data, error } = await supabase.rpc("get_cs_workspace_orders_paginated", rpcParams);
+  const { data, error } = await supabase.rpc("get_cs_workspace_orders_paginated_v2", rpcParams);
   if (error) {
     throw new Error(`${error.message}. Ensure sql/get_cs_workspace_orders_paginated.sql has been run in Supabase.`);
   }
@@ -3846,7 +3896,7 @@ app.post("/api/cs-workspace/unassign-ticket", requireAuth, async (req, res) => {
       return res.status(400).json({ success: false, error: "order_id_clean missing" });
     }
 
-    const { data, error } = await supabase
+    const updateQuery = supabase
       .from("master_orders")
       .update({
         cs_assigned_to_user_id: null,
@@ -3854,9 +3904,12 @@ app.post("/api/cs-workspace/unassign-ticket", requireAuth, async (req, res) => {
         cs_assigned_at: null
       })
       .eq("order_id_clean", orderId)
-      .or(`cs_assigned_to_user_id.is.null,cs_assigned_to_user_id.eq.${req.user.id}`)
       .select("order_id_clean")
       .limit(1);
+
+    const { data, error } = req.user?.userRole === "ADMIN"
+      ? await updateQuery
+      : await updateQuery.or(`cs_assigned_to_user_id.is.null,cs_assigned_to_user_id.eq.${req.user.id}`);
 
     if (error) throw error;
     if (!Array.isArray(data) || data.length === 0) {
@@ -4206,6 +4259,15 @@ async function refreshReportFacts({ orderIds = null, fromDate = null, toDate = n
   });
   if (error) throw error;
   clearReportCache();
+}
+
+function scheduleReportFactsRefresh(scope, options = {}) {
+  clearReportCache();
+  void refreshReportFacts(options).catch(err => {
+    logServerError(`report-facts/refresh:${scope}`, err, {
+      refresh_scope: options.orderIds?.length ? "orderIds" : "full"
+    });
+  });
 }
 
 app.get("/api/reports/agents", requireAuth, requireReportView, async (req, res) => {

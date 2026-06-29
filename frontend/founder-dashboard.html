@@ -1802,32 +1802,49 @@
   function getChartLabelIndexes(rows) {
     const indexes = new Set();
     if (!Array.isArray(rows) || rows.length === 0) return indexes;
-    indexes.add(0);
-    indexes.add(rows.length - 1);
-    rows.forEach((row, index) => {
-      const prev = rows[index - 1];
-      if (!prev || String(prev.date || "").slice(0, 7) !== String(row.date || "").slice(0, 7)) {
-        indexes.add(index);
-      }
+
+    const monthKeys = new Set();
+    rows.forEach(row => {
+      const key = String(row.date || "").slice(0, 7);
+      if (key) monthKeys.add(key);
     });
-    const interval = Math.max(1, Math.ceil(rows.length / 6));
-    rows.forEach((_, index) => {
-      if (index % interval === 0) indexes.add(index);
-    });
+    const isMultiMonth = monthKeys.size > 1;
+
+    if (isMultiMonth) {
+      indexes.add(0);
+      indexes.add(rows.length - 1);
+      rows.forEach((row, index) => {
+        const prev = rows[index - 1];
+        if (!prev || String(prev.date || "").slice(0, 7) !== String(row.date || "").slice(0, 7)) {
+          indexes.add(index);
+        }
+      });
+    } else {
+      indexes.add(0);
+      indexes.add(rows.length - 1);
+      const interval = Math.max(1, Math.ceil(rows.length / 6));
+      rows.forEach((_, index) => {
+        if (index % interval === 0) indexes.add(index);
+      });
+    }
     return indexes;
   }
 
-  function formatChartAxisLabel(row, index, rows, visibleLabels) {
+  function formatChartAxisLabel(row, index, rows, visibleLabels, isMultiMonth) {
     if (!visibleLabels.has(index)) return "";
     const dateKey = row?.date || "";
     const monthKey = dateKey.slice(0, 7);
     const prevMonthKey = index > 0 ? String(rows[index - 1]?.date || "").slice(0, 7) : "";
-    if (rows.length > 35 && monthKey !== prevMonthKey) return formatMonthLabel(monthKey);
+
+    if (isMultiMonth || (rows.length > 35 && monthKey !== prevMonthKey)) {
+      return formatMonthLabel(monthKey);
+    }
+
     const date = new Date(`${dateKey}T00:00:00Z`);
     if (Number.isNaN(date.getTime())) return escapeHtml(dateKey);
     return new Intl.DateTimeFormat("en-IN", {
       day: "2-digit",
-      month: rows.length > 18 ? "short" : "short",
+      month: "short",
       timeZone: "UTC"
     }).format(date);
   }
@@ -1863,6 +1880,23 @@
       y: margin.top + plotH - (plotH * ratio)
     }));
     const visibleLabels = getChartLabelIndexes(rows);
+    const monthKeys = new Set();
+    rows.forEach(row => {
+      const key = String(row.date || "").slice(0, 7);
+      if (key) monthKeys.add(key);
+    });
+    const isMultiMonth = monthKeys.size > 1;
+    const MIN_LABEL_GAP = 72;
+    const sortedVisible = [...visibleLabels].sort((a, b) => a - b);
+    const filteredLabels = new Set();
+    let lastKeptX = -Infinity;
+    for (const idx of sortedVisible) {
+      const xPos = isSinglePoint ? centerX : (margin.left + step * idx);
+      if (xPos - lastKeptX >= MIN_LABEL_GAP) {
+        filteredLabels.add(idx);
+        lastKeptX = xPos;
+      }
+    }
     const points = series.map(s => ({
       ...s,
       rows: rows.map((row, index) => {
@@ -1872,9 +1906,26 @@
         return { row, index, value, x, y };
       })
     }));
-    const pathD = pts => pts.length
-      ? pts.map((point, index) => `${index === 0 ? "M" : "L"} ${point.x.toFixed(2))} ${point.y.toFixed(2)}`).join(" ")
-      : "";
+    const smoothPathD = pts => {
+      if (pts.length <= 1) return "";
+      if (pts.length === 2) {
+        return `M ${pts[0].x.toFixed(2)} ${pts[0].y.toFixed(2)} L ${pts[1].x.toFixed(2)} ${pts[1].y.toFixed(2)}`;
+      }
+      const t = 0.3;
+      let path = `M ${pts[0].x.toFixed(2)} ${pts[0].y.toFixed(2)}`;
+      for (let i = 0; i < pts.length - 1; i++) {
+        const p0 = i > 0 ? pts[i - 1] : pts[i];
+        const p1 = pts[i];
+        const p2 = pts[i + 1];
+        const p3 = i + 2 < pts.length ? pts[i + 2] : pts[i + 1];
+        const cp1x = p1.x + (p2.x - p0.x) * t;
+        const cp1y = p1.y + (p2.y - p0.y) * t;
+        const cp2x = p2.x - (p3.x - p1.x) * t;
+        const cp2y = p2.y - (p3.y - p1.y) * t;
+        path += ` C ${cp1x.toFixed(2)} ${cp1y.toFixed(2)} ${cp2x.toFixed(2)} ${cp2y.toFixed(2)} ${p2.x.toFixed(2)} ${p2.y.toFixed(2)}`;
+      }
+      return path;
+    };
 
     target.empty.classList.add("is-hidden");
     target.frame.classList.remove("is-hidden");
@@ -1887,14 +1938,14 @@
         </g>
       `).join("")}
       ${points.map(s => `
-        <path d="${pathD(s.rows)}" fill="none" stroke="${s.color}" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round"></path>
+        <path d="${smoothPathD(s.rows)}" fill="none" stroke="${s.color}" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round"></path>
         ${isSinglePoint ? s.rows.map(point => `<line x1="${(point.x - 60).toFixed(2)}" y1="${point.y.toFixed(2)}" x2="${(point.x + 60).toFixed(2)}" y2="${point.y.toFixed(2)}" stroke="${s.color}" stroke-width="1.8" opacity="0.3"></line>`).join("") : ""}
         ${s.rows.map(point => `
           <circle class="chart-dot" cx="${point.x.toFixed(2)}" cy="${point.y.toFixed(2)}" r="4.2" fill="${s.color}" stroke="#fff" stroke-width="2"></circle>
         `).join("")}
       `).join("")}
       ${rows.map((row, index) => {
-        const label = formatChartAxisLabel(row, index, rows, visibleLabels);
+        const label = formatChartAxisLabel(row, index, rows, filteredLabels, isMultiMonth);
         const labelX = isSinglePoint ? centerX : (margin.left + (step * index));
         return label
           ? `<text x="${labelX.toFixed(2)}" y="${height - 18}" text-anchor="middle" font-size="11" fill="#64748b">${escapeHtml(label)}</text>`

@@ -436,7 +436,7 @@
       grid-template-columns: repeat(4, minmax(0, 1fr));
     }
     .journey-metric-grid {
-      grid-template-columns: repeat(7, minmax(0, 1fr));
+      grid-template-columns: repeat(8, minmax(0, 1fr));
     }
     .report-table-wrap {
       overflow: hidden;
@@ -1281,7 +1281,9 @@
       <a href="/ops-workspace.html">OPS</a>
       <a href="/cod-confirmation.html">COD</a>
       <a href="/abc-workspace.html">ABC</a>
+      <a href="/cs-workspace.html">CS</a>
       <a href="/report.html?view=cod">Report</a>
+      <a href="/founder-dashboard.html" class="founder-link" style="display:none;">Founder Dashboard</a>
       <a href="/users.html" class="users-link">Users</a>
     </nav>
     <div class="app-nav__account">
@@ -1413,14 +1415,14 @@
             <div class="metric-sub">Cancelled orders after excluding RTO and C2P overlaps. Click for reason split.</div>
           </div>
           <div class="metric-card net">
-            <div class="metric-label">NET DELIVERED</div>
+            <div class="metric-label">NET ORDERS</div>
             <div class="metric-value" id="netDelivered">0</div>
-            <div class="metric-sub">Computed as total minus RTO minus cancelled.</div>
+            <div class="metric-sub">Computed as total minus cancelled.</div>
           </div>
           <div class="metric-card percent">
             <div class="metric-label">RTO%</div>
             <div class="metric-value" id="rtoPct">0%</div>
-            <div class="metric-sub">RTO as a share of total COD confirmed orders.</div>
+            <div class="metric-sub">RTO as a share of net orders after cancelled is removed.</div>
           </div>
           <div class="metric-card c2p">
             <div class="metric-label">C2P</div>
@@ -1479,7 +1481,7 @@
                 </div>
                 <div class="legend">
                   <div class="legend-item">
-                    <div class="left"><span class="swatch" style="background: var(--green);"></span>Net Delivered</div>
+                    <div class="left"><span class="swatch" style="background: var(--green);"></span>Delivered / Not RTO</div>
                     <small id="legendDelivered">0</small>
                   </div>
                   <div class="legend-item">
@@ -1516,7 +1518,7 @@
               </div>
               <div class="trend-legend" style="margin-top: 12px;">
                 <span class="legend-pill"><span class="swatch" style="background: var(--blue);"></span>Total Confirmed</span>
-                <span class="legend-pill"><span class="swatch" style="background: var(--green);"></span>Net Delivered</span>
+                <span class="legend-pill"><span class="swatch" style="background: var(--green);"></span>Net Orders</span>
                 <span class="legend-pill"><span class="swatch" style="background: var(--amber);"></span>RTO</span>
                 <span class="legend-pill"><span class="swatch" style="background: var(--red);"></span>Actual Cancelled</span>
               </div>
@@ -1550,7 +1552,7 @@
                 <small id="abcCodRtoPct">RTO %: 0%</small>
               </div>
               <div class="bucket-metric">
-                <span>Net COD</span>
+                <span>Final COD</span>
                 <strong id="abcCodNetOrders">0</strong>
                 <small id="abcCodNetValue">0</small>
               </div>
@@ -1580,7 +1582,7 @@
                 <small id="abcPrepaidRtoPct">RTO %: 0%</small>
               </div>
               <div class="bucket-metric">
-                <span>Net PREPAID</span>
+                <span>Final PREPAID</span>
                 <strong id="abcPrepaidNetOrders">0</strong>
                 <small id="abcPrepaidNetValue">0</small>
               </div>
@@ -1610,7 +1612,7 @@
                 <small id="abcTotalRtoPct">RTO %: 0%</small>
               </div>
               <div class="bucket-metric">
-                <span>Net Total</span>
+                <span>Final Total</span>
                 <strong id="abcTotalNetOrders">0</strong>
                 <small id="abcTotalNetValue">0</small>
               </div>
@@ -1637,7 +1639,7 @@
               <div class="trend-legend" style="margin-top: 12px;">
                 <span class="legend-pill"><span class="swatch" style="background: var(--blue);"></span>COD Value</span>
                 <span class="legend-pill"><span class="swatch" style="background: var(--teal);"></span>PREPAID Value</span>
-                <span class="legend-pill"><span class="swatch" style="background: var(--pink);"></span>Net Total Value</span>
+                <span class="legend-pill"><span class="swatch" style="background: var(--pink);"></span>Total Orders</span>
               </div>
             </div>
           </article>
@@ -1651,7 +1653,7 @@
             </div>
             <div class="panel-body">
               <div class="footer-note" id="abcNote">
-                The query uses the selected agent's ABC tag, matches Shopify order tags, and aggregates counts plus values for COD, PREPAID, and TOTAL.
+                The query derives the agent tag from the selected employee name, matches Shopify order tags, and aggregates counts plus values for COD, PREPAID, and TOTAL.
               </div>
             </div>
           </article>
@@ -1680,10 +1682,10 @@
             <div class="metric-value" id="journeyRtoOrders">0</div>
             <div class="metric-sub" id="journeyRtoSub">Share of OFD cohort: 0%</div>
           </div>
-          <div class="metric-card rto">
-            <div class="metric-label">CURRENT OFD</div>
-            <div class="metric-value" id="journeyCurrentOfdOrders">0</div>
-            <div class="metric-sub" id="journeyCurrentOfdSub">Still open after the selected OFD window.</div>
+          <div class="metric-card percent">
+            <div class="metric-label">OFD TO DELIVERED %</div>
+            <div class="metric-value" id="journeyOfdToDeliveredPct">0.00%</div>
+            <div class="metric-sub" id="journeyOfdToDeliveredSub">0 of 0 OFD orders</div>
           </div>
           <div class="metric-card percent">
             <div class="metric-label">OFD TO NDR %</div>
@@ -1696,9 +1698,9 @@
             <div class="metric-sub" id="journeyOfdToRtoSub">0 of 0 OFD orders</div>
           </div>
           <div class="metric-card percent">
-            <div class="metric-label">NDR TO DELIVERED %</div>
-            <div class="metric-value" id="journeyNdrToDeliveredPct">0.00%</div>
-            <div class="metric-sub" id="journeyNdrToDeliveredSub">0 of 0 NDR orders</div>
+            <div class="metric-label">NDR TO RTO %</div>
+            <div class="metric-value" id="journeyNdrToRtoPct">0.00%</div>
+            <div class="metric-sub" id="journeyNdrToRtoSub">0 of 0 NDR orders</div>
           </div>
         </section>
 
@@ -1723,7 +1725,6 @@
                 <span class="legend-pill"><span class="swatch" style="background: var(--green);"></span>Delivered</span>
                 <span class="legend-pill"><span class="swatch" style="background: var(--amber);"></span>NDR</span>
                 <span class="legend-pill"><span class="swatch" style="background: #dc2626;"></span>RTO</span>
-                <span class="legend-pill"><span class="swatch" style="background: var(--teal);"></span>Current OFD</span>
               </div>
             </div>
           </article>
@@ -2050,12 +2051,14 @@
       journeyChartTooltip: document.getElementById("journeyChartTooltip"),
       journeyTableBody: document.getElementById("journeyTableBody"),
       journeyRowsNote: document.getElementById("journeyRowsNote"),
+      journeyOfdToDeliveredPct: document.getElementById("journeyOfdToDeliveredPct"),
+      journeyOfdToDeliveredSub: document.getElementById("journeyOfdToDeliveredSub"),
       journeyOfdToNdrPct: document.getElementById("journeyOfdToNdrPct"),
       journeyOfdToNdrSub: document.getElementById("journeyOfdToNdrSub"),
       journeyOfdToRtoPct: document.getElementById("journeyOfdToRtoPct"),
       journeyOfdToRtoSub: document.getElementById("journeyOfdToRtoSub"),
-      journeyNdrToDeliveredPct: document.getElementById("journeyNdrToDeliveredPct"),
-      journeyNdrToDeliveredSub: document.getElementById("journeyNdrToDeliveredSub"),
+      journeyNdrToRtoPct: document.getElementById("journeyNdrToRtoPct"),
+      journeyNdrToRtoSub: document.getElementById("journeyNdrToRtoSub"),
       productivityView: document.getElementById("productivityView"),
       tpStatus: document.getElementById("tpStatus"),
       tpStartDate: document.getElementById("tpStartDate"),
@@ -2257,7 +2260,7 @@
             ? [
                 { key: "ofd_to_delivered_pct", formatter: formatTpPercent },
                 { key: "ofd_to_ndr_pct", formatter: formatTpPercent },
-                { key: "ndr_to_delivered_pct", formatter: formatTpPercent },
+                { key: "ofd_to_rto_pct", formatter: formatTpPercent },
                 { key: "ndr_to_rto_pct", formatter: formatTpPercent }
               ].map(metric => `<td class="team-value" rowspan="${teamRowSpan}">${escapeHtml(buildTpPrintCellValue(ofdSummary[metric.key], metric.formatter))}</td>`).join("")
             : "";
@@ -2277,7 +2280,7 @@
               <td class="agent">Team total</td>
               <td class="team-value">${escapeHtml(buildTpPrintCellValue(ofdSummary.ofd_to_delivered_pct, formatTpPercent))}</td>
               <td class="team-value">${escapeHtml(buildTpPrintCellValue(ofdSummary.ofd_to_ndr_pct, formatTpPercent))}</td>
-              <td class="team-value">${escapeHtml(buildTpPrintCellValue(ofdSummary.ndr_to_delivered_pct, formatTpPercent))}</td>
+              <td class="team-value">${escapeHtml(buildTpPrintCellValue(ofdSummary.ofd_to_rto_pct, formatTpPercent))}</td>
               <td class="team-value">${escapeHtml(buildTpPrintCellValue(ofdSummary.ndr_to_rto_pct, formatTpPercent))}</td>
             </tr>
           `);
@@ -2320,7 +2323,7 @@
             <th>Unanswered</th>
             <th>OFD to Delivered %</th>
             <th>OFD to NDR %</th>
-            <th>NDR to Delivered %</th>
+            <th>OFD to RTO %</th>
             <th>NDR to RTO %</th>
           </tr>
         `
@@ -2406,7 +2409,7 @@
         "average_rating",
         "ofd_to_delivered_pct",
         "ofd_to_ndr_pct",
-        "ndr_to_delivered_pct",
+        "ofd_to_rto_pct",
         "ndr_to_rto_pct",
         "ops_orders_picked_up",
         "cod_confirmed",
@@ -2488,14 +2491,14 @@
             metrics: [
               { key: "ofd_to_delivered_pct", label: "OFD to Delivered %", formatter: formatTpPercent },
               { key: "ofd_to_ndr_pct", label: "OFD to NDR %", formatter: formatTpPercent },
-              { key: "ndr_to_delivered_pct", label: "NDR to Delivered %", formatter: formatTpPercent },
+              { key: "ofd_to_rto_pct", label: "OFD to RTO %", formatter: formatTpPercent },
               { key: "ndr_to_rto_pct", label: "NDR to RTO %", formatter: formatTpPercent }
             ]
           },
           singles: [
             { key: "ofd_to_delivered_pct", label: "OFD to Delivered %", className: "num", formatter: formatTpPercent },
             { key: "ofd_to_ndr_pct", label: "OFD to NDR %", className: "num", formatter: formatTpPercent },
-            { key: "ndr_to_delivered_pct", label: "NDR to Delivered %", className: "num", formatter: formatTpPercent },
+            { key: "ofd_to_rto_pct", label: "OFD to RTO %", className: "num", formatter: formatTpPercent },
             { key: "ndr_to_rto_pct", label: "NDR to RTO %", className: "num", formatter: formatTpPercent }
           ]
         },
@@ -3148,14 +3151,14 @@
         rows,
         [
           { key: "totalCodConfirmed", color: "#2563eb", label: "Total Confirmed" },
-          { key: "netDelivered", color: "#16a34a", label: "Net Delivered" },
+          { key: "netDelivered", color: "#16a34a", label: "Net Orders" },
           { key: "rto", color: "#d97706", label: "RTO" },
           { key: "cancelled", color: "#dc2626", label: "Actual Cancelled" }
         ],
         row => `
           <strong>${formatDateLabel(row.date)}</strong>
           Total confirmed: ${formatCount(row.totalCodConfirmed)}<br>
-          Net delivered: ${formatCount(row.netDelivered)}<br>
+          Net orders: ${formatCount(row.netDelivered)}<br>
           RTO: ${formatCount(row.rto)}<br>
           Actual cancelled: ${formatCount(row.cancelled)}<br>
           C2P: ${formatCount(row.c2p)}
@@ -3256,27 +3259,27 @@
       const delivered = Number(summary.deliveredOrders || 0);
       const ndr = Number(summary.ndrOrders || 0);
       const rto = Number(summary.rtoOrders || 0);
-      const currentOfd = Number(summary.currentOfdOrders || 0);
+      const ofdToDelivered = Number(summary.deliveredOrders || 0);
       const ofdToNdr = Number(summary.ofdToNdrOrders || 0);
       const ofdToRto = Number(summary.ofdToRtoOrders || 0);
       const ndrBase = Number(summary.ndrBaseOrders || 0);
-      const ndrToDelivered = Number(summary.ndrToDeliveredOrders || 0);
+      const ndrToRto = Number(summary.ndrToRtoOrders || 0);
 
       document.getElementById("journeyOfdOrders").textContent = formatCount(ofd);
       document.getElementById("journeyDeliveredOrders").textContent = formatCount(delivered);
       document.getElementById("journeyNdrOrders").textContent = formatCount(ndr);
       document.getElementById("journeyRtoOrders").textContent = formatCount(rto);
-      document.getElementById("journeyCurrentOfdOrders").textContent = formatCount(currentOfd);
       document.getElementById("journeyDeliveredSub").textContent = `Share of OFD cohort: ${Number(summary.ofdDeliveredPct || 0).toFixed(2)}%`;
       document.getElementById("journeyNdrSub").textContent = `Share of OFD cohort: ${Number(summary.ndrOutcomePct || 0).toFixed(2)}%`;
       document.getElementById("journeyRtoSub").textContent = `Share of OFD cohort: ${Number(summary.rtoOutcomePct || 0).toFixed(2)}%`;
-      document.getElementById("journeyCurrentOfdSub").textContent = `Still open after the selected OFD window: ${formatCount(currentOfd)} of ${formatCount(ofd)}`;
+      el.journeyOfdToDeliveredPct.textContent = `${Number(summary.ofdDeliveredPct || 0).toFixed(2)}%`;
+      el.journeyOfdToDeliveredSub.textContent = `${formatCount(ofdToDelivered)} of ${formatCount(ofd)} OFD orders`;
       el.journeyOfdToNdrPct.textContent = `${Number(summary.ofdToNdrPct || 0).toFixed(2)}%`;
       el.journeyOfdToNdrSub.textContent = `${formatCount(ofdToNdr)} of ${formatCount(ofd)} OFD orders`;
       el.journeyOfdToRtoPct.textContent = `${Number(summary.ofdToRtoPct || 0).toFixed(2)}%`;
       el.journeyOfdToRtoSub.textContent = `${formatCount(ofdToRto)} of ${formatCount(ofd)} OFD orders`;
-      el.journeyNdrToDeliveredPct.textContent = `${Number(summary.ndrToDeliveredPct || 0).toFixed(2)}%`;
-      el.journeyNdrToDeliveredSub.textContent = `${formatCount(ndrToDelivered)} of ${formatCount(ndrBase)} NDR orders`;
+      el.journeyNdrToRtoPct.textContent = `${Number(summary.ndrToRtoPct || 0).toFixed(2)}%`;
+      el.journeyNdrToRtoSub.textContent = `${formatCount(ndrToRto)} of ${formatCount(ndrBase)} NDR orders`;
     }
 
     function renderJourneyTable(report) {
@@ -3326,17 +3329,15 @@
           { key: "ofdOrders", color: "#2563eb", label: "OFD Orders" },
           { key: "deliveredOrders", color: "#16a34a", label: "Delivered" },
           { key: "ndrOrders", color: "#d97706", label: "NDR" },
-          { key: "rtoOrders", color: "#dc2626", label: "RTO" },
-          { key: "currentOfdOrders", color: "#14b8a6", label: "Current OFD" }
+          { key: "rtoOrders", color: "#dc2626", label: "RTO" }
         ],
         row => `
           <strong>${formatDateLabel(row.date)}</strong>
           OFD orders: ${formatCount(row.ofdOrders)}<br>
-          Delivered: ${formatCount(row.deliveredOrders)} (${Number(row.ofdDeliveredPct || 0).toFixed(2)}%)<br>
+          OFD -> Delivered: ${formatCount(row.deliveredOrders)} (${Number(row.ofdDeliveredPct || 0).toFixed(2)}%)<br>
           OFD -> NDR: ${formatCount(row.ofdToNdrOrders)} (${Number(row.ofdToNdrPct || 0).toFixed(2)}%)<br>
           OFD -> RTO: ${formatCount(row.ofdToRtoOrders)} (${Number(row.ofdToRtoPct || 0).toFixed(2)}%)<br>
-          NDR -> Delivered: ${formatCount(row.ndrToDeliveredOrders)} (${Number(row.ndrToDeliveredPct || 0).toFixed(2)}%)<br>
-          Current OFD: ${formatCount(row.currentOfdOrders)} (${Number(row.currentOfdPct || 0).toFixed(2)}%)
+          NDR -> RTO: ${formatCount(row.ndrToRtoOrders || 0)} (${Number(row.ndrToRtoPct || 0).toFixed(2)}%)
         `,
         REPORT_CONFIG.journey.emptyMessage
       );
@@ -3353,7 +3354,8 @@
       const total = Number(summary.totalCodConfirmed || 0);
       const rto = Number(summary.rto || 0);
       const cancelled = Number(summary.cancelled || 0);
-      const netDelivered = Number(summary.netDelivered || 0);
+      const netOrders = Number(summary.netDelivered || 0);
+      const deliveredOrOpen = Math.max(total - cancelled - rto, 0);
       const c2p = Number(summary.c2p || 0);
       const rtoPct = Number(summary.rtoPct || 0);
       const offerNotApplied = Number(summary.cancelledOfferNotApplied || 0);
@@ -3363,11 +3365,11 @@
       document.getElementById("totalCodConfirmed").textContent = formatCount(total);
       document.getElementById("totalRto").textContent = formatCount(rto);
       document.getElementById("totalCancelled").textContent = formatCount(cancelled);
-      document.getElementById("netDelivered").textContent = formatCount(netDelivered);
+      document.getElementById("netDelivered").textContent = formatCount(netOrders);
       document.getElementById("rtoPct").textContent = `${rtoPct.toFixed(2)}%`;
       document.getElementById("totalC2p").textContent = formatCount(c2p);
       document.getElementById("donutValue").textContent = formatCount(total);
-      document.getElementById("legendDelivered").textContent = formatCount(netDelivered);
+      document.getElementById("legendDelivered").textContent = formatCount(deliveredOrOpen);
       document.getElementById("legendRto").textContent = formatCount(rto);
       document.getElementById("legendCancelled").textContent = formatCount(cancelled);
       document.getElementById("legendC2p").textContent = formatCount(c2p);
@@ -3375,7 +3377,7 @@
       el.codBreakdownClientAskedToCancel.textContent = formatCount(clientAskedToCancel);
       el.codBreakdownProductColourChange.textContent = formatCount(productColourChange);
 
-      const deliveredRatio = total > 0 ? Math.max(netDelivered / total, 0) : 0;
+      const deliveredRatio = total > 0 ? Math.max(deliveredOrOpen / total, 0) : 0;
       const rtoRatio = total > 0 ? Math.max(rto / total, 0) : 0;
       document.getElementById("donutChart").style.background = `conic-gradient(var(--green) 0 ${deliveredRatio * 100}%, var(--amber) ${deliveredRatio * 100}% ${(deliveredRatio + rtoRatio) * 100}%, var(--red) ${(deliveredRatio + rtoRatio) * 100}% 100%)`;
       syncCodCancelledBreakdownPanel();
@@ -3584,6 +3586,7 @@
         } else if (state.view === "productivity") {
           state.view = "cod";
         }
+        document.querySelectorAll(".founder-link").forEach(link => link.style.display = isAdmin ? "" : "none");
 
         initTpDatePickers();
         bindTpControls();

@@ -1,0 +1,1269 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>CS Workspace</title>
+  <link rel="stylesheet" href="./css/premium-ux.css?v=20260629">
+  <link rel="stylesheet" href="./css/workspace-theme.css?v=20260629">
+  <style>
+    * { box-sizing: border-box; margin: 0; padding: 0; }
+    :root {
+      --sky: #0ea5e9;
+      --teal: #14b8a6;
+      --amber: #f59e0b;
+      --rose: #ef4444;
+      --bg: #f3f7fb;
+      --text: #0f172a;
+      --muted: #64748b;
+      --border: #dbe4ee;
+      --card: #ffffff;
+      --shadow: 0 10px 28px rgba(15, 23, 42, 0.08);
+    }
+    body {
+      font-family: Arial, sans-serif;
+      color: var(--text);
+      background:
+        radial-gradient(circle at top left, rgba(14, 165, 233, .14), transparent 30%),
+        radial-gradient(circle at top right, rgba(20, 184, 166, .16), transparent 30%),
+        linear-gradient(180deg, #f8fbff 0%, var(--bg) 100%);
+    }
+    .container { max-width: none; width: 100%; padding: var(--app-gutter); }
+    .page-head { margin-bottom: 14px; }
+    .page-head h1 { font-size: 24px; letter-spacing: -0.02em; }
+    .page-head p { color: var(--muted); margin-top: 4px; }
+    .workspace { display: grid; grid-template-columns: 430px 1fr; gap: 14px; }
+    .panel {
+      background: var(--card);
+      border: 1px solid var(--border);
+      border-radius: 18px;
+      box-shadow: var(--shadow);
+      overflow: hidden;
+    }
+    .toolbar {
+      padding: 14px;
+      border-bottom: 1px solid var(--border);
+      background: linear-gradient(180deg, #ffffff 0%, #fbfdff 100%);
+    }
+    .toolbar-grid {
+      display: grid;
+      grid-template-columns: repeat(4, minmax(0, 1fr));
+      gap: 8px;
+      margin-top: 10px;
+    }
+    .toolbar-actions {
+      display: flex;
+      gap: 8px;
+      align-items: center;
+      justify-content: flex-end;
+      margin-top: 10px;
+      flex-wrap: wrap;
+    }
+    .field, .toolbar select, .toolbar input {
+      min-width: 0;
+    }
+    .field { display: flex; flex-direction: column; gap: 3px; min-width: 0; }
+    .field > label {
+      font-size: 10px;
+      font-weight: 700;
+      color: var(--muted);
+      text-transform: uppercase;
+      letter-spacing: .02em;
+    }
+    .toolbar input, .toolbar select, .detail-form input, .detail-form select, .detail-form textarea {
+      width: 100%;
+      border: 1px solid #cfd9e5;
+      border-radius: 10px;
+      background: #fff;
+      padding: 9px 11px;
+      font-size: 13px;
+      outline: none;
+      font-family: Arial, sans-serif;
+    }
+    .toolbar input:focus, .toolbar select:focus,
+    .detail-form input:focus, .detail-form select:focus, .detail-form textarea:focus {
+      border-color: var(--sky);
+      box-shadow: 0 0 0 4px rgba(14, 165, 233, .12);
+    }
+    .action-row {
+      display: grid;
+      grid-template-columns: 1fr;
+      gap: 10px;
+      margin-top: 10px;
+    }
+    .order-list {
+      max-height: calc(100vh - 290px);
+      overflow: auto;
+      padding: 10px;
+    }
+    .order-card {
+      border: 1px solid var(--border);
+      border-radius: 14px;
+      background: #fff;
+      padding: 13px;
+      margin-bottom: 10px;
+      cursor: pointer;
+      transition: transform .15s ease, border-color .15s ease, box-shadow .15s ease;
+    }
+    .order-card:hover, .order-card.active {
+      border-color: var(--sky);
+      box-shadow: 0 8px 20px rgba(14, 165, 233, .12);
+      transform: translateY(-1px);
+    }
+    .order-top {
+      display: flex;
+      align-items: start;
+      justify-content: space-between;
+      gap: 10px;
+      margin-bottom: 8px;
+    }
+    .order-top strong {
+      font-size: 15px;
+      min-width: 0;
+      overflow-wrap: anywhere;
+    }
+    .order-top-actions {
+      display: flex;
+      gap: 6px;
+      flex-wrap: wrap;
+      justify-content: flex-end;
+      min-width: 0;
+    }
+    .card-action-row {
+      display: flex;
+      gap: 6px;
+      flex-wrap: wrap;
+      margin-bottom: 8px;
+    }
+    .muted { color: var(--muted); font-size: 13px; line-height: 1.45; }
+    .badge {
+      display: inline-flex;
+      align-items: center;
+      gap: 5px;
+      padding: 5px 9px;
+      border-radius: 999px;
+      font-size: 11px;
+      font-weight: 800;
+      white-space: nowrap;
+      background: #eef2ff;
+      color: #3730a3;
+    }
+    .badge.cod { background: #ffedd5; color: #9a3412; }
+    .badge.prepaid { background: #dcfce7; color: #166534; }
+    .badge.done { background: #dbeafe; color: #1d4ed8; }
+    .badge.pending { background: #fef3c7; color: #92400e; }
+    .badge.warn { background: #fee2e2; color: #991b1b; }
+    .badge.neutral { background: #e2e8f0; color: #334155; }
+    .badge.assigned-self { background: #dbeafe; color: #1d4ed8; }
+    .badge.assigned-other { background: #f3e8ff; color: #6b21a8; }
+    .badge.action { background: #ecfeff; color: #0e7490; }
+    .badge-wrap {
+      white-space: normal;
+      text-align: left;
+      line-height: 1.3;
+    }
+    .details { padding: 18px; }
+    .details-grid {
+      display: grid;
+      grid-template-columns: repeat(auto-fit, minmax(180px, 1fr));
+      gap: 10px;
+      margin: 14px 0 16px;
+    }
+    .info-box {
+      background: #f8fbfe;
+      border: 1px solid var(--border);
+      border-radius: 14px;
+      padding: 12px;
+    }
+    .info-box span {
+      display: block;
+      font-size: 11px;
+      text-transform: uppercase;
+      letter-spacing: .04em;
+      color: var(--muted);
+      margin-bottom: 6px;
+      font-weight: 800;
+    }
+    .info-box strong { font-size: 14px; word-break: break-word; }
+    .detail-toolbar {
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+      gap: 10px;
+      flex-wrap: wrap;
+      padding: 12px 14px;
+      border-bottom: 1px solid var(--border);
+      background: linear-gradient(180deg, #ffffff 0%, #fbfdff 100%);
+    }
+    .detail-head {
+      display: flex;
+      flex-direction: column;
+      gap: 4px;
+    }
+    .detail-head h2 { font-size: 22px; }
+    .detail-head .muted { font-size: 13px; }
+    .detail-form {
+      display: grid;
+      grid-template-columns: repeat(2, minmax(0, 1fr));
+      gap: 12px;
+    }
+    .action-shell {
+      grid-column: 1 / -1;
+      display: grid;
+      gap: 12px;
+    }
+    .action-card {
+      grid-column: 1 / -1;
+      border: 1px solid var(--border);
+      border-radius: 16px;
+      background: #fff;
+      padding: 14px;
+      min-width: 0;
+    }
+    .action-selector-card {
+      background: linear-gradient(180deg, #f8fcff 0%, #ffffff 100%);
+      border-color: #cbe2f2;
+      box-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.85);
+    }
+    .action-section-head {
+      display: flex;
+      align-items: flex-start;
+      justify-content: space-between;
+      gap: 12px;
+      margin-bottom: 14px;
+      flex-wrap: wrap;
+    }
+    .action-eyebrow {
+      display: inline-block;
+      font-size: 11px;
+      font-weight: 800;
+      letter-spacing: 0.08em;
+      text-transform: uppercase;
+      color: #0e7490;
+      margin-bottom: 4px;
+    }
+    .action-section-head h3 {
+      font-size: 18px;
+      margin: 0;
+    }
+    .action-section-head p {
+      margin-top: 4px;
+      color: var(--muted);
+      font-size: 13px;
+    }
+    .action-card h3 {
+      font-size: 15px;
+      margin-bottom: 10px;
+    }
+    .action-panel {
+      background: linear-gradient(180deg, #ffffff 0%, #fcfdff 100%);
+      border-color: #d8e5ef;
+    }
+    .action-fields-grid {
+      display: grid;
+      grid-template-columns: repeat(2, minmax(0, 1fr));
+      gap: 12px;
+    }
+    .input-stack {
+      display: flex;
+      flex-direction: column;
+      gap: 6px;
+      min-width: 0;
+    }
+    .input-stack.full {
+      grid-column: 1 / -1;
+    }
+    .input-stack label,
+    .action-card > label {
+      font-size: 12px;
+      font-weight: 800;
+      color: #334155;
+      letter-spacing: 0.02em;
+    }
+    .action-footer-card {
+      background: #f8fbfe;
+      border-style: dashed;
+    }
+    .action-card.hidden { display: none; }
+    .full { grid-column: 1 / -1; }
+    textarea { min-height: 88px; resize: vertical; }
+    .actions {
+      display: flex;
+      gap: 8px;
+      justify-content: flex-end;
+      margin-top: 14px;
+      flex-wrap: wrap;
+    }
+    .action-footer-note {
+      color: var(--muted);
+      font-size: 12px;
+      font-weight: 700;
+      margin-right: auto;
+    }
+    .btn {
+      border: 0;
+      border-radius: 10px;
+      padding: 10px 14px;
+      cursor: pointer;
+      font-weight: 800;
+      font-size: 13px;
+    }
+    .btn.primary { background: linear-gradient(135deg, var(--sky), var(--teal)); color: #fff; }
+    .btn.ghost { background: #f8fafc; color: var(--text); border: 1px solid #dbe4ee; }
+    .btn.danger { background: #fee2e2; color: #991b1b; border: 1px solid #fecaca; }
+    .history {
+      margin-top: 18px;
+      padding-top: 16px;
+      border-top: 1px solid var(--border);
+    }
+    .history-item, .history-empty {
+      border: 1px solid var(--border);
+      background: #fbfdff;
+      border-radius: 12px;
+      padding: 10px 12px;
+      margin-top: 10px;
+    }
+    .history-item {
+      display: flex;
+      align-items: center;
+      gap: 10px;
+      flex-wrap: wrap;
+    }
+    .history-time { color: var(--muted); font-size: 12px; white-space: nowrap; }
+    .history-agent { color: var(--muted); font-size: 12px; white-space: nowrap; }
+    .history-changes { flex: 1 1 auto; min-width: 180px; }
+    .change-chip {
+      display: inline-flex;
+      align-items: center;
+      gap: 6px;
+      padding: 4px 8px;
+      border-radius: 999px;
+      background: #eef6ff;
+      color: #0f4c81;
+      font-size: 12px;
+      font-weight: 700;
+      margin: 3px 6px 3px 0;
+    }
+    .change-chip b { color: var(--text); }
+    .history-delete {
+      border: 1px solid #fecaca;
+      color: #991b1b;
+      background: #fff;
+      border-radius: 999px;
+      padding: 6px 10px;
+      font-size: 12px;
+      font-weight: 800;
+      cursor: pointer;
+    }
+    .pagination-footer {
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+      gap: 8px;
+      padding: 10px 12px;
+      border-top: 1px solid var(--border);
+      background: #fbfdff;
+      color: var(--muted);
+      font-size: 12px;
+      font-weight: 800;
+      flex-wrap: wrap;
+    }
+    .pagination-controls, .page-size-controls { display: flex; gap: 6px; align-items: center; flex-wrap: wrap; }
+    .pagination-footer button,
+    .toolbar-actions button,
+    .card-assign-btn {
+      border: 1px solid #d5dee9;
+      border-radius: 9px;
+      background: #fff;
+      padding: 7px 10px;
+      font-size: 12px;
+      cursor: pointer;
+      font-weight: 800;
+    }
+    .pagination-footer button.active { background: #0f172a; color: #fff; border-color: #0f172a; }
+    .pagination-footer button:disabled,
+    .card-assign-btn:disabled { opacity: .45; cursor: not-allowed; }
+    .card-assign-btn.assign { background: #e0f2fe; border-color: #bae6fd; color: #075985; }
+    .card-assign-btn.release { background: #fee2e2; border-color: #fecaca; color: #b91c1c; }
+    .empty-state { padding: 42px 24px; text-align: center; color: var(--muted); }
+    .empty-state h2 { margin-bottom: 6px; color: var(--text); }
+    @media (max-width: 1040px) {
+      .workspace { grid-template-columns: 1fr; }
+      .order-list { max-height: none; }
+    }
+    @media (max-width: 760px) {
+      .toolbar-grid { grid-template-columns: 1fr; }
+      .detail-form { grid-template-columns: 1fr; }
+      .action-fields-grid { grid-template-columns: 1fr; }
+      .order-top { flex-direction: column; }
+      .order-top-actions,
+      .toolbar-actions,
+      .pagination-footer { justify-content: flex-start; }
+    }
+  </style>
+</head>
+<body>
+<header class="app-nav">
+  <a class="app-nav__brand" href="/index.html">
+    <img class="brand-logo" src="./assets/glasafe-logo.png" alt="Glasafe Operations Portal">
+  </a>
+  <nav class="app-nav__links">
+    <a href="/index.html">Upload</a>
+    <a href="/work.html">NDR/OFD/RTO</a>
+    <a href="/ops-workspace.html">OPS</a>
+    <a href="/cod-confirmation.html">COD</a>
+    <a href="/abc-workspace.html">ABC</a>
+    <a href="/cs-workspace.html">CS</a>
+    <a href="/report.html">Report</a>
+    <a href="/founder-dashboard.html" class="founder-link" style="display:none;">Founder Dashboard</a>
+    <a href="/users.html" class="users-link">Users</a>
+  </nav>
+  <div class="app-nav__account">
+    <a href="#" class="btn ghost logout-link">Logout</a>
+  </div>
+</header>
+
+<div class="container">
+  <div class="page-head">
+    <h1>CS Workspace</h1>
+    <p>Lead replacement, warehouse debit note, store credit, and refund actions on master orders.</p>
+  </div>
+
+  <div class="workspace">
+    <div class="panel">
+      <div class="toolbar">
+        <input id="searchInput" type="text" placeholder="Search order / customer / phone / awb">
+        <div class="toolbar-grid">
+          <div class="field">
+            <label for="paymentFilter">Payment</label>
+            <select id="paymentFilter" aria-label="Payment filter">
+              <option value="ALL">All</option>
+              <option value="COD">COD</option>
+              <option value="PREPAID">PREPAID</option>
+              <option value="UNDEFINED">Undefined</option>
+            </select>
+          </div>
+          <div class="field">
+            <label for="actionTypeFilter">Action</label>
+            <select id="actionTypeFilter" aria-label="Action type filter">
+              <option value="ALL">All</option>
+              <option value="LEAD_REPLACEMENT">Lead Replacement</option>
+              <option value="WAREHOUSE_DEBIT_NOTE_RAISED">Warehouse Debit Note</option>
+              <option value="STORE_CREDIT_ISSUED">Store Credit Issued</option>
+              <option value="REFUND_ISSUED">Refund Issued</option>
+            </select>
+          </div>
+          <div class="field">
+            <label for="storeCreditFilter">Store Credit</label>
+            <select id="storeCreditFilter" aria-label="Store credit filter">
+              <option value="ALL">All</option>
+              <option value="HAS_STORE_CREDIT">Has Store Credit</option>
+              <option value="NO_STORE_CREDIT">No Store Credit</option>
+            </select>
+          </div>
+          <div class="field">
+            <label for="assignmentFilter">Assignment</label>
+            <select id="assignmentFilter" aria-label="Assignment filter">
+              <option value="ALL">All</option>
+              <option value="MINE">Assigned to me</option>
+              <option value="UNASSIGNED">Unassigned</option>
+              <option value="OTHERS">Assigned to others</option>
+            </select>
+          </div>
+        </div>
+        <div class="toolbar-actions">
+          <button type="button" id="resetFiltersBtn">Reset</button>
+          <button type="button" id="exportBtn">Export</button>
+        </div>
+      </div>
+      <div class="order-list" id="orderList">
+        <div class="history-empty">Loading...</div>
+      </div>
+      <div class="pagination-footer">
+        <span id="pageRange">Showing 0 of 0</span>
+        <div class="pagination-controls">
+          <button type="button" id="prevPageBtn">Previous</button>
+          <span id="pageStatus">Page 1 of 1</span>
+          <button type="button" id="nextPageBtn">Next</button>
+        </div>
+        <div class="page-size-controls">
+          <button type="button" id="pageSize50Btn" class="active">50</button>
+          <button type="button" id="pageSize100Btn">100</button>
+        </div>
+      </div>
+    </div>
+
+    <div class="panel">
+      <div id="emptyState" class="empty-state">
+        <h2>Select an order</h2>
+        <p>CS action details, history, and save controls will appear here.</p>
+      </div>
+
+      <div id="detailsPanel" style="display:none;">
+        <div class="detail-toolbar">
+          <div class="detail-head">
+            <h2 id="detailOrderId">-</h2>
+            <p class="muted" id="detailSubText">-</p>
+          </div>
+          <div class="badge badge-wrap" id="detailLatestAction">-</div>
+        </div>
+
+        <div class="details">
+          <div class="details-grid">
+            <div class="info-box"><span>Current Status</span><strong id="detailStatus">-</strong></div>
+            <div class="info-box"><span>Payment</span><strong id="detailPayment">-</strong></div>
+            <div class="info-box"><span>AWB</span><strong id="detailAwb">-</strong></div>
+            <div class="info-box"><span>Courier</span><strong id="detailCourier">-</strong></div>
+            <div class="info-box"><span>Order Date</span><strong id="detailOrderDate">-</strong></div>
+            <div class="info-box"><span>Order Total</span><strong id="detailOrderTotal">-</strong></div>
+            <div class="info-box"><span>Store Credit</span><strong id="detailStoreCredit">-</strong></div>
+            <div class="info-box"><span>Assignment</span><strong id="detailAssignment">-</strong></div>
+            <div class="info-box"><span>Latest CS Work</span><strong id="detailLatestWork">-</strong></div>
+          </div>
+
+          <div class="detail-form" id="detailForm">
+            <div class="action-shell">
+              <div class="action-card action-selector-card full">
+                <div class="action-section-head">
+                  <div>
+                    <span class="action-eyebrow">CS Update</span>
+                    <h3>Action Details</h3>
+                    <p>Select the work done on this order and capture the supporting details.</p>
+                  </div>
+                  <span class="badge action badge-wrap" id="selectedActionBadge">Lead Replacement</span>
+                </div>
+                <label for="actionType">CS Action</label>
+                <select id="actionType">
+                  <option value="LEAD_REPLACEMENT">Lead Replacement</option>
+                  <option value="WAREHOUSE_DEBIT_NOTE_RAISED">Warehouse Debit Note Raised</option>
+                  <option value="STORE_CREDIT_ISSUED">Store Credit Issued</option>
+                  <option value="REFUND_ISSUED">Refund Issued</option>
+                </select>
+              </div>
+
+              <div class="action-card action-panel" data-action-section="LEAD_REPLACEMENT">
+                <h3>Lead Replacement</h3>
+                <div class="action-fields-grid">
+                  <div class="input-stack full">
+                    <label for="leadReplacementOrderId">Order ID</label>
+                    <input id="leadReplacementOrderId" type="text" placeholder="Replacement order id">
+                  </div>
+                  <div class="input-stack full">
+                    <label for="leadReplacementNotes">Notes</label>
+                    <textarea id="leadReplacementNotes" placeholder="Replacement notes"></textarea>
+                  </div>
+                </div>
+              </div>
+
+              <div class="action-card action-panel hidden" data-action-section="WAREHOUSE_DEBIT_NOTE_RAISED">
+                <h3>Warehouse Debit Note Raised</h3>
+                <div class="action-fields-grid">
+                  <div class="input-stack">
+                    <label for="wdnAmount">Amount</label>
+                    <input id="wdnAmount" type="number" min="0" step="0.01" placeholder="0.00">
+                  </div>
+                  <div class="input-stack full">
+                    <label for="wdnNotes">Notes</label>
+                    <textarea id="wdnNotes" placeholder="Debit note notes"></textarea>
+                  </div>
+                </div>
+              </div>
+
+              <div class="action-card action-panel hidden" data-action-section="STORE_CREDIT_ISSUED">
+                <h3>Store Credit Issued</h3>
+                <div class="action-fields-grid">
+                  <div class="input-stack">
+                    <label for="storeCreditAmount">Amount</label>
+                    <input id="storeCreditAmount" type="number" min="0" step="0.01" placeholder="0.00">
+                  </div>
+                  <div class="input-stack">
+                    <label for="storeCreditApprovedBy">Approved By</label>
+                    <input id="storeCreditApprovedBy" type="text" placeholder="Approved by">
+                  </div>
+                  <div class="input-stack full">
+                    <label for="storeCreditNotes">Notes</label>
+                    <textarea id="storeCreditNotes" placeholder="Credit notes"></textarea>
+                  </div>
+                </div>
+              </div>
+
+              <div class="action-card action-panel hidden" data-action-section="REFUND_ISSUED">
+                <h3>Refund Issued</h3>
+                <div class="action-fields-grid">
+                  <div class="input-stack">
+                    <label for="refundAmount">Amount</label>
+                    <input id="refundAmount" type="number" min="0" step="0.01" placeholder="0.00">
+                  </div>
+                  <div class="input-stack">
+                    <label for="refundApprovedBy">Approved By</label>
+                    <input id="refundApprovedBy" type="text" placeholder="Approved by">
+                  </div>
+                  <div class="input-stack full">
+                    <label for="refundNotes">Notes</label>
+                    <textarea id="refundNotes" placeholder="Refund notes"></textarea>
+                  </div>
+                </div>
+              </div>
+
+              <div class="action-card action-footer-card full">
+                <div class="actions">
+                  <span class="action-footer-note">Fill the selected CS action details, then save the update.</span>
+                  <button type="button" class="btn ghost" id="clearBtn">Clear</button>
+                  <button type="button" class="btn primary" id="saveBtn">Save</button>
+                </div>
+              </div>
+            </div>
+          </div>
+
+          <div class="history">
+            <h3>History</h3>
+            <div id="historyList"><div class="history-empty">Select an order to view history.</div></div>
+          </div>
+        </div>
+      </div>
+    </div>
+  </div>
+</div>
+
+<div id="toast" class="toast">Saved</div>
+
+<script src="./js/config.js?v=20260629"></script>
+<script src="./js/premium-ux.js?v=20260629"></script>
+<script src="./js/helpers.js?v=20260629"></script>
+<script>
+  const ACTION_LABELS = {
+    LEAD_REPLACEMENT: "Lead Replacement",
+    WAREHOUSE_DEBIT_NOTE_RAISED: "Warehouse Debit Note Raised",
+    STORE_CREDIT_ISSUED: "Store Credit Issued",
+    REFUND_ISSUED: "Refund Issued"
+  };
+
+  const FIELD_LABELS = {
+    cs_lead_replacement_order_id: "Lead Replacement Order ID",
+    cs_lead_replacement_notes: "Lead Replacement Notes",
+    cs_warehouse_debit_note_amount: "Warehouse Debit Note Amount",
+    cs_warehouse_debit_note_notes: "Warehouse Debit Note Notes",
+    cs_store_credit_issued_amount: "Store Credit Amount",
+    cs_store_credit_issued_notes: "Store Credit Notes",
+    cs_store_credit_issued_approved_by: "Store Credit Approved By",
+    cs_refund_issued_amount: "Refund Amount",
+    cs_refund_issued_notes: "Refund Notes",
+    cs_refund_issued_approved_by: "Refund Approved By"
+  };
+
+  const ACTION_FIELDS = {
+    LEAD_REPLACEMENT: ["cs_lead_replacement_order_id", "cs_lead_replacement_notes"],
+    WAREHOUSE_DEBIT_NOTE_RAISED: ["cs_warehouse_debit_note_amount", "cs_warehouse_debit_note_notes"],
+    STORE_CREDIT_ISSUED: ["cs_store_credit_issued_amount", "cs_store_credit_issued_notes", "cs_store_credit_issued_approved_by"],
+    REFUND_ISSUED: ["cs_refund_issued_amount", "cs_refund_issued_notes", "cs_refund_issued_approved_by"]
+  };
+
+  let currentUser = null;
+  let currentRows = [];
+  let currentRow = null;
+  let currentPage = 1;
+  let pageSize = 50;
+  let totalPages = 0;
+  let totalCount = 0;
+  let isLoading = false;
+
+  const state = {
+    search: "",
+    payment: "ALL",
+    actionType: "ALL",
+    storeCreditFilter: "ALL",
+    assignment: "ALL",
+    sortDir: "desc"
+  };
+
+  const orderList = document.getElementById("orderList");
+  const searchInput = document.getElementById("searchInput");
+  const paymentFilter = document.getElementById("paymentFilter");
+  const actionTypeFilter = document.getElementById("actionTypeFilter");
+  const storeCreditFilter = document.getElementById("storeCreditFilter");
+  const assignmentFilter = document.getElementById("assignmentFilter");
+  const pageRange = document.getElementById("pageRange");
+  const pageStatus = document.getElementById("pageStatus");
+  const prevPageBtn = document.getElementById("prevPageBtn");
+  const nextPageBtn = document.getElementById("nextPageBtn");
+  const pageSize50Btn = document.getElementById("pageSize50Btn");
+  const pageSize100Btn = document.getElementById("pageSize100Btn");
+  const resetFiltersBtn = document.getElementById("resetFiltersBtn");
+  const exportBtn = document.getElementById("exportBtn");
+  const emptyState = document.getElementById("emptyState");
+  const detailsPanel = document.getElementById("detailsPanel");
+  const saveBtn = document.getElementById("saveBtn");
+  const clearBtn = document.getElementById("clearBtn");
+  const actionType = document.getElementById("actionType");
+  const historyList = document.getElementById("historyList");
+
+  function escapeHtml(value) {
+    return String(value ?? "")
+      .replaceAll("&", "&amp;")
+      .replaceAll("<", "&lt;")
+      .replaceAll(">", "&gt;")
+      .replaceAll('"', "&quot;")
+      .replaceAll("'", "&#039;");
+  }
+
+  function parseTimestamp(value) {
+    if (!value) return null;
+    let raw = String(value).trim();
+    if (raw && /\d{2}:\d{2}/.test(raw) && !/[zZ]$/.test(raw) && !/[+-]\d{2}:?\d{2}$/.test(raw)) {
+      raw = raw.replace(" ", "T") + "Z";
+    }
+    const date = new Date(raw);
+    return Number.isNaN(date.getTime()) ? null : date;
+  }
+
+  function formatDateTime(value) {
+    const date = parseTimestamp(value);
+    if (!date) return value ? String(value) : "-";
+    return new Intl.DateTimeFormat("en-IN", {
+      timeZone: "Asia/Kolkata",
+      day: "2-digit",
+      month: "short",
+      year: "numeric",
+      hour: "2-digit",
+      minute: "2-digit",
+      hour12: false
+    }).format(date);
+  }
+
+  function formatAmount(value) {
+    if (value === null || value === undefined || value === "") return "-";
+    const number = Number(value);
+    if (!Number.isFinite(number)) return String(value);
+    return `₹${number.toFixed(2)}`;
+  }
+
+  function formatStoreCredit(value) {
+    return value === null || value === undefined || value === "" ? "-" : formatAmount(value);
+  }
+
+  function normalizePayment(payment) {
+    const value = String(payment || "").trim().toUpperCase();
+    if (!value) return "Undefined";
+    return value;
+  }
+
+  function csAssignmentLabel(row) {
+    if (!row?.cs_assigned_to_user_id) return "Unassigned";
+    if (currentUser && String(row.cs_assigned_to_user_id) === String(currentUser.id || "")) {
+      return "Assigned to me";
+    }
+    return row.cs_assigned_to_name ? `Assigned to ${row.cs_assigned_to_name}` : "Assigned to another agent";
+  }
+
+  function currentActionLabel(row) {
+    return row?.cs_latest_action_label || row?.cs_latest_action_type || "-";
+  }
+
+  function getActionFields(type) {
+    return ACTION_FIELDS[type] || [];
+  }
+
+  function activeActionFields() {
+    return getActionFields(actionType.value);
+  }
+
+  function syncActionSections() {
+    document.querySelectorAll(".action-card[data-action-section]").forEach(section => {
+      section.classList.toggle("hidden", section.dataset.actionSection !== actionType.value);
+    });
+    const selectedActionBadge = document.getElementById("selectedActionBadge");
+    if (selectedActionBadge) {
+      selectedActionBadge.textContent = ACTION_LABELS[actionType.value] || "CS Action";
+    }
+  }
+
+  function setCurrentActionValues(row) {
+    if (!row) return;
+    document.getElementById("leadReplacementOrderId").value = row.cs_lead_replacement_order_id || "";
+    document.getElementById("leadReplacementNotes").value = row.cs_lead_replacement_notes || "";
+    document.getElementById("wdnAmount").value = row.cs_warehouse_debit_note_amount ?? "";
+    document.getElementById("wdnNotes").value = row.cs_warehouse_debit_note_notes || "";
+    document.getElementById("storeCreditAmount").value = row.cs_store_credit_issued_amount ?? "";
+    document.getElementById("storeCreditApprovedBy").value = row.cs_store_credit_issued_approved_by || "";
+    document.getElementById("storeCreditNotes").value = row.cs_store_credit_issued_notes || "";
+    document.getElementById("refundAmount").value = row.cs_refund_issued_amount ?? "";
+    document.getElementById("refundApprovedBy").value = row.cs_refund_issued_approved_by || "";
+    document.getElementById("refundNotes").value = row.cs_refund_issued_notes || "";
+  }
+
+  function clearCurrentActionValues() {
+    document.getElementById("leadReplacementOrderId").value = "";
+    document.getElementById("leadReplacementNotes").value = "";
+    document.getElementById("wdnAmount").value = "";
+    document.getElementById("wdnNotes").value = "";
+    document.getElementById("storeCreditAmount").value = "";
+    document.getElementById("storeCreditApprovedBy").value = "";
+    document.getElementById("storeCreditNotes").value = "";
+    document.getElementById("refundAmount").value = "";
+    document.getElementById("refundApprovedBy").value = "";
+    document.getElementById("refundNotes").value = "";
+  }
+
+  function getActionSummary(row) {
+    const type = row?.cs_latest_action_type || "";
+    if (type === "LEAD_REPLACEMENT") {
+      return row.cs_lead_replacement_order_id || row.cs_lead_replacement_notes || "-";
+    }
+    if (type === "WAREHOUSE_DEBIT_NOTE_RAISED") {
+      return row.cs_warehouse_debit_note_amount ? formatAmount(row.cs_warehouse_debit_note_amount) : (row.cs_warehouse_debit_note_notes || "-");
+    }
+    if (type === "STORE_CREDIT_ISSUED") {
+      return row.cs_store_credit_issued_amount ? formatAmount(row.cs_store_credit_issued_amount) : (row.cs_store_credit_issued_notes || "-");
+    }
+    if (type === "REFUND_ISSUED") {
+      return row.cs_refund_issued_amount ? formatAmount(row.cs_refund_issued_amount) : (row.cs_refund_issued_notes || "-");
+    }
+    return "-";
+  }
+
+  function getHistoryActionLabel(changes) {
+    const names = changes.map(change => String(change.field_name || ""));
+    if (names.some(name => name.startsWith("cs_lead_replacement_"))) return ACTION_LABELS.LEAD_REPLACEMENT;
+    if (names.some(name => name.startsWith("cs_warehouse_debit_note_"))) return ACTION_LABELS.WAREHOUSE_DEBIT_NOTE_RAISED;
+    if (names.some(name => name.startsWith("cs_store_credit_issued_"))) return ACTION_LABELS.STORE_CREDIT_ISSUED;
+    if (names.some(name => name.startsWith("cs_refund_issued_"))) return ACTION_LABELS.REFUND_ISSUED;
+    return "CS";
+  }
+
+  function getFieldLabel(fieldName) {
+    return FIELD_LABELS[fieldName] || fieldName.replace(/^cs_/, "").replace(/_/g, " ").replace(/\b\w/g, c => c.toUpperCase());
+  }
+
+  function updateAccessUi() {
+    const canEdit = currentUser?.workspacePermission === "EDIT" || currentUser?.userRole === "ADMIN";
+    const owned = Boolean(currentRow?.cs_assigned_to_user_id) && String(currentRow.cs_assigned_to_user_id) === String(currentUser?.id || "");
+    saveBtn.disabled = !canEdit || !owned || !currentRow;
+    clearBtn.disabled = !canEdit || !owned || !currentRow;
+    clearBtn.style.display = canEdit ? "" : "none";
+    saveBtn.style.display = canEdit ? "" : "none";
+  }
+
+  function canEditWorkspace() {
+    return currentUser?.workspacePermission === "EDIT" || currentUser?.userRole === "ADMIN";
+  }
+
+  function isAssignedToCurrentUser(row) {
+    return Boolean(row?.cs_assigned_to_user_id) && String(row.cs_assigned_to_user_id) === String(currentUser?.id || "");
+  }
+
+  function isAssignedToAnotherUser(row) {
+    return Boolean(row?.cs_assigned_to_user_id) && !isAssignedToCurrentUser(row);
+  }
+
+  function getCardButtons(row) {
+    const canEdit = canEditWorkspace();
+    const orderId = row.order_id_clean || row.order_id || "";
+    const assignedToMe = isAssignedToCurrentUser(row);
+    const assignedToOther = isAssignedToAnotherUser(row);
+    const assign = !row.cs_assigned_to_user_id && canEdit
+      ? `<button type="button" class="card-assign-btn assign" data-cs-assign="1" data-order-id="${escapeHtml(orderId)}">Assign</button>`
+      : "";
+    const unassign = assignedToMe && canEdit
+      ? `<button type="button" class="card-assign-btn" data-cs-unassign="1" data-order-id="${escapeHtml(orderId)}">Unassign</button>`
+      : "";
+    const release = assignedToOther && currentUser?.userRole === "ADMIN"
+      ? `<button type="button" class="card-assign-btn release" data-cs-release="1" data-order-id="${escapeHtml(orderId)}">Release</button>`
+      : "";
+    return [assign, unassign, release].join("");
+  }
+
+  function renderOrderList() {
+    if (!currentRows.length) {
+      orderList.innerHTML = `<div class="history-empty">No orders match these filters.</div>`;
+      return;
+    }
+
+    orderList.innerHTML = currentRows.map((row, index) => {
+      const assignedBadge = row.cs_assigned_to_user_id
+        ? (String(row.cs_assigned_to_user_id) === String(currentUser?.id || "")
+          ? '<span class="badge assigned-self">Assigned to me</span>'
+          : `<span class="badge assigned-other badge-wrap">Assigned to ${escapeHtml(row.cs_assigned_to_name || "another agent")}</span>`)
+        : '<span class="badge neutral">Unassigned</span>';
+      const actionBadge = row.cs_latest_action_label ? `<span class="badge action">${escapeHtml(row.cs_latest_action_label)}</span>` : "";
+      return `
+        <div class="order-card ${currentRow && String(currentRow.order_id_clean) === String(row.order_id_clean) ? "active" : ""}" data-index="${index}">
+          <div class="order-top">
+            <strong>#${escapeHtml(row.order_id_clean || row.order_id || "-")}</strong>
+            <div class="order-top-actions">
+              ${assignedBadge}
+              ${getCardButtons(row)}
+            </div>
+          </div>
+          <div class="card-action-row">${actionBadge}</div>
+          <div class="muted">
+            ${escapeHtml(row.customer_name || "-")} | ${escapeHtml(row.phone || "-")}<br>
+            ${escapeHtml(normalizePayment(row.payment_method))} | ${escapeHtml(row.current_status || "-")}<br>
+            Latest: ${escapeHtml(currentActionLabel(row))} ${row.cs_latest_action_at ? `| ${escapeHtml(formatDateTime(row.cs_latest_action_at))}` : ""}
+          </div>
+        </div>
+      `;
+    }).join("");
+
+    orderList.querySelectorAll(".order-card").forEach(card => {
+      card.addEventListener("click", () => selectOrder(Number(card.dataset.index)));
+    });
+    orderList.querySelectorAll("[data-cs-assign='1']").forEach(btn => {
+      btn.addEventListener("click", async event => {
+        event.stopPropagation();
+        await assignOrder(btn.dataset.orderId || "");
+      });
+    });
+    orderList.querySelectorAll("[data-cs-unassign='1'], [data-cs-release='1']").forEach(btn => {
+      btn.addEventListener("click", async event => {
+        event.stopPropagation();
+        await unassignOrder(btn.dataset.orderId || "");
+      });
+    });
+  }
+
+  async function loadCurrentUser() {
+    const res = await apiFetch("/api/auth/me");
+    const result = await res.json();
+    if (!res.ok || !result.success) {
+      location.href = "/login.html";
+      return false;
+    }
+    currentUser = result.user;
+    document.querySelectorAll('a[href="/index.html"]').forEach(el => el.style.display = currentUser.uploadPortalAccess ? "" : "none");
+    document.querySelectorAll('a[href="/report.html"]').forEach(el => el.style.display = ["VIEW", "FULL"].includes(currentUser.reportPermission) ? "" : "none");
+    document.querySelectorAll(".founder-link").forEach(el => el.style.display = currentUser.userRole === "ADMIN" ? "" : "none");
+    document.querySelectorAll(".users-link").forEach(el => el.style.display = currentUser.userManagementAccess ? "" : "none");
+    updateAccessUi();
+    return true;
+  }
+
+  function buildQuery({ includePaging = false } = {}) {
+    const params = new URLSearchParams();
+    params.set("search", searchInput.value.trim());
+    params.set("payment", paymentFilter.value);
+    params.set("actionType", actionTypeFilter.value);
+    params.set("storeCreditFilter", storeCreditFilter.value);
+    params.set("assignment", assignmentFilter.value);
+    params.set("sortDir", state.sortDir);
+    if (includePaging) {
+      params.set("page", String(currentPage));
+      params.set("pageSize", String(pageSize));
+    }
+    return params;
+  }
+
+  async function loadRows() {
+    if (isLoading) return;
+    isLoading = true;
+    updatePageUi();
+    orderList.innerHTML = `<div class="history-empty">Loading...</div>`;
+    try {
+      const res = await apiFetch(`/api/cs-workspace/orders?${buildQuery({ includePaging: true }).toString()}`);
+      const result = await res.json();
+      if (!res.ok || !result.success) throw new Error(result.error || "Failed to load orders");
+      currentRows = result.data || [];
+      totalCount = Number(result.totalCount || 0);
+      totalPages = Number(result.totalPages || 0);
+      currentPage = Number(result.page || currentPage);
+      if (!currentRows.length) {
+        currentRow = null;
+        emptyState.style.display = "";
+        detailsPanel.style.display = "none";
+      } else {
+        if (!currentRow || !currentRows.some(row => String(row.order_id_clean) === String(currentRow.order_id_clean))) {
+          currentRow = currentRows[0];
+        } else {
+          currentRow = currentRows.find(row => String(row.order_id_clean) === String(currentRow.order_id_clean)) || currentRows[0];
+        }
+      }
+      renderOrderList();
+      if (currentRow) await selectOrder(currentRows.findIndex(row => String(row.order_id_clean) === String(currentRow.order_id_clean)));
+      else historyList.innerHTML = `<div class="history-empty">Select an order to view history.</div>`;
+    } catch (err) {
+      orderList.innerHTML = `<div class="history-empty">❌ ${escapeHtml(err.message)}</div>`;
+    } finally {
+      isLoading = false;
+      updatePageUi();
+    }
+  }
+
+  function updatePageUi() {
+    const start = totalCount === 0 ? 0 : ((currentPage - 1) * pageSize) + 1;
+    const end = totalCount === 0 ? 0 : Math.min(currentPage * pageSize, totalCount);
+    pageRange.textContent = totalCount === 0 ? "No orders found" : `Showing ${start}-${end} of ${totalCount}`;
+    pageStatus.textContent = totalPages === 0 ? "Page 1 of 1" : `Page ${currentPage} of ${totalPages}`;
+    prevPageBtn.disabled = isLoading || currentPage <= 1;
+    nextPageBtn.disabled = isLoading || totalPages === 0 || currentPage >= totalPages;
+    pageSize50Btn.disabled = isLoading;
+    pageSize100Btn.disabled = isLoading;
+    pageSize50Btn.classList.toggle("active", pageSize === 50);
+    pageSize100Btn.classList.toggle("active", pageSize === 100);
+  }
+
+  function debounce(fn, delay = 300) {
+    let timer;
+    return (...args) => {
+      clearTimeout(timer);
+      timer = setTimeout(() => fn(...args), delay);
+    };
+  }
+
+  async function selectOrder(index) {
+    const row = currentRows[index];
+    if (!row) return;
+    currentRow = row;
+    emptyState.style.display = "none";
+    detailsPanel.style.display = "";
+    orderList.querySelectorAll(".order-card").forEach(card => card.classList.toggle("active", Number(card.dataset.index) === index));
+
+    document.getElementById("detailOrderId").textContent = `#${row.order_id_clean || row.order_id || "-"}`;
+    document.getElementById("detailSubText").textContent = `${row.customer_name || "-"} | ${row.phone || "-"}`;
+    document.getElementById("detailLatestAction").textContent = currentActionLabel(row);
+    document.getElementById("detailStatus").textContent = row.current_status || "-";
+    document.getElementById("detailPayment").textContent = normalizePayment(row.payment_method);
+    document.getElementById("detailAwb").textContent = row.awb || "-";
+    document.getElementById("detailCourier").textContent = row.courier_service || "-";
+    document.getElementById("detailOrderDate").textContent = formatDateTime(row.order_date);
+    document.getElementById("detailOrderTotal").textContent = row.order_total ? formatAmount(row.order_total) : "-";
+    document.getElementById("detailStoreCredit").textContent = formatStoreCredit(row.store_credit);
+    document.getElementById("detailAssignment").textContent = csAssignmentLabel(row);
+    document.getElementById("detailLatestWork").textContent = `${currentActionLabel(row)}${row.cs_latest_action_summary ? ` • ${row.cs_latest_action_summary}` : ""}`;
+
+    actionType.value = row.cs_latest_action_type || "LEAD_REPLACEMENT";
+    syncActionSections();
+    setCurrentActionValues(row);
+    updateAccessUi();
+    await loadHistory();
+  }
+
+  async function loadHistory() {
+    const orderId = currentRow?.order_id_clean || "";
+    if (!orderId) {
+      historyList.innerHTML = `<div class="history-empty">Order ID missing.</div>`;
+      return;
+    }
+    historyList.innerHTML = `<div class="history-empty">Loading history...</div>`;
+    try {
+      const res = await apiFetch(`/api/workspace/logs/${encodeURIComponent(orderId)}`);
+      const result = await res.json();
+      if (!res.ok || !result.success) throw new Error(result.error || "Failed to load history");
+      renderHistory(result.data || []);
+    } catch (err) {
+      historyList.innerHTML = `<div class="history-empty">❌ ${escapeHtml(err.message)}</div>`;
+    }
+  }
+
+  function renderHistory(history) {
+    if (!history.length) {
+      historyList.innerHTML = `<div class="history-empty">No history found for this order.</div>`;
+      return;
+    }
+
+    const groups = [];
+    const byKey = new Map();
+    history.forEach(item => {
+      const key = item.action_id || `${item.created_at}|${item.field_name}`;
+      let group = byKey.get(key);
+      if (!group) {
+        group = { action_id: item.action_id || "", created_at: item.created_at, agent_name: item.agent_name || "", changes: [] };
+        byKey.set(key, group);
+        groups.push(group);
+      }
+      group.changes.push(item);
+    });
+
+    historyList.innerHTML = groups.map(group => {
+      const visible = group.changes.filter(change => !String(change.field_name || "").endsWith("_by") && !String(change.field_name || "").endsWith("_by_user_id") && !String(change.field_name || "").endsWith("_at"));
+      const label = getHistoryActionLabel(visible);
+      const chips = visible.map(change => {
+        const newVal = String(change.new_value ?? "").trim() || "—";
+        return `<span class="change-chip"><b>${escapeHtml(getFieldLabel(change.field_name))}</b> ${escapeHtml(newVal)}</span>`;
+      }).join("");
+      const canDelete = Boolean(group.action_id && currentUser?.userRole === "ADMIN" && currentUser?.remarkDeleteAccess === true);
+      const deleteButton = canDelete ? `<button type="button" class="history-delete" data-action-id="${escapeHtml(group.action_id)}">Delete</button>` : "";
+      return `
+        <div class="history-item">
+          <span class="history-time">${escapeHtml(formatDateTime(group.created_at))}</span>
+          <span class="badge action">${escapeHtml(label)}</span>
+          <div class="history-changes">${chips}</div>
+          <span class="history-agent">${escapeHtml(group.agent_name || "-")}</span>
+          ${deleteButton}
+        </div>
+      `;
+    }).join("");
+
+    historyList.querySelectorAll("[data-action-id]").forEach(btn => {
+      btn.addEventListener("click", async () => {
+        const actionId = btn.dataset.actionId;
+        const reason = window.prompt("Enter deletion reason");
+        if (!reason || reason.trim().length < 8) {
+          PremiumUX.toast("Deletion reason must be at least 8 characters", "error");
+          return;
+        }
+        try {
+          const res = await apiFetch(`/api/workspace/actions/${encodeURIComponent(actionId)}`, {
+            method: "DELETE",
+            headers: { "Content-Type": "application/json" },
+            body: JSON.stringify({ order_id_clean: currentRow.order_id_clean, reason, journey_log_ids: [] })
+          });
+          const result = await res.json();
+          if (!res.ok || !result.success) throw new Error(result.error || "Delete failed");
+          PremiumUX.toast("History entry deleted.", "success");
+          await loadRows();
+        } catch (err) {
+          PremiumUX.toast(err.message, "error");
+        }
+      });
+    });
+  }
+
+  async function saveCurrentAction() {
+    if (!currentRow) return;
+    const canEdit = currentUser?.workspacePermission === "EDIT" || currentUser?.userRole === "ADMIN";
+    const owned = Boolean(currentRow.cs_assigned_to_user_id) && String(currentRow.cs_assigned_to_user_id) === String(currentUser?.id || "");
+    if (!canEdit) return PremiumUX.toast("View only users cannot save", "error");
+    if (!owned) return PremiumUX.toast("Assign this ticket to yourself before saving", "error");
+
+    const type = actionType.value;
+    const payload = { action_type: type };
+    if (type === "LEAD_REPLACEMENT") {
+      payload.lead_replacement_order_id = document.getElementById("leadReplacementOrderId").value.trim();
+      payload.lead_replacement_notes = document.getElementById("leadReplacementNotes").value.trim();
+    } else if (type === "WAREHOUSE_DEBIT_NOTE_RAISED") {
+      payload.warehouse_debit_note_amount = document.getElementById("wdnAmount").value;
+      payload.warehouse_debit_note_notes = document.getElementById("wdnNotes").value.trim();
+    } else if (type === "STORE_CREDIT_ISSUED") {
+      payload.store_credit_issued_amount = document.getElementById("storeCreditAmount").value;
+      payload.store_credit_issued_notes = document.getElementById("storeCreditNotes").value.trim();
+      payload.store_credit_issued_approved_by = document.getElementById("storeCreditApprovedBy").value.trim();
+    } else if (type === "REFUND_ISSUED") {
+      payload.refund_issued_amount = document.getElementById("refundAmount").value;
+      payload.refund_issued_notes = document.getElementById("refundNotes").value.trim();
+      payload.refund_issued_approved_by = document.getElementById("refundApprovedBy").value.trim();
+    }
+
+    try {
+      PremiumUX.setButtonLoading(saveBtn, true, "Saving...");
+      const res = await apiFetch("/api/cs-workspace/save", {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({
+          order_id_clean: currentRow.order_id_clean,
+          action_type: type,
+          newData: payload
+        })
+      });
+      const result = await res.json();
+      if (!res.ok || !result.success) throw new Error(result.error || "Save failed");
+      PremiumUX.toast(`Saved ${ACTION_LABELS[type] || "CS action"}.`, "success");
+      clearCurrentActionValues();
+      await loadRows();
+      const next = currentRows.find(row => String(row.order_id_clean) === String(currentRow.order_id_clean));
+      if (next) await selectOrder(currentRows.findIndex(row => String(row.order_id_clean) === String(next.order_id_clean)));
+    } catch (err) {
+      PremiumUX.toast(err.message, "error");
+    } finally {
+      PremiumUX.setButtonLoading(saveBtn, false);
+    }
+  }
+
+  async function assignOrder(orderId) {
+    if (!orderId) return;
+    currentRow = currentRows.find(row => String(row.order_id_clean || row.order_id || "") === String(orderId)) || currentRow;
+    try {
+      const res = await apiFetch("/api/cs-workspace/assign-ticket", {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ order_id_clean: orderId })
+      });
+      const result = await res.json();
+      if (!res.ok || !result.success) throw new Error(result.error || "Assign failed");
+      PremiumUX.toast("Ticket assigned.", "success");
+      await loadRows();
+    } catch (err) {
+      PremiumUX.toast(err.message, "error");
+    }
+  }
+
+  async function unassignOrder(orderId) {
+    if (!orderId) return;
+    currentRow = currentRows.find(row => String(row.order_id_clean || row.order_id || "") === String(orderId)) || currentRow;
+    try {
+      const res = await apiFetch("/api/cs-workspace/unassign-ticket", {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ order_id_clean: orderId })
+      });
+      const result = await res.json();
+      if (!res.ok || !result.success) throw new Error(result.error || "Unassign failed");
+      PremiumUX.toast("Ticket released.", "success");
+      await loadRows();
+    } catch (err) {
+      PremiumUX.toast(err.message, "error");
+    }
+  }
+
+  function clearCurrentOrderForm() {
+    if (!(currentUser?.workspacePermission === "EDIT" || currentUser?.userRole === "ADMIN")) {
+      PremiumUX.toast("View only users cannot clear fields", "error");
+      return;
+    }
+    clearCurrentActionValues();
+  }
+
+  function applyFilters() {
+    currentPage = 1;
+    loadRows();
+  }
+
+  function resetFilters() {
+    state.search = "";
+    state.payment = "ALL";
+    state.actionType = "ALL";
+    state.storeCreditFilter = "ALL";
+    state.assignment = "ALL";
+    searchInput.value = "";
+    paymentFilter.value = "ALL";
+    actionTypeFilter.value = "ALL";
+    storeCreditFilter.value = "ALL";
+    assignmentFilter.value = "ALL";
+    applyFilters();
+  }
+
+  document.querySelectorAll(".logout-link").forEach(link => {
+    link.addEventListener("click", async e => {
+      e.preventDefault();
+      await apiFetch("/api/auth/logout", { method: "POST" });
+      location.href = "/login.html";
+    });
+  });
+
+  searchInput.addEventListener("input", debounce(() => applyFilters(), 350));
+  paymentFilter.addEventListener("change", () => applyFilters());
+  actionTypeFilter.addEventListener("change", () => applyFilters());
+  storeCreditFilter.addEventListener("change", () => applyFilters());
+  assignmentFilter.addEventListener("change", () => applyFilters());
+  actionType.addEventListener("change", () => syncActionSections());
+  prevPageBtn.addEventListener("click", () => { if (currentPage > 1) { currentPage--; loadRows(); } });
+  nextPageBtn.addEventListener("click", () => { if (currentPage < totalPages) { currentPage++; loadRows(); } });
+  pageSize50Btn.addEventListener("click", () => { pageSize = 50; currentPage = 1; loadRows(); });
+  pageSize100Btn.addEventListener("click", () => { pageSize = 100; currentPage = 1; loadRows(); });
+  resetFiltersBtn.addEventListener("click", resetFilters);
+  exportBtn.addEventListener("click", () => {
+    window.location.href = `/api/cs-workspace/export?${buildQuery().toString()}`;
+  });
+  saveBtn.addEventListener("click", saveCurrentAction);
+  clearBtn.addEventListener("click", clearCurrentOrderForm);
+
+  async function init() {
+    const ok = await loadCurrentUser();
+    if (!ok) return;
+    syncActionSections();
+    await loadRows();
+    updateAccessUi();
+  }
+
+  init();
+</script>
+</body>
+</html>

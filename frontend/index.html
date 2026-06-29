@@ -233,7 +233,9 @@
     <a href="/ops-workspace.html">OPS</a>
     <a href="/cod-confirmation.html">COD</a>
     <a href="/abc-workspace.html">ABC</a>
+    <a href="/cs-workspace.html">CS</a>
     <a href="/report.html">Report</a>
+    <a href="/founder-dashboard.html" class="founder-link" style="display:none;">Founder Dashboard</a>
     <a href="/users.html" class="users-link">Users</a>
   </nav>
   <div class="app-nav__account">
@@ -361,12 +363,19 @@ Status: Waiting</pre>
       <p>Sync Shopify updates from the last updated window.</p>
 
       <div class="sync-option">
-        <label for="shopifyBackfillDays">Updated Window</label>
+        <label for="shopifyBackfillDays">Backfill Window</label>
         <select id="shopifyBackfillDays">
           <option value="1" selected>1 day backfill</option>
-          <option value="7">7 days backfill</option>
-          <option value="15">15 days backfill</option>
+          <option value="2">2 days backfill</option>
+          <option value="5">5 days backfill</option>
+          <option value="custom">Custom backfill</option>
         </select>
+        <div id="shopifyBackfillCustomWrap" style="display:none;">
+          <label for="shopifyBackfillStart">Custom start date</label>
+          <input type="date" id="shopifyBackfillStart" aria-label="Custom Shopify backfill start date">
+          <label for="shopifyBackfillEnd">Custom end date</label>
+          <input type="date" id="shopifyBackfillEnd" aria-label="Custom Shopify backfill end date">
+        </div>
       </div>
       <button id="shopifySyncBtn">Sync Shopify Orders</button>
       <div class="last-updated" data-source="SHOPIFY_SYNC">Last synced: -</div>
@@ -384,6 +393,9 @@ Status: Waiting</pre>
 <script>
   const shopifyBtn = document.getElementById("shopifySyncBtn");
   const shopifyBackfillDays = document.getElementById("shopifyBackfillDays");
+  const shopifyBackfillStart = document.getElementById("shopifyBackfillStart");
+  const shopifyBackfillEnd = document.getElementById("shopifyBackfillEnd");
+  const shopifyBackfillCustomWrap = document.getElementById("shopifyBackfillCustomWrap");
   const screens = Object.fromEntries(
     [...document.querySelectorAll("[data-screen]")].map(el => [el.dataset.screen, el])
   );
@@ -404,6 +416,7 @@ Status: Waiting</pre>
       }
       document.querySelectorAll('a[href="/index.html"]').forEach(el => el.style.display = currentUser.uploadPortalAccess ? "" : "none");
       document.querySelectorAll('a[href="/report.html"]').forEach(el => el.style.display = ["VIEW", "FULL"].includes(currentUser.reportPermission) ? "" : "none");
+      document.querySelectorAll(".founder-link").forEach(el => el.style.display = currentUser.userRole === "ADMIN" ? "" : "none");
       document.querySelectorAll(".users-link").forEach(el => el.style.display = currentUser.userManagementAccess ? "" : "none");
       return true;
     } catch {
@@ -449,10 +462,28 @@ Status: Waiting</pre>
     if (stateClass) screen.classList.add(stateClass);
   }
 
+  function hasFinalProcessingFailure(summary) {
+    if (!summary) return false;
+    if (summary.downstreamStatus) {
+      return summary.downstreamStatus === "FAILED";
+    }
+    return Boolean(summary.processingFailed || summary.functionFailed);
+  }
+
+  function getShopifyBackfillLabel(summary, fallback = "") {
+    if (summary?.backfillMode === "custom" && summary?.backfillStart && summary?.backfillEnd) {
+      return `Shopify Sync (custom ${summary.backfillStart} to ${summary.backfillEnd})`;
+    }
+    if (summary?.backfillDays) {
+      return `Shopify Sync (${summary.backfillDays} ${summary.backfillDays === 1 ? "day" : "days"})`;
+    }
+    return fallback || "Shopify Sync";
+  }
+
   function formatSummary(type, seconds, summary, ok, fallbackError = "") {
     const isStandaloneUpload = ["ABC", "KWIKENGAGE_AGENT_REPORT", "KWIKENGAGE_CSAT_REPORT", "OZONTEL_AGENT_CALL_SUMMARY", "AGENT_LOGIN_DETAILS"].includes(type);
     const label = type === "SHOPIFY_SYNC"
-      ? `Shopify Sync${summary?.backfillDays ? ` (${summary.backfillDays} days)` : ""}`
+      ? getShopifyBackfillLabel(summary)
       : type === "DELHIVERY_SHIPMENT"
         ? "Delhivery Upload"
         : type === "ABC"
@@ -499,6 +530,12 @@ Status: Waiting</pre>
 
     lines.push(`Orders Synced: ${summary.syncCount ?? 0}`);
 
+    if (summary.downstreamStatus === "SKIPPED") {
+      lines.push("Function: Skipped");
+      lines.push("Status: Completed");
+      return lines.join("\n");
+    }
+
     if (summary.functionCompleted) {
       lines.push("Function: Completed");
       lines.push("Status: Completed");
@@ -517,6 +554,18 @@ Status: Waiting</pre>
     if (!ok && fallbackError) lines.push(`Reason: ${fallbackError}`);
     return lines.join("\n");
   }
+
+  function syncShopifyBackfillUi() {
+    const isCustom = shopifyBackfillDays.value === "custom";
+    shopifyBackfillCustomWrap.style.display = isCustom ? "" : "none";
+    shopifyBackfillStart.required = isCustom;
+    shopifyBackfillEnd.required = isCustom;
+    if (!isCustom) shopifyBackfillStart.value = "";
+    if (!isCustom) shopifyBackfillEnd.value = "";
+  }
+
+  shopifyBackfillDays.addEventListener("change", syncShopifyBackfillUi);
+  syncShopifyBackfillUi();
 
   async function loadSyncStatus() {
     try {
@@ -600,7 +649,7 @@ Status: Waiting</pre>
         const seconds = timer.stop();
 
         if (res.ok) {
-          const hasProcessingFailure = Boolean(data.summary?.processingFailed || data.summary?.functionFailed);
+          const hasProcessingFailure = hasFinalProcessingFailure(data.summary);
           setScreenState(uploadType, formatSummary(uploadType, seconds, data.summary, true, data.error || ""), hasProcessingFailure ? "error" : "");
           form.reset();
           PremiumUX.toast(
@@ -628,24 +677,33 @@ Status: Waiting</pre>
 
   shopifyBtn.addEventListener("click", async () => {
     const screen = screens.SHOPIFY_SYNC;
-    const backfillDays = Number(shopifyBackfillDays.value || 1);
-    const label = `Shopify Sync (${backfillDays} days)`;
+    const backfillMode = shopifyBackfillDays.value === "custom" ? "custom" : "days";
+    const backfillStart = shopifyBackfillStart.value.trim();
+    const backfillEnd = shopifyBackfillEnd.value.trim();
+    const backfillDays = backfillMode === "days" ? Number(shopifyBackfillDays.value || 1) : null;
+    const label = backfillMode === "custom"
+      ? `Shopify Sync (custom ${backfillStart} to ${backfillEnd})`
+      : `Shopify Sync (${backfillDays} ${backfillDays === 1 ? "day" : "days"})`;
     PremiumUX.setButtonLoading(shopifyBtn, true, "Syncing...");
     PremiumUX.setSectionLoading(screen, true, "Syncing Shopify...");
     shopifyBackfillDays.disabled = true;
+    shopifyBackfillStart.disabled = true;
     const timer = startScreenTimer("SHOPIFY_SYNC", label);
 
     try {
+      const body = backfillMode === "custom"
+        ? { backfillMode, backfillStart, backfillEnd }
+        : { backfillMode, backfillDays };
       const res = await apiFetch("/api/sync-shopify", {
         method: "POST",
         headers: { "Content-Type": "application/json" },
-        body: JSON.stringify({ backfillDays })
+        body: JSON.stringify(body)
       });
       const data = await res.json();
       const seconds = timer.stop();
 
       if (res.ok) {
-        const hasProcessingFailure = Boolean(data.summary?.processingFailed || data.summary?.functionFailed);
+        const hasProcessingFailure = hasFinalProcessingFailure(data.summary);
         setScreenState("SHOPIFY_SYNC", formatSummary("SHOPIFY_SYNC", seconds, data.summary, true, data.error || ""), hasProcessingFailure ? "error" : "");
         PremiumUX.toast(
           hasProcessingFailure ? "Shopify orders imported, but downstream processing failed." : "Shopify sync finished.",
@@ -662,6 +720,7 @@ Status: Waiting</pre>
     } finally {
       PremiumUX.setButtonLoading(shopifyBtn, false);
       shopifyBackfillDays.disabled = false;
+      shopifyBackfillStart.disabled = false;
       PremiumUX.setSectionLoading(screen, false);
       loadSyncStatus();
     }

@@ -7,7 +7,7 @@ const fs = require("fs");
 const path = require("path");
 const { JSDOM } = require("jsdom");
 
-const html = fs.readFileSync(path.join(__dirname, "..", "public", "work.html"), "utf8");
+const html = fs.readFileSync(path.join(__dirname, "..", "..", "frontend", "work.html"), "utf8");
 let pass = 0, fail = 0;
 function check(name, cond, detail) {
   if (cond) { pass++; console.log(`  PASS  ${name}`); }
@@ -106,6 +106,14 @@ async function run() {
   doc.querySelector(".order-card").dispatchEvent(new dom.window.Event("click", { bubbles: true }));
   await waitFor(() => doc.querySelector(".delete-action-btn"));
   check("delete button visible for ADMIN w/ remarkDeleteAccess", !!doc.querySelector(".delete-action-btn"));
+  check(
+    "NDR remark dropdown includes Claimed From Courier",
+    [...doc.getElementById("csRemarks").options].some(option => option.value === "CLAIMED FROM COURIER")
+  );
+  check(
+    "NDR remark filter includes Claimed From Courier",
+    [...doc.querySelectorAll("#remarkFilterPanel input[type='checkbox']")].some(input => input.value === "CLAIMED FROM COURIER")
+  );
 
   // open modal
   doc.querySelector(".delete-action-btn").dispatchEvent(new dom.window.Event("click", { bubbles: true }));
@@ -212,6 +220,28 @@ async function run() {
     check("OPS does NOT see CS section", dc.getElementById("csSection").style.display === "none");
     check("OPS sees OPS section", dc.getElementById("opsSection").style.display === "block");
     check("OPS identity present", dc.getElementById("opsIdentity").querySelector(".identity-name").textContent === "Sujit Das");
+    d.window.close();
+  }
+
+  // ===== Tab-specific remark scope =====
+  console.log("\n[TABS] NDR-only remark scope");
+  {
+    const { dom: d } = buildDom(adminUser);
+    const dc = d.window.document;
+    await waitFor(() => dc.querySelector(".order-card"));
+    dc.querySelector(".order-card").dispatchEvent(new d.window.Event("click", { bubbles: true }));
+    await waitFor(() => dc.getElementById("csRemarks").options.length > 1);
+
+    const hasNdrRemark = () => [...dc.getElementById("csRemarks").options].some(option => option.value === "CLAIMED FROM COURIER");
+    check("NDR tab shows Claimed From Courier", hasNdrRemark());
+
+    dc.querySelector('.tab-btn[data-type="OFD"]').dispatchEvent(new d.window.Event("click", { bubbles: true }));
+    await waitFor(() => !hasNdrRemark());
+    check("OFD tab hides Claimed From Courier", !hasNdrRemark());
+    check(
+      "OFD remark filter hides Claimed From Courier",
+      ![...dc.querySelectorAll("#remarkFilterPanel input[type='checkbox']")].some(input => input.value === "CLAIMED FROM COURIER")
+    );
     d.window.close();
   }
 
