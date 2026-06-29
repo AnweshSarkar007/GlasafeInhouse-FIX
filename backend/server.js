@@ -22,6 +22,13 @@ const {
   normalizeStatusValue
 } = require("./services/workspaceOrderFilters");
 const {
+  CS_ACTIONS,
+  buildCsActionPlan,
+  cleanText: cleanCsText,
+  getCsActionSummary,
+  normalizeCsActionType
+} = require("./services/csWorkspace");
+const {
   buildSyncSummary,
   extractNumericMarker,
   loadSyncStatuses,
@@ -199,6 +206,8 @@ app.get("/ops-workspace.html", requirePageAuth, sendFrontendFile("ops-workspace.
 app.get("/cod-confirmation.html", requirePageAuth, sendFrontendFile("cod-confirmation.html"));
 
 app.get("/abc-workspace.html", requirePageAuth, sendFrontendFile("abc-workspace.html"));
+
+app.get("/cs-workspace.html", requirePageAuth, sendFrontendFile("cs-workspace.html"));
 
 app.get("/report.html", requirePageAuth, sendFrontendFile("report.html"));
 
@@ -979,6 +988,59 @@ function mapOrder(row) {
   };
 }
 
+function mapCsWorkspaceOrder(row) {
+  const summary = getCsActionSummary(row);
+  return {
+    id: row.id,
+    order_id_clean: row.order_id_clean || "",
+    order_id: row.order_id || "",
+    order_date: row.order_date || "",
+    customer_name: row.customer_name || "",
+    phone: row.phone || "",
+    payment_method: row.payment_method || "",
+    city: row.city || "",
+    state: row.state || "",
+    pincode: row.pincode || "",
+    order_total: row.order_total || "",
+    shopify_status: row.shopify_status || "",
+    current_status: row.current_status || "",
+    awb: row.awb || "",
+    courier_service: row.courier_service || "",
+    tracking_link: row.tracking_link || "",
+    cs_assigned_to_user_id: row.cs_assigned_to_user_id || "",
+    cs_assigned_to_name: row.cs_assigned_to_name || "",
+    cs_assigned_at: row.cs_assigned_at || "",
+    cs_lead_replacement_by: row.cs_lead_replacement_by || "",
+    cs_lead_replacement_by_user_id: row.cs_lead_replacement_by_user_id || "",
+    cs_lead_replacement_at: row.cs_lead_replacement_at || "",
+    cs_lead_replacement_order_id: row.cs_lead_replacement_order_id || "",
+    cs_lead_replacement_notes: row.cs_lead_replacement_notes || "",
+    cs_warehouse_debit_note_by: row.cs_warehouse_debit_note_by || "",
+    cs_warehouse_debit_note_by_user_id: row.cs_warehouse_debit_note_by_user_id || "",
+    cs_warehouse_debit_note_at: row.cs_warehouse_debit_note_at || "",
+    cs_warehouse_debit_note_amount: row.cs_warehouse_debit_note_amount ?? null,
+    cs_warehouse_debit_note_notes: row.cs_warehouse_debit_note_notes || "",
+    cs_store_credit_issued_by: row.cs_store_credit_issued_by || "",
+    cs_store_credit_issued_by_user_id: row.cs_store_credit_issued_by_user_id || "",
+    cs_store_credit_issued_at: row.cs_store_credit_issued_at || "",
+    cs_store_credit_issued_amount: row.cs_store_credit_issued_amount ?? null,
+    cs_store_credit_issued_notes: row.cs_store_credit_issued_notes || "",
+    cs_store_credit_issued_approved_by: row.cs_store_credit_issued_approved_by || "",
+    cs_refund_issued_by: row.cs_refund_issued_by || "",
+    cs_refund_issued_by_user_id: row.cs_refund_issued_by_user_id || "",
+    cs_refund_issued_at: row.cs_refund_issued_at || "",
+    cs_refund_issued_amount: row.cs_refund_issued_amount ?? null,
+    cs_refund_issued_notes: row.cs_refund_issued_notes || "",
+    cs_refund_issued_approved_by: row.cs_refund_issued_approved_by || "",
+    cs_latest_action_type: summary.latestActionType || "",
+    cs_latest_action_label: summary.latestActionLabel || "",
+    cs_latest_action_by: summary.latestActionBy || "",
+    cs_latest_action_at: summary.latestActionAt || "",
+    cs_latest_action_summary: summary.latestActionSummary || "",
+    cs_worked: summary.latestActionType !== ""
+  };
+}
+
 function normalizeAllowed(value, allowedValues, fallback) {
   const normalized = String(value || fallback).trim().toUpperCase();
   return allowedValues.includes(normalized) ? normalized : fallback;
@@ -1008,6 +1070,23 @@ function parseReportTags(value) {
 // first ('asc'); only 'desc' flips it to newest first.
 function parseSortDir(value) {
   return String(value || "asc").trim().toLowerCase() === "desc" ? "desc" : "asc";
+}
+
+function resolveCsWorkspaceFilters(query) {
+  const actionType = normalizeAllowed(query.actionType, [
+    "ALL",
+    "LEAD_REPLACEMENT",
+    "WAREHOUSE_DEBIT_NOTE_RAISED",
+    "STORE_CREDIT_ISSUED",
+    "REFUND_ISSUED"
+  ], "ALL");
+  const workStatus = normalizeAllowed(query.workStatus, ["ALL", "WORKED", "UNWORKED"], "ALL");
+  const assignment = normalizeAllowed(query.assignment, ["ALL", "MINE", "UNASSIGNED", "OTHERS"], "ALL");
+  const payment = normalizeAllowed(query.payment, ["ALL", "COD", "PREPAID", "UNDEFINED"], "ALL");
+  const search = String(query.search || "").trim();
+  const sortDir = parseSortDir(query.sortDir);
+
+  return { actionType, workStatus, assignment, payment, search, sortDir };
 }
 
 function isTransitEligibleStatus(value) {
@@ -3439,6 +3518,48 @@ async function persistWorkspaceSave({ orderId, actionId, agentName, agentUserId,
   return { logsInserted: snapshotRows.length, via: "fallback" };
 }
 
+async function getCsWorkspaceOrdersPage(filters, page, pageSize, currentUserId) {
+  const rpcParams = {
+    p_search: filters.search,
+    p_payment: filters.payment,
+    p_action_type: filters.actionType,
+    p_work_status: filters.workStatus,
+    p_assignment: filters.assignment,
+    p_current_user_id: currentUserId || null,
+    p_page: page,
+    p_page_size: pageSize,
+    p_sort_dir: filters.sortDir || "desc"
+  };
+
+  const { data, error } = await supabase.rpc("get_cs_workspace_orders_paginated", rpcParams);
+  if (error) {
+    throw new Error(`${error.message}. Ensure sql/get_cs_workspace_orders_paginated.sql has been run in Supabase.`);
+  }
+
+  return normalizeRpcPayload(data);
+}
+
+function csWorkspaceExportCsvLine(row) {
+  const latest = {
+    type: row.cs_latest_action_label || "",
+    by: row.cs_latest_action_by || "",
+    at: row.cs_latest_action_at || "",
+    summary: row.cs_latest_action_summary || ""
+  };
+
+  return [
+    csvEscape(row.order_id || row.order_id_clean || ""),
+    csvEscape(row.customer_name || ""),
+    csvEscape(row.phone || ""),
+    csvEscape(row.payment_method || ""),
+    csvEscape(row.current_status || ""),
+    csvEscape(latest.type),
+    csvEscape(latest.by),
+    csvEscape(latest.at),
+    csvEscape(latest.summary)
+  ].join(",") + "\r\n";
+}
+
 app.post("/api/workspace/save", requireAuth, requireWorkspaceEdit, async (req, res) => {
   try {
     const { order_id_clean, newData: requestedNewData } = req.body;
@@ -3611,6 +3732,220 @@ app.post("/api/workspace/save", requireAuth, requireWorkspaceEdit, async (req, r
       success: false,
       error: err.message
     });
+  }
+});
+
+app.get("/api/cs-workspace/orders", requireAuth, async (req, res) => {
+  try {
+    const filters = resolveCsWorkspaceFilters(req.query);
+    const page = Math.max(parseInt(req.query.page, 10) || 1, 1);
+    const requestedPageSize = parseInt(req.query.pageSize, 10) || 50;
+    const pageSize = [50, 100].includes(requestedPageSize) ? requestedPageSize : 50;
+
+    const payload = await getCsWorkspaceOrdersPage(filters, page, pageSize, req.user.id);
+    const rows = Array.isArray(payload.data) ? payload.data : [];
+    const totalCount = Number(payload.totalCount ?? payload.total_count ?? 0);
+    const totalPages = totalCount > 0 ? Math.ceil(totalCount / pageSize) : 0;
+
+    res.json({
+      success: true,
+      page,
+      pageSize,
+      totalCount,
+      totalPages,
+      hasPreviousPage: page > 1,
+      hasNextPage: totalPages > 0 && page < totalPages,
+      data: rows.map(mapCsWorkspaceOrder)
+    });
+  } catch (err) {
+    res.status(500).json({ success: false, error: err.message });
+  }
+});
+
+app.get("/api/cs-workspace/export", requireAuth, async (req, res) => {
+  try {
+    const filters = resolveCsWorkspaceFilters(req.query);
+    const stamp = getIndiaDateKey(new Date());
+    const pageSize = 1000;
+
+    res.setHeader("Content-Type", "text/csv; charset=utf-8");
+    res.setHeader("Content-Disposition", `attachment; filename="CS_Workspace_${stamp}.csv"`);
+    res.write("\uFEFF" + [
+      "Order ID",
+      "Customer",
+      "Phone",
+      "Payment",
+      "Status",
+      "Latest CS Action",
+      "Latest Action By",
+      "Latest Action At",
+      "Latest Summary"
+    ].map(csvEscape).join(",") + "\r\n");
+
+    let page = 1;
+    while (true) {
+      const payload = await getCsWorkspaceOrdersPage(filters, page, pageSize, req.user.id);
+      const rows = Array.isArray(payload.data) ? payload.data : [];
+      if (!rows.length) break;
+      for (const row of rows) {
+        res.write(csWorkspaceExportCsvLine(row));
+      }
+      if (rows.length < pageSize) break;
+      page += 1;
+    }
+
+    res.end();
+  } catch (err) {
+    if (res.headersSent) return res.end();
+    res.status(500).json({ success: false, error: err.message });
+  }
+});
+
+app.post("/api/cs-workspace/assign-ticket", requireAuth, async (req, res) => {
+  try {
+    if (!(req.user?.userRole === "ADMIN" || req.user?.workspacePermission === "EDIT")) {
+      return res.status(403).json({ success: false, error: "Workspace edit access required" });
+    }
+
+    const orderId = String(req.body?.order_id_clean || "").trim();
+    if (!orderId) {
+      return res.status(400).json({ success: false, error: "order_id_clean missing" });
+    }
+
+    const { data, error } = await supabase
+      .from("master_orders")
+      .update({
+        cs_assigned_to_user_id: req.user.id,
+        cs_assigned_to_name: req.user.employeeName || null,
+        cs_assigned_at: new Date().toISOString()
+      })
+      .eq("order_id_clean", orderId)
+      .is("cs_assigned_to_user_id", null)
+      .select("order_id_clean")
+      .limit(1);
+
+    if (error) throw error;
+    if (!Array.isArray(data) || data.length === 0) {
+      return res.status(409).json({ success: false, error: "This ticket is already assigned to another agent." });
+    }
+
+    res.json({ success: true, order_id_clean: orderId });
+  } catch (err) {
+    res.status(err.statusCode || 500).json({ success: false, error: err.message });
+  }
+});
+
+app.post("/api/cs-workspace/unassign-ticket", requireAuth, async (req, res) => {
+  try {
+    if (!(req.user?.userRole === "ADMIN" || req.user?.workspacePermission === "EDIT")) {
+      return res.status(403).json({ success: false, error: "Workspace edit access required" });
+    }
+
+    const orderId = String(req.body?.order_id_clean || "").trim();
+    if (!orderId) {
+      return res.status(400).json({ success: false, error: "order_id_clean missing" });
+    }
+
+    const { data, error } = await supabase
+      .from("master_orders")
+      .update({
+        cs_assigned_to_user_id: null,
+        cs_assigned_to_name: null,
+        cs_assigned_at: null
+      })
+      .eq("order_id_clean", orderId)
+      .or(`cs_assigned_to_user_id.is.null,cs_assigned_to_user_id.eq.${req.user.id}`)
+      .select("order_id_clean")
+      .limit(1);
+
+    if (error) throw error;
+    if (!Array.isArray(data) || data.length === 0) {
+      return res.status(409).json({ success: false, error: "This ticket is not assigned to you." });
+    }
+
+    res.json({ success: true, order_id_clean: orderId });
+  } catch (err) {
+    res.status(err.statusCode || 500).json({ success: false, error: err.message });
+  }
+});
+
+app.post("/api/cs-workspace/save", requireAuth, async (req, res) => {
+  try {
+    if (!(req.user?.userRole === "ADMIN" || req.user?.workspacePermission === "EDIT")) {
+      return res.status(403).json({ success: false, error: "Workspace edit access required" });
+    }
+
+    const orderId = cleanCsText(req.body?.order_id_clean);
+    const actionType = normalizeCsActionType(
+      req.body?.action_type ||
+      req.body?.actionType ||
+      req.body?.cs_action_type ||
+      req.body?.csActionType
+    );
+    const submitted = req.body?.newData || req.body?.data || req.body?.payload || {};
+
+    if (!orderId) {
+      return res.status(400).json({ success: false, error: "order_id_clean missing" });
+    }
+
+    const { data: row, error: fetchError } = await supabase
+      .from("master_orders")
+      .select("*")
+      .eq("order_id_clean", orderId)
+      .single();
+    if (fetchError) throw fetchError;
+
+    if (!row?.cs_assigned_to_user_id) {
+      return res.status(409).json({ success: false, error: "Assign this ticket to yourself before saving." });
+    }
+    if (String(row.cs_assigned_to_user_id) !== String(req.user.id || "")) {
+      return res.status(409).json({ success: false, error: "This ticket is assigned to another agent." });
+    }
+
+    const plan = buildCsActionPlan({
+      actionType,
+      submitted,
+      row,
+      agentName: req.user.employeeName || "",
+      agentUserId: req.user.id,
+      now: new Date().toISOString()
+    });
+
+    const actionId = crypto.randomUUID();
+    const rpcParams = {
+      p_order_id_clean: orderId,
+      p_action_id: actionId,
+      p_agent_name: req.user.employeeName || "",
+      p_agent_user_id: req.user.id,
+      p_agent_role: req.user.userRole || null,
+      p_action_type: plan.actionType,
+      p_lead_replacement_order_id: plan.actionType === "LEAD_REPLACEMENT" ? plan.normalizedValues.lead_replacement_order_id : null,
+      p_lead_replacement_notes: plan.actionType === "LEAD_REPLACEMENT" ? plan.normalizedValues.lead_replacement_notes : null,
+      p_warehouse_debit_note_amount: plan.actionType === "WAREHOUSE_DEBIT_NOTE_RAISED" ? plan.normalizedValues.warehouse_debit_note_amount : null,
+      p_warehouse_debit_note_notes: plan.actionType === "WAREHOUSE_DEBIT_NOTE_RAISED" ? plan.normalizedValues.warehouse_debit_note_notes : null,
+      p_store_credit_issued_amount: plan.actionType === "STORE_CREDIT_ISSUED" ? plan.normalizedValues.store_credit_issued_amount : null,
+      p_store_credit_issued_notes: plan.actionType === "STORE_CREDIT_ISSUED" ? plan.normalizedValues.store_credit_issued_notes : null,
+      p_store_credit_issued_approved_by: plan.actionType === "STORE_CREDIT_ISSUED" ? plan.normalizedValues.store_credit_issued_approved_by : null,
+      p_refund_issued_amount: plan.actionType === "REFUND_ISSUED" ? plan.normalizedValues.refund_issued_amount : null,
+      p_refund_issued_notes: plan.actionType === "REFUND_ISSUED" ? plan.normalizedValues.refund_issued_notes : null,
+      p_refund_issued_approved_by: plan.actionType === "REFUND_ISSUED" ? plan.normalizedValues.refund_issued_approved_by : null
+    };
+
+    const { data: rpcData, error } = await supabase.rpc("save_cs_workspace_case", rpcParams);
+    if (error) throw error;
+
+    res.json({
+      success: true,
+      action_id: actionId,
+      logs_inserted: Number(rpcData?.logs_inserted ?? plan.changes.length),
+      action_type: plan.actionType,
+      action_label: plan.actionLabel
+    });
+  } catch (err) {
+    if (/No changes detected/i.test(err.message || "")) {
+      return res.status(400).json({ success: false, error: "No changes detected" });
+    }
+    res.status(err.statusCode || 500).json({ success: false, error: err.message });
   }
 });
 

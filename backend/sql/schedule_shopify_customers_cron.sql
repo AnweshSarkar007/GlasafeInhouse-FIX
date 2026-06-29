@@ -7,8 +7,8 @@ create extension if not exists pg_net;
 
 select
   cron.schedule(
-    'shopify-customers-hourly',
-    '0 * * * *',
+    'shopify-customers-12h',
+    '0 */12 * * *',
     $$
     select
       net.http_post(
@@ -17,12 +17,12 @@ select
           'Content-Type', 'application/json',
           'Authorization', 'Bearer ' || (select decrypted_secret from vault.decrypted_secrets where name = 'cron_secret')
         ),
-        body := '{"mode":"all"}'::jsonb
+        body := '{"mode":"days","days":1}'::jsonb
       );
     $$
   )
 where not exists (
   select 1
   from cron.job
-  where jobname = 'shopify-customers-hourly'
+  where jobname = 'shopify-customers-12h'
 );

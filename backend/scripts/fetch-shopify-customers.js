@@ -240,7 +240,6 @@ function buildCustomerRow(customer, storeCredit) {
     phone: normalizeText(customer?.phone),
     total_spent: totalSpent,
     average_order_value: averageOrderValue,
-    lifetime_value: totalSpent,
     store_credit: Number(Number(storeCredit || 0).toFixed(2)),
     updated_at: new Date().toISOString(),
   };

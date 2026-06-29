@@ -144,6 +144,172 @@ begin
 
   update public.master_orders mo
   set
+    cs_lead_replacement_by = (
+      select nullif(ol.agent_name, '')
+      from public.order_logs ol
+      where ol.order_id_clean = p_order_id_clean
+        and ol.field_name in ('cs_lead_replacement_order_id', 'cs_lead_replacement_notes')
+      order by ol.created_at desc, ol.id desc
+      limit 1
+    ),
+    cs_lead_replacement_by_user_id = (
+      select ol.agent_user_id
+      from public.order_logs ol
+      where ol.order_id_clean = p_order_id_clean
+        and ol.field_name in ('cs_lead_replacement_order_id', 'cs_lead_replacement_notes')
+      order by ol.created_at desc, ol.id desc
+      limit 1
+    ),
+    cs_lead_replacement_at = (
+      select ol.created_at
+      from public.order_logs ol
+      where ol.order_id_clean = p_order_id_clean
+        and ol.field_name in ('cs_lead_replacement_order_id', 'cs_lead_replacement_notes')
+      order by ol.created_at desc, ol.id desc
+      limit 1
+    ),
+    cs_lead_replacement_order_id = (
+      select nullif(ol.new_value, '')
+      from public.order_logs ol
+      where ol.order_id_clean = p_order_id_clean and ol.field_name = 'cs_lead_replacement_order_id'
+      order by ol.created_at desc, ol.id desc
+      limit 1
+    ),
+    cs_lead_replacement_notes = (
+      select nullif(ol.new_value, '')
+      from public.order_logs ol
+      where ol.order_id_clean = p_order_id_clean and ol.field_name = 'cs_lead_replacement_notes'
+      order by ol.created_at desc, ol.id desc
+      limit 1
+    ),
+    cs_warehouse_debit_note_by = (
+      select nullif(ol.agent_name, '')
+      from public.order_logs ol
+      where ol.order_id_clean = p_order_id_clean
+        and ol.field_name in ('cs_warehouse_debit_note_amount', 'cs_warehouse_debit_note_notes')
+      order by ol.created_at desc, ol.id desc
+      limit 1
+    ),
+    cs_warehouse_debit_note_by_user_id = (
+      select ol.agent_user_id
+      from public.order_logs ol
+      where ol.order_id_clean = p_order_id_clean
+        and ol.field_name in ('cs_warehouse_debit_note_amount', 'cs_warehouse_debit_note_notes')
+      order by ol.created_at desc, ol.id desc
+      limit 1
+    ),
+    cs_warehouse_debit_note_at = (
+      select ol.created_at
+      from public.order_logs ol
+      where ol.order_id_clean = p_order_id_clean
+        and ol.field_name in ('cs_warehouse_debit_note_amount', 'cs_warehouse_debit_note_notes')
+      order by ol.created_at desc, ol.id desc
+      limit 1
+    ),
+    cs_warehouse_debit_note_amount = (
+      select nullif(ol.new_value, '')::numeric(14,2)
+      from public.order_logs ol
+      where ol.order_id_clean = p_order_id_clean and ol.field_name = 'cs_warehouse_debit_note_amount'
+      order by ol.created_at desc, ol.id desc
+      limit 1
+    ),
+    cs_warehouse_debit_note_notes = (
+      select nullif(ol.new_value, '')
+      from public.order_logs ol
+      where ol.order_id_clean = p_order_id_clean and ol.field_name = 'cs_warehouse_debit_note_notes'
+      order by ol.created_at desc, ol.id desc
+      limit 1
+    ),
+    cs_store_credit_issued_by = (
+      select nullif(ol.agent_name, '')
+      from public.order_logs ol
+      where ol.order_id_clean = p_order_id_clean
+        and ol.field_name in ('cs_store_credit_issued_amount', 'cs_store_credit_issued_notes', 'cs_store_credit_issued_approved_by')
+      order by ol.created_at desc, ol.id desc
+      limit 1
+    ),
+    cs_store_credit_issued_by_user_id = (
+      select ol.agent_user_id
+      from public.order_logs ol
+      where ol.order_id_clean = p_order_id_clean
+        and ol.field_name in ('cs_store_credit_issued_amount', 'cs_store_credit_issued_notes', 'cs_store_credit_issued_approved_by')
+      order by ol.created_at desc, ol.id desc
+      limit 1
+    ),
+    cs_store_credit_issued_at = (
+      select ol.created_at
+      from public.order_logs ol
+      where ol.order_id_clean = p_order_id_clean
+        and ol.field_name in ('cs_store_credit_issued_amount', 'cs_store_credit_issued_notes', 'cs_store_credit_issued_approved_by')
+      order by ol.created_at desc, ol.id desc
+      limit 1
+    ),
+    cs_store_credit_issued_amount = (
+      select nullif(ol.new_value, '')::numeric(14,2)
+      from public.order_logs ol
+      where ol.order_id_clean = p_order_id_clean and ol.field_name = 'cs_store_credit_issued_amount'
+      order by ol.created_at desc, ol.id desc
+      limit 1
+    ),
+    cs_store_credit_issued_notes = (
+      select nullif(ol.new_value, '')
+      from public.order_logs ol
+      where ol.order_id_clean = p_order_id_clean and ol.field_name = 'cs_store_credit_issued_notes'
+      order by ol.created_at desc, ol.id desc
+      limit 1
+    ),
+    cs_store_credit_issued_approved_by = (
+      select nullif(ol.new_value, '')
+      from public.order_logs ol
+      where ol.order_id_clean = p_order_id_clean and ol.field_name = 'cs_store_credit_issued_approved_by'
+      order by ol.created_at desc, ol.id desc
+      limit 1
+    ),
+    cs_refund_issued_by = (
+      select nullif(ol.agent_name, '')
+      from public.order_logs ol
+      where ol.order_id_clean = p_order_id_clean
+        and ol.field_name in ('cs_refund_issued_amount', 'cs_refund_issued_notes', 'cs_refund_issued_approved_by')
+      order by ol.created_at desc, ol.id desc
+      limit 1
+    ),
+    cs_refund_issued_by_user_id = (
+      select ol.agent_user_id
+      from public.order_logs ol
+      where ol.order_id_clean = p_order_id_clean
+        and ol.field_name in ('cs_refund_issued_amount', 'cs_refund_issued_notes', 'cs_refund_issued_approved_by')
+      order by ol.created_at desc, ol.id desc
+      limit 1
+    ),
+    cs_refund_issued_at = (
+      select ol.created_at
+      from public.order_logs ol
+      where ol.order_id_clean = p_order_id_clean
+        and ol.field_name in ('cs_refund_issued_amount', 'cs_refund_issued_notes', 'cs_refund_issued_approved_by')
+      order by ol.created_at desc, ol.id desc
+      limit 1
+    ),
+    cs_refund_issued_amount = (
+      select nullif(ol.new_value, '')::numeric(14,2)
+      from public.order_logs ol
+      where ol.order_id_clean = p_order_id_clean and ol.field_name = 'cs_refund_issued_amount'
+      order by ol.created_at desc, ol.id desc
+      limit 1
+    ),
+    cs_refund_issued_notes = (
+      select nullif(ol.new_value, '')
+      from public.order_logs ol
+      where ol.order_id_clean = p_order_id_clean and ol.field_name = 'cs_refund_issued_notes'
+      order by ol.created_at desc, ol.id desc
+      limit 1
+    ),
+    cs_refund_issued_approved_by = (
+      select nullif(ol.new_value, '')
+      from public.order_logs ol
+      where ol.order_id_clean = p_order_id_clean and ol.field_name = 'cs_refund_issued_approved_by'
+      order by ol.created_at desc, ol.id desc
+      limit 1
+    ),
     cs_agent = (
       select nullif(ol.new_value, '')
       from public.order_logs ol

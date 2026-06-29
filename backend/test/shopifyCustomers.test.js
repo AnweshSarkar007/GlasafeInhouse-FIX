@@ -30,7 +30,6 @@ test("buildCustomerRow maps customer totals and store credit", () => {
   assert.equal(row.customer_name, "Asha Singh");
   assert.equal(row.total_spent, 1200);
   assert.equal(row.average_order_value, 300);
-  assert.equal(row.lifetime_value, 1200);
   assert.equal(row.store_credit, 150.25);
 });
 
