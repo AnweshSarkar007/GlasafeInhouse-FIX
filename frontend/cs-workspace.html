@@ -952,7 +952,7 @@
     return params;
   }
 
-  async function loadRows() {
+  async function loadRows({ focusKey = "", fallbackIndex = -1, scrollTop = null } = {}) {
     if (isLoading) return;
     isLoading = true;
     updatePageUi();
@@ -965,19 +965,33 @@
       totalCount = Number(result.totalCount || 0);
       totalPages = Number(result.totalPages || 0);
       currentPage = Number(result.page || currentPage);
+      if (!currentRows.length && currentPage > 1) {
+        currentPage--;
+        isLoading = false;
+        return await loadRows({ focusKey, fallbackIndex, scrollTop });
+      }
       if (!currentRows.length) {
         currentRow = null;
         emptyState.style.display = "";
         detailsPanel.style.display = "none";
       } else {
-        if (!currentRow || !currentRows.some(row => String(row.order_id_clean) === String(currentRow.order_id_clean))) {
-          currentRow = currentRows[0];
-        } else {
-          currentRow = currentRows.find(row => String(row.order_id_clean) === String(currentRow.order_id_clean)) || currentRows[0];
+        let nextRow = null;
+        if (focusKey) {
+          nextRow = currentRows.find(row => String(row.order_id_clean) === String(focusKey)) || null;
         }
+        if (!nextRow && currentRow) {
+          nextRow = currentRows.find(row => String(row.order_id_clean) === String(currentRow.order_id_clean)) || null;
+        }
+        if (!nextRow && fallbackIndex >= 0) {
+          nextRow = currentRows[Math.min(fallbackIndex, currentRows.length - 1)] || null;
+        }
+        currentRow = nextRow || currentRows[0];
       }
       renderOrderList();
-      if (currentRow) await selectOrder(currentRows.findIndex(row => String(row.order_id_clean) === String(currentRow.order_id_clean)));
+      if (currentRow) {
+        await selectOrder(currentRows.findIndex(row => String(row.order_id_clean) === String(currentRow.order_id_clean)));
+        if (typeof scrollTop === "number") orderList.scrollTop = scrollTop;
+      }
       else historyList.innerHTML = `<div class="history-empty">Select an order to view history.</div>`;
     } catch (err) {
       orderList.innerHTML = `<div class="history-empty">❌ ${escapeHtml(err.message)}</div>`;
@@ -1101,6 +1115,9 @@
           return;
         }
         try {
+          const previousKey = currentRow.order_id_clean;
+          const previousIndex = currentRows.findIndex(row => String(row.order_id_clean) === String(previousKey));
+          const previousScrollTop = orderList.scrollTop;
           const res = await apiFetch(`/api/workspace/actions/${encodeURIComponent(actionId)}`, {
             method: "DELETE",
             headers: { "Content-Type": "application/json" },
@@ -1109,7 +1126,7 @@
           const result = await res.json();
           if (!res.ok || !result.success) throw new Error(result.error || "Delete failed");
           PremiumUX.toast("History entry deleted.", "success");
-          await loadRows();
+          await loadRows({ focusKey: previousKey, fallbackIndex: previousIndex, scrollTop: previousScrollTop });
         } catch (err) {
           PremiumUX.toast(err.message, "error");
         }
@@ -1144,6 +1161,9 @@
 
     try {
       PremiumUX.setButtonLoading(saveBtn, true, "Saving...");
+      const previousKey = currentRow.order_id_clean;
+      const previousIndex = currentRows.findIndex(row => String(row.order_id_clean) === String(previousKey));
+      const previousScrollTop = orderList.scrollTop;
       const res = await apiFetch("/api/cs-workspace/save", {
         method: "POST",
         headers: { "Content-Type": "application/json" },
@@ -1157,9 +1177,7 @@
       if (!res.ok || !result.success) throw new Error(result.error || "Save failed");
       PremiumUX.toast(`Saved ${ACTION_LABELS[type] || "CS action"}.`, "success");
       clearCurrentActionValues();
-      await loadRows();
-      const next = currentRows.find(row => String(row.order_id_clean) === String(currentRow.order_id_clean));
-      if (next) await selectOrder(currentRows.findIndex(row => String(row.order_id_clean) === String(next.order_id_clean)));
+      await loadRows({ focusKey: previousKey, fallbackIndex: previousIndex, scrollTop: previousScrollTop });
     } catch (err) {
       PremiumUX.toast(err.message, "error");
     } finally {

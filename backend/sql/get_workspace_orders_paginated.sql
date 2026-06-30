@@ -123,11 +123,13 @@ queue_filtered as (
       p.type = 'NDR'
       and b.normalized_status like '%NDR%'
       and not b.has_delivered_signal
+      and nullif(trim(coalesce(b.cancelled_at::text, '')), '') is null
       )
       or (
         p.type = 'OFD'
         and b.normalized_status in ('OUT FOR DELIVERY', 'OFD')
         and not b.has_delivered_signal
+        and nullif(trim(coalesce(b.cancelled_at::text, '')), '') is null
       )
       or (
         p.type = 'RTO'

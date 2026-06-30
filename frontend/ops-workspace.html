@@ -1273,7 +1273,7 @@
     return params.toString();
   }
 
-  async function loadOrders() {
+  async function loadOrders({ focusKey = "", fallbackIndex = -1, scrollTop = null } = {}) {
     PremiumUX.setSectionLoading(orderList, true, "Loading orders...");
     orderList.innerHTML = `<div class="list-empty">Loading orders...</div>`;
     try {
@@ -1287,6 +1287,11 @@
       page = result.page || page;
       summary = result.summary || {};
 
+      if (!currentRows.length && page > 1) {
+        page--;
+        return await loadOrders({ focusKey, fallbackIndex, scrollTop });
+      }
+
       if (result.filters) {
         buildMultiselect(document.getElementById("msFinancial"), "financialStatuses", result.filters.financialStatuses || []);
         buildMultiselect(document.getElementById("msPayment"), "paymentMethods", result.filters.paymentMethods || []);
@@ -1295,6 +1300,22 @@
 
       renderOrders();
       renderStats();
+      if (currentRows.length) {
+        let nextIndex = -1;
+        if (focusKey) {
+          nextIndex = currentRows.findIndex(row => String(row.order_id_clean || row.order_id || "") === String(focusKey));
+        }
+        if (nextIndex === -1 && selectedKey) {
+          nextIndex = currentRows.findIndex(row => String(row.order_id_clean || row.order_id || "") === String(selectedKey));
+        }
+        if (nextIndex === -1 && fallbackIndex >= 0) {
+          nextIndex = Math.min(fallbackIndex, currentRows.length - 1);
+        }
+        if (nextIndex >= 0) selectOrder(nextIndex);
+        if (typeof scrollTop === "number") orderList.scrollTop = scrollTop;
+      } else {
+        selectedKey = null;
+      }
     } catch (err) {
       orderList.innerHTML = `<div class="list-empty">Error: ${escapeHtml(err.message)}</div>`;
       PremiumUX.toast(err.message, "error");
@@ -1459,6 +1480,8 @@
         event.stopPropagation();
         const orderId = btn.dataset.orderId;
         if (!orderId || btn.disabled) return;
+        const previousIndex = currentRows.findIndex(row => String(row.order_id_clean || row.order_id || "") === String(orderId));
+        const previousScrollTop = orderList.scrollTop;
         try {
           PremiumUX.setButtonLoading(btn, true, "Dispatching...");
           const res = await apiFetch("/api/ops-workspace/bulk-action", {
@@ -1469,7 +1492,7 @@
           const result = await res.json();
           if (!res.ok || !result.success) throw new Error(result.error || "Quick dispatch failed");
           PremiumUX.toast("Quick dispatch applied.", "success");
-          await loadOrders();
+          await loadOrders({ focusKey: orderId, fallbackIndex: previousIndex, scrollTop: previousScrollTop });
         } catch (err) {
           PremiumUX.setButtonLoading(btn, false);
           PremiumUX.toast(err.message, "error");
@@ -1482,6 +1505,8 @@
         event.stopPropagation();
         const orderId = btn.dataset.orderId;
         if (!orderId || btn.disabled) return;
+        const previousIndex = currentRows.findIndex(row => String(row.order_id_clean || row.order_id || "") === String(orderId));
+        const previousScrollTop = orderList.scrollTop;
         try {
           PremiumUX.setButtonLoading(btn, true, "Punching...");
           const res = await apiFetch("/api/ops-workspace/bulk-action", {
@@ -1492,7 +1517,7 @@
           const result = await res.json();
           if (!res.ok || !result.success) throw new Error(result.error || "Punch failed");
           PremiumUX.toast("Punch applied.", "success");
-          await loadOrders();
+          await loadOrders({ focusKey: orderId, fallbackIndex: previousIndex, scrollTop: previousScrollTop });
         } catch (err) {
           PremiumUX.setButtonLoading(btn, false);
           PremiumUX.toast(err.message, "error");
@@ -1579,6 +1604,11 @@
   // then reload so marked orders re-sort to the bottom.
   async function runBulkAction(action, value, orderIds) {
     if (!orderIds || !orderIds.length) return;
+    const previousScrollTop = orderList.scrollTop;
+    const previousFocusKey = orderIds.length === 1 ? orderIds[0] : "";
+    const previousIndex = previousFocusKey
+      ? currentRows.findIndex(r => String(r.order_id_clean || r.order_id || "") === String(previousFocusKey))
+      : -1;
     try {
       const res = await apiFetch("/api/ops-workspace/bulk-action", {
         method: "POST",
@@ -1592,12 +1622,7 @@
       PremiumUX.toast(`${label} ${value ? "applied to" : "removed from"} ${result.updated} order(s).`, "success");
 
       if (value) selected.clear();
-      const reopenKey = (!value && orderIds.length === 1) ? orderIds[0] : null;
-      await loadOrders();
-      if (reopenKey) {
-        const idx = currentRows.findIndex(r => (r.order_id_clean || r.order_id) === reopenKey);
-        if (idx >= 0) selectOrder(idx);
-      }
+      await loadOrders({ focusKey: previousFocusKey, fallbackIndex: previousIndex, scrollTop: previousScrollTop });
     } catch (err) {
       PremiumUX.toast(err.message, "error");
     }
@@ -1790,6 +1815,8 @@
       PremiumUX.toast(msg, "error");
       return;
     }
+    const previousIndex = currentRows.findIndex(r => String(r.order_id_clean || r.order_id || "") === String(selectedKey));
+    const previousScrollTop = orderList.scrollTop;
     try {
       status.textContent = "Saving...";
       const res = await apiFetch("/api/ops-workspace/remark", {
@@ -1800,7 +1827,7 @@
       const result = await res.json();
       if (!res.ok || !result.success) throw new Error(result.error || "Remark save failed");
 
-      await loadOrders();
+      await loadOrders({ focusKey: selectedKey, fallbackIndex: previousIndex, scrollTop: previousScrollTop });
       PremiumUX.toast("Remark saved.", "success");
     } catch (err) {
       status.textContent = err.message;

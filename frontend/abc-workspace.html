@@ -1067,7 +1067,7 @@
     return params.toString();
   }
 
-  async function loadOrders({ preserveSelection = false } = {}) {
+  async function loadOrders({ preserveSelection = false, focusKey = "", fallbackIndex = -1, scrollTop = null } = {}) {
     PremiumUX.setSectionLoading(orderList, true, "Loading leads...");
     orderList.innerHTML = '<div class="list-empty">Loading leads...</div>';
     try {
@@ -1083,6 +1083,11 @@
 
       updateStats(result.summary || {});
       renderPagination();
+
+      if (!currentRows.length && state.page > 1) {
+        state.page--;
+        return await loadOrders({ preserveSelection, focusKey, fallbackIndex, scrollTop });
+      }
 
       if (!currentRows.length) {
         orderList.innerHTML = '<div class="list-empty">No leads match these filters.</div>';
@@ -1188,12 +1193,18 @@
         });
       });
 
-      if (previouslySelected) {
-        const foundIndex = currentRows.findIndex(row => getLeadKey(row) === previouslySelected);
-        openLead(foundIndex >= 0 ? foundIndex : 0);
-      } else {
-        openLead(0);
+      let nextIndex = -1;
+      if (focusKey) {
+        nextIndex = currentRows.findIndex(row => getLeadKey(row) === focusKey);
       }
+      if (nextIndex === -1 && previouslySelected) {
+        nextIndex = currentRows.findIndex(row => getLeadKey(row) === previouslySelected);
+      }
+      if (nextIndex === -1 && fallbackIndex >= 0) {
+        nextIndex = Math.min(fallbackIndex, currentRows.length - 1);
+      }
+      openLead(nextIndex >= 0 ? nextIndex : 0);
+      if (typeof scrollTop === "number") orderList.scrollTop = scrollTop;
 
       setSelectionUi();
     } catch (err) {
@@ -1302,6 +1313,9 @@
       draft_order_id: draftOrderId.value.trim(),
       conversions
     };
+    const previousKey = getLeadKey(row);
+    const previousIndex = selectedIndex;
+    const previousScrollTop = orderList.scrollTop;
 
     try {
       PremiumUX.setButtonLoading(saveBtn, true, "Saving...");
@@ -1313,7 +1327,7 @@
       const result = await res.json();
       if (!res.ok || !result.success) throw new Error(result.error || "Save failed");
       PremiumUX.toast("Outcome saved.", "success");
-      await loadOrders({ preserveSelection: false });
+      await loadOrders({ focusKey: previousKey, fallbackIndex: previousIndex, scrollTop: previousScrollTop });
     } catch (err) {
       PremiumUX.toast(err.message, "error");
     } finally {
@@ -1330,6 +1344,9 @@
       return;
     }
     if (!window.confirm("Delete the saved ABC outcome for this lead?")) return;
+    const previousKey = getLeadKey(row);
+    const previousIndex = selectedIndex;
+    const previousScrollTop = orderList.scrollTop;
 
     try {
       const deleteButton = document.getElementById("summaryDeleteBtn");
@@ -1342,7 +1359,7 @@
       const result = await res.json();
       if (!res.ok || !result.success) throw new Error(result.error || "Delete failed");
       PremiumUX.toast("Outcome deleted.", "success");
-      await loadOrders({ preserveSelection: false });
+      await loadOrders({ focusKey: previousKey, fallbackIndex: previousIndex, scrollTop: previousScrollTop });
     } catch (err) {
       PremiumUX.toast(err.message, "error");
     } finally {

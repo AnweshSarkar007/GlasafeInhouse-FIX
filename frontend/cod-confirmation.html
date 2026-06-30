@@ -1155,7 +1155,7 @@
     return true;
   }
 
-  async function loadOrders() {
+  async function loadOrders({ focusKey = "", fallbackIndex = -1, scrollTop = null } = {}) {
     PremiumUX.setSectionLoading(orderList, true, "Loading orders...");
     orderList.innerHTML = '<div class="list-empty">Loading orders...</div>';
     try {
@@ -1167,15 +1167,28 @@
       totalPages = result.totalPages || (totalCount > 0 ? Math.ceil(totalCount / pageSize) : 1);
       page = result.page || page;
       summary = result.summary || {};
-      const selectedIndex = selectedRow
-        ? currentRows.findIndex(row => row.order_id_clean === selectedRow.order_id_clean)
-        : -1;
-      if (selectedRow && selectedIndex === -1) selectedRow = null;
+      if (!currentRows.length && page > 1) {
+        page--;
+        return await loadOrders({ focusKey, fallbackIndex, scrollTop });
+      }
       renderOrders();
       renderStats();
       updateViewLabels();
       if (currentRows.length) {
-        selectOrder(selectedIndex >= 0 ? selectedIndex : 0);
+        let nextIndex = -1;
+        if (focusKey) {
+          nextIndex = currentRows.findIndex(row => String(row.order_id_clean || row.order_id || "") === String(focusKey));
+        }
+        if (nextIndex === -1 && selectedRow) {
+          nextIndex = currentRows.findIndex(row => row.order_id_clean === selectedRow.order_id_clean);
+        }
+        if (nextIndex === -1 && fallbackIndex >= 0) {
+          nextIndex = Math.min(fallbackIndex, currentRows.length - 1);
+        }
+        selectOrder(nextIndex >= 0 ? nextIndex : 0);
+        if (typeof scrollTop === "number") orderList.scrollTop = scrollTop;
+      } else {
+        selectedRow = null;
       }
     } catch (err) {
       orderList.innerHTML = `<div class="list-empty">${escapeHtml(err.message)}</div>`;
@@ -1527,6 +1540,9 @@
       payload.c2p_new_order_created = c2pNewOrderCreated.value;
       payload.c2p_shopify_order_id = document.getElementById("c2pOrderId").value.trim();
     }
+    const previousKey = selectedRow.order_id_clean || selectedRow.order_id || "";
+    const previousIndex = currentRows.findIndex(row => row.order_id_clean === selectedRow.order_id_clean);
+    const previousScrollTop = orderList.scrollTop;
     try {
       const res = await apiFetch("/api/cod-confirmation/save", {
         method: "POST",
@@ -1536,7 +1552,7 @@
       const result = await res.json();
       if (!res.ok || !result.success) throw new Error(result.error || "Save failed");
       PremiumUX.toast(state.view === "CONVERSION" ? "Conversion saved." : "COD confirmation saved.", "success");
-      await loadOrders();
+      await loadOrders({ focusKey: previousKey, fallbackIndex: previousIndex, scrollTop: previousScrollTop });
     } catch (err) {
       PremiumUX.toast(err.message, "error");
       document.getElementById("confirmStatus").textContent = err.message;
@@ -1558,6 +1574,9 @@
       cancelled_retry_note: document.getElementById("retryNote").value.trim(),
       cancelled_retry_order_id: document.getElementById("retryOrderId").value.trim()
     };
+    const previousKey = selectedRow.order_id_clean || selectedRow.order_id || "";
+    const previousIndex = currentRows.findIndex(row => row.order_id_clean === selectedRow.order_id_clean);
+    const previousScrollTop = orderList.scrollTop;
     try {
       const res = await apiFetch("/api/cod-confirmation/retry-save", {
         method: "POST",
@@ -1567,7 +1586,7 @@
       const result = await res.json();
       if (!res.ok || !result.success) throw new Error(result.error || "Save failed");
       PremiumUX.toast("Cancelled retry saved.", "success");
-      await loadOrders();
+      await loadOrders({ focusKey: previousKey, fallbackIndex: previousIndex, scrollTop: previousScrollTop });
     } catch (err) {
       PremiumUX.toast(err.message, "error");
       document.getElementById("retryStatus").textContent = err.message;
@@ -1586,6 +1605,9 @@
       ? "Delete this saved retry remark from the database?"
       : "Delete this saved remark from the database?";
     if (!confirm(message)) return;
+    const previousKey = selectedRow.order_id_clean || selectedRow.order_id || "";
+    const previousIndex = currentRows.findIndex(row => row.order_id_clean === selectedRow.order_id_clean);
+    const previousScrollTop = orderList.scrollTop;
     try {
       const workspaceView = state.view === "RETRY"
         ? "COD_CANCELLED_RETRY"
@@ -1603,7 +1625,7 @@
       const result = await res.json();
       if (!res.ok || !result.success) throw new Error(result.error || "Delete failed");
       PremiumUX.toast("Saved data deleted.", "success");
-      await loadOrders();
+      await loadOrders({ focusKey: previousKey, fallbackIndex: previousIndex, scrollTop: previousScrollTop });
     } catch (err) {
       PremiumUX.toast(err.message, "error");
       const statusId = state.view === "RETRY" ? "retryStatus" : "confirmStatus";

@@ -2412,10 +2412,9 @@
     rtoAwb.disabled = !canEditCurrentCase || !canUseRto;
   }
 
-  async function loadRows() {
+  async function loadRows({ focusOrderId = "", fallbackIndex = -1, scrollTop = null } = {}) {
     if (isLoadingRows) return;
 
-    const previousScrollTop = orderList.scrollTop;
     const hadRows = currentRows.length > 0;
     isLoadingRows = true;
     PremiumUX.setSectionLoading(orderList, true, `Loading ${currentView} cases...`);
@@ -2449,7 +2448,7 @@
       if (!currentRows.length && currentPage > 1) {
         currentPage--;
         isLoadingRows = false;
-        await loadRows();
+        await loadRows({ focusOrderId, fallbackIndex, scrollTop });
         return;
       }
 
@@ -2458,7 +2457,21 @@
       updatePaginationControls();
       isLoadingRows = false;
       PremiumUX.setSectionLoading(orderList, false);
-      orderList.scrollTop = previousScrollTop;
+      if (typeof scrollTop === "number") {
+        orderList.scrollTop = scrollTop;
+      }
+      if (currentRows.length && (focusOrderId || fallbackIndex >= 0)) {
+        let nextIndex = -1;
+        if (focusOrderId) {
+          nextIndex = currentRows.findIndex(row => String(row.order_id_clean || row.order) === String(focusOrderId));
+        }
+        if (nextIndex === -1 && fallbackIndex >= 0) {
+          nextIndex = Math.min(fallbackIndex, currentRows.length - 1);
+        }
+        if (nextIndex >= 0) {
+          await selectCaseByIndex(nextIndex);
+        }
+      }
       updatePaginationControls();
     } catch (err) {
       allRows = [];
@@ -2727,18 +2740,6 @@
       card.scrollIntoView({ block: "nearest" });
     }
     await openCase(index);
-  }
-
-  async function selectNextPendingCase() {
-    if (!currentRows.length) {
-      currentRow = null;
-      emptyState.style.display = "block";
-      detailsPanel.style.display = "none";
-      return;
-    }
-
-    const nextIndex = currentRows.findIndex(row => !isWorked(row));
-    await selectCaseByIndex(nextIndex >= 0 ? nextIndex : 0);
   }
 
   async function openCase(index) {
@@ -3120,14 +3121,10 @@
       showToast(journeyDeleted > 0
         ? `Saved action deleted with ${journeyDeleted} journey record${journeyDeleted > 1 ? "s" : ""}.`
         : "Saved action deleted.");
+      const previousIndex = currentRows.findIndex(row => String(row.order_id_clean || row.order) === String(orderId));
+      const previousScrollTop = orderList.scrollTop;
       await PremiumUX.animateRemoval(document.querySelector(".order-card.active"));
-      await loadRows();
-      const reloaded = currentRows.find(row => String(row.order_id_clean || row.order) === String(orderId));
-      if (reloaded) {
-        await selectOrder(reloaded);
-      } else {
-        await selectNextPendingCase();
-      }
+      await loadRows({ focusOrderId: orderId, fallbackIndex: previousIndex, scrollTop: previousScrollTop });
     } catch (err) {
       showToast(err.message);
     } finally {
@@ -3205,10 +3202,11 @@
         ? ` (${result.sections_updated.join(", ")})`
         : "";
       showToast(`Saved. ${result.logs_inserted} change(s) logged${sections}.`);
+      const previousIndex = currentRows.findIndex(row => String(row.order_id_clean || row.order) === String(orderId));
+      const previousScrollTop = orderList.scrollTop;
       await PremiumUX.animateRemoval(document.querySelector(".order-card.active"));
       clearForm();
-      await loadRows();
-      await selectNextPendingCase();
+      await loadRows({ focusOrderId: orderId, fallbackIndex: previousIndex, scrollTop: previousScrollTop });
     } catch (err) {
       showToast(err.message);
     } finally {
