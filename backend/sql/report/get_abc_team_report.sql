@@ -1,4 +1,4 @@
-create or replace function public.get_abc_team_report(
+create or replace function public.get_abc_team_report_v2(
   p_from_date date,
   p_to_date date,
   p_agent_user_id uuid default null,
@@ -38,38 +38,27 @@ active_targets as (
   where p.agent_mode = 'ALL'
      or (p.agent_mode = 'AGENT' and et.id = p.agent_user_id)
 ),
-shopify_agg as (
-  select
-    replace(name, '#', '') as order_id_clean,
-    max(tags) as tags,
-    max(payment_method) as payment_method
-  from public.shopify
-  group by replace(name, '#', '')
-),
 base_orders as (
   select
-    mo.order_id as order_id,
-    mo.order_date as created_at,
-    mo.customer_name as customer_name,
-    mo.phone as phone_number,
-    mo.order_total::numeric(12,2) as total,
-    mo.cancelled_at as cancelled_at,
-    mo.order_id_clean,
-    mo.current_status,
-    mo.shopify_status,
-    s.tags,
-    s.payment_method
-  from public.master_orders mo
-  left join shopify_agg s
-    on s.order_id_clean = mo.order_id_clean
+    f.order_id as order_id,
+    f.order_date as created_at,
+    f.customer_name as customer_name,
+    f.phone as phone_number,
+    f.order_total::numeric(12,2) as total,
+    f.cancelled_at as cancelled_at,
+    f.order_id_clean,
+    f.current_status,
+    f.shopify_status,
+    null::text as tags,
+    f.payment_method
+  from public.report_order_facts f
   cross join ist_bounds b
-  where mo.order_date >= b.ts_start
-    and mo.order_date < b.ts_end_exclusive
-    and exists (
-      select 1
-      from active_targets at
-      cross join lateral unnest(at.report_tags) as rt(tag)
-      where coalesce(s.tags, '') ilike '%' || rt.tag || '%'
+  cross join params p
+  where f.order_date >= b.ts_start
+    and f.order_date < b.ts_end_exclusive
+    and (
+      (p.agent_mode = 'ALL' and coalesce(cardinality(f.abc_agent_user_ids), 0) > 0)
+      or p.agent_user_id = any(f.abc_agent_user_ids)
     )
 ),
 marked_orders as (

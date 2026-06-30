@@ -54,7 +54,13 @@ classified as (
     case
       when f.journey_delivered then 'Delivered'
       when f.journey_rto then 'RTO'
-      else 'NDR'
+      when f.journey_ndr1
+        or f.journey_ndr2
+        or f.journey_ndr3
+        or f.journey_ndr4
+        or f.journey_ofd_to_ndr
+      then 'NDR'
+      else 'Current OFD'
     end as outcome
   from base_rows f
 ),
@@ -68,7 +74,7 @@ summary as (
     count(*) filter (where outcome = 'Delivered')::int as delivered_orders,
     count(*) filter (where outcome = 'NDR')::int as ndr_orders,
     count(*) filter (where outcome = 'RTO')::int as rto_orders,
-    0::int as current_ofd_orders,
+    count(*) filter (where outcome = 'Current OFD')::int as current_ofd_orders,
     count(*) filter (where outcome = 'NDR')::int as ofd_to_ndr_orders,
     count(*) filter (where journey_rto)::int as ofd_to_rto_orders,
     count(*) filter (
@@ -92,7 +98,7 @@ daily as (
     count(*) filter (where c.outcome = 'Delivered')::int as delivered_orders,
     count(*) filter (where c.outcome = 'NDR')::int as ndr_orders,
     count(*) filter (where c.outcome = 'RTO')::int as rto_orders,
-    0::int as current_ofd_orders,
+    count(*) filter (where c.outcome = 'Current OFD')::int as current_ofd_orders,
     count(*) filter (where c.outcome = 'NDR')::int as ofd_to_ndr_orders,
     count(*) filter (where c.journey_rto)::int as ofd_to_rto_orders,
     count(*) filter (
@@ -130,7 +136,7 @@ rows as (
     (c.outcome = 'Delivered') as delivered,
     (c.outcome = 'NDR') as ndr,
     (c.outcome = 'RTO') as rto,
-    false as current_ofd,
+    (c.outcome = 'Current OFD') as current_ofd,
     c.journey_rto_recovery as rto_recovery
   from classified c
   order by c.ofd_date desc, c.ofd_ts desc, c.order_id_clean asc

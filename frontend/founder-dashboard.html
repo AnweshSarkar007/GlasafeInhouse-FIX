@@ -1158,6 +1158,20 @@
               </div>
             </div>
           </div>
+          <div class="chart-panel is-hidden" id="chartVolumeMonthlyPanel">
+            <div class="chart-meta">
+              <div class="chart-title">Monthly Trend</div>
+              <div class="chart-note">Month-on-month totals. Shown only when the range spans multiple months.</div>
+            </div>
+            <div class="trend-legend" id="legendVolumeMonthly"></div>
+            <div class="chart-shell" id="chartVolumeMonthlyShell">
+              <div class="empty-state" id="chartVolumeMonthlyEmpty">Loading trend...</div>
+              <div class="chart-frame is-hidden" id="chartVolumeMonthlyFrame">
+                <svg class="chart-svg" id="chartVolumeMonthlySvg" viewBox="0 0 960 320" preserveAspectRatio="none" aria-label="Order volume monthly trend chart" role="img"></svg>
+                <div class="chart-tooltip" id="chartVolumeMonthlyTooltip"></div>
+              </div>
+            </div>
+          </div>
         </section>
 
         <section class="section">
@@ -1177,6 +1191,20 @@
               <div class="chart-frame is-hidden" id="chartCodFrame">
                 <svg class="chart-svg" id="chartCodSvg" viewBox="0 0 960 320" preserveAspectRatio="none" aria-label="COD performance trend chart" role="img"></svg>
                 <div class="chart-tooltip" id="chartCodTooltip"></div>
+              </div>
+            </div>
+          </div>
+          <div class="chart-panel is-hidden" id="chartCodMonthlyPanel">
+            <div class="chart-meta">
+              <div class="chart-title">Monthly Trend</div>
+              <div class="chart-note">Month-on-month totals. Shown only when the range spans multiple months.</div>
+            </div>
+            <div class="trend-legend" id="legendCodMonthly"></div>
+            <div class="chart-shell" id="chartCodMonthlyShell">
+              <div class="empty-state" id="chartCodMonthlyEmpty">Loading trend...</div>
+              <div class="chart-frame is-hidden" id="chartCodMonthlyFrame">
+                <svg class="chart-svg" id="chartCodMonthlySvg" viewBox="0 0 960 320" preserveAspectRatio="none" aria-label="COD performance monthly trend chart" role="img"></svg>
+                <div class="chart-tooltip" id="chartCodMonthlyTooltip"></div>
               </div>
             </div>
           </div>
@@ -1202,6 +1230,20 @@
               </div>
             </div>
           </div>
+          <div class="chart-panel is-hidden" id="chartPrepaidMonthlyPanel">
+            <div class="chart-meta">
+              <div class="chart-title">Monthly Trend</div>
+              <div class="chart-note">Month-on-month totals. Shown only when the range spans multiple months.</div>
+            </div>
+            <div class="trend-legend" id="legendPrepaidMonthly"></div>
+            <div class="chart-shell" id="chartPrepaidMonthlyShell">
+              <div class="empty-state" id="chartPrepaidMonthlyEmpty">Loading trend...</div>
+              <div class="chart-frame is-hidden" id="chartPrepaidMonthlyFrame">
+                <svg class="chart-svg" id="chartPrepaidMonthlySvg" viewBox="0 0 960 320" preserveAspectRatio="none" aria-label="Prepaid performance monthly trend chart" role="img"></svg>
+                <div class="chart-tooltip" id="chartPrepaidMonthlyTooltip"></div>
+              </div>
+            </div>
+          </div>
         </section>
 
         <section class="section">
@@ -1224,6 +1266,20 @@
               </div>
             </div>
           </div>
+          <div class="chart-panel is-hidden" id="chartPartiallyPaidMonthlyPanel">
+            <div class="chart-meta">
+              <div class="chart-title">Monthly Trend</div>
+              <div class="chart-note">Month-on-month totals. Shown only when the range spans multiple months.</div>
+            </div>
+            <div class="trend-legend" id="legendPartiallyPaidMonthly"></div>
+            <div class="chart-shell" id="chartPartiallyPaidMonthlyShell">
+              <div class="empty-state" id="chartPartiallyPaidMonthlyEmpty">Loading trend...</div>
+              <div class="chart-frame is-hidden" id="chartPartiallyPaidMonthlyFrame">
+                <svg class="chart-svg" id="chartPartiallyPaidMonthlySvg" viewBox="0 0 960 320" preserveAspectRatio="none" aria-label="Partially paid performance monthly trend chart" role="img"></svg>
+                <div class="chart-tooltip" id="chartPartiallyPaidMonthlyTooltip"></div>
+              </div>
+            </div>
+          </div>
         </section>
 
         <section class="section">
@@ -1243,6 +1299,20 @@
               <div class="chart-frame is-hidden" id="chartOverallFrame">
                 <svg class="chart-svg" id="chartOverallSvg" viewBox="0 0 960 320" preserveAspectRatio="none" aria-label="Overall performance trend chart" role="img"></svg>
                 <div class="chart-tooltip" id="chartOverallTooltip"></div>
+              </div>
+            </div>
+          </div>
+          <div class="chart-panel is-hidden" id="chartOverallMonthlyPanel">
+            <div class="chart-meta">
+              <div class="chart-title">Monthly Trend</div>
+              <div class="chart-note">Month-on-month totals. Shown only when the range spans multiple months.</div>
+            </div>
+            <div class="trend-legend" id="legendOverallMonthly"></div>
+            <div class="chart-shell" id="chartOverallMonthlyShell">
+              <div class="empty-state" id="chartOverallMonthlyEmpty">Loading trend...</div>
+              <div class="chart-frame is-hidden" id="chartOverallMonthlyFrame">
+                <svg class="chart-svg" id="chartOverallMonthlySvg" viewBox="0 0 960 320" preserveAspectRatio="none" aria-label="Overall performance monthly trend chart" role="img"></svg>
+                <div class="chart-tooltip" id="chartOverallMonthlyTooltip"></div>
               </div>
             </div>
           </div>
@@ -1516,6 +1586,36 @@
     chartOverallFrame: document.getElementById("chartOverallFrame"),
     chartOverallSvg: document.getElementById("chartOverallSvg"),
     chartOverallTooltip: document.getElementById("chartOverallTooltip"),
+    chartVolumeMonthlyPanel: document.getElementById("chartVolumeMonthlyPanel"),
+    legendVolumeMonthly: document.getElementById("legendVolumeMonthly"),
+    chartVolumeMonthlyEmpty: document.getElementById("chartVolumeMonthlyEmpty"),
+    chartVolumeMonthlyFrame: document.getElementById("chartVolumeMonthlyFrame"),
+    chartVolumeMonthlySvg: document.getElementById("chartVolumeMonthlySvg"),
+    chartVolumeMonthlyTooltip: document.getElementById("chartVolumeMonthlyTooltip"),
+    chartCodMonthlyPanel: document.getElementById("chartCodMonthlyPanel"),
+    legendCodMonthly: document.getElementById("legendCodMonthly"),
+    chartCodMonthlyEmpty: document.getElementById("chartCodMonthlyEmpty"),
+    chartCodMonthlyFrame: document.getElementById("chartCodMonthlyFrame"),
+    chartCodMonthlySvg: document.getElementById("chartCodMonthlySvg"),
+    chartCodMonthlyTooltip: document.getElementById("chartCodMonthlyTooltip"),
+    chartPrepaidMonthlyPanel: document.getElementById("chartPrepaidMonthlyPanel"),
+    legendPrepaidMonthly: document.getElementById("legendPrepaidMonthly"),
+    chartPrepaidMonthlyEmpty: document.getElementById("chartPrepaidMonthlyEmpty"),
+    chartPrepaidMonthlyFrame: document.getElementById("chartPrepaidMonthlyFrame"),
+    chartPrepaidMonthlySvg: document.getElementById("chartPrepaidMonthlySvg"),
+    chartPrepaidMonthlyTooltip: document.getElementById("chartPrepaidMonthlyTooltip"),
+    chartPartiallyPaidMonthlyPanel: document.getElementById("chartPartiallyPaidMonthlyPanel"),
+    legendPartiallyPaidMonthly: document.getElementById("legendPartiallyPaidMonthly"),
+    chartPartiallyPaidMonthlyEmpty: document.getElementById("chartPartiallyPaidMonthlyEmpty"),
+    chartPartiallyPaidMonthlyFrame: document.getElementById("chartPartiallyPaidMonthlyFrame"),
+    chartPartiallyPaidMonthlySvg: document.getElementById("chartPartiallyPaidMonthlySvg"),
+    chartPartiallyPaidMonthlyTooltip: document.getElementById("chartPartiallyPaidMonthlyTooltip"),
+    chartOverallMonthlyPanel: document.getElementById("chartOverallMonthlyPanel"),
+    legendOverallMonthly: document.getElementById("legendOverallMonthly"),
+    chartOverallMonthlyEmpty: document.getElementById("chartOverallMonthlyEmpty"),
+    chartOverallMonthlyFrame: document.getElementById("chartOverallMonthlyFrame"),
+    chartOverallMonthlySvg: document.getElementById("chartOverallMonthlySvg"),
+    chartOverallMonthlyTooltip: document.getElementById("chartOverallMonthlyTooltip"),
     reconciliation: document.getElementById("reconciliation"),
     pnlMonth: document.getElementById("pnlMonth"),
     pnlLoadBtn: document.getElementById("pnlLoadBtn"),
@@ -1712,6 +1812,9 @@
     volume: {
       target: { empty: el.chartVolumeEmpty, frame: el.chartVolumeFrame, svg: el.chartVolumeSvg, tooltip: el.chartVolumeTooltip },
       legend: el.legendVolume,
+      monthly: { empty: el.chartVolumeMonthlyEmpty, frame: el.chartVolumeMonthlyFrame, svg: el.chartVolumeMonthlySvg, tooltip: el.chartVolumeMonthlyTooltip },
+      monthlyLegend: el.legendVolumeMonthly,
+      monthlyPanel: el.chartVolumeMonthlyPanel,
       emptyMessage: "No order trend data matched the selected range.",
       series: [
         { key: "totalOrders", color: "#dc2626", label: "Total Orders" },
@@ -1724,6 +1827,9 @@
     cod: {
       target: { empty: el.chartCodEmpty, frame: el.chartCodFrame, svg: el.chartCodSvg, tooltip: el.chartCodTooltip },
       legend: el.legendCod,
+      monthly: { empty: el.chartCodMonthlyEmpty, frame: el.chartCodMonthlyFrame, svg: el.chartCodMonthlySvg, tooltip: el.chartCodMonthlyTooltip },
+      monthlyLegend: el.legendCodMonthly,
+      monthlyPanel: el.chartCodMonthlyPanel,
       emptyMessage: "No COD trend data matched the selected range.",
       series: [
         { key: "codConfirmed", color: "#2563eb", label: "COD Confirmed" },
@@ -1735,6 +1841,9 @@
     prepaid: {
       target: { empty: el.chartPrepaidEmpty, frame: el.chartPrepaidFrame, svg: el.chartPrepaidSvg, tooltip: el.chartPrepaidTooltip },
       legend: el.legendPrepaid,
+      monthly: { empty: el.chartPrepaidMonthlyEmpty, frame: el.chartPrepaidMonthlyFrame, svg: el.chartPrepaidMonthlySvg, tooltip: el.chartPrepaidMonthlyTooltip },
+      monthlyLegend: el.legendPrepaidMonthly,
+      monthlyPanel: el.chartPrepaidMonthlyPanel,
       emptyMessage: "No prepaid trend data matched the selected range.",
       series: [
         { key: "prepaidOrders", color: "#2563eb", label: "Prepaid Orders" },
@@ -1746,6 +1855,9 @@
     partiallyPaid: {
       target: { empty: el.chartPartiallyPaidEmpty, frame: el.chartPartiallyPaidFrame, svg: el.chartPartiallyPaidSvg, tooltip: el.chartPartiallyPaidTooltip },
       legend: el.legendPartiallyPaid,
+      monthly: { empty: el.chartPartiallyPaidMonthlyEmpty, frame: el.chartPartiallyPaidMonthlyFrame, svg: el.chartPartiallyPaidMonthlySvg, tooltip: el.chartPartiallyPaidMonthlyTooltip },
+      monthlyLegend: el.legendPartiallyPaidMonthly,
+      monthlyPanel: el.chartPartiallyPaidMonthlyPanel,
       emptyMessage: "No partially paid trend data matched the selected range.",
       series: [
         { key: "partiallyPaidOrders", color: "#2563eb", label: "PP Orders" },
@@ -1757,6 +1869,9 @@
     overall: {
       target: { empty: el.chartOverallEmpty, frame: el.chartOverallFrame, svg: el.chartOverallSvg, tooltip: el.chartOverallTooltip },
       legend: el.legendOverall,
+      monthly: { empty: el.chartOverallMonthlyEmpty, frame: el.chartOverallMonthlyFrame, svg: el.chartOverallMonthlySvg, tooltip: el.chartOverallMonthlyTooltip },
+      monthlyLegend: el.legendOverallMonthly,
+      monthlyPanel: el.chartOverallMonthlyPanel,
       emptyMessage: "No overall trend data matched the selected range.",
       series: [
         { key: "overallDelivered", color: "#16a34a", label: "Overall Delivered" },
@@ -1765,6 +1880,22 @@
       ]
     }
   };
+
+  function buildMonthlyTrend(dailyRows) {
+    const map = new Map();
+    for (const row of dailyRows || []) {
+      const monthKey = String(row.date || "").slice(0, 7);
+      if (!monthKey) continue;
+      let acc = map.get(monthKey);
+      if (!acc) { acc = { date: `${monthKey}-01` }; map.set(monthKey, acc); }
+      for (const [k, v] of Object.entries(row)) {
+        if (k === "date") continue;
+        const n = Number(v);
+        if (Number.isFinite(n)) acc[k] = (acc[k] || 0) + n;
+      }
+    }
+    return [...map.values()].sort((a, b) => (a.date < b.date ? -1 : 1));
+  }
 
   function renderLegend(container, series) {
     container.innerHTML = series.map(item => `
@@ -1849,14 +1980,16 @@
     }).format(date);
   }
 
-  function buildChartTooltip(row, series) {
+  function buildChartTooltip(row, series, isMonthly = false) {
+    const title = isMonthly ? formatMonthLabel(String(row.date || "").slice(0, 7)) : formatDateLabel(row.date);
     return `
-      <strong>${escapeHtml(formatDateLabel(row.date))}</strong>
+      <strong>${escapeHtml(title)}</strong>
       ${series.map(item => `${escapeHtml(item.label)}: ${escapeHtml(formatCount(row[item.key]))}`).join("<br>")}
     `;
   }
 
-  function renderLineChart(target, rows, series, emptyMessage) {
+  function renderLineChart(target, rows, series, emptyMessage, options = {}) {
+    const isMonthly = options.isMonthly === true;
     if (!Array.isArray(rows) || rows.length === 0) {
       target.empty.textContent = emptyMessage;
       target.empty.classList.remove("is-hidden");
@@ -1945,7 +2078,12 @@
         `).join("")}
       `).join("")}
       ${rows.map((row, index) => {
-        const label = formatChartAxisLabel(row, index, rows, filteredLabels, isMultiMonth);
+        let label = "";
+        if (isMonthly && filteredLabels.has(index)) {
+          label = formatMonthLabel(String(row.date || "").slice(0, 7));
+        } else if (!isMonthly) {
+          label = formatChartAxisLabel(row, index, rows, filteredLabels, isMultiMonth);
+        }
         const labelX = isSinglePoint ? centerX : (margin.left + (step * index));
         return label
           ? `<text x="${labelX.toFixed(2)}" y="${height - 18}" text-anchor="middle" font-size="11" fill="#64748b">${escapeHtml(label)}</text>`
@@ -1962,7 +2100,7 @@
     hitRects.forEach(hit => {
       const index = Number(hit.dataset.rowIndex);
       const row = rows[index];
-      const payload = buildChartTooltip(row, series);
+      const payload = buildChartTooltip(row, series, isMonthly);
       const getPointerPosition = event => {
         if (Number.isFinite(event.clientX) && Number.isFinite(event.clientY)) {
           return { x: event.clientX, y: event.clientY };
@@ -1989,9 +2127,18 @@
 
   function renderOrdersCharts() {
     const rows = Array.isArray(state.dashboard?.dailyTrend) ? state.dashboard.dailyTrend : [];
+    const monthly = buildMonthlyTrend(rows);
+    const isMultiMonth = monthly.length > 1;
     Object.values(ORDER_CHARTS).forEach(chart => {
       renderLegend(chart.legend, chart.series);
       renderLineChart(chart.target, rows, chart.series, chart.emptyMessage);
+      if (chart.monthlyPanel) {
+        chart.monthlyPanel.classList.toggle("is-hidden", !isMultiMonth);
+        if (isMultiMonth) {
+          renderLegend(chart.monthlyLegend, chart.series);
+          renderLineChart(chart.monthly, monthly, chart.series, chart.emptyMessage, { isMonthly: true });
+        }
+      }
     });
   }
 

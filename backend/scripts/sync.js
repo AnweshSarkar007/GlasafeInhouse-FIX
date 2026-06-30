@@ -34,8 +34,11 @@ const files = {
   ozontelAgentCallSummary: path.join(csvRoot, "ozontel", "agent-call-summary.csv"),
   agentLoginDetails: path.join(csvRoot, "agent-login-details", "agent-login-details.csv"),
 };
-const uploadType = process.argv[2];
-const uploadedFilePath = process.argv[3];
+const cliArgs = process.argv.slice(2);
+const positionalArgs = cliArgs.filter(arg => !String(arg).startsWith("--"));
+const uploadType = positionalArgs[0];
+const uploadedFilePath = positionalArgs[1];
+const historicalImportMode = cliArgs.includes("--historical-import");
 
 function exists(filePath) {
   return fs.existsSync(filePath);
@@ -1106,7 +1109,7 @@ async function main() {
     if (shouldUpdateMasterOrders) {
       const s = Date.now();
       if (["DELHIVERY_SHIPMENT", "SHIPROCKET_SHIPMENT"].includes(uploadType) || !uploadType) {
-        await updateMasterOrders(changedOrderIds);
+        await updateMasterOrders(changedOrderIds, { skipJourneyLogs: historicalImportMode });
       } else {
         await updateMasterOrders();
       }
@@ -1115,6 +1118,9 @@ async function main() {
 
     if (Array.isArray(changedOrderIds) && changedOrderIds.length) {
       console.log(`CHANGED_ORDER_IDS_JSON:${JSON.stringify(changedOrderIds)}`);
+    }
+    if (historicalImportMode) {
+      console.log("HISTORICAL_IMPORT_MODE_JSON:true");
     }
 
     if (standaloneSyncCount !== null) {

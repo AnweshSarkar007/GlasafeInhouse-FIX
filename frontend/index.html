@@ -151,6 +151,30 @@
       margin-bottom: 14px;
     }
 
+    .checkbox-row {
+      display: flex;
+      align-items: flex-start;
+      gap: 10px;
+      margin: 12px 0 14px;
+      font-size: 13px;
+      color: var(--muted);
+      line-height: 1.45;
+    }
+
+    .checkbox-row input[type="checkbox"] {
+      width: 16px;
+      height: 16px;
+      margin-top: 2px;
+      accent-color: #0ea5e9;
+      flex: 0 0 auto;
+    }
+
+    .checkbox-row strong {
+      display: block;
+      color: var(--text);
+      font-size: 13px;
+    }
+
     .sync-option label {
       display: block;
       margin-bottom: 6px;
@@ -259,6 +283,13 @@
 
       <form class="uploadForm" data-type="DELHIVERY_SHIPMENT">
         <input type="file" name="csvFile" accept=".csv" required>
+        <label class="checkbox-row">
+          <input type="checkbox" name="historicalImport" value="true">
+          <span>
+            <strong>Historical import</strong>
+            Skip automatic OFD/NDR/RTO journey creation when this file is old backfill data.
+          </span>
+        </label>
         <button type="submit">Upload Delhivery Shipment CSV</button>
       </form>
       <div class="last-updated" data-source="DELHIVERY_SHIPMENT">Last updated: -</div>
@@ -274,6 +305,13 @@ Status: Waiting</pre>
 
       <form class="uploadForm" data-type="SHIPROCKET_SHIPMENT">
         <input type="file" name="csvFile" accept=".csv" required>
+        <label class="checkbox-row">
+          <input type="checkbox" name="historicalImport" value="true">
+          <span>
+            <strong>Historical import</strong>
+            Skip automatic OFD/NDR/RTO journey creation when this file is old backfill data.
+          </span>
+        </label>
         <button type="submit">Upload Shiprocket Shipment CSV</button>
       </form>
       <div class="last-updated" data-source="SHIPROCKET_SHIPMENT">Last updated: -</div>

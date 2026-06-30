@@ -39,24 +39,9 @@ with params as (
     least(greatest(coalesce(p_page_size, 50), 1), 1000) as page_size,
     case when lower(trim(coalesce(p_sort_dir, 'desc'))) = 'asc' then 'asc' else 'desc' end as sort_dir
 ),
-latest_shopify as (
-  select distinct on (s.order_id_clean)
-    s.order_id_clean,
-    s.customer_id
-  from public.shopify s
-  where s.order_id_clean is not null
-    and trim(s.order_id_clean) <> ''
-  order by
-    s.order_id_clean,
-    s.updated_at desc nulls last,
-    s.created_at desc nulls last,
-    s.auto_id desc
-),
 base as (
   select
     mo.*,
-    ls.customer_id,
-    sc.store_credit,
     greatest(
       coalesce(mo.cs_lead_replacement_at, 'epoch'::timestamptz),
       coalesce(mo.cs_warehouse_debit_note_at, 'epoch'::timestamptz),
@@ -100,10 +85,6 @@ base as (
       else 'Refund Issued'
     end as cs_latest_action_label
   from public.master_orders mo
-  left join latest_shopify ls
-    on ls.order_id_clean = mo.order_id_clean
-  left join public.shopify_customers sc
-    on sc.customer_id = ls.customer_id
 ),
 filtered as (
   select b.*
@@ -133,11 +114,6 @@ filtered as (
       or (p.work_status = 'UNWORKED' and b.cs_latest_action_type = '')
     )
     and (
-      p.store_credit_filter = 'ALL'
-      or (p.store_credit_filter = 'HAS_STORE_CREDIT' and coalesce(b.store_credit, 0) > 0)
-      or (p.store_credit_filter = 'NO_STORE_CREDIT' and coalesce(b.store_credit, 0) <= 0)
-    )
-    and (
       p.assignment = 'ALL'
       or (p.assignment = 'MINE' and b.cs_assigned_to_user_id = p.current_user_id)
       or (p.assignment = 'UNASSIGNED' and b.cs_assigned_to_user_id is null)
@@ -156,6 +132,33 @@ ordered as (
     f.order_id_clean asc
   offset (select (page - 1) * page_size from params)
   limit (select page_size from params)
+),
+enriched as (
+  select
+    o.*,
+    ls.customer_id,
+    sc.store_credit
+  from ordered o
+  cross join params p
+  left join lateral (
+    select distinct on (s.order_id_clean)
+      s.customer_id
+    from public.shopify s
+    where s.order_id_clean = o.order_id_clean
+      and s.order_id_clean is not null
+      and trim(s.order_id_clean) <> ''
+    order by
+      s.order_id_clean,
+      s.updated_at desc nulls last,
+      s.created_at desc nulls last,
+      s.auto_id desc
+  ) ls on true
+  left join public.shopify_customers sc
+    on sc.customer_id = ls.customer_id
+  where
+    p.store_credit_filter = 'ALL'
+    or (p.store_credit_filter = 'HAS_STORE_CREDIT' and coalesce(sc.store_credit, 0) > 0)
+    or (p.store_credit_filter = 'NO_STORE_CREDIT' and coalesce(sc.store_credit, 0) <= 0)
 )
 select jsonb_build_object(
   'totalCount', (select total_count from total),
@@ -223,7 +226,7 @@ select jsonb_build_object(
           case when (select sort_dir from params) = 'desc' then o.order_date end desc nulls last,
           o.order_id_clean asc
       )
-      from ordered o
+      from enriched o
     ),
     '[]'::jsonb
   )

@@ -149,6 +149,11 @@ active_filtered as (
   where
     p.type <> 'RTO'
     or (
+      not (
+        upper(trim(coalesce(q.payment_method, ''))) = 'COD'
+        and nullif(trim(coalesce(q.cancelled_at::text, '')), '') is not null
+      )
+      and
       q.latest_decision not in ('NEW ORDER CREATED', 'REFUND', 'CUSTOMER DENIED', 'DO NOT REDISPATCH')
       and (
         q.latest_decision <> 'MANUALLY DISPATCHED'

@@ -1,4 +1,4 @@
-create or replace function public.get_team_performance_dashboard(
+create or replace function public.get_team_performance_dashboard_v2(
   p_start_date date,
   p_end_date date
 )
@@ -21,14 +21,6 @@ active_emps as (
   from public.employee_users eu
   where eu.is_active = true
     and nullif(trim(coalesce(eu.employee_name, '')), '') is not null
-),
-shopify_agg as (
-  select
-    replace(s.name, '#', '') as order_id_clean,
-    max(s.tags) as tags,
-    max(s.payment_method) as payment_method
-  from public.shopify s
-  group by replace(s.name, '#', '')
 ),
 oz_calls as (
   select
@@ -113,54 +105,32 @@ kwik as (
   where nullif(trim(coalesce(k.agent_name, '')), '') is not null
   group by 1
 ),
-cod_targets as (
-  select
-    eu.id as agent_user_id,
-    eu.cod_report_tags as report_tags
-  from public.employee_users eu
-  where eu.is_active = true
-    and coalesce(cardinality(eu.cod_report_tags), 0) > 0
-),
 cod_base_orders as (
   select
-    ct.agent_user_id,
-    mo.order_id_clean,
-    mo.order_id,
-    mo.order_date,
-    mo.payment_method,
-    mo.shopify_status,
-    mo.cancelled_at,
-    mo.current_status,
-    sa.tags
-  from public.master_orders mo
-  join shopify_agg sa
-    on sa.order_id_clean = mo.order_id_clean
-  join cod_targets ct
-    on exists (
-      select 1
-      from unnest(ct.report_tags) as rt(tag)
-      where coalesce(sa.tags, '') ilike '%' || rt.tag || '%'
-    )
-  where mo.order_date >= (select ts_start from ist_bounds)
-    and mo.order_date < (select ts_end_exclusive from ist_bounds)
-    and upper(trim(coalesce(mo.payment_method, ''))) = 'COD'
+    u.agent_user_id,
+    f.order_id_clean,
+    f.order_id,
+    f.order_date,
+    f.payment_method,
+    f.shopify_status,
+    f.cancelled_at,
+    f.current_status
+  from public.report_order_facts f
+  cross join lateral unnest(coalesce(f.cod_agent_user_ids, '{}'::uuid[])) as u(agent_user_id)
+  where f.order_date >= (select ts_start from ist_bounds)
+    and f.order_date < (select ts_end_exclusive from ist_bounds)
+    and upper(trim(coalesce(f.payment_method, ''))) = 'COD'
 ),
 cod_c2p_orders as (
   select
-    ct.agent_user_id,
-    mo.order_id_clean,
-    mo.order_date
-  from public.master_orders mo
-  join shopify_agg sa
-    on sa.order_id_clean = mo.order_id_clean
-  join cod_targets ct
-    on exists (
-      select 1
-      from unnest(ct.report_tags) as rt(tag)
-      where coalesce(sa.tags, '') ilike '%' || rt.tag || '_C2P%'
-    )
-  where mo.order_date >= (select ts_start from ist_bounds)
-    and mo.order_date < (select ts_end_exclusive from ist_bounds)
+    u.agent_user_id,
+    f.order_id_clean,
+    f.order_date
+  from public.report_order_facts f
+  cross join lateral unnest(coalesce(f.cod_agent_user_ids, '{}'::uuid[])) as u(agent_user_id)
+  where f.order_date >= (select ts_start from ist_bounds)
+    and f.order_date < (select ts_end_exclusive from ist_bounds)
+    and coalesce(f.is_c2p, false)
 ),
 cod_final_data as (
   select
@@ -241,36 +211,21 @@ cod_facts as (
   left join cod_c2p_facts ccf
     on ccf.agent_user_id = cbm.agent_user_id
 ),
-abc_targets as (
-  select
-    eu.id as agent_user_id,
-    eu.abc_report_tags as report_tags
-  from public.employee_users eu
-  where eu.is_active = true
-    and coalesce(cardinality(eu.abc_report_tags), 0) > 0
-),
 abc_base_orders as (
   select
-    at.agent_user_id,
-    mo.order_id_clean,
-    mo.order_id,
-    mo.order_date,
-    mo.order_total::numeric(12,2) as order_total,
-    mo.cancelled_at,
-    mo.current_status,
-    mo.shopify_status,
-    sa.payment_method
-  from public.master_orders mo
-  join shopify_agg sa
-    on sa.order_id_clean = mo.order_id_clean
-  join abc_targets at
-    on exists (
-      select 1
-      from unnest(at.report_tags) as rt(tag)
-      where coalesce(sa.tags, '') ilike '%' || rt.tag || '%'
-    )
-  where mo.order_date >= (select ts_start from ist_bounds)
-    and mo.order_date < (select ts_end_exclusive from ist_bounds)
+    u.agent_user_id,
+    f.order_id_clean,
+    f.order_id,
+    f.order_date,
+    f.order_total::numeric(12,2) as order_total,
+    f.cancelled_at,
+    f.current_status,
+    f.shopify_status,
+    f.payment_method
+  from public.report_order_facts f
+  cross join lateral unnest(coalesce(f.abc_agent_user_ids, '{}'::uuid[])) as u(agent_user_id)
+  where f.order_date >= (select ts_start from ist_bounds)
+    and f.order_date < (select ts_end_exclusive from ist_bounds)
 ),
 abc_marked_orders as (
   select
@@ -370,7 +325,13 @@ ofd_team_summary as (
   select
     count(*)::int as ofd_orders,
     count(*) filter (where f.journey_delivered)::int as ofd_to_delivered_orders,
-    count(*) filter (where not f.journey_delivered and not f.journey_rto)::int as ofd_to_ndr_orders,
+    count(*) filter (
+      where f.journey_ndr1
+         or f.journey_ndr2
+         or f.journey_ndr3
+         or f.journey_ndr4
+         or f.journey_ofd_to_ndr
+    )::int as ofd_to_ndr_orders,
     count(*) filter (where f.journey_rto)::int as ofd_to_rto_orders,
     count(*) filter (
       where f.journey_ndr1
@@ -393,7 +354,13 @@ ofd_team_summary as (
       2
     ) as ofd_to_delivered_pct,
     round(
-      100.0 * count(*) filter (where not f.journey_delivered and not f.journey_rto)::numeric
+      100.0 * count(*) filter (
+        where f.journey_ndr1
+           or f.journey_ndr2
+           or f.journey_ndr3
+           or f.journey_ndr4
+           or f.journey_ofd_to_ndr
+      )::numeric
       / nullif(count(*), 0),
       2
     ) as ofd_to_ndr_pct,
@@ -437,7 +404,13 @@ ofd_facts as (
   select
     ae.id as agent_user_id,
     count(*)::int as ofd_orders,
-    count(*) filter (where not f.journey_delivered and not f.journey_rto)::int as ofd_to_ndr_orders,
+    count(*) filter (
+      where f.journey_ndr1
+         or f.journey_ndr2
+         or f.journey_ndr3
+         or f.journey_ndr4
+         or f.journey_ofd_to_ndr
+    )::int as ofd_to_ndr_orders,
     count(*) filter (where f.journey_rto)::int as ofd_to_rto_orders,
     count(*) filter (
       where f.journey_ndr1
@@ -461,7 +434,13 @@ ofd_facts as (
       2
     ) as ofd_to_delivered_pct,
     round(
-      100.0 * count(*) filter (where not f.journey_delivered and not f.journey_rto)::numeric
+      100.0 * count(*) filter (
+        where f.journey_ndr1
+           or f.journey_ndr2
+           or f.journey_ndr3
+           or f.journey_ndr4
+           or f.journey_ofd_to_ndr
+      )::numeric
       / nullif(count(*), 0),
       2
     ) as ofd_to_ndr_pct,

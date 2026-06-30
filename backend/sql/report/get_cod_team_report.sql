@@ -1,4 +1,4 @@
-create or replace function public.get_cod_team_report(
+create or replace function public.get_cod_team_report_v2(
   p_from_date date,
   p_to_date date,
   p_agent_user_id uuid default null,
@@ -38,53 +38,41 @@ active_targets as (
   where p.agent_mode = 'ALL'
      or (p.agent_mode = 'AGENT' and et.id = p.agent_user_id)
 ),
-shopify_agg as (
-  select
-    replace(name, '#', '') as order_id_clean,
-    max(tags) as tags,
-    max(payment_method) as payment_method
-  from public.shopify
-  group by replace(name, '#', '')
-),
 base_orders as (
   select
-    mo.order_id_clean,
-    mo.order_id as shopify_order_id,
-    mo.order_date as shopify_order_date,
-    mo.payment_method,
-    mo.shopify_status,
-    mo.cancelled_at,
-    mo.current_status,
-    s.tags
-  from public.master_orders mo
-  left join shopify_agg s
-    on s.order_id_clean = mo.order_id_clean
+    f.order_id_clean,
+    f.order_id as shopify_order_id,
+    f.order_date as shopify_order_date,
+    f.payment_method,
+    f.shopify_status,
+    f.cancelled_at,
+    f.current_status,
+    null::text as tags
+  from public.report_order_facts f
   cross join ist_bounds b
-  where mo.order_date >= b.ts_start
-    and mo.order_date < b.ts_end_exclusive
-    and upper(trim(coalesce(mo.payment_method, ''))) = 'COD'
-    and exists (
-      select 1
-      from active_targets at
-      cross join lateral unnest(at.report_tags) as rt(tag)
-      where coalesce(s.tags, '') ilike '%' || rt.tag || '%'
+  cross join params p
+  where f.order_date >= b.ts_start
+    and f.order_date < b.ts_end_exclusive
+    and upper(trim(coalesce(f.payment_method, ''))) = 'COD'
+    and (
+      (p.agent_mode = 'ALL' and coalesce(cardinality(f.cod_agent_user_ids), 0) > 0)
+      or p.agent_user_id = any(f.cod_agent_user_ids)
     )
 ),
 c2p_orders as (
   select
-    mo.order_id_clean,
-    mo.order_date as shopify_order_date
-  from public.master_orders mo
-  left join shopify_agg s
-    on s.order_id_clean = mo.order_id_clean
+    f.order_id_clean,
+    f.order_date as shopify_order_date
+  from public.report_order_facts f
   cross join ist_bounds b
-  where mo.order_date >= b.ts_start
-    and mo.order_date < b.ts_end_exclusive
-    and exists (
-      select 1
-      from active_targets at
-      cross join lateral unnest(at.report_tags) as rt(tag)
-      where coalesce(s.tags, '') ilike '%' || rt.tag || '_C2P%'
+  cross join params p
+  where f.order_date >= b.ts_start
+    and f.order_date < b.ts_end_exclusive
+    and coalesce(f.is_c2p, false)
+    and coalesce(cardinality(f.cod_agent_user_ids), 0) > 0
+    and (
+      p.agent_mode = 'ALL'
+      or p.agent_user_id = any(f.cod_agent_user_ids)
     )
 ),
 final_data as (

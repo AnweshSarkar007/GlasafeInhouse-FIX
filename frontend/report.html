@@ -436,7 +436,7 @@
       grid-template-columns: repeat(4, minmax(0, 1fr));
     }
     .journey-metric-grid {
-      grid-template-columns: repeat(8, minmax(0, 1fr));
+      grid-template-columns: repeat(9, minmax(0, 1fr));
     }
     .report-table-wrap {
       overflow: hidden;
@@ -1681,6 +1681,11 @@
             <div class="metric-label">RTO</div>
             <div class="metric-value" id="journeyRtoOrders">0</div>
             <div class="metric-sub" id="journeyRtoSub">Share of OFD cohort: 0%</div>
+          </div>
+          <div class="metric-card pickup">
+            <div class="metric-label">CURRENT OFD</div>
+            <div class="metric-value" id="journeyCurrentOfdOrders">0</div>
+            <div class="metric-sub" id="journeyCurrentOfdSub">Still open in OFD cohort: 0%</div>
           </div>
           <div class="metric-card percent">
             <div class="metric-label">OFD TO DELIVERED %</div>
@@ -3259,6 +3264,7 @@
       const delivered = Number(summary.deliveredOrders || 0);
       const ndr = Number(summary.ndrOrders || 0);
       const rto = Number(summary.rtoOrders || 0);
+      const currentOfd = Number(summary.currentOfdOrders || 0);
       const ofdToDelivered = Number(summary.deliveredOrders || 0);
       const ofdToNdr = Number(summary.ofdToNdrOrders || 0);
       const ofdToRto = Number(summary.ofdToRtoOrders || 0);
@@ -3269,9 +3275,11 @@
       document.getElementById("journeyDeliveredOrders").textContent = formatCount(delivered);
       document.getElementById("journeyNdrOrders").textContent = formatCount(ndr);
       document.getElementById("journeyRtoOrders").textContent = formatCount(rto);
+      document.getElementById("journeyCurrentOfdOrders").textContent = formatCount(currentOfd);
       document.getElementById("journeyDeliveredSub").textContent = `Share of OFD cohort: ${Number(summary.ofdDeliveredPct || 0).toFixed(2)}%`;
       document.getElementById("journeyNdrSub").textContent = `Share of OFD cohort: ${Number(summary.ndrOutcomePct || 0).toFixed(2)}%`;
       document.getElementById("journeyRtoSub").textContent = `Share of OFD cohort: ${Number(summary.rtoOutcomePct || 0).toFixed(2)}%`;
+      document.getElementById("journeyCurrentOfdSub").textContent = `Still open in OFD cohort: ${Number(summary.currentOfdPct || 0).toFixed(2)}%`;
       el.journeyOfdToDeliveredPct.textContent = `${Number(summary.ofdDeliveredPct || 0).toFixed(2)}%`;
       el.journeyOfdToDeliveredSub.textContent = `${formatCount(ofdToDelivered)} of ${formatCount(ofd)} OFD orders`;
       el.journeyOfdToNdrPct.textContent = `${Number(summary.ofdToNdrPct || 0).toFixed(2)}%`;
@@ -3329,7 +3337,8 @@
           { key: "ofdOrders", color: "#2563eb", label: "OFD Orders" },
           { key: "deliveredOrders", color: "#16a34a", label: "Delivered" },
           { key: "ndrOrders", color: "#d97706", label: "NDR" },
-          { key: "rtoOrders", color: "#dc2626", label: "RTO" }
+          { key: "rtoOrders", color: "#dc2626", label: "RTO" },
+          { key: "currentOfdOrders", color: "#0891b2", label: "Current OFD" }
         ],
         row => `
           <strong>${formatDateLabel(row.date)}</strong>
@@ -3337,6 +3346,7 @@
           OFD -> Delivered: ${formatCount(row.deliveredOrders)} (${Number(row.ofdDeliveredPct || 0).toFixed(2)}%)<br>
           OFD -> NDR: ${formatCount(row.ofdToNdrOrders)} (${Number(row.ofdToNdrPct || 0).toFixed(2)}%)<br>
           OFD -> RTO: ${formatCount(row.ofdToRtoOrders)} (${Number(row.ofdToRtoPct || 0).toFixed(2)}%)<br>
+          Current OFD: ${formatCount(row.currentOfdOrders || 0)} (${Number(row.currentOfdPct || 0).toFixed(2)}%)<br>
           NDR -> RTO: ${formatCount(row.ndrToRtoOrders || 0)} (${Number(row.ndrToRtoPct || 0).toFixed(2)}%)
         `,
         REPORT_CONFIG.journey.emptyMessage

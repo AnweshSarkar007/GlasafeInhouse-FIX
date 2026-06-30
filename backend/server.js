@@ -640,7 +640,7 @@ app.post("/api/admin/employees", requireAuth, requireUserManagementAccess, async
       .single();
 
     if (error) throw error;
-    clearReportCache();
+    scheduleReportFactsRefresh("employee-create");
     perfLog("user-management", "employee-create", startedAt, { success: true });
     res.json({ success: true, data: employeeListRow(data) });
   } catch (err) {
@@ -671,7 +671,7 @@ app.patch("/api/admin/employees/:id", requireAuth, requireUserManagementAccess, 
       .single();
 
     if (error) throw error;
-    clearReportCache();
+    scheduleReportFactsRefresh("employee-update");
     perfLog("user-management", "employee-update", startedAt, { success: true });
     res.json({ success: true, data: employeeListRow(data) });
   } catch (err) {
@@ -715,7 +715,7 @@ app.post("/api/admin/employees/:id/toggle-active", requireAuth, requireUserManag
       .single();
 
     if (error) throw error;
-    clearReportCache();
+    scheduleReportFactsRefresh("employee-toggle-active");
     perfLog("user-management", "employee-toggle-active", startedAt, { success: true });
     res.json({ success: true, data: employeeListRow(data) });
   } catch (err) {
@@ -747,6 +747,7 @@ app.post("/api/upload", requireAuth, requireUploadAccess, upload.single("csvFile
   try {
     const uploadType = req.body.uploadType;
     const uploadedFilePath = req.file.path;
+    const historicalImport = String(req.body?.historicalImport || "").trim().toLowerCase() === "true";
 
     if (!uploadType) {
       throw new Error("Upload type missing");
@@ -754,10 +755,15 @@ app.post("/api/upload", requireAuth, requireUploadAccess, upload.single("csvFile
 
     const scriptPath = path.join(__dirname, "scripts", "sync.js");
 
-    const result = await runNodeScriptDetailed(scriptPath, [
+    const scriptArgs = [
       uploadType,
       uploadedFilePath
-    ]);
+    ];
+    if (historicalImport && (uploadType === "DELHIVERY_SHIPMENT" || uploadType === "SHIPROCKET_SHIPMENT")) {
+      scriptArgs.push("--historical-import");
+    }
+
+    const result = await runNodeScriptDetailed(scriptPath, scriptArgs);
     const explicitSyncCount = extractNumericMarker(result.stdout, "SYNC_COUNT_JSON:");
     const summary = buildSyncSummary(uploadType, result.combined);
     if (explicitSyncCount !== null) {
@@ -771,6 +777,7 @@ app.post("/api/upload", requireAuth, requireUploadAccess, upload.single("csvFile
     res.json({
       success: true,
       uploadType,
+      historicalImport,
       message: "CSV upload completed",
       output: String(result.stdout || "").slice(0, 12000),
       importedRows: summary.syncCount,
@@ -1162,6 +1169,13 @@ function getLatestDecision(row) {
 function shouldShowInRto(row) {
   const decision = getLatestDecision(row);
   const awbFilled = String(row.rto_awb || "").trim() !== "";
+  const isCodCancelled =
+    String(row.payment_method || "").trim().toUpperCase() === "COD" &&
+    String(row.cancelled_at || "").trim() !== "";
+
+  if (isCodCancelled) {
+    return false;
+  }
 
   if (["NEW ORDER CREATED", "REFUND", "CUSTOMER DENIED", "DO NOT REDISPATCH"].includes(decision)) {
     return false;
@@ -2648,10 +2662,6 @@ function normalizeEmployeeNameKey(value) {
   return String(value || "").trim().toLowerCase();
 }
 
-function matchesOpsImportKeyword(value, keyword) {
-  return String(value || "").trim().toLowerCase() === String(keyword || "").trim().toLowerCase();
-}
-
 app.get("/api/ops-workspace/export", requireAuth, requireWorkspaceView, async (req, res) => {
   try {
     const cancelled = normalizeAllowed(req.query.cancelled, ["ALL", "YES", "NO"], "ALL");
@@ -2821,17 +2831,17 @@ app.post("/api/ops-workspace/import", requireAuth, upload.single("csvFile"), asy
       if (!row.orderId) reasons.push("Missing order ID");
       if (badPunch) reasons.push("Punch status must be PUNCHED or NOT PUNCHED");
       if (badDispatch) reasons.push("Quick dispatch status must be DISPATCHED or NOT DISPATCHED");
+      if (row.punchStatus && !row.punchedByName) {
+        reasons.push("Punch agent name is required");
+      }
+      if (row.quickDispatchStatus && !row.quickDispatchByName) {
+        reasons.push("Quick dispatch agent name is required");
+      }
       if (row.punchedByName && !employeeByName.has(normalizeEmployeeNameKey(row.punchedByName))) {
         reasons.push("User not matching");
       }
       if (row.quickDispatchByName && !employeeByName.has(normalizeEmployeeNameKey(row.quickDispatchByName))) {
         reasons.push("User not matching");
-      }
-      if (row.punchStatus === "PUNCHED" && !matchesOpsImportKeyword(row.punchRemarks, "punched")) {
-        reasons.push("Punch remarks must be exactly 'Punched'");
-      }
-      if (row.quickDispatchStatus === "DISPATCHED" && !matchesOpsImportKeyword(row.quickDispatchRemarks, "dispatched")) {
-        reasons.push("Quick dispatch remarks must be exactly 'Dispatched'");
       }
 
       return reasons.length ? [{
@@ -2844,14 +2854,16 @@ app.post("/api/ops-workspace/import", requireAuth, upload.single("csvFile"), asy
     });
     if (invalidRows.length) {
       const hasUserMismatch = invalidRows.some(row => row.reasons.includes("User not matching"));
-      const hasPunchRemarkMismatch = invalidRows.some(row => row.reasons.includes("Punch remarks must be exactly 'Punched'"));
-      const hasDispatchRemarkMismatch = invalidRows.some(row => row.reasons.includes("Quick dispatch remarks must be exactly 'Dispatched'"));
+      const hasMissingAgentName = invalidRows.some(row =>
+        row.reasons.includes("Punch agent name is required") ||
+        row.reasons.includes("Quick dispatch agent name is required")
+      );
 
       let error = "CSV contains invalid or missing values";
       if (hasUserMismatch) {
         error = "User not matching";
-      } else if (hasPunchRemarkMismatch || hasDispatchRemarkMismatch) {
-        error = "CSV contains invalid remarks";
+      } else if (hasMissingAgentName) {
+        error = "Agent name is required when status is provided";
       }
 
       return res.status(400).json({ success: false, error, invalidRows });
@@ -4302,7 +4314,7 @@ app.get("/api/team-performance/dashboard", requireAuth, requireAdmin, async (req
     if (!start || !end || !/^\d{4}-\d{2}-\d{2}$/.test(start) || !/^\d{4}-\d{2}-\d{2}$/.test(end)) {
       return res.status(400).json({ success: false, error: "start_date and end_date required (YYYY-MM-DD)" });
     }
-    const { data, error } = await supabase.rpc("get_team_performance_dashboard", {
+    const { data, error } = await supabase.rpc("get_team_performance_dashboard_v2", {
       p_start_date: start,
       p_end_date:   end
     });
@@ -4660,7 +4672,7 @@ app.get("/api/reports/cod-team", requireAuth, requireReportView, async (req, res
     }
 
     const queryStartedAt = Date.now();
-    const { data, error } = await supabase.rpc("get_cod_team_report", {
+    const { data, error } = await supabase.rpc("get_cod_team_report_v2", {
       p_from_date: fromDate,
       p_to_date: toDate,
       p_agent_user_id: agentMode === "AGENT" ? agentUserId : null,
@@ -4669,7 +4681,7 @@ app.get("/api/reports/cod-team", requireAuth, requireReportView, async (req, res
     queryMs = Date.now() - queryStartedAt;
 
     if (error) {
-      console.error("get_cod_team_report failed", error);
+      console.error("get_cod_team_report_v2 failed", error);
       return res.status(500).json({
         success: false,
         error: error.message || "Failed to load COD team report",
@@ -4720,7 +4732,7 @@ app.get("/api/reports/abc-team", requireAuth, requireReportView, async (req, res
     }
 
     const queryStartedAt = Date.now();
-    const { data, error } = await supabase.rpc("get_abc_team_report", {
+    const { data, error } = await supabase.rpc("get_abc_team_report_v2", {
       p_from_date: fromDate,
       p_to_date: toDate,
       p_agent_user_id: agentMode === "AGENT" ? agentUserId : null,
@@ -4729,7 +4741,7 @@ app.get("/api/reports/abc-team", requireAuth, requireReportView, async (req, res
     queryMs = Date.now() - queryStartedAt;
 
     if (error) {
-      console.error("get_abc_team_report failed", error);
+      console.error("get_abc_team_report_v2 failed", error);
       return res.status(500).json({
         success: false,
         error: error.message || "Failed to load ABC team report",

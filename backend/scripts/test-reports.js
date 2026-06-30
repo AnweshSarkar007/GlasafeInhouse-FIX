@@ -88,11 +88,24 @@ async function seed() {
       order_date: `${D}T00:00:00Z`,
       order_date_ist: D,
       payment_group: "PREPAID",
+      current_is_cancelled: false,
+      current_is_rto: false,
+      current_is_delivered: true,
       current_final_status: "DELIVERED",
       current_status: "DELIVERED",
-      current_is_delivered: true,
       journey_ofd: true,
+      journey_ndr1: false,
+      journey_ndr2: false,
+      journey_ndr3: false,
+      journey_ndr4: false,
+      journey_ofd_to_ndr: false,
+      journey_rto: false,
       journey_delivered: true,
+      journey_rto_manual_dispatch: false,
+      journey_rto_new_order_created: false,
+      journey_rto_recovery: false,
+      journey_resolved: true,
+      journey_event_count: 2,
       ofd_date: D,
       ofd_ts: `${D}T05:00:00Z`
     },
@@ -102,9 +115,24 @@ async function seed() {
       order_date: `${D}T00:00:00Z`,
       order_date_ist: D,
       payment_group: "PREPAID",
+      current_is_cancelled: false,
+      current_is_rto: false,
+      current_is_delivered: false,
       current_final_status: "IN TRANSIT",
       current_status: "OFD",
       journey_ofd: true,
+      journey_ndr1: false,
+      journey_ndr2: false,
+      journey_ndr3: false,
+      journey_ndr4: false,
+      journey_ofd_to_ndr: false,
+      journey_rto: false,
+      journey_delivered: false,
+      journey_rto_manual_dispatch: false,
+      journey_rto_new_order_created: false,
+      journey_rto_recovery: false,
+      journey_resolved: false,
+      journey_event_count: 1,
       ofd_date: D,
       ofd_ts: `${D}T06:00:00Z`
     },
@@ -114,11 +142,24 @@ async function seed() {
       order_date: `${D}T00:00:00Z`,
       order_date_ist: D,
       payment_group: "PREPAID",
+      current_is_cancelled: false,
+      current_is_rto: true,
+      current_is_delivered: false,
       current_final_status: "RTO",
       current_status: "RTO",
-      current_is_rto: true,
       journey_ofd: true,
+      journey_ndr1: false,
+      journey_ndr2: false,
+      journey_ndr3: false,
+      journey_ndr4: false,
+      journey_ofd_to_ndr: false,
       journey_rto: true,
+      journey_delivered: false,
+      journey_rto_manual_dispatch: false,
+      journey_rto_new_order_created: false,
+      journey_rto_recovery: false,
+      journey_resolved: false,
+      journey_event_count: 2,
       ofd_date: D,
       ofd_ts: `${D}T07:00:00Z`
     }
@@ -201,24 +242,25 @@ async function run() {
     const journeySummary = journey.summary || {};
     check("journey OFD total = 3", journeySummary.ofdOrders === 3, journeySummary.ofdOrders);
     check("journey Delivered total = 1", journeySummary.deliveredOrders === 1, journeySummary.deliveredOrders);
-    check("journey NDR total includes unresolved OFD = 1", journeySummary.ndrOrders === 1, journeySummary.ndrOrders);
+    check("journey NDR total only counts actual NDR outcomes = 0", journeySummary.ndrOrders === 0, journeySummary.ndrOrders);
     check("journey RTO total = 1", journeySummary.rtoOrders === 1, journeySummary.rtoOrders);
-    check("journey Current OFD removed from summary", journeySummary.currentOfdOrders === 0, journeySummary.currentOfdOrders);
-    check("journey OFD->NDR uses final NDR bucket", journeySummary.ofdToNdrOrders === 1, journeySummary.ofdToNdrOrders);
+    check("journey Current OFD summary = 1", journeySummary.currentOfdOrders === 1, journeySummary.currentOfdOrders);
+    check("journey OFD->NDR uses actual NDR signal", journeySummary.ofdToNdrOrders === 0, journeySummary.ofdToNdrOrders);
     check("journey OFD->RTO total = 1", journeySummary.ofdToRtoOrders === 1, journeySummary.ofdToRtoOrders);
-    check("journey percentages reconcile", journeySummary.ofdDeliveredPct === 33.33 && journeySummary.ofdToNdrPct === 33.33 && journeySummary.ofdToRtoPct === 33.33, JSON.stringify({
+    check("journey percentages expose open OFD separately", journeySummary.ofdDeliveredPct === 33.33 && journeySummary.ofdToNdrPct === 0 && journeySummary.ofdToRtoPct === 33.33 && journeySummary.currentOfdPct === 33.33, JSON.stringify({
       ofdDeliveredPct: journeySummary.ofdDeliveredPct,
       ofdToNdrPct: journeySummary.ofdToNdrPct,
-      ofdToRtoPct: journeySummary.ofdToRtoPct
+      ofdToRtoPct: journeySummary.ofdToRtoPct,
+      currentOfdPct: journeySummary.currentOfdPct
     }));
 
     r = await req("GET", `/api/team-performance/dashboard?start_date=${D}&end_date=${D}`, ADMIN_ID);
     check("team performance dashboard returns 200", r.status === 200, r.status);
     const ofdSummary = r.json.report?.ofd_summary || {};
     check("team OFD->Delivered total = 1", ofdSummary.ofd_to_delivered_orders === 1, ofdSummary.ofd_to_delivered_orders);
-    check("team OFD->NDR total = 1", ofdSummary.ofd_to_ndr_orders === 1, ofdSummary.ofd_to_ndr_orders);
+    check("team OFD->NDR total only counts actual NDR = 0", ofdSummary.ofd_to_ndr_orders === 0, ofdSummary.ofd_to_ndr_orders);
     check("team OFD->RTO total = 1", ofdSummary.ofd_to_rto_orders === 1, ofdSummary.ofd_to_rto_orders);
-    check("team OFD percentages reconcile", ofdSummary.ofd_to_delivered_pct === 33.33 && ofdSummary.ofd_to_ndr_pct === 33.33 && ofdSummary.ofd_to_rto_pct === 33.33, JSON.stringify({
+    check("team OFD percentages exclude open OFD from NDR", ofdSummary.ofd_to_delivered_pct === 33.33 && ofdSummary.ofd_to_ndr_pct === 0 && ofdSummary.ofd_to_rto_pct === 33.33, JSON.stringify({
       ofd_to_delivered_pct: ofdSummary.ofd_to_delivered_pct,
       ofd_to_ndr_pct: ofdSummary.ofd_to_ndr_pct,
       ofd_to_rto_pct: ofdSummary.ofd_to_rto_pct

@@ -95,9 +95,10 @@ function perfLog(scope, step, startedAt, extra = {}) {
   console.log(parts.join(" "));
 }
 
-async function updateMasterOrders(orderIds = null) {
+async function updateMasterOrders(orderIds = null, options = {}) {
   const scopeStart = Date.now();
   console.log("updateMasterOrders started");
+  const skipJourneyLogs = options?.skipJourneyLogs === true;
 
   const { isFullRefresh, scopedOrderIds } = resolveUpdateScope(arguments.length, orderIds);
   const result = {
@@ -161,28 +162,32 @@ async function updateMasterOrders(orderIds = null) {
     return result;
   }
 
-  console.log(`updateOrderJourneyLogs started for ${changedOrderIds.length} changed order(s)`);
+  if (!skipJourneyLogs) {
+    console.log(`updateOrderJourneyLogs started for ${changedOrderIds.length} changed order(s)`);
 
-  for (let i = 0; i < changedOrderIds.length; i += MASTER_UPDATE_BATCH_SIZE) {
-    const batch = changedOrderIds.slice(i, i + MASTER_UPDATE_BATCH_SIZE);
-    const batchStart = Date.now();
-    const batchNo = Math.floor(i / MASTER_UPDATE_BATCH_SIZE) + 1;
-    try {
-      await invokeRpcWithRetry("update_order_journey_logs", { p_order_ids: batch }, {
-        retryLabel: `update_order_journey_logs batch ${batchNo}`
-      });
-    } catch (journeyError) {
-      perfLog("updateMasterOrders", "update_order_journey_logs_batch", batchStart, { success: false, code: journeyError.code || "", orders: batch.length });
-      const wrappedError = wrapRpcError("update_order_journey_logs", journeyError);
-      wrappedError.changedOrderIds = changedOrderIds;
-      console.error("updateOrderJourneyLogs failed:", wrappedError);
-      throw wrappedError;
+    for (let i = 0; i < changedOrderIds.length; i += MASTER_UPDATE_BATCH_SIZE) {
+      const batch = changedOrderIds.slice(i, i + MASTER_UPDATE_BATCH_SIZE);
+      const batchStart = Date.now();
+      const batchNo = Math.floor(i / MASTER_UPDATE_BATCH_SIZE) + 1;
+      try {
+        await invokeRpcWithRetry("update_order_journey_logs", { p_order_ids: batch }, {
+          retryLabel: `update_order_journey_logs batch ${batchNo}`
+        });
+      } catch (journeyError) {
+        perfLog("updateMasterOrders", "update_order_journey_logs_batch", batchStart, { success: false, code: journeyError.code || "", orders: batch.length });
+        const wrappedError = wrapRpcError("update_order_journey_logs", journeyError);
+        wrappedError.changedOrderIds = changedOrderIds;
+        console.error("updateOrderJourneyLogs failed:", wrappedError);
+        throw wrappedError;
+      }
+      perfLog("updateMasterOrders", "update_order_journey_logs_batch", batchStart, { success: true, batch: batchNo, orders: batch.length });
+      console.log(`updateOrderJourneyLogs batch ${batchNo} completed | Orders: ${batch.length}`);
     }
-    perfLog("updateMasterOrders", "update_order_journey_logs_batch", batchStart, { success: true, batch: batchNo, orders: batch.length });
-    console.log(`updateOrderJourneyLogs batch ${batchNo} completed | Orders: ${batch.length}`);
-  }
 
-  console.log("updateOrderJourneyLogs completed");
+    console.log("updateOrderJourneyLogs completed");
+  } else {
+    console.log(`updateOrderJourneyLogs skipped for ${changedOrderIds.length} changed order(s) because historical import mode is enabled`);
+  }
 
   // Refresh facts in smaller batches - non-fatal so a timeout here never fails the upload.
   let refreshFailed = false;
