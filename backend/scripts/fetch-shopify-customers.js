@@ -5,10 +5,10 @@ require("dotenv").config({
     : path.join(__dirname, "..", "..", ".env")
 });
 
-const { runCustomerSync } = require("../shopify/customersSync");
+const { runCustomerSync } = require("../shopify/customers/customerSync");
 
 module.exports = {
-  ...require("../shopify/customersSync")
+  ...require("../shopify/customers/customerSync")
 };
 
 if (require.main === module) {

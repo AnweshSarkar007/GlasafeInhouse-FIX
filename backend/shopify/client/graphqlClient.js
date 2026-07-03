@@ -69,51 +69,6 @@ async function shopifyGraphqlRequest(query, variables = {}, { maxRetries = 4 } =
   return {};
 }
 
-function parseMoneyAmount(value) {
-  const raw = value?.amount ?? value?.shopMoney?.amount ?? value;
-  if (raw === null || raw === undefined || raw === "") return null;
-  const parsed = Number(raw);
-  return Number.isFinite(parsed) ? parsed : null;
-}
-
-async function getCustomerStoreCredit(customerId) {
-  const numericCustomerId = Number(customerId);
-  if (!Number.isFinite(numericCustomerId) || numericCustomerId <= 0) {
-    throw new Error(`Invalid Shopify customer id: ${customerId}`);
-  }
-
-  const query = `
-    query getCustomerStoreCredit($id: ID!) {
-      customer(id: $id) {
-        storeCreditAccounts(first: 10) {
-          edges {
-            node {
-              balance {
-                amount
-                currencyCode
-              }
-            }
-          }
-        }
-      }
-    }
-  `;
-
-  const gid = `gid://shopify/Customer/${numericCustomerId}`;
-  const data = await shopifyGraphqlRequest(query, { id: gid });
-  const edges = data?.customer?.storeCreditAccounts?.edges || [];
-
-  return edges.reduce((sum, edge) => {
-    const amount = parseMoneyAmount(edge?.node?.balance);
-    return sum + (amount || 0);
-  }, 0);
-}
-
 module.exports = {
-  getCustomerStoreCredit,
-  parseMoneyAmount,
   shopifyGraphqlRequest,
-  __test__: {
-    parseMoneyAmount,
-  }
 };

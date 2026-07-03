@@ -1,11 +1,9 @@
 const { createClient } = require("@supabase/supabase-js");
 
-const {
-  getCustomerStoreCredit,
-  parseMoneyAmount,
-  shopifyGraphqlRequest,
-} = require("./graphql");
-const { buildCustomerSyncConfig } = require("./syncConfig");
+const { shopifyGraphqlRequest } = require("../client/graphqlClient");
+const { buildCustomerSyncConfig } = require("../shared/syncConfig");
+const { parseMoneyAmount } = require("../shared/money");
+const { getCustomerStoreCredit } = require("../storeCredit/storeCreditService");
 
 const SHOPIFY_CUSTOMER_BATCH_SIZE = Number(process.env.SHOPIFY_CUSTOMER_BATCH_SIZE || 100);
 const SHOPIFY_CUSTOMER_UPSERT_CHUNK_SIZE = Number(process.env.SHOPIFY_CUSTOMER_UPSERT_CHUNK_SIZE || 200);

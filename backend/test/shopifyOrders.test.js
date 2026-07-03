@@ -1,7 +1,7 @@
 const test = require("node:test");
 const assert = require("node:assert/strict");
 
-const { __test__: orderSyncTest } = require("../shopify/ordersSync");
+const { __test__: orderSyncTest } = require("../shopify/orders/orderSync");
 
 test("buildOrderBackfillConfig falls back to 1 day for invalid input", () => {
   const config = orderSyncTest.buildOrderBackfillConfig({

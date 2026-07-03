@@ -1,13 +1,13 @@
 const test = require("node:test");
 const assert = require("node:assert/strict");
 
-const { __test__: graphqlTest } = require("../shopify/graphql");
-const { __test__: customerSyncTest } = require("../shopify/customersSync");
+const { __test__: moneyTest } = require("../shopify/shared/money");
+const { __test__: customerSyncTest } = require("../shopify/customers/customerSync");
 
 test("parseMoneyAmount accepts Shopify money payloads", () => {
-  assert.equal(graphqlTest.parseMoneyAmount({ amount: "18.50" }), 18.5);
-  assert.equal(graphqlTest.parseMoneyAmount({ shopMoney: { amount: "22.00" } }), 22);
-  assert.equal(graphqlTest.parseMoneyAmount(null), null);
+  assert.equal(moneyTest.parseMoneyAmount({ amount: "18.50" }), 18.5);
+  assert.equal(moneyTest.parseMoneyAmount({ shopMoney: { amount: "22.00" } }), 22);
+  assert.equal(moneyTest.parseMoneyAmount(null), null);
 });
 
 test("numericCustomerId reads Shopify legacy ids safely", () => {

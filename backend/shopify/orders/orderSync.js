@@ -1,9 +1,9 @@
 const { createClient } = require("@supabase/supabase-js");
 
-const { shopifyGraphqlRequest } = require("./graphql");
-const { buildOrderBackfillConfig } = require("./syncConfig");
-const { updateMasterOrders } = require("../services/updateMasterOrders");
-const { getOriginalPaymentMethod } = require("../services/paymentMethod");
+const { shopifyGraphqlRequest } = require("../client/graphqlClient");
+const { buildOrderBackfillConfig } = require("../shared/syncConfig");
+const { updateMasterOrders } = require("../../services/updateMasterOrders");
+const { getOriginalPaymentMethod } = require("../../services/paymentMethod");
 
 const SHOPIFY_BATCH_SIZE = 75;
 const SUPABASE_CHUNK_SIZE = Number(process.env.SHOPIFY_SUPABASE_CHUNK_SIZE || 100);
