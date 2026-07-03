@@ -4,8 +4,8 @@
   <meta charset="UTF-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1.0" />
   <title>NDR-OFD-RTO Workspace</title>
-  <link rel="stylesheet" href="./css/premium-ux.css?v=20260617">
-  <link rel="stylesheet" href="./css/workspace-theme.css?v=20260617">
+  <link rel="stylesheet" href="./css/premium-ux.css?v=20260703">
+  <link rel="stylesheet" href="./css/workspace-theme.css?v=20260703">
 
   <style>
     * { box-sizing: border-box; margin: 0; padding: 0; }
@@ -1822,10 +1822,12 @@
   </div>
 </div>
 
-<script src="./js/config.js?v=20260617"></script>
-<script src="./js/premium-ux.js?v=20260617"></script>
-<script src="./js/helpers.js?v=20260617"></script>
+<script src="./js/premium-ux.js?v=20260703"></script>
+<script src="./js/helpers.js?v=20260703"></script>
 <script>
+  const { escapeHtml, debounce } = window.WorkspaceUtils;
+  const parseTimestamp = window.WorkspaceUtils.parseDbTimestamp;
+
   const commonRemarks = [
     "CONFIRMED",
     "CHECKED",
@@ -1989,15 +1991,6 @@
   let deleteSubmitting = false;
   let lastDeleteTrigger = null;
 
-  function escapeHtml(value) {
-    return String(value ?? "")
-      .replaceAll("&", "&amp;")
-      .replaceAll("<", "&lt;")
-      .replaceAll(">", "&gt;")
-      .replaceAll('"', "&quot;")
-      .replaceAll("'", "&#039;");
-  }
-
   function renderTransitionBadges(tags) {
     if (!Array.isArray(tags)) return "";
 
@@ -2029,14 +2022,6 @@
     document.title = WORKSPACE_META.title;
   }
 
-  function debounce(fn, delay = 350) {
-    let timer;
-    return (...args) => {
-      clearTimeout(timer);
-      timer = setTimeout(() => fn(...args), delay);
-    };
-  }
-
   function statusClass(status) {
     const s = String(status || "").toUpperCase();
     if (s.includes("RTO") || s.includes("RETURN")) return "rto";
@@ -2055,22 +2040,6 @@
   function normalizedPayment(payment) {
     const p = String(payment || "").trim().toUpperCase();
     return p || "UNDEFINED";
-  }
-
-  function parseTimestamp(value) {
-    if (!value) return null;
-    let raw = value;
-    if (typeof raw === "string") {
-      raw = raw.trim();
-      // Postgres "timestamp without time zone" comes back with no zone (e.g.
-      // "2026-06-06T11:54:11"). new Date() would treat that as local time, so
-      // pin it to UTC before converting to IST below.
-      if (raw && /\d{2}:\d{2}/.test(raw) && !/[zZ]$/.test(raw) && !/[+-]\d{2}:?\d{2}$/.test(raw)) {
-        raw = raw.replace(" ", "T") + "Z";
-      }
-    }
-    const date = new Date(raw);
-    return Number.isNaN(date.getTime()) ? null : date;
   }
 
   function getIndiaDateKey(date) {
@@ -2363,18 +2332,9 @@
   }
 
   async function loadCurrentUser() {
-    const res = await apiFetch("/api/auth/me");
-    const result = await res.json();
-    if (!res.ok || !result.success) {
-      location.href = "/login.html";
-      return;
-    }
-    currentUser = result.user;
+    currentUser = await PremiumUX.requireAuth();
+    if (!currentUser) return;
     applyUserAccess();
-    document.querySelectorAll('a[href="/index.html"]').forEach(el => el.style.display = currentUser.uploadPortalAccess ? "" : "none");
-    document.querySelectorAll('a[href="/report.html"]').forEach(el => el.style.display = ["VIEW", "FULL"].includes(currentUser.reportPermission) ? "" : "none");
-    document.querySelectorAll(".founder-link").forEach(el => el.style.display = currentUser.userRole === "ADMIN" ? "" : "none");
-    document.querySelectorAll(".users-link").forEach(el => el.style.display = currentUser.userManagementAccess ? "" : "none");
   }
 
   function applyUserAccess() {
@@ -3353,13 +3313,7 @@
       remarkFilter.classList.remove("open");
     }
   });
-  document.querySelectorAll(".logout-link").forEach(link => {
-    link.addEventListener("click", async e => {
-      e.preventDefault();
-      await apiFetch("/api/auth/logout", { method: "POST" });
-      location.href = "/login.html";
-    });
-  });
+  PremiumUX.initLogout();
   renderRemarkFilterOptions();
   updateFilterVisibility();
   loadCurrentUser().then(loadRows);

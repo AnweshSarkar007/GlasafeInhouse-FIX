@@ -4,8 +4,8 @@
   <meta charset="UTF-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1.0" />
   <title>CS Workspace</title>
-  <link rel="stylesheet" href="./css/premium-ux.css?v=20260629">
-  <link rel="stylesheet" href="./css/workspace-theme.css?v=20260629">
+  <link rel="stylesheet" href="./css/premium-ux.css?v=20260703">
+  <link rel="stylesheet" href="./css/workspace-theme.css?v=20260703">
   <style>
     * { box-sizing: border-box; margin: 0; padding: 0; }
     :root {
@@ -627,9 +627,8 @@
 
 <div id="toast" class="toast">Saved</div>
 
-<script src="./js/config.js?v=20260629"></script>
-<script src="./js/premium-ux.js?v=20260629"></script>
-<script src="./js/helpers.js?v=20260629"></script>
+<script src="./js/premium-ux.js?v=20260703"></script>
+<script src="./js/helpers.js?v=20260703"></script>
 <script>
   const ACTION_LABELS = {
     LEAD_REPLACEMENT: "Lead Replacement",
@@ -697,24 +696,8 @@
   const actionType = document.getElementById("actionType");
   const historyList = document.getElementById("historyList");
 
-  function escapeHtml(value) {
-    return String(value ?? "")
-      .replaceAll("&", "&amp;")
-      .replaceAll("<", "&lt;")
-      .replaceAll(">", "&gt;")
-      .replaceAll('"', "&quot;")
-      .replaceAll("'", "&#039;");
-  }
-
-  function parseTimestamp(value) {
-    if (!value) return null;
-    let raw = String(value).trim();
-    if (raw && /\d{2}:\d{2}/.test(raw) && !/[zZ]$/.test(raw) && !/[+-]\d{2}:?\d{2}$/.test(raw)) {
-      raw = raw.replace(" ", "T") + "Z";
-    }
-    const date = new Date(raw);
-    return Number.isNaN(date.getTime()) ? null : date;
-  }
+  const { escapeHtml, debounce } = window.WorkspaceUtils;
+  const parseTimestamp = window.WorkspaceUtils.parseDbTimestamp;
 
   function formatDateTime(value) {
     const date = parseTimestamp(value);
@@ -922,17 +905,8 @@
   }
 
   async function loadCurrentUser() {
-    const res = await apiFetch("/api/auth/me");
-    const result = await res.json();
-    if (!res.ok || !result.success) {
-      location.href = "/login.html";
-      return false;
-    }
-    currentUser = result.user;
-    document.querySelectorAll('a[href="/index.html"]').forEach(el => el.style.display = currentUser.uploadPortalAccess ? "" : "none");
-    document.querySelectorAll('a[href="/report.html"]').forEach(el => el.style.display = ["VIEW", "FULL"].includes(currentUser.reportPermission) ? "" : "none");
-    document.querySelectorAll(".founder-link").forEach(el => el.style.display = currentUser.userRole === "ADMIN" ? "" : "none");
-    document.querySelectorAll(".users-link").forEach(el => el.style.display = currentUser.userManagementAccess ? "" : "none");
+    currentUser = await PremiumUX.requireAuth();
+    if (!currentUser) return false;
     updateAccessUi();
     return true;
   }
@@ -1012,14 +986,6 @@
     pageSize100Btn.disabled = isLoading;
     pageSize50Btn.classList.toggle("active", pageSize === 50);
     pageSize100Btn.classList.toggle("active", pageSize === 100);
-  }
-
-  function debounce(fn, delay = 300) {
-    let timer;
-    return (...args) => {
-      clearTimeout(timer);
-      timer = setTimeout(() => fn(...args), delay);
-    };
   }
 
   async function selectOrder(index) {
@@ -1248,13 +1214,7 @@
     applyFilters();
   }
 
-  document.querySelectorAll(".logout-link").forEach(link => {
-    link.addEventListener("click", async e => {
-      e.preventDefault();
-      await apiFetch("/api/auth/logout", { method: "POST" });
-      location.href = "/login.html";
-    });
-  });
+  PremiumUX.initLogout();
 
   searchInput.addEventListener("input", debounce(() => applyFilters(), 350));
   paymentFilter.addEventListener("change", () => applyFilters());

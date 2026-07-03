@@ -7,7 +7,19 @@ const fs = require("fs");
 const path = require("path");
 const { JSDOM } = require("jsdom");
 
-const html = fs.readFileSync(path.join(__dirname, "..", "..", "frontend", "work.html"), "utf8");
+const frontendDir = path.join(__dirname, "..", "..", "frontend");
+const workHtml = fs.readFileSync(path.join(frontendDir, "work.html"), "utf8");
+const premiumUxJs = fs.readFileSync(path.join(frontendDir, "js", "premium-ux.js"), "utf8");
+const helpersJs = fs.readFileSync(path.join(frontendDir, "js", "helpers.js"), "utf8");
+const html = workHtml
+  .replace(
+    /<script src="\.\/js\/premium-ux\.js\?v=\d+"><\/script>/,
+    `<script>${premiumUxJs}</script>`
+  )
+  .replace(
+    /<script src="\.\/js\/helpers\.js\?v=\d+"><\/script>/,
+    `<script>${helpersJs}</script>`
+  );
 let pass = 0, fail = 0;
 function check(name, cond, detail) {
   if (cond) { pass++; console.log(`  PASS  ${name}`); }
@@ -242,6 +254,7 @@ async function run() {
       "OFD remark filter hides Claimed From Courier",
       ![...dc.querySelectorAll("#remarkFilterPanel input[type='checkbox']")].some(input => input.value === "CLAIMED FROM COURIER")
     );
+    await delay(50);
     d.window.close();
   }
 

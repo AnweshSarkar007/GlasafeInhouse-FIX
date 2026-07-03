@@ -4,8 +4,8 @@
   <meta charset="UTF-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1.0" />
   <title>Founder Dashboard</title>
-  <link rel="stylesheet" href="./css/premium-ux.css?v=20260618">
-  <link rel="stylesheet" href="./css/workspace-theme.css?v=20260618">
+  <link rel="stylesheet" href="./css/premium-ux.css?v=20260703">
+  <link rel="stylesheet" href="./css/workspace-theme.css?v=20260703">
   <style>
     * { box-sizing: border-box; }
     :root {
@@ -1473,7 +1473,12 @@
   </div>
 </aside>
 
+<script src="./js/premium-ux.js?v=20260703"></script>
+<script src="./js/helpers.js?v=20260703"></script>
 <script>
+  const apiFetch = window.PremiumUX.apiJson;
+  const escapeHtml = window.WorkspaceUtils.escapeHtml;
+
   const SECTION_META = {
     orders: {
       title: "Founder Dashboard - Orders",
@@ -1647,38 +1652,6 @@
     notesInput: document.getElementById("notesInput"),
     drawerError: document.getElementById("drawerError")
   };
-
-  function escapeHtml(value) {
-    return String(value ?? "").replace(/[&<>\"']/g, ch => ({
-      "&": "&amp;",
-      "<": "&lt;",
-      ">": "&gt;",
-      "\"": "&quot;",
-      "'": "&#39;"
-    }[ch]));
-  }
-
-  async function apiFetch(url, options = {}) {
-    const response = await fetch(url, {
-      credentials: "include",
-      headers: { "Content-Type": "application/json", ...(options.headers || {}) },
-      ...options
-    });
-    const text = await response.text();
-    let data = {};
-    try {
-      data = text ? JSON.parse(text) : {};
-    } catch {
-      data = { success: false, error: text || "Invalid server response" };
-    }
-    if (!response.ok || data.success === false) {
-      const message = data.error || `Request failed (${response.status})`;
-      const error = new Error(message);
-      error.status = response.status;
-      throw error;
-    }
-    return data;
-  }
 
   function getIstDateKey(date = new Date()) {
     const parts = new Intl.DateTimeFormat("en-CA", {
@@ -2817,10 +2790,7 @@
       location.href = "/report.html";
       return;
     }
-    document.querySelectorAll('a[href="/index.html"]').forEach(node => node.style.display = state.currentUser.uploadPortalAccess ? "" : "none");
-    document.querySelectorAll('a[href="/report.html"]').forEach(node => node.style.display = ["VIEW", "FULL"].includes(state.currentUser.reportPermission) ? "" : "none");
-    document.querySelectorAll(".users-link").forEach(node => node.style.display = state.currentUser.userManagementAccess ? "" : "none");
-    document.querySelectorAll(".founder-link").forEach(node => node.style.display = state.currentUser.userRole === "ADMIN" ? "" : "none");
+    PremiumUX.applyNavAccess(state.currentUser);
   }
 
   function setDefaultRange() {
@@ -2922,16 +2892,7 @@
   el.pnlRefreshBtn.addEventListener("click", () => loadPnlDashboard(true, state.appliedPnlMonthKey));
   el.pnlSaveBtn.addEventListener("click", savePnlInputs);
 
-  document.querySelectorAll(".logout-link").forEach(link => {
-    link.addEventListener("click", async event => {
-      event.preventDefault();
-      try {
-        await apiFetch("/api/auth/logout", { method: "POST" });
-      } finally {
-        location.href = "/login.html";
-      }
-    });
-  });
+  PremiumUX.initLogout();
 
   window.addEventListener("keydown", event => {
     if (event.key === "Escape" && state.drawerOpen) {

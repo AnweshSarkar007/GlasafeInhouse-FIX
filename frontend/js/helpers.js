@@ -12,9 +12,12 @@
   // "YYYY-MM-DD HH:MM:SS" values are treated as UTC so they render correctly.
   function parseDbTimestamp(value) {
     if (!value) return null;
-    let raw = String(value).trim();
-    if (raw && /\d{2}:\d{2}/.test(raw) && !/[zZ]$/.test(raw) && !/[+-]\d{2}:?\d{2}$/.test(raw)) {
-      raw = raw.replace(" ", "T") + "Z";
+    let raw = value;
+    if (typeof raw === "string") {
+      raw = raw.trim();
+      if (raw && /\d{2}:\d{2}/.test(raw) && !/[zZ]$/.test(raw) && !/[+-]\d{2}:?\d{2}$/.test(raw)) {
+        raw = raw.replace(" ", "T") + "Z";
+      }
     }
     const date = new Date(raw);
     return Number.isNaN(date.getTime()) ? null : date;
@@ -24,6 +27,27 @@
     const num = Number(value);
     if (Number.isNaN(num)) return "-";
     return num.toLocaleString("en-IN", { maximumFractionDigits: 2 });
+  }
+
+  // dd/mm/yy in IST, built on parseDbTimestamp.
+  function formatDate(value) {
+    const date = parseDbTimestamp(value);
+    if (!date) return value ? String(value) : "-";
+    const parts = new Intl.DateTimeFormat("en-GB", {
+      timeZone: "Asia/Kolkata",
+      day: "2-digit", month: "2-digit", year: "2-digit"
+    }).formatToParts(date);
+    const get = type => parts.find(p => p.type === type)?.value || "";
+    return `${get("day")}/${get("month")}/${get("year")}`;
+  }
+
+  // Debounce a function; default matches the workspace pages' most common delay.
+  function debounce(fn, delay = 350) {
+    let timer;
+    return (...args) => {
+      clearTimeout(timer);
+      timer = setTimeout(() => fn(...args), delay);
+    };
   }
 
   function normalizeBoolean(value) {
@@ -75,6 +99,8 @@
     escapeHtml,
     parseDbTimestamp,
     formatMoney,
+    formatDate,
+    debounce,
     normalizeBoolean,
     SORT_DIR_KEY,
     getSortDir,

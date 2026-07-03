@@ -4,8 +4,8 @@
   <meta charset="UTF-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1.0" />
   <title>Report Workspace</title>
-  <link rel="stylesheet" href="./css/premium-ux.css?v=20260618">
-  <link rel="stylesheet" href="./css/workspace-theme.css?v=20260618">
+  <link rel="stylesheet" href="./css/premium-ux.css?v=20260703">
+  <link rel="stylesheet" href="./css/workspace-theme.css?v=20260703">
   <style>
     * { box-sizing: border-box; }
     :root {
@@ -1916,9 +1916,8 @@
     </section>
   </main>
 
-  <script src="./js/config.js?v=20260618"></script>
-  <script src="./js/premium-ux.js?v=20260618"></script>
-  <script src="./js/helpers.js?v=20260618"></script>
+  <script src="./js/premium-ux.js?v=20260703"></script>
+  <script src="./js/helpers.js?v=20260703"></script>
   <script>
     const REPORT_CONFIG = {
       cod: {
@@ -2082,13 +2081,7 @@
       tpPrintStatus: document.getElementById("tpPrintStatus"),
       tpPrintReport: document.getElementById("tpPrintReport")
     };
-    const escapeHtml = window.WorkspaceUtils?.escapeHtml || (value => String(value ?? "").replace(/[&<>"']/g, ch => ({
-      "&": "&amp;",
-      "<": "&lt;",
-      ">": "&gt;",
-      "\"": "&quot;",
-      "'": "&#39;"
-    }[ch])));
+    const escapeHtml = window.WorkspaceUtils.escapeHtml;
 
     function getViewFromUrl() {
       const view = new URLSearchParams(window.location.search).get("view");
@@ -3569,13 +3562,7 @@
       syncCodCancelledBreakdownPanel();
     });
 
-    document.querySelectorAll(".logout-link").forEach(link => {
-      link.addEventListener("click", async event => {
-        event.preventDefault();
-        await apiFetch("/api/auth/logout", { method: "POST" });
-        location.href = "/login.html";
-      });
-    });
+    PremiumUX.initLogout();
 
     window.addEventListener("afterprint", () => {
       document.body.classList.remove("print-productivity");

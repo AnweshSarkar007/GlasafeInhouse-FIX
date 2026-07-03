@@ -4,8 +4,8 @@
   <meta charset="UTF-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1.0" />
   <title>OPS</title>
-  <link rel="stylesheet" href="./css/premium-ux.css?v=20260617">
-  <link rel="stylesheet" href="./css/workspace-theme.css?v=20260617">
+  <link rel="stylesheet" href="./css/premium-ux.css?v=20260703">
+  <link rel="stylesheet" href="./css/workspace-theme.css?v=20260703">
 
   <style>
     * { box-sizing: border-box; margin: 0; padding: 0; }
@@ -865,9 +865,8 @@
 
 </div>
 
-<script src="./js/config.js?v=20260617"></script>
-<script src="./js/premium-ux.js?v=20260617"></script>
-<script src="./js/helpers.js?v=20260617"></script>
+<script src="./js/premium-ux.js?v=20260703"></script>
+<script src="./js/helpers.js?v=20260703"></script>
 <script>
   const orderList = document.getElementById("orderList");
   const detailsPanel = document.getElementById("detailsPanel");
@@ -920,37 +919,8 @@
   const selected = new Set();
   let pendingOpsImportFile = null;
 
-  function escapeHtml(value) {
-    return String(value ?? "").replace(/[&<>"']/g, ch => ({
-      "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;"
-    }[ch]));
-  }
-
-  // Match the NDR section's date handling: pin zone-less Postgres timestamps to
-  // UTC, then render DD/MM/YY in IST.
-  function parseTimestamp(value) {
-    if (!value) return null;
-    let raw = value;
-    if (typeof raw === "string") {
-      raw = raw.trim();
-      if (raw && /\d{2}:\d{2}/.test(raw) && !/[zZ]$/.test(raw) && !/[+-]\d{2}:?\d{2}$/.test(raw)) {
-        raw = raw.replace(" ", "T") + "Z";
-      }
-    }
-    const date = new Date(raw);
-    return Number.isNaN(date.getTime()) ? null : date;
-  }
-
-  function formatDate(value) {
-    const date = parseTimestamp(value);
-    if (!date) return value ? String(value) : "-";
-    const parts = new Intl.DateTimeFormat("en-GB", {
-      timeZone: "Asia/Kolkata",
-      day: "2-digit", month: "2-digit", year: "2-digit"
-    }).formatToParts(date);
-    const get = type => parts.find(p => p.type === type)?.value || "";
-    return `${get("day")}/${get("month")}/${get("year")}`;
-  }
+  const { escapeHtml, formatDate, debounce } = window.WorkspaceUtils;
+  const parseTimestamp = window.WorkspaceUtils.parseDbTimestamp;
 
   function formatDetailText(value) {
     const text = String(value || "").trim();
@@ -1146,24 +1116,11 @@
   }
 
   /* ---------- menu / auth ---------- */
-  document.querySelectorAll(".logout-link").forEach(link => {
-    link.addEventListener("click", async e => {
-      e.preventDefault();
-      await apiFetch("/api/auth/logout", { method: "POST" });
-      location.href = "/login.html";
-    });
-  });
+  PremiumUX.initLogout();
 
   async function loadCurrentUser() {
-    const res = await apiFetch("/api/auth/me");
-    const result = await res.json();
-    if (!res.ok || !result.success) { location.href = "/login.html"; return false; }
-    currentUser = result.user;
-    document.querySelectorAll('a[href="/index.html"]').forEach(el => el.style.display = currentUser.uploadPortalAccess ? "" : "none");
-    document.querySelectorAll('a[href="/report.html"]').forEach(el => el.style.display = ["VIEW", "FULL"].includes(currentUser.reportPermission) ? "" : "none");
-    document.querySelectorAll(".founder-link").forEach(el => el.style.display = currentUser.userRole === "ADMIN" ? "" : "none");
-    document.querySelectorAll(".users-link").forEach(el => el.style.display = currentUser.userManagementAccess ? "" : "none");
-    return true;
+    currentUser = await PremiumUX.requireAuth();
+    return Boolean(currentUser);
   }
 
   /* ---------- multi-select component ---------- */
@@ -1743,11 +1700,6 @@
     page = 1;
     selected.clear();
     loadOrders();
-  }
-
-  function debounce(fn, delay = 350) {
-    let timer;
-    return (...args) => { clearTimeout(timer); timer = setTimeout(() => fn(...args), delay); };
   }
 
   searchInput.addEventListener("input", debounce(() => {

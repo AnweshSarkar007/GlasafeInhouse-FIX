@@ -4,8 +4,8 @@
   <meta charset="UTF-8">
   <meta name="viewport" content="width=device-width, initial-scale=1.0">
   <title>User Management</title>
-  <link rel="stylesheet" href="./css/premium-ux.css?v=20260617">
-  <link rel="stylesheet" href="./css/workspace-theme.css?v=20260617">
+  <link rel="stylesheet" href="./css/premium-ux.css?v=20260703">
+  <link rel="stylesheet" href="./css/workspace-theme.css?v=20260703">
   <style>
     * { box-sizing: border-box; }
     body { margin: 0; padding: 0; font-family: Arial, sans-serif; background: #eef2f7; color: #0f172a; }
@@ -125,8 +125,8 @@
     </form>
   </dialog>
 
-  <script src="./js/config.js?v=20260617"></script>
-  <script src="./js/premium-ux.js?v=20260617"></script>
+  <script src="./js/premium-ux.js?v=20260703"></script>
+  <script src="./js/helpers.js?v=20260703"></script>
   <script>
     let employees = [];
     let currentUser = null;
@@ -135,27 +135,14 @@
     const passwordDialog = document.getElementById("passwordDialog");
     const usersPanel = document.getElementById("usersPanel");
 
+    const escapeHtml = window.WorkspaceUtils.escapeHtml;
+    const api = (url, options = {}) => window.PremiumUX.apiJson(url, options);
+
     function boolText(value) { return value ? '<span class="badge">Yes</span>' : '<span class="badge off">No</span>'; }
     function formatDate(value) { return value ? new Date(value).toLocaleString("en-IN") : "-"; }
     function formatTags(value) {
       const tags = Array.isArray(value) ? value : [];
       return tags.length ? escapeHtml(tags.join(", ")) : "<span class=\"muted\">-</span>";
-    }
-    function escapeHtml(value) {
-      return String(value || "").replace(/[&<>"']/g, char => ({
-        "&": "&amp;",
-        "<": "&lt;",
-        ">": "&gt;",
-        '"': "&quot;",
-        "'": "&#39;"
-      }[char]));
-    }
-
-    async function api(url, options = {}) {
-      const res = await apiFetch(url, { headers: { "Content-Type": "application/json" }, ...options });
-      const result = await res.json();
-      if (!res.ok || !result.success) throw new Error(result.error || "Request failed");
-      return result;
     }
 
     async function loadMe() {
@@ -325,10 +312,7 @@
       }
     };
 
-    logoutBtn.addEventListener("click", async () => {
-      await apiFetch("/api/auth/logout", { method: "POST" });
-      location.href = "/login.html";
-    });
+    PremiumUX.initLogout();
 
     PremiumUX.bindDialog(employeeDialog);
     PremiumUX.bindDialog(passwordDialog);

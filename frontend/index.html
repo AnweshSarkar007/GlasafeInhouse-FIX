@@ -4,8 +4,8 @@
   <meta charset="UTF-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1.0" />
   <title>Glasafe Data Portal</title>
-  <link rel="stylesheet" href="./css/premium-ux.css?v=20260617">
-  <link rel="stylesheet" href="./css/workspace-theme.css?v=20260617">
+  <link rel="stylesheet" href="./css/premium-ux.css?v=20260703">
+  <link rel="stylesheet" href="./css/workspace-theme.css?v=20260703">
 
   <style>
     * {
@@ -426,8 +426,8 @@ Status: Waiting</pre>
 
 </div>
 
-<script src="./js/config.js?v=20260617"></script>
-<script src="./js/premium-ux.js?v=20260617"></script>
+<script src="./js/premium-ux.js?v=20260703"></script>
+<script src="./js/helpers.js?v=20260703"></script>
 <script>
   const shopifyBtn = document.getElementById("shopifySyncBtn");
   const shopifyBackfillDays = document.getElementById("shopifyBackfillDays");
@@ -441,35 +441,23 @@ Status: Waiting</pre>
   let currentUser = null;
 
   async function loadCurrentUser() {
-    try {
-      const res = await apiFetch("/api/auth/me");
-      const result = await res.json();
-      if (!res.ok || !result.success) throw new Error("Login required");
-      currentUser = result.user;
-      if (!currentUser.uploadPortalAccess) {
-        if (currentUser.workspacePermission) location.href = "/work.html";
-        else if (["VIEW", "FULL"].includes(currentUser.reportPermission)) location.href = "/report.html";
-        else location.href = "/login.html";
-        return false;
-      }
-      document.querySelectorAll('a[href="/index.html"]').forEach(el => el.style.display = currentUser.uploadPortalAccess ? "" : "none");
-      document.querySelectorAll('a[href="/report.html"]').forEach(el => el.style.display = ["VIEW", "FULL"].includes(currentUser.reportPermission) ? "" : "none");
-      document.querySelectorAll(".founder-link").forEach(el => el.style.display = currentUser.userRole === "ADMIN" ? "" : "none");
-      document.querySelectorAll(".users-link").forEach(el => el.style.display = currentUser.userManagementAccess ? "" : "none");
-      return true;
-    } catch {
+    const user = await PremiumUX.fetchCurrentUser();
+    if (!user) {
       location.href = "/login.html";
       return false;
     }
+    currentUser = user;
+    if (!currentUser.uploadPortalAccess) {
+      if (currentUser.workspacePermission) location.href = "/work.html";
+      else if (["VIEW", "FULL"].includes(currentUser.reportPermission)) location.href = "/report.html";
+      else location.href = "/login.html";
+      return false;
+    }
+    PremiumUX.applyNavAccess(currentUser);
+    return true;
   }
 
-  document.querySelectorAll(".logout-link").forEach(link => {
-    link.addEventListener("click", async e => {
-      e.preventDefault();
-      await apiFetch("/api/auth/logout", { method: "POST" });
-      location.href = "/login.html";
-    });
-  });
+  PremiumUX.initLogout();
 
   function formatTime(seconds) {
     const min = Math.floor(seconds / 60);

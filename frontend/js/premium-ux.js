@@ -91,6 +91,78 @@
     });
   }
 
+  // JSON-level fetch: merges a JSON Content-Type, parses the body text-first
+  // (falling back to an error object on invalid JSON), and throws on a
+  // non-2xx response or an explicit { success: false } payload.
+  async function apiJson(pathname, options = {}) {
+    const response = await apiFetch(pathname, {
+      headers: { "Content-Type": "application/json", ...(options.headers || {}) },
+      ...options
+    });
+    const text = await response.text();
+    let data = {};
+    try {
+      data = text ? JSON.parse(text) : {};
+    } catch {
+      data = { success: false, error: text || "Invalid server response" };
+    }
+    if (!response.ok || data.success === false) {
+      const message = data.error || `Request failed (${response.status})`;
+      const error = new Error(message);
+      error.status = response.status;
+      throw error;
+    }
+    return data;
+  }
+
+  // GET /api/auth/me -> user object, or null if unauthenticated/unreachable.
+  // Never redirects, never throws.
+  async function fetchCurrentUser() {
+    try {
+      const res = await apiFetch("/api/auth/me");
+      const result = await res.json();
+      if (!res.ok || !result.success) return null;
+      return result.user || null;
+    } catch {
+      return null;
+    }
+  }
+
+  // Show/hide the shared nav links based on the current user's permissions.
+  function applyNavAccess(user) {
+    if (!user) return;
+    document.querySelectorAll('a[href="/index.html"]').forEach(el => el.style.display = user.uploadPortalAccess ? "" : "none");
+    document.querySelectorAll('a[href="/report.html"]').forEach(el => el.style.display = ["VIEW", "FULL"].includes(user.reportPermission) ? "" : "none");
+    document.querySelectorAll(".founder-link").forEach(el => el.style.display = user.userRole === "ADMIN" ? "" : "none");
+    document.querySelectorAll(".users-link").forEach(el => el.style.display = user.userManagementAccess ? "" : "none");
+  }
+
+  // For pages whose auth semantics are "fail -> redirect to login, then apply nav".
+  async function requireAuth({ redirectTo = "/login.html", applyNav = true } = {}) {
+    const user = await fetchCurrentUser();
+    if (!user) {
+      window.location.href = redirectTo;
+      return null;
+    }
+    if (applyNav) applyNavAccess(user);
+    return user;
+  }
+
+  // Wire up every .logout-link (or a custom selector) to POST /api/auth/logout
+  // then redirect to /login.html regardless of the response.
+  function initLogout(selector = ".logout-link") {
+    document.querySelectorAll(selector).forEach(link => {
+      link.addEventListener("click", async event => {
+        event.preventDefault();
+        try {
+          await apiFetch("/api/auth/logout", { method: "POST" });
+        } finally {
+          window.location.href = "/login.html";
+        }
+      });
+    });
+  }
+
   function bindDialog(dialog) {
     if (!dialog) return;
     dialog.addEventListener("close", () => setModalOpenState(false));
@@ -113,7 +185,12 @@
     setModalOpenState,
     prefersReducedMotion,
     apiUrl,
-    apiFetch
+    apiFetch,
+    apiJson,
+    fetchCurrentUser,
+    applyNavAccess,
+    requireAuth,
+    initLogout
   };
 
   window.apiUrl = apiUrl;

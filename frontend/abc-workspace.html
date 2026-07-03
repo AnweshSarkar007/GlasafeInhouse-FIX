@@ -4,8 +4,8 @@
   <meta charset="UTF-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1.0" />
   <title>ABC Workspace</title>
-  <link rel="stylesheet" href="./css/premium-ux.css?v=20260617">
-  <link rel="stylesheet" href="./css/workspace-theme.css?v=20260617">
+  <link rel="stylesheet" href="./css/premium-ux.css?v=20260703">
+  <link rel="stylesheet" href="./css/workspace-theme.css?v=20260703">
   <style>
     * { box-sizing: border-box; margin: 0; padding: 0; }
     :root {
@@ -647,10 +647,11 @@
   </div>
 </div>
 
-<script src="./js/config.js?v=20260617"></script>
-<script src="./js/premium-ux.js?v=20260617"></script>
-<script src="./js/helpers.js?v=20260617"></script>
+<script src="./js/premium-ux.js?v=20260703"></script>
+<script src="./js/helpers.js?v=20260703"></script>
 <script>
+  const { escapeHtml, formatMoney, debounce } = window.WorkspaceUtils;
+
   const REMARKS = [
     { value: "CONFIRM", label: "CONFIRM" },
     { value: "CANCEL", label: "CANCEL" },
@@ -715,15 +716,6 @@
   const conversionList = document.getElementById("conversionList");
   const addConversionBtn = document.getElementById("addConversionBtn");
 
-  function escapeHtml(value) {
-    return String(value ?? "")
-      .replace(/&/g, "&amp;")
-      .replace(/</g, "&lt;")
-      .replace(/>/g, "&gt;")
-      .replace(/"/g, "&quot;")
-      .replace(/'/g, "&#39;");
-  }
-
   function formatDateTime(value) {
     if (!value) return "-";
     const d = new Date(value);
@@ -754,12 +746,6 @@
     const d = new Date(`${dateKey}T00:00:00Z`);
     d.setUTCDate(d.getUTCDate() + days);
     return d.toISOString().slice(0, 10);
-  }
-
-  function formatMoney(value) {
-    const num = Number(value);
-    if (Number.isNaN(num)) return "-";
-    return num.toLocaleString("en-IN", { maximumFractionDigits: 2 });
   }
 
   function normalizeExternalUrl(value) {
@@ -1384,24 +1370,18 @@
   }
 
   async function loadCurrentUser() {
-    try {
-      const res = await apiFetch("/api/auth/me");
-      const result = await res.json();
-      if (!res.ok || !result.success) throw new Error("Login required");
-      currentUser = result.user;
-      if (!(currentUser.userRole === "ADMIN" || currentUser.userRole === "OPS" || ["VIEW", "EDIT"].includes(currentUser.workspacePermission))) {
-        location.href = "/login.html";
-        return false;
-      }
-      document.querySelectorAll('a[href="/index.html"]').forEach(el => el.style.display = currentUser.uploadPortalAccess ? "" : "none");
-      document.querySelectorAll('a[href="/report.html"]').forEach(el => el.style.display = ["VIEW", "FULL"].includes(currentUser.reportPermission) ? "" : "none");
-      document.querySelectorAll(".founder-link").forEach(el => el.style.display = currentUser.userRole === "ADMIN" ? "" : "none");
-      document.querySelectorAll(".users-link").forEach(el => el.style.display = currentUser.userManagementAccess ? "" : "none");
-      return true;
-    } catch {
+    const user = await PremiumUX.fetchCurrentUser();
+    if (!user) {
       location.href = "/login.html";
       return false;
     }
+    currentUser = user;
+    if (!(currentUser.userRole === "ADMIN" || currentUser.userRole === "OPS" || ["VIEW", "EDIT"].includes(currentUser.workspacePermission))) {
+      location.href = "/login.html";
+      return false;
+    }
+    PremiumUX.applyNavAccess(currentUser);
+    return true;
   }
 
   function updateRemarkSectionVisibility() {
@@ -1419,21 +1399,7 @@
     ...REMARKS.map(option => `<option value="${escapeHtml(option.value)}">${escapeHtml(option.label)}</option>`)
   ].join("");
 
-  document.querySelectorAll(".logout-link").forEach(link => {
-    link.addEventListener("click", async e => {
-      e.preventDefault();
-      await apiFetch("/api/auth/logout", { method: "POST" });
-      location.href = "/login.html";
-    });
-  });
-
-  function debounce(fn, delay = 350) {
-    let timer;
-    return (...args) => {
-      clearTimeout(timer);
-      timer = setTimeout(() => fn(...args), delay);
-    };
-  }
+  PremiumUX.initLogout();
 
   refreshBtn.addEventListener("click", () => loadOrders({ preserveSelection: true }));
   searchInput.addEventListener("input", debounce(() => {
