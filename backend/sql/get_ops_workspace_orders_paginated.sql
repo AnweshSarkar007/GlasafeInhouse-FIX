@@ -26,6 +26,9 @@ drop function if exists public.get_ops_workspace_orders_paginated(
 drop function if exists public.get_ops_workspace_orders_paginated(
   text, date, date, text, text[], text[], text, text[], text[], text[], text, boolean, uuid, text, integer, integer, text
 );
+drop function if exists public.get_ops_workspace_orders_paginated(
+  text, date, date, text, text[], text[], text, text[], text[], text[], text[], boolean, uuid, text, integer, integer, text
+);
 
 create or replace function public.get_ops_workspace_orders_paginated(
   p_search text default '',
@@ -39,7 +42,7 @@ create or replace function public.get_ops_workspace_orders_paginated(
   p_payment_methods text[] default null,
   p_courier_names text[] default null,
   p_courier_statuses text[] default null,
-  p_action_mark text default 'ALL',
+  p_action_marks text[] default null,
   p_include_filters boolean default true,
   p_current_user_id uuid default null,
   p_current_user_role text default null,
@@ -70,7 +73,7 @@ with params as (
     nullif(p_payment_methods, '{}') as payment_methods,
     nullif(p_courier_names, '{}') as courier_names,
     nullif(p_courier_statuses, '{}') as courier_statuses,
-    upper(trim(coalesce(p_action_mark, 'ALL'))) as action_mark,
+    coalesce(p_action_marks, '{}') as action_marks,
     coalesce(p_include_filters, true) as include_filters,
     upper(trim(coalesce(p_current_user_role, ''))) as current_user_role,
     p_current_user_id as current_user_id,
@@ -194,13 +197,13 @@ team_filtered as (
   cross join params p
   where
     (
-    p.action_mark = 'ALL'
-      or (p.action_mark = 'QUICK_DISPATCHED' and f.is_quick_dispatched = true)
-      or (p.action_mark = 'PUNCH' and f.is_punched = true)
-      or (p.action_mark = 'NOT_PUNCH' and f.is_punched = false)
-      or (p.action_mark = 'MANUALLY_CANCELLED' and f.is_manually_cancelled = true)
-      or (p.action_mark = 'NOT_QUICK_DISPATCHED' and f.is_quick_dispatched = false)
-  )
+      coalesce(array_length(p.action_marks, 1), 0) = 0
+      or ('QUICK_DISPATCHED' = any(p.action_marks) and f.is_quick_dispatched = true)
+      or ('NOT_QUICK_DISPATCHED' = any(p.action_marks) and f.is_quick_dispatched = false)
+      or ('PUNCH' = any(p.action_marks) and f.is_punched = true)
+      or ('NOT_PUNCH' = any(p.action_marks) and f.is_punched = false)
+      or ('MANUALLY_CANCELLED' = any(p.action_marks) and f.is_manually_cancelled = true)
+    )
 ),
 filtered as (
   select tf.*

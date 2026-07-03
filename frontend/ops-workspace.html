@@ -744,14 +744,7 @@
       </div>
       <div class="field">
         <label>OPS Mark</label>
-        <select id="actionMark">
-          <option value="ALL">All</option>
-          <option value="PUNCH">Punched</option>
-          <option value="NOT_PUNCH">Not Punched</option>
-          <option value="QUICK_DISPATCHED">Quick Dispatched</option>
-          <option value="NOT_QUICK_DISPATCHED">Not Quick Dispatched</option>
-          <option value="MANUALLY_CANCELLED">Cancelled (manual)</option>
-        </select>
+        <div class="multiselect" id="msOpsMark" data-key="opsMarks"></div>
       </div>
     </div>
 
@@ -910,16 +903,17 @@
     fulfillmentFilter: "ALL",
     cancelled: "NO",
     awbFilter: "ALL",
-    actionMark: "ALL",
     financialStatuses: new Set(),
     paymentMethods: new Set(),
-    courierStatuses: new Set()
+    courierStatuses: new Set(),
+    opsMarks: new Set()
   };
 
   const MULTISELECTS = [
     { id: "msFinancial", key: "financialStatuses" },
     { id: "msPayment", key: "paymentMethods" },
-    { id: "msCourierStatus", key: "courierStatuses" }
+    { id: "msCourierStatus", key: "courierStatuses" },
+    { id: "msOpsMark", key: "opsMarks" }
   ];
 
   // Selected order_id_clean values for bulk actions (persists across pages).
@@ -1185,17 +1179,22 @@
     const search = container.querySelector(".ms-search");
     const optionsBox = container.querySelector(".ms-options");
 
+    // Normalize options to {value, label} format
+    const normalized = options.map(opt =>
+      typeof opt === "string" ? { value: opt, label: opt } : opt
+    );
+
     function renderOptions(filterText = "") {
       const ft = filterText.trim().toLowerCase();
-      const visible = options.filter(opt => !ft || opt.toLowerCase().includes(ft));
+      const visible = normalized.filter(opt => !ft || opt.label.toLowerCase().includes(ft));
       if (!visible.length) {
         optionsBox.innerHTML = `<div class="ms-empty">No options</div>`;
         return;
       }
       optionsBox.innerHTML = visible.map(opt => `
         <label class="ms-option">
-          <input type="checkbox" value="${escapeHtml(opt)}" ${state[key].has(opt) ? "checked" : ""}>
-          <span>${escapeHtml(opt)}</span>
+          <input type="checkbox" value="${escapeHtml(opt.value)}" ${state[key].has(opt.value) ? "checked" : ""}>
+          <span>${escapeHtml(opt.label)}</span>
         </label>`).join("");
       optionsBox.querySelectorAll("input").forEach(input => {
         input.addEventListener("change", () => {
@@ -1213,8 +1212,11 @@
         toggle.innerHTML = `<span class="ms-placeholder">All</span>`;
         return;
       }
-      const chips = selected.slice(0, 2).map(val => `
-        <span class="ms-chip"><span>${escapeHtml(val)}</span><b data-val="${escapeHtml(val)}">&times;</b></span>`).join("");
+      const chips = selected.slice(0, 2).map(val => {
+        const opt = normalized.find(o => o.value === val);
+        const label = opt ? opt.label : val;
+        return `<span class="ms-chip"><span>${escapeHtml(label)}</span><b data-val="${escapeHtml(val)}">&times;</b></span>`;
+      }).join("");
       const extra = selected.length > 2 ? `<span class="ms-count">+${selected.length - 2}</span>` : "";
       toggle.innerHTML = chips + extra;
       toggle.querySelectorAll("b[data-val]").forEach(x => {
@@ -1264,11 +1266,11 @@
     if (state.fulfillmentFilter !== "ALL") params.set("fulfillmentFilter", state.fulfillmentFilter);
     if (state.cancelled !== "ALL") params.set("cancelled", state.cancelled);
     if (state.awbFilter !== "ALL") params.set("awbFilter", state.awbFilter);
-    if (state.actionMark !== "ALL") params.set("actionMark", state.actionMark);
     const addMulti = (name, set) => { if (set.size) params.set(name, [...set].join(",")); };
     addMulti("financialStatuses", state.financialStatuses);
     addMulti("paymentMethods", state.paymentMethods);
     addMulti("courierStatuses", state.courierStatuses);
+    addMulti("actionMark", state.opsMarks);
     params.set("sortDir", WorkspaceUtils.getSortDir());
     return params.toString();
   }
@@ -1297,6 +1299,14 @@
         buildMultiselect(document.getElementById("msPayment"), "paymentMethods", result.filters.paymentMethods || []);
         buildMultiselect(document.getElementById("msCourierStatus"), "courierStatuses", result.filters.courierStatuses || []);
       }
+      const opsMarkOptions = [
+        { value: "PUNCH", label: "Punched" },
+        { value: "NOT_PUNCH", label: "Not Punched" },
+        { value: "QUICK_DISPATCHED", label: "Quick Dispatched" },
+        { value: "NOT_QUICK_DISPATCHED", label: "Not Quick Dispatched" },
+        { value: "MANUALLY_CANCELLED", label: "Cancelled (manual)" }
+      ];
+      buildMultiselect(document.getElementById("msOpsMark"), "opsMarks", opsMarkOptions);
 
       renderOrders();
       renderStats();
@@ -1605,10 +1615,24 @@
   async function runBulkAction(action, value, orderIds) {
     if (!orderIds || !orderIds.length) return;
     const previousScrollTop = orderList.scrollTop;
-    const previousFocusKey = orderIds.length === 1 ? orderIds[0] : "";
-    const previousIndex = previousFocusKey
-      ? currentRows.findIndex(r => String(r.order_id_clean || r.order_id || "") === String(previousFocusKey))
-      : -1;
+    let previousFocusKey = "";
+    let previousIndex = -1;
+
+    if (orderIds.length === 1) {
+      const orderId = orderIds[0];
+      previousIndex = currentRows.findIndex(r => String(r.order_id_clean || r.order_id || "") === String(orderId));
+      if (previousIndex >= 0) {
+        if (value) {
+          // When applying a mark, the ticket re-sorts to bottom, so anchor on the next ticket
+          const nextRow = currentRows[previousIndex + 1] || currentRows[previousIndex - 1];
+          previousFocusKey = nextRow ? (nextRow.order_id_clean || nextRow.order_id || "") : "";
+        } else {
+          // When removing a mark, ticket moves up; keep same-ticket anchor
+          previousFocusKey = orderId;
+        }
+      }
+    }
+
     try {
       const res = await apiFetch("/api/ops-workspace/bulk-action", {
         method: "POST",
@@ -1736,7 +1760,6 @@
   fulfillmentFilter.addEventListener("change", e => { state.fulfillmentFilter = e.target.value; applyFilters(); });
   cancelledFilter.addEventListener("change", e => { state.cancelled = e.target.value; applyFilters(); });
   awbFilter.addEventListener("change", e => { state.awbFilter = e.target.value; applyFilters(); });
-  document.getElementById("actionMark").addEventListener("change", e => { state.actionMark = e.target.value; applyFilters(); });
 
   document.getElementById("applyFilters").addEventListener("click", applyFilters);
 
@@ -1842,15 +1865,13 @@
     state.fulfillmentFilter = "ALL";
     state.cancelled = "NO";
     state.awbFilter = "ALL";
-    state.actionMark = "ALL";
-    ["financialStatuses", "paymentMethods", "courierStatuses"].forEach(k => state[k].clear());
+    ["financialStatuses", "paymentMethods", "courierStatuses", "opsMarks"].forEach(k => state[k].clear());
     searchInput.value = "";
     document.getElementById("dateFrom").value = "";
     document.getElementById("dateTo").value = "";
     fulfillmentFilter.value = "ALL";
     cancelledFilter.value = "NO";
     awbFilter.value = "ALL";
-    document.getElementById("actionMark").value = "ALL";
     refreshAllToggles();
     applyFilters();
   });

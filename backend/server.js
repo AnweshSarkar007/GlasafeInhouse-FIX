@@ -2541,11 +2541,11 @@ app.get("/api/ops-workspace/orders", requireAuth, requireWorkspaceView, async (r
     const pageSize = Math.min(Math.max(requestedPageSize, 1), 100);
     const includeFilters = req.query.includeFilters !== "0";
     const cancelled = normalizeAllowed(req.query.cancelled, ["ALL", "YES", "NO"], "ALL");
-    const actionMark = normalizeAllowed(
-      req.query.actionMark,
-      ["ALL", "QUICK_DISPATCHED", "NOT_QUICK_DISPATCHED", "MANUALLY_CANCELLED", "PUNCH", "NOT_PUNCH"],
-      "ALL"
-    );
+    const allowedActionMarks = ["QUICK_DISPATCHED", "NOT_QUICK_DISPATCHED", "MANUALLY_CANCELLED", "PUNCH", "NOT_PUNCH"];
+    const actionMarkRaw = toFilterArray(req.query.actionMark);
+    const p_action_marks = actionMarkRaw
+      ? actionMarkRaw.map(v => v.toUpperCase()).filter(v => allowedActionMarks.includes(v))
+      : null;
     const awbFilter = normalizeAllowed(req.query.awbFilter, ["ALL", "AWB_NOT_GENERATED"], "ALL");
     const fulfillmentFilter = normalizeAllowed(req.query.fulfillmentFilter, ["ALL", "UNFULFILLED", "FULFILLED"], "ALL");
 
@@ -2561,7 +2561,7 @@ app.get("/api/ops-workspace/orders", requireAuth, requireWorkspaceView, async (r
       p_payment_methods: toFilterArray(req.query.paymentMethods),
       p_courier_names: toFilterArray(req.query.courierNames),
       p_courier_statuses: toFilterArray(req.query.courierStatuses),
-      p_action_mark: actionMark,
+      p_action_marks: p_action_marks,
       p_include_filters: includeFilters,
       p_current_user_id: req.user?.id || null,
       p_current_user_role: req.user?.userRole || null,
@@ -2665,11 +2665,11 @@ function normalizeEmployeeNameKey(value) {
 app.get("/api/ops-workspace/export", requireAuth, requireWorkspaceView, async (req, res) => {
   try {
     const cancelled = normalizeAllowed(req.query.cancelled, ["ALL", "YES", "NO"], "ALL");
-    const actionMark = normalizeAllowed(
-      req.query.actionMark,
-      ["ALL", "QUICK_DISPATCHED", "NOT_QUICK_DISPATCHED", "MANUALLY_CANCELLED", "PUNCH", "NOT_PUNCH"],
-      "ALL"
-    );
+    const allowedActionMarks = ["QUICK_DISPATCHED", "NOT_QUICK_DISPATCHED", "MANUALLY_CANCELLED", "PUNCH", "NOT_PUNCH"];
+    const actionMarkRaw = toFilterArray(req.query.actionMark);
+    const p_action_marks = actionMarkRaw
+      ? actionMarkRaw.map(v => v.toUpperCase()).filter(v => allowedActionMarks.includes(v))
+      : null;
     const awbFilter = normalizeAllowed(req.query.awbFilter, ["ALL", "AWB_NOT_GENERATED"], "ALL");
     const fulfillmentFilter = normalizeAllowed(req.query.fulfillmentFilter, ["ALL", "UNFULFILLED", "FULFILLED"], "ALL");
     const pageSize = 100;
@@ -2693,7 +2693,7 @@ app.get("/api/ops-workspace/export", requireAuth, requireWorkspaceView, async (r
         p_payment_methods: toFilterArray(req.query.paymentMethods),
         p_courier_names: toFilterArray(req.query.courierNames),
         p_courier_statuses: toFilterArray(req.query.courierStatuses),
-        p_action_mark: actionMark,
+        p_action_marks: p_action_marks,
         p_include_filters: false,
         p_current_user_id: req.user?.id || null,
         p_current_user_role: req.user?.userRole || null,

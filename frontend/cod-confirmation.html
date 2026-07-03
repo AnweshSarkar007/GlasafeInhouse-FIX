@@ -1552,7 +1552,9 @@
       const result = await res.json();
       if (!res.ok || !result.success) throw new Error(result.error || "Save failed");
       PremiumUX.toast(state.view === "CONVERSION" ? "Conversion saved." : "COD confirmation saved.", "success");
-      await loadOrders({ focusKey: previousKey, fallbackIndex: previousIndex, scrollTop: previousScrollTop });
+      const nextRow = currentRows[previousIndex + 1] || currentRows[previousIndex - 1] || null;
+      const nextFocusKey = nextRow ? (nextRow.order_id_clean || nextRow.order_id || "") : "";
+      await loadOrders({ focusKey: nextFocusKey, fallbackIndex: previousIndex, scrollTop: previousScrollTop });
     } catch (err) {
       PremiumUX.toast(err.message, "error");
       document.getElementById("confirmStatus").textContent = err.message;
@@ -1586,7 +1588,9 @@
       const result = await res.json();
       if (!res.ok || !result.success) throw new Error(result.error || "Save failed");
       PremiumUX.toast("Cancelled retry saved.", "success");
-      await loadOrders({ focusKey: previousKey, fallbackIndex: previousIndex, scrollTop: previousScrollTop });
+      const nextRow = currentRows[previousIndex + 1] || currentRows[previousIndex - 1] || null;
+      const nextFocusKey = nextRow ? (nextRow.order_id_clean || nextRow.order_id || "") : "";
+      await loadOrders({ focusKey: nextFocusKey, fallbackIndex: previousIndex, scrollTop: previousScrollTop });
     } catch (err) {
       PremiumUX.toast(err.message, "error");
       document.getElementById("retryStatus").textContent = err.message;

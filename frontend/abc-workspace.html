@@ -1327,7 +1327,9 @@
       const result = await res.json();
       if (!res.ok || !result.success) throw new Error(result.error || "Save failed");
       PremiumUX.toast("Outcome saved.", "success");
-      await loadOrders({ focusKey: previousKey, fallbackIndex: previousIndex, scrollTop: previousScrollTop });
+      const nextRow = currentRows[previousIndex + 1] || currentRows[previousIndex - 1] || null;
+      const nextFocusKey = nextRow ? getLeadKey(nextRow) : "";
+      await loadOrders({ focusKey: nextFocusKey, fallbackIndex: previousIndex, scrollTop: previousScrollTop });
     } catch (err) {
       PremiumUX.toast(err.message, "error");
     } finally {
@@ -1359,7 +1361,9 @@
       const result = await res.json();
       if (!res.ok || !result.success) throw new Error(result.error || "Delete failed");
       PremiumUX.toast("Outcome deleted.", "success");
-      await loadOrders({ focusKey: previousKey, fallbackIndex: previousIndex, scrollTop: previousScrollTop });
+      const nextRow = currentRows[previousIndex + 1] || currentRows[previousIndex - 1] || null;
+      const nextFocusKey = nextRow ? getLeadKey(nextRow) : "";
+      await loadOrders({ focusKey: nextFocusKey, fallbackIndex: previousIndex, scrollTop: previousScrollTop });
     } catch (err) {
       PremiumUX.toast(err.message, "error");
     } finally {

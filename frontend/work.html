@@ -2457,9 +2457,6 @@
       updatePaginationControls();
       isLoadingRows = false;
       PremiumUX.setSectionLoading(orderList, false);
-      if (typeof scrollTop === "number") {
-        orderList.scrollTop = scrollTop;
-      }
       if (currentRows.length && (focusOrderId || fallbackIndex >= 0)) {
         let nextIndex = -1;
         if (focusOrderId) {
@@ -2471,6 +2468,9 @@
         if (nextIndex >= 0) {
           await selectCaseByIndex(nextIndex);
         }
+      }
+      if (typeof scrollTop === "number") {
+        orderList.scrollTop = scrollTop;
       }
       updatePaginationControls();
     } catch (err) {
@@ -3122,9 +3122,11 @@
         ? `Saved action deleted with ${journeyDeleted} journey record${journeyDeleted > 1 ? "s" : ""}.`
         : "Saved action deleted.");
       const previousIndex = currentRows.findIndex(row => String(row.order_id_clean || row.order) === String(orderId));
+      const nextRow = currentRows[previousIndex + 1] || currentRows[previousIndex - 1] || null;
+      const nextFocusOrderId = nextRow ? (nextRow.order_id_clean || nextRow.order) : "";
       const previousScrollTop = orderList.scrollTop;
       await PremiumUX.animateRemoval(document.querySelector(".order-card.active"));
-      await loadRows({ focusOrderId: orderId, fallbackIndex: previousIndex, scrollTop: previousScrollTop });
+      await loadRows({ focusOrderId: nextFocusOrderId, fallbackIndex: previousIndex, scrollTop: previousScrollTop });
     } catch (err) {
       showToast(err.message);
     } finally {
@@ -3203,10 +3205,12 @@
         : "";
       showToast(`Saved. ${result.logs_inserted} change(s) logged${sections}.`);
       const previousIndex = currentRows.findIndex(row => String(row.order_id_clean || row.order) === String(orderId));
+      const nextRow = currentRows[previousIndex + 1] || currentRows[previousIndex - 1] || null;
+      const nextFocusOrderId = nextRow ? (nextRow.order_id_clean || nextRow.order) : "";
       const previousScrollTop = orderList.scrollTop;
       await PremiumUX.animateRemoval(document.querySelector(".order-card.active"));
       clearForm();
-      await loadRows({ focusOrderId: orderId, fallbackIndex: previousIndex, scrollTop: previousScrollTop });
+      await loadRows({ focusOrderId: nextFocusOrderId, fallbackIndex: previousIndex, scrollTop: previousScrollTop });
     } catch (err) {
       showToast(err.message);
     } finally {
