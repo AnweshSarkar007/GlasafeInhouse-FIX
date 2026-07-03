@@ -25,4 +25,3 @@ coverage/
 
 .DS_Store
 Thumbs.db
-scripts/test-*.js
