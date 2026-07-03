@@ -8,7 +8,8 @@ Internal order-operations dashboard for Glasafe, a D2C e-commerce brand (India; 
 
 - `backend/server.js` — the entire app: CORS/auth/cookie middleware, ~81 route registrations (JSON API + per-page `sendFile` routes + `express.static(FRONTEND_DIR)` for css/js/assets), `module.exports = app` with a `require.main === module` guard so tests can import it without binding a port.
 - `backend/services/` — domain logic: `courierStatus.js` (Delhivery/Shiprocket status → canonical `final_status`), `reportEngine.js` (Node-side report fallback + journey-transition derivation), `csWorkspace.js` (CS action config/validation), `updateMasterOrders.js` (batched RPC writer w/ retry), `syncService.js` (sync-log summaries), `paymentMethod.js`, `workspaceOrderFilters.js`.
-- `backend/scripts/` — `sync.js` (CSV importer → per-source tables → `update_master_orders` RPC), `fetch-shopify.js` / `fetch-shopify-customers.js` (Shopify GraphQL sync), `manage-user.js`, plus 3 manual test harnesses (see [How to run & test](#how-to-run--test)).
+- `backend/scripts/` — operational entrypoints and harnesses: `sync.js` (CSV importer → per-source tables → `update_master_orders` RPC), thin wrappers `fetch-shopify.js` / `fetch-shopify-customers.js` (Shopify sync entrypoints), `manage-user.js`, plus 3 manual test harnesses (see [How to run & test](#how-to-run--test)).
+- `backend/shopify/` — Shopify sync internals: `graphql.js` (shared GraphQL transport/retry/money parsing), `ordersSync.js` (order backfill + mapping + upsert + `updateMasterOrders`), `customersSync.js` (customer sync + store credit enrichment + upsert), `syncConfig.js` (shared date/backfill parsing helpers).
 - `backend/sql/` — 50 `.sql` files defining Postgres RPCs/views/indexes. **Applied manually** — see the hazard callout in [Database](#database-supabase).
 - `frontend/*.html` — 10 pages, each with shared `<link>`/`<script>` tags plus one large inline `<style>` and one large inline `<script>` (inline-per-page is the accepted status quo — do not extract).
 - `frontend/js/premium-ux.js` → `window.PremiumUX` / `window.apiFetch` — transport (fetch wrapper with credentials, JSON helper) + UX chrome (toasts, button/section loading states, dialog handling, nav-link highlighting).
@@ -88,6 +89,7 @@ CSV uploads (via `POST /api/upload`, multer → `backend/csv/uploads/`, gitignor
 - Inline per-page `<style>`/`<script>` blocks are the accepted status quo; do not extract them into separate files as part of unrelated work.
 - Shared CSS/JS `<link>`/`<script>` tags carry a single cache-bust stamp `?v=YYYYMMDD`, bumped across **all** pages whenever a shared asset changes (the server also sends `no-store`/`no-cache` headers, so this is belt-and-braces).
 - Naive DB timestamps (no timezone) are pinned to UTC on parse and rendered in IST. Money renders via `en-IN` locale formatting.
+- Keep `backend/scripts/fetch-shopify.js` and `backend/scripts/fetch-shopify-customers.js` as stable wrappers unless the server spawn paths and docs are being changed in one coordinated task.
 
 ## Worklog protocol
 

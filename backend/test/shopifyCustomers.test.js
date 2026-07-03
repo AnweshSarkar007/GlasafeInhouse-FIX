@@ -2,7 +2,7 @@ const test = require("node:test");
 const assert = require("node:assert/strict");
 
 const { __test__: graphqlTest } = require("../shopify/graphql");
-const { __test__: customerSyncTest } = require("../scripts/fetch-shopify-customers");
+const { __test__: customerSyncTest } = require("../shopify/customersSync");
 
 test("parseMoneyAmount accepts Shopify money payloads", () => {
   assert.equal(graphqlTest.parseMoneyAmount({ amount: "18.50" }), 18.5);
