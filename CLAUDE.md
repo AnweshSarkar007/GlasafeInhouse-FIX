@@ -1,0 +1,104 @@
+# Glasafe Ops
+
+Internal order-operations dashboard for Glasafe, a D2C e-commerce brand (India; INR, IST). Single Express 5 service (`backend/server.js`, ~5,200 lines, ~81 routes) serves both a JSON API and a static multi-page HTML frontend (`frontend/`), backed by Supabase Postgres. Deployed as one Render web service at `https://glasafe-ops-2.onrender.com`.
+
+**Read this file first in any new session.** After finishing a task, follow the [Worklog protocol](#worklog-protocol) below and update this file if architecture/commands changed.
+
+## Architecture map
+
+- `backend/server.js` — the entire app: CORS/auth/cookie middleware, ~81 route registrations (JSON API + per-page `sendFile` routes + `express.static(FRONTEND_DIR)` for css/js/assets), `module.exports = app` with a `require.main === module` guard so tests can import it without binding a port.
+- `backend/services/` — domain logic: `courierStatus.js` (Delhivery/Shiprocket status → canonical `final_status`), `reportEngine.js` (Node-side report fallback + journey-transition derivation), `csWorkspace.js` (CS action config/validation), `updateMasterOrders.js` (batched RPC writer w/ retry), `syncService.js` (sync-log summaries), `paymentMethod.js`, `workspaceOrderFilters.js`.
+- `backend/scripts/` — `sync.js` (CSV importer → per-source tables → `update_master_orders` RPC), `fetch-shopify.js` / `fetch-shopify-customers.js` (Shopify GraphQL sync), `manage-user.js`, plus 3 manual test harnesses (see [How to run & test](#how-to-run--test)).
+- `backend/sql/` — 50 `.sql` files defining Postgres RPCs/views/indexes. **Applied manually** — see the hazard callout in [Database](#database-supabase).
+- `frontend/*.html` — 10 pages, each with shared `<link>`/`<script>` tags plus one large inline `<style>` and one large inline `<script>` (inline-per-page is the accepted status quo — do not extract).
+- `frontend/js/premium-ux.js` → `window.PremiumUX` / `window.apiFetch` — transport (fetch wrapper with credentials, JSON helper) + UX chrome (toasts, button/section loading states, dialog handling, nav-link highlighting).
+- `frontend/js/helpers.js` → `window.WorkspaceUtils` — shared formatting/parsing utilities (`escapeHtml`, `formatMoney`, `formatDate`, `parseDbTimestamp`, `debounce`, sort-direction persistence).
+- `frontend/css/premium-ux.css`, `frontend/css/workspace-theme.css` — shared design tokens/components.
+
+### Page catalog
+
+| Page | Purpose | Primary users |
+|---|---|---|
+| `login.html` | Email/password login | everyone |
+| `index.html` | CSV upload portal (Delhivery/Shiprocket/ABC/Kwikengage/Ozontel) + Shopify sync trigger | data/admin operators |
+| `work.html` | NDR/OFD/RTO delivery-exception queue, CS+OPS update tabs, remark history | CS + Ops agents |
+| `ops-workspace.html` | Dispatch tracking: Punched / Quick Dispatched marking, bulk actions, CSV import | Ops/warehouse team |
+| `cod-confirmation.html` | Confirm COD orders before dispatch, COD→prepaid conversion | CS / COD-confirmation agents |
+| `cs-workspace.html` | Post-delivery resolution: lead replacement, debit note, store credit, refund | Customer Service |
+| `abc-workspace.html` | Abandoned-cart calling queue | ABC/tele-sales agents |
+| `report.html` | Team + operational reports (COD/ABC/OPS team, OFD-NDR-RTO, agent, team performance) | team leads + admins |
+| `founder-dashboard.html` | Order KPIs, P&L, targets, trend charts — **ADMIN only** (server-enforced) | founder |
+| `users.html` | Employee CRUD, roles, permissions, report tags | user-management admins |
+
+## How to run & test
+
+From `backend/`:
+- `npm start` → `node server.js` (Express 5, `PORT` env, default 5000)
+- `npm test` → `node --test test/*.test.js` (7 files, Node's built-in test runner)
+- `npm run sync` → `node scripts/sync.js` (manual CSV/courier sync)
+
+`.env` resolution: `backend/.env` if present, else repo-root `.env` (see `server.js` top).
+
+**Manual harness safety** (`backend/scripts/`, not part of `npm test`):
+- `test-work-ui.js` — **safe**: jsdom-only, `fetch` fully stubbed, no network/DB access.
+- `test-reports.js`, `test-workspace-save.js` — **hit the live Supabase DB** (insert synthetic rows, then clean up). Run only deliberately, never as a routine check.
+
+## Deployment (Render)
+
+- Single Render web service. Start command `node server.js` from `backend/`. `PORT` is injected by Render.
+- **All deploy config (build/start command, root dir, env vars) lives only in the Render dashboard** — nothing in this repo describes it.
+- **Pushing to `origin/main` auto-deploys.** Commit locally; pushing is always an explicit human decision, never done automatically by an agent.
+- Supabase runs a `pg_cron` job that HTTP-POSTs to `POST /api/internal/sync-shopify-customers` (guarded by `requireCronAuth` / Bearer `CRON_SECRET`) at the Render URL every 12h.
+
+## Database (Supabase)
+
+Postgres, accessed via the service-role key (`@supabase/supabase-js`). Key tables: `employee_users`, `master_orders`, `order_journey_logs`, `order_logs`, `abc_leads`, `report_order_facts`, `daily_agent_team_assignments`, `founder_dashboard_targets`, `deleted_journey_events`, `shopify`, `shopify_customers`, `delhivery`, `shiprocket`.
+
+RPCs (defined in `backend/sql/`, called via `.rpc()`): `get_workspace_orders_paginated`, `get_abc_workspace_orders_paginated`, `save_abc_workspace_case`, `delete_abc_workspace_case`, `get_cod_confirmation_orders_paginated`, `get_ops_workspace_orders_paginated`, `save_workspace_case`, `get_cs_workspace_orders_paginated_v2`, `save_cs_workspace_case`, `record_manual_rto_transition`, `delete_workspace_action`, `update_master_orders`, `refresh_report_order_facts`, `get_team_performance_dashboard_v2`, `get_report_summary`, `get_agent_performance_report`, `get_recent_transitions_report`, `get_operations_report`, `get_cod_team_report_v2`, `get_abc_team_report_v2`, `get_ops_team_report`, `get_ofd_ndr_rto_report`, `get_founder_orders_dashboard`, `get_founder_pnl_dashboard`, `save_founder_pnl_inputs`, `save_founder_orders_targets`, `get_daily_ndr_work_report`.
+
+> **HAZARD:** `backend/sql/*.sql` is applied **manually** in the Supabase SQL editor — there is no migration runner. Editing a `.sql` file in this repo does **not** change the database. Any RPC/schema change requires running the updated file in the Supabase SQL editor as a separate step, and keeping the file and the deployed function in sync.
+
+## Auth model
+
+Custom JWT in an httpOnly cookie (`glasafe_auth`, 12h expiry), verified per-request. Users live in `employee_users` (bcrypt-hashed passwords). Roles: `ADMIN` / `CS` / `OPS`, plus granular flags: `workspacePermission` (VIEW/EDIT), `reportPermission` (VIEW/FULL), `uploadPortalAccess`, `userManagementAccess`, `remarkDeleteAccess`. Pages are additionally gated server-side (`requirePageAuth`, `requirePageAdmin` for founder-dashboard). A separate scheme, `requireCronAuth` (Bearer `CRON_SECRET`), guards only the internal Shopify-customer-sync cron endpoint.
+
+## Environment variables
+
+Required: `SUPABASE_URL`, `SUPABASE_SERVICE_ROLE_KEY`, `JWT_SECRET`.
+Also used: `PORT`, `NODE_ENV`, `FRONTEND_URL` (enables cross-origin cookie mode), `CRON_SECRET`, `SHOPIFY_STORE`, `SHOPIFY_ACCESS_TOKEN`, `SHOPIFY_API_VERSION`, plus optional batch/backfill tuning vars (`SHOPIFY_CUSTOMER_*`, `SHOPIFY_BACKFILL_*`, `MASTER_UPDATE_*`, `REPORT_REFRESH_BATCH_SIZE`). See `backend/.env.example` for the full template. Production values live only in the Render dashboard; the local root `.env` holds a working subset for local dev.
+
+## Data ingestion
+
+CSV uploads (via `POST /api/upload`, multer → `backend/csv/uploads/`, gitignored) for Delhivery, Shiprocket, ABC leads, Kwikengage (chat + CSAT), Ozontel (call summary + agent login) are parsed by the spawned `backend/scripts/sync.js`, deduped by row-hash, upserted into per-source tables, then merged into `master_orders` via the `update_master_orders` RPC. Shopify orders/customers sync via GraphQL scripts triggered from the upload portal or cron. `services/courierStatus.js` normalizes raw courier statuses into: In Transit → OFD (Out For Delivery) → DELIVERED, or exception paths NDR *n* (numbered by attempt) and RTO / RTO In Transit.
+
+## Deploy invariants — do NOT change without explicit confirmation
+
+- `backend/` is the app root Render deploys: `npm install` + `node server.js` run from there. Do not move `server.js`, `package.json`, or restructure `backend/` relative to the repo root.
+- `frontend/` must stay a sibling of `backend/` (`FRONTEND_DIR = path.join(__dirname, "..", "frontend")` in `server.js`).
+- Frontend HTML filenames are hardcoded in per-page routes in `server.js` — do not rename or move any `frontend/*.html` file without updating every route/redirect/nav-link reference.
+- API route paths are relied on externally (Supabase `pg_cron` calls `/api/internal/sync-shopify-customers` on the Render host) — do not change route paths casually.
+- Keep `module.exports = app` and the `require.main === module` listen guard (tests depend on it).
+- Do not rename the `glasafe_auth` cookie or change the JWT scheme without a coordinated rollout.
+- **Never `git push`** as part of routine work — it auto-deploys to Render. Only the user pushes.
+
+## Conventions
+
+- All frontend→backend calls are same-origin relative paths via `window.apiFetch` / `PremiumUX.apiJson` — never hardcode a host.
+- Shared utilities live in `frontend/js/helpers.js` (`WorkspaceUtils`) and `frontend/js/premium-ux.js` (`PremiumUX`). **Never copy-paste a helper into a page's inline script** — add it to the shared file and reference it.
+- Inline per-page `<style>`/`<script>` blocks are the accepted status quo; do not extract them into separate files as part of unrelated work.
+- Shared CSS/JS `<link>`/`<script>` tags carry a single cache-bust stamp `?v=YYYYMMDD`, bumped across **all** pages whenever a shared asset changes (the server also sends `no-store`/`no-cache` headers, so this is belt-and-braces).
+- Naive DB timestamps (no timezone) are pinned to UTC on parse and rendered in IST. Money renders via `en-IN` locale formatting.
+
+## Worklog protocol
+
+After completing any non-trivial task, append a dated entry to `docs/WORKLOG.md` (newest first) in this format:
+
+```markdown
+## YYYY-MM-DD — <short title>
+- What: <1-2 sentences>
+- Files: <key paths>
+- Verification: <tests/checks run>
+- Commit(s): <hash> <subject>
+```
+
+If the task changed architecture, routes, env vars, or commands, update the relevant section of this file too.
