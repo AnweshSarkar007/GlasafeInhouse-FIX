@@ -1627,6 +1627,18 @@
     }).format(date);
   }
 
+  function formatMonthAxisLabel(monthKey) {
+    const monthStart = getMonthStart(monthKey);
+    if (!monthStart) return "-";
+    const date = new Date(`${monthStart}T00:00:00Z`);
+    if (Number.isNaN(date.getTime())) return String(monthKey || "-");
+    return new Intl.DateTimeFormat("en-IN", {
+      month: "short",
+      year: "numeric",
+      timeZone: "UTC"
+    }).format(date);
+  }
+
   function formatTimestamp(value) {
     if (!value) return "-";
     const date = new Date(value);
@@ -1892,7 +1904,8 @@
     const margin = { top: 20, right: 20, bottom: 50, left: 58 };
     const plotW = width - margin.left - margin.right;
     const plotH = height - margin.top - margin.bottom;
-    const maxValue = Math.max(1, ...rows.flatMap(row => series.map(s => Number(row[s.key] || 0))));
+    const rawMaxValue = Math.max(1, ...rows.flatMap(row => series.map(s => Number(row[s.key] || 0))));
+    const maxValue = Math.max(1, Math.ceil(rawMaxValue * 1.1));
     const isSinglePoint = rows.length === 1;
     const centerX = margin.left + plotW / 2;
     const step = isSinglePoint ? 0 : plotW / Math.max(rows.length - 1, 1);
@@ -1932,18 +1945,35 @@
       if (pts.length === 2) {
         return `M ${pts[0].x.toFixed(2)} ${pts[0].y.toFixed(2)} L ${pts[1].x.toFixed(2)} ${pts[1].y.toFixed(2)}`;
       }
-      const t = 0.3;
+      const dx = [];
+      const slope = [];
+      for (let i = 0; i < pts.length - 1; i += 1) {
+        const deltaX = Math.max(pts[i + 1].x - pts[i].x, 1e-6);
+        dx.push(deltaX);
+        slope.push((pts[i + 1].y - pts[i].y) / deltaX);
+      }
+      const tangent = new Array(pts.length).fill(0);
+      tangent[0] = slope[0];
+      tangent[pts.length - 1] = slope[slope.length - 1];
+      for (let i = 1; i < pts.length - 1; i += 1) {
+        if (slope[i - 1] === 0 || slope[i] === 0 || Math.sign(slope[i - 1]) !== Math.sign(slope[i])) {
+          tangent[i] = 0;
+          continue;
+        }
+        const w1 = 2 * dx[i] + dx[i - 1];
+        const w2 = dx[i] + 2 * dx[i - 1];
+        tangent[i] = (w1 + w2) / ((w1 / slope[i - 1]) + (w2 / slope[i]));
+      }
       let path = `M ${pts[0].x.toFixed(2)} ${pts[0].y.toFixed(2)}`;
-      for (let i = 0; i < pts.length - 1; i++) {
-        const p0 = i > 0 ? pts[i - 1] : pts[i];
+      for (let i = 1; i < pts.length; i += 1) {
+        const p0 = pts[i - 1];
         const p1 = pts[i];
-        const p2 = pts[i + 1];
-        const p3 = i + 2 < pts.length ? pts[i + 2] : pts[i + 1];
-        const cp1x = p1.x + (p2.x - p0.x) * t;
-        const cp1y = p1.y + (p2.y - p0.y) * t;
-        const cp2x = p2.x - (p3.x - p1.x) * t;
-        const cp2y = p2.y - (p3.y - p1.y) * t;
-        path += ` C ${cp1x.toFixed(2)} ${cp1y.toFixed(2)} ${cp2x.toFixed(2)} ${cp2y.toFixed(2)} ${p2.x.toFixed(2)} ${p2.y.toFixed(2)}`;
+        const segmentDx = p1.x - p0.x;
+        const cp1x = p0.x + (segmentDx / 3);
+        const cp2x = p1.x - (segmentDx / 3);
+        const cp1y = p0.y + ((tangent[i - 1] * segmentDx) / 3);
+        const cp2y = p1.y - ((tangent[i] * segmentDx) / 3);
+        path += ` C ${cp1x.toFixed(2)} ${cp1y.toFixed(2)} ${cp2x.toFixed(2)} ${cp2y.toFixed(2)} ${p1.x.toFixed(2)} ${p1.y.toFixed(2)}`;
       }
       return path;
     };
@@ -1951,7 +1981,13 @@
     target.empty.classList.add("is-hidden");
     target.frame.classList.remove("is-hidden");
     hideTooltip(target.tooltip);
+    const clipId = `${target.svg.id}-plot-clip`;
     target.svg.innerHTML = `
+      <defs>
+        <clipPath id="${clipId}">
+          <rect x="${margin.left}" y="${margin.top}" width="${plotW}" height="${plotH}"></rect>
+        </clipPath>
+      </defs>
       ${ticks.map(tick => `
         <g>
           <line x1="${margin.left}" y1="${tick.y.toFixed(2)}" x2="${width - margin.right}" y2="${tick.y.toFixed(2)}" stroke="rgba(148,163,184,0.24)" stroke-dasharray="4 4"></line>
@@ -1959,26 +1995,30 @@
         </g>
       `).join("")}
       ${points.map(s => `
+        <g clip-path="url(#${clipId})">
         <path d="${smoothPathD(s.rows)}" fill="none" stroke="${s.color}" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round"></path>
         ${isSinglePoint ? s.rows.map(point => `<line x1="${(point.x - 60).toFixed(2)}" y1="${point.y.toFixed(2)}" x2="${(point.x + 60).toFixed(2)}" y2="${point.y.toFixed(2)}" stroke="${s.color}" stroke-width="1.8" opacity="0.3"></line>`).join("") : ""}
         ${s.rows.map(point => `
           <circle class="chart-dot" cx="${point.x.toFixed(2)}" cy="${point.y.toFixed(2)}" r="4.2" fill="${s.color}" stroke="#fff" stroke-width="2"></circle>
         `).join("")}
+        </g>
       `).join("")}
       ${rows.map((row, index) => {
         let label = "";
         if (isMonthly && filteredLabels.has(index)) {
-          label = formatMonthLabel(String(row.date || "").slice(0, 7));
+          label = formatMonthAxisLabel(String(row.date || "").slice(0, 7));
         } else if (!isMonthly) {
           label = formatChartAxisLabel(row, index, rows, filteredLabels, isMultiMonth);
         }
-        const labelX = isSinglePoint ? centerX : (margin.left + (step * index));
+        const rawLabelX = isSinglePoint ? centerX : (margin.left + (step * index));
+        const labelX = Math.max(margin.left + 26, Math.min(rawLabelX, width - margin.right - 26));
         return label
           ? `<text x="${labelX.toFixed(2)}" y="${height - 18}" text-anchor="middle" font-size="11" fill="#64748b">${escapeHtml(label)}</text>`
           : "";
       }).join("")}
       ${rows.map((row, index) => {
-        const hitX = isSinglePoint ? (centerX - 14) : (margin.left + (step * index) - 14);
+        const rawHitX = isSinglePoint ? (centerX - 14) : (margin.left + (step * index) - 14);
+        const hitX = Math.max(margin.left, Math.min(rawHitX, width - margin.right - 28));
         return `<rect data-row-index="${index}" x="${hitX.toFixed(2)}" y="${margin.top.toFixed(2)}" width="28" height="${plotH.toFixed(2)}" fill="transparent" pointer-events="all" tabindex="0"></rect>`;
       }).join("")}
       <line x1="${margin.left}" y1="${height - margin.bottom}" x2="${width - margin.right}" y2="${height - margin.bottom}" stroke="rgba(15,23,42,0.25)" stroke-width="1.2"></line>

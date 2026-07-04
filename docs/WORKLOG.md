@@ -12,11 +12,17 @@ Append-only, newest entry first. Per `CLAUDE.md`'s Worklog protocol: after each 
 
 ---
 
+## 2026-07-04 - Founder orders chart containment and smooth trend lines
+- What: Tightened the Founder Orders trend chart renderer so lines, markers, and hover targets stay inside the plot area, while restoring smooth curves with monotone cubic spline interpolation to avoid visual overshoot. Also shortened monthly axis labels and added chart headroom so peaks do not clip the frame.
+- Files: `frontend/founder-dashboard.html`, `docs/WORKLOG.md`
+- Verification: inline-script syntax compile for `frontend/founder-dashboard.html`; targeted `git diff -- frontend/founder-dashboard.html` review of chart rendering changes
+- Commit(s): (pending commit in this working tree)
+
 ## 2026-07-04 - Founder orders month-range picker and global trend toggle
 - What: Replaced the Founder Orders date presets with an instant-apply year plus consecutive-month range selector, added one global daily/monthly trend toggle for all five charts, and rewired the Orders KPI cohort percentages client-side so COD, prepaid, and partially paid rows use consistent denominators.
 - Files: `frontend/founder-dashboard.html`, `docs/WORKLOG.md`
 - Verification: inline-script syntax compile for `frontend/founder-dashboard.html`; `npm.cmd test` from `backend/`; targeted grep cleanup for removed Orders range/apply/monthly-panel code
-- Commit(s): (pending commit in this working tree)
+- Commit(s): `2d4e988` `Founder dashboard orders month range picker and trend toggle`
 
 ## 2026-07-03 - Remove Ozontel break_name fallback
 - What: Dropped the legacy `break_name` compatibility path from the Ozontel import script and made the Team Performance productive-hours SQL read the real `break` column directly, including the `pause` + `MeetingReview` exception.
