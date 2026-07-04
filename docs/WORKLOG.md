@@ -12,11 +12,59 @@ Append-only, newest entry first. Per `CLAUDE.md`'s Worklog protocol: after each 
 
 ---
 
+## 2026-07-04 - Founder orders month-range picker and global trend toggle
+- What: Replaced the Founder Orders date presets with an instant-apply year plus consecutive-month range selector, added one global daily/monthly trend toggle for all five charts, and rewired the Orders KPI cohort percentages client-side so COD, prepaid, and partially paid rows use consistent denominators.
+- Files: `frontend/founder-dashboard.html`, `docs/WORKLOG.md`
+- Verification: inline-script syntax compile for `frontend/founder-dashboard.html`; `npm.cmd test` from `backend/`; targeted grep cleanup for removed Orders range/apply/monthly-panel code
+- Commit(s): (pending commit in this working tree)
+
+## 2026-07-03 - Remove Ozontel break_name fallback
+- What: Dropped the legacy `break_name` compatibility path from the Ozontel import script and made the Team Performance productive-hours SQL read the real `break` column directly, including the `pause` + `MeetingReview` exception.
+- Files: `backend/scripts/sync.js`, `backend/sql/get_team_performance_dashboard.sql`, `docs/WORKLOG.md`
+- Verification: targeted grep for `break_name` after cleanup; planned `node --check backend/scripts/sync.js`
+- Commit(s): (pending commit in this working tree)
+
+## 2026-07-03 - Count pause MeetingReview productive time
+- What: Updated the Team Performance RPC so productive hours now include `pause` rows only when the break reason is `MeetingReview`, while keeping the existing active-event logic unchanged.
+- Files: `backend/sql/get_team_performance_dashboard.sql`, `docs/WORKLOG.md`
+- Verification: static review of the updated SQL filter; targeted grep for the new `pause` + `MeetingReview` condition
+- Commit(s): (pending commit in this working tree)
+
+## 2026-07-03 - Remove OFD NDR to RTO output
+- What: Removed the OFD / NDR / RTO `NDR to RTO` outcome block from the Team Performance view and print layout, while keeping `Total Productive Hours` and the other OFD outcome metrics.
+- Files: `frontend/report.html`, `docs/WORKLOG.md`
+- Verification: `node -e` inline-script compile check against `frontend/report.html`; targeted grep for OFD Team Performance labels
+- Commit(s): (pending commit in this working tree)
+
+## 2026-07-03 - Remove OFD NDR to RTO block
+- What: Removed the `NDR to RTO` outcome block from the OFD / NDR / RTO Team Performance view and print layout, while keeping the per-agent `Total Productive Hours` block and the remaining OFD outcome metrics.
+- Files: `frontend/report.html`, `docs/WORKLOG.md`
+- Verification: `node -e` inline-script compile check against `frontend/report.html`; targeted grep check for OFD Team Performance labels
+- Commit(s): (pending commit in this working tree)
+
+## 2026-07-03 - Refine OFD productive-hours layout
+- What: Reworked the OFD / NDR / RTO Team Performance layout so `Total Productive Hours` stays per-agent in its own Productivity block instead of feeling merged into the outcome summary. Kept the same `productive_seconds` source and left the other team sections unchanged.
+- Files: `frontend/report.html`, `docs/WORKLOG.md`
+- Verification: `node -e` inline-script compile check against `frontend/report.html`; grep confirmation that the Team Performance configs still include `productive_seconds`
+- Commit(s): (pending commit in this working tree)
+
+## 2026-07-03 - Add productive hours to team performance report
+- What: Extended the Team Performance Report so ABC, COD, OFD / NDR / RTO, and DISPATCH OPS now show `Total Productive Hours` using the existing `productive_seconds` metric. Kept the CS calculation unchanged and mirrored the new column in both the on-screen table and print/PDF layout.
+- Files: `frontend/report.html`, `docs/WORKLOG.md`
+- Verification: `node -e` inline-script compile check against `frontend/report.html`; grep confirmation that `productive_seconds` and `Total Productive Hours` are wired into all five Team Performance configs
+- Commit(s): (pending commit in this working tree)
+
+## 2026-07-03 - Complete backend scripts and services catalog in CLAUDE
+- What: Expanded `CLAUDE.md` so every current file in `backend/scripts/` and `backend/services/` now has a stated purpose and folder rationale. Kept the change docs-only: no renames, no file moves, no runtime behavior changes.
+- Files: `CLAUDE.md`, `docs/WORKLOG.md`
+- Verification: `rg --files backend/scripts backend/services`; manual coverage check against the `Backend file meaning` tables; `git diff --check`
+- Commit(s): (pending commit in this working tree)
+
 ## 2026-07-03 - Semantic Shopify naming and folder cleanup
 - What: Renamed and regrouped the Shopify integration so folder names explain ownership: transport in `client/`, store-credit logic in `storeCredit/`, flow-specific sync code in `orders/` and `customers/`, and shared helpers in `shared/`. Kept `backend/scripts/fetch-shopify*.js` as stable wrappers for `server.js` and operators, and expanded `CLAUDE.md` so each backend JS file has a stated purpose and folder rationale.
 - Files: `backend/shopify/client/graphqlClient.js`, `backend/shopify/storeCredit/storeCreditService.js`, `backend/shopify/orders/orderSync.js`, `backend/shopify/customers/customerSync.js`, `backend/shopify/shared/syncConfig.js`, `backend/shopify/shared/money.js`, `backend/scripts/fetch-shopify.js`, `backend/scripts/fetch-shopify-customers.js`, `backend/test/shopifyCustomers.test.js`, `backend/test/shopifyOrders.test.js`, `CLAUDE.md`
 - Verification: `node --check backend/shopify/client/graphqlClient.js`; `node --check backend/shopify/storeCredit/storeCreditService.js`; `node --check backend/shopify/orders/orderSync.js`; `node --check backend/shopify/customers/customerSync.js`; `node --check backend/shopify/shared/syncConfig.js`; `node --check backend/shopify/shared/money.js`; `node --check backend/scripts/fetch-shopify.js`; `node --check backend/scripts/fetch-shopify-customers.js`; `npm.cmd test` from `backend/`; grep checks for removed old Shopify paths
-- Commit(s): (pending commit in this working tree)
+- Commit(s): `ccf7e3e` `Refine Shopify file naming and folder allocation`
 
 ## 2026-07-03 - Shopify sync module extraction
 - What: Reorganized Shopify sync code into `backend/shopify/` modules so the order and customer sync internals are separated from the CLI wrappers. Kept the existing `backend/scripts/fetch-shopify*.js` entrypoints stable for `server.js` and human operators.

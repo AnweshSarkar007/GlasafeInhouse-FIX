@@ -403,7 +403,8 @@
       text-transform: uppercase;
     }
     input,
-    textarea {
+    textarea,
+    select {
       width: 100%;
       border-radius: 12px;
       border: 1px solid #cbd5e1;
@@ -418,9 +419,20 @@
       resize: vertical;
     }
     input:focus,
-    textarea:focus {
+    textarea:focus,
+    select:focus {
       border-color: var(--blue);
       box-shadow: 0 0 0 4px rgba(37, 99, 235, 0.12);
+    }
+    .month-tabs {
+      display: grid;
+      grid-template-columns: repeat(6, minmax(0, 1fr));
+      width: 100%;
+    }
+    .month-tabs button {
+      min-height: 32px;
+      padding: 0 10px;
+      font-size: 12px;
     }
     .toolbar-meta {
       display: flex;
@@ -1082,7 +1094,7 @@
     <div class="panel-head">
       <div>
         <div class="panel-title">Filters</div>
-        <div class="panel-sub" id="filtersSubtitle">Select Today, Yesterday, or a custom range. Today loads immediately. Yesterday and Custom wait for Apply.</div>
+        <div class="panel-sub" id="filtersSubtitle">Pick a year and one or more consecutive months. Changes load instantly.</div>
       </div>
       <button type="button" class="btn secondary" id="targetsBtn">Target Settings</button>
     </div>
@@ -1090,30 +1102,35 @@
       <div class="filters">
         <div class="filter-row">
           <div class="field-group">
-            <div class="field-label">Date Range</div>
-            <div class="segmented" id="rangeButtons" role="tablist" aria-label="Date range">
-              <button type="button" data-range="today" class="active">Today</button>
-              <button type="button" data-range="yesterday">Yesterday</button>
-              <button type="button" data-range="custom">Custom Range</button>
+            <div class="field-label">Orders Range</div>
+            <div class="field">
+              <label for="yearSelect">Year</label>
+              <select id="yearSelect"></select>
             </div>
-            <div class="date-range-inputs" id="customRange">
-              <div class="field">
-                <label for="fromDate">Start Date</label>
-                <input type="date" id="fromDate" />
-              </div>
-              <div class="field">
-                <label for="toDate">End Date</label>
-                <input type="date" id="toDate" />
+            <div class="field">
+              <label for="monthTabs">Months</label>
+              <div class="segmented month-tabs" id="monthTabs" role="group" aria-label="Month range">
+                <button type="button" data-month="1" aria-pressed="false">Jan</button>
+                <button type="button" data-month="2" aria-pressed="false">Feb</button>
+                <button type="button" data-month="3" aria-pressed="false">Mar</button>
+                <button type="button" data-month="4" aria-pressed="false">Apr</button>
+                <button type="button" data-month="5" aria-pressed="false">May</button>
+                <button type="button" data-month="6" aria-pressed="false">Jun</button>
+                <button type="button" data-month="7" aria-pressed="false">Jul</button>
+                <button type="button" data-month="8" aria-pressed="false">Aug</button>
+                <button type="button" data-month="9" aria-pressed="false">Sep</button>
+                <button type="button" data-month="10" aria-pressed="false">Oct</button>
+                <button type="button" data-month="11" aria-pressed="false">Nov</button>
+                <button type="button" data-month="12" aria-pressed="false">Dec</button>
               </div>
             </div>
           </div>
         </div>
         <div class="field-inline">
-          <div class="footer-note" id="filterHint">Today loads immediately. Yesterday and Custom wait for Apply.</div>
+          <div class="footer-note" id="filterHint">Click a month to view it. Click a second month to extend the range. Click inside a range to collapse to that month.</div>
           <div class="actions">
-            <button type="button" class="btn btn-ghost" id="resetBtn">Reset</button>
+            <button type="button" class="btn btn-ghost" id="thisMonthBtn">This Month</button>
             <button type="button" class="btn btn-refresh" id="refreshBtn">Refresh</button>
-            <button type="button" class="btn btn-ghost" id="applyRangeBtn">Apply</button>
           </div>
         </div>
         <div class="toolbar-meta">
@@ -1134,6 +1151,10 @@
         <div class="surface-title">Dashboard</div>
         <div class="surface-sub">Counts are distinct orders. Targeted cards compare percentage points against the active target on the selected range end date.</div>
       </div>
+      <div class="segmented" id="trendModeToggle" role="group" aria-label="Trend granularity">
+        <button type="button" data-mode="daily" class="active" aria-pressed="true">Daily Trend</button>
+        <button type="button" data-mode="monthly" aria-pressed="false">Monthly Trend</button>
+      </div>
     </div>
     <div class="surface-body">
       <div id="dashboardStates" class="state-shell">Loading dashboard...</div>
@@ -1146,8 +1167,8 @@
           <div class="kpi-grid five" id="rowVolume"></div>
           <div class="chart-panel">
             <div class="chart-meta">
-              <div class="chart-title">Trend</div>
-              <div class="chart-note">Daily hover values inside the selected range.</div>
+              <div class="chart-title" id="chartVolumeTitle">Daily Trend</div>
+              <div class="chart-note">Hover values inside the selected range.</div>
             </div>
             <div class="trend-legend" id="legendVolume"></div>
             <div class="chart-shell" id="chartVolumeShell">
@@ -1155,20 +1176,6 @@
               <div class="chart-frame is-hidden" id="chartVolumeFrame">
                 <svg class="chart-svg" id="chartVolumeSvg" viewBox="0 0 960 320" preserveAspectRatio="none" aria-label="Order volume trend chart" role="img"></svg>
                 <div class="chart-tooltip" id="chartVolumeTooltip"></div>
-              </div>
-            </div>
-          </div>
-          <div class="chart-panel is-hidden" id="chartVolumeMonthlyPanel">
-            <div class="chart-meta">
-              <div class="chart-title">Monthly Trend</div>
-              <div class="chart-note">Month-on-month totals. Shown only when the range spans multiple months.</div>
-            </div>
-            <div class="trend-legend" id="legendVolumeMonthly"></div>
-            <div class="chart-shell" id="chartVolumeMonthlyShell">
-              <div class="empty-state" id="chartVolumeMonthlyEmpty">Loading trend...</div>
-              <div class="chart-frame is-hidden" id="chartVolumeMonthlyFrame">
-                <svg class="chart-svg" id="chartVolumeMonthlySvg" viewBox="0 0 960 320" preserveAspectRatio="none" aria-label="Order volume monthly trend chart" role="img"></svg>
-                <div class="chart-tooltip" id="chartVolumeMonthlyTooltip"></div>
               </div>
             </div>
           </div>
@@ -1182,8 +1189,8 @@
           <div class="kpi-grid" id="rowCod"></div>
           <div class="chart-panel">
             <div class="chart-meta">
-              <div class="chart-title">Trend</div>
-              <div class="chart-note">COD daily performance counts.</div>
+              <div class="chart-title" id="chartCodTitle">Daily Trend</div>
+              <div class="chart-note">Hover values inside the selected range.</div>
             </div>
             <div class="trend-legend" id="legendCod"></div>
             <div class="chart-shell" id="chartCodShell">
@@ -1191,20 +1198,6 @@
               <div class="chart-frame is-hidden" id="chartCodFrame">
                 <svg class="chart-svg" id="chartCodSvg" viewBox="0 0 960 320" preserveAspectRatio="none" aria-label="COD performance trend chart" role="img"></svg>
                 <div class="chart-tooltip" id="chartCodTooltip"></div>
-              </div>
-            </div>
-          </div>
-          <div class="chart-panel is-hidden" id="chartCodMonthlyPanel">
-            <div class="chart-meta">
-              <div class="chart-title">Monthly Trend</div>
-              <div class="chart-note">Month-on-month totals. Shown only when the range spans multiple months.</div>
-            </div>
-            <div class="trend-legend" id="legendCodMonthly"></div>
-            <div class="chart-shell" id="chartCodMonthlyShell">
-              <div class="empty-state" id="chartCodMonthlyEmpty">Loading trend...</div>
-              <div class="chart-frame is-hidden" id="chartCodMonthlyFrame">
-                <svg class="chart-svg" id="chartCodMonthlySvg" viewBox="0 0 960 320" preserveAspectRatio="none" aria-label="COD performance monthly trend chart" role="img"></svg>
-                <div class="chart-tooltip" id="chartCodMonthlyTooltip"></div>
               </div>
             </div>
           </div>
@@ -1218,8 +1211,8 @@
           <div class="kpi-grid" id="rowPrepaid"></div>
           <div class="chart-panel">
             <div class="chart-meta">
-              <div class="chart-title">Trend</div>
-              <div class="chart-note">Prepaid daily performance counts.</div>
+              <div class="chart-title" id="chartPrepaidTitle">Daily Trend</div>
+              <div class="chart-note">Hover values inside the selected range.</div>
             </div>
             <div class="trend-legend" id="legendPrepaid"></div>
             <div class="chart-shell" id="chartPrepaidShell">
@@ -1227,20 +1220,6 @@
               <div class="chart-frame is-hidden" id="chartPrepaidFrame">
                 <svg class="chart-svg" id="chartPrepaidSvg" viewBox="0 0 960 320" preserveAspectRatio="none" aria-label="Prepaid performance trend chart" role="img"></svg>
                 <div class="chart-tooltip" id="chartPrepaidTooltip"></div>
-              </div>
-            </div>
-          </div>
-          <div class="chart-panel is-hidden" id="chartPrepaidMonthlyPanel">
-            <div class="chart-meta">
-              <div class="chart-title">Monthly Trend</div>
-              <div class="chart-note">Month-on-month totals. Shown only when the range spans multiple months.</div>
-            </div>
-            <div class="trend-legend" id="legendPrepaidMonthly"></div>
-            <div class="chart-shell" id="chartPrepaidMonthlyShell">
-              <div class="empty-state" id="chartPrepaidMonthlyEmpty">Loading trend...</div>
-              <div class="chart-frame is-hidden" id="chartPrepaidMonthlyFrame">
-                <svg class="chart-svg" id="chartPrepaidMonthlySvg" viewBox="0 0 960 320" preserveAspectRatio="none" aria-label="Prepaid performance monthly trend chart" role="img"></svg>
-                <div class="chart-tooltip" id="chartPrepaidMonthlyTooltip"></div>
               </div>
             </div>
           </div>
@@ -1254,8 +1233,8 @@
           <div class="kpi-grid" id="rowPartiallyPaid"></div>
           <div class="chart-panel">
             <div class="chart-meta">
-              <div class="chart-title">Trend</div>
-              <div class="chart-note">Partially paid daily performance counts.</div>
+              <div class="chart-title" id="chartPartiallyPaidTitle">Daily Trend</div>
+              <div class="chart-note">Hover values inside the selected range.</div>
             </div>
             <div class="trend-legend" id="legendPartiallyPaid"></div>
             <div class="chart-shell" id="chartPartiallyPaidShell">
@@ -1263,20 +1242,6 @@
               <div class="chart-frame is-hidden" id="chartPartiallyPaidFrame">
                 <svg class="chart-svg" id="chartPartiallyPaidSvg" viewBox="0 0 960 320" preserveAspectRatio="none" aria-label="Partially paid performance trend chart" role="img"></svg>
                 <div class="chart-tooltip" id="chartPartiallyPaidTooltip"></div>
-              </div>
-            </div>
-          </div>
-          <div class="chart-panel is-hidden" id="chartPartiallyPaidMonthlyPanel">
-            <div class="chart-meta">
-              <div class="chart-title">Monthly Trend</div>
-              <div class="chart-note">Month-on-month totals. Shown only when the range spans multiple months.</div>
-            </div>
-            <div class="trend-legend" id="legendPartiallyPaidMonthly"></div>
-            <div class="chart-shell" id="chartPartiallyPaidMonthlyShell">
-              <div class="empty-state" id="chartPartiallyPaidMonthlyEmpty">Loading trend...</div>
-              <div class="chart-frame is-hidden" id="chartPartiallyPaidMonthlyFrame">
-                <svg class="chart-svg" id="chartPartiallyPaidMonthlySvg" viewBox="0 0 960 320" preserveAspectRatio="none" aria-label="Partially paid performance monthly trend chart" role="img"></svg>
-                <div class="chart-tooltip" id="chartPartiallyPaidMonthlyTooltip"></div>
               </div>
             </div>
           </div>
@@ -1290,8 +1255,8 @@
           <div class="kpi-grid" id="rowOverall"></div>
           <div class="chart-panel">
             <div class="chart-meta">
-              <div class="chart-title">Trend</div>
-              <div class="chart-note">Overall outcome counts across the selected range.</div>
+              <div class="chart-title" id="chartOverallTitle">Daily Trend</div>
+              <div class="chart-note">Hover values inside the selected range.</div>
             </div>
             <div class="trend-legend" id="legendOverall"></div>
             <div class="chart-shell" id="chartOverallShell">
@@ -1299,20 +1264,6 @@
               <div class="chart-frame is-hidden" id="chartOverallFrame">
                 <svg class="chart-svg" id="chartOverallSvg" viewBox="0 0 960 320" preserveAspectRatio="none" aria-label="Overall performance trend chart" role="img"></svg>
                 <div class="chart-tooltip" id="chartOverallTooltip"></div>
-              </div>
-            </div>
-          </div>
-          <div class="chart-panel is-hidden" id="chartOverallMonthlyPanel">
-            <div class="chart-meta">
-              <div class="chart-title">Monthly Trend</div>
-              <div class="chart-note">Month-on-month totals. Shown only when the range spans multiple months.</div>
-            </div>
-            <div class="trend-legend" id="legendOverallMonthly"></div>
-            <div class="chart-shell" id="chartOverallMonthlyShell">
-              <div class="empty-state" id="chartOverallMonthlyEmpty">Loading trend...</div>
-              <div class="chart-frame is-hidden" id="chartOverallMonthlyFrame">
-                <svg class="chart-svg" id="chartOverallMonthlySvg" viewBox="0 0 960 320" preserveAspectRatio="none" aria-label="Overall performance monthly trend chart" role="img"></svg>
-                <div class="chart-tooltip" id="chartOverallMonthlyTooltip"></div>
               </div>
             </div>
           </div>
@@ -1510,15 +1461,15 @@
     ["websiteTeamCost", "Website Team Cost"]
   ];
 
+  const ORDERS_MIN_YEAR = 2024;
+
   const state = {
     currentUser: null,
     section: "orders",
-    range: "today",
-    fromDate: "",
-    toDate: "",
-    appliedRange: "today",
-    appliedFromDate: "",
-    appliedToDate: "",
+    ordersYear: 0,
+    ordersMonthStart: 0,
+    ordersMonthEnd: 0,
+    trendMode: "daily",
     dashboard: null,
     loading: false,
     savingTargets: false,
@@ -1544,13 +1495,11 @@
     heroTitle: document.getElementById("heroTitle"),
     heroSubtitle: document.getElementById("heroSubtitle"),
     heroMetaLabel: document.getElementById("heroMetaLabel"),
-    rangeButtons: document.getElementById("rangeButtons"),
-    customRange: document.getElementById("customRange"),
-    fromDate: document.getElementById("fromDate"),
-    toDate: document.getElementById("toDate"),
-    applyRangeBtn: document.getElementById("applyRangeBtn"),
+    yearSelect: document.getElementById("yearSelect"),
+    monthTabs: document.getElementById("monthTabs"),
+    trendModeToggle: document.getElementById("trendModeToggle"),
     refreshBtn: document.getElementById("refreshBtn"),
-    resetBtn: document.getElementById("resetBtn"),
+    thisMonthBtn: document.getElementById("thisMonthBtn"),
     targetsBtn: document.getElementById("targetsBtn"),
     dashboardStates: document.getElementById("dashboardStates"),
     dashboardContent: document.getElementById("dashboardContent"),
@@ -1571,6 +1520,11 @@
     legendPrepaid: document.getElementById("legendPrepaid"),
     legendPartiallyPaid: document.getElementById("legendPartiallyPaid"),
     legendOverall: document.getElementById("legendOverall"),
+    chartVolumeTitle: document.getElementById("chartVolumeTitle"),
+    chartCodTitle: document.getElementById("chartCodTitle"),
+    chartPrepaidTitle: document.getElementById("chartPrepaidTitle"),
+    chartPartiallyPaidTitle: document.getElementById("chartPartiallyPaidTitle"),
+    chartOverallTitle: document.getElementById("chartOverallTitle"),
     chartVolumeEmpty: document.getElementById("chartVolumeEmpty"),
     chartVolumeFrame: document.getElementById("chartVolumeFrame"),
     chartVolumeSvg: document.getElementById("chartVolumeSvg"),
@@ -1591,36 +1545,6 @@
     chartOverallFrame: document.getElementById("chartOverallFrame"),
     chartOverallSvg: document.getElementById("chartOverallSvg"),
     chartOverallTooltip: document.getElementById("chartOverallTooltip"),
-    chartVolumeMonthlyPanel: document.getElementById("chartVolumeMonthlyPanel"),
-    legendVolumeMonthly: document.getElementById("legendVolumeMonthly"),
-    chartVolumeMonthlyEmpty: document.getElementById("chartVolumeMonthlyEmpty"),
-    chartVolumeMonthlyFrame: document.getElementById("chartVolumeMonthlyFrame"),
-    chartVolumeMonthlySvg: document.getElementById("chartVolumeMonthlySvg"),
-    chartVolumeMonthlyTooltip: document.getElementById("chartVolumeMonthlyTooltip"),
-    chartCodMonthlyPanel: document.getElementById("chartCodMonthlyPanel"),
-    legendCodMonthly: document.getElementById("legendCodMonthly"),
-    chartCodMonthlyEmpty: document.getElementById("chartCodMonthlyEmpty"),
-    chartCodMonthlyFrame: document.getElementById("chartCodMonthlyFrame"),
-    chartCodMonthlySvg: document.getElementById("chartCodMonthlySvg"),
-    chartCodMonthlyTooltip: document.getElementById("chartCodMonthlyTooltip"),
-    chartPrepaidMonthlyPanel: document.getElementById("chartPrepaidMonthlyPanel"),
-    legendPrepaidMonthly: document.getElementById("legendPrepaidMonthly"),
-    chartPrepaidMonthlyEmpty: document.getElementById("chartPrepaidMonthlyEmpty"),
-    chartPrepaidMonthlyFrame: document.getElementById("chartPrepaidMonthlyFrame"),
-    chartPrepaidMonthlySvg: document.getElementById("chartPrepaidMonthlySvg"),
-    chartPrepaidMonthlyTooltip: document.getElementById("chartPrepaidMonthlyTooltip"),
-    chartPartiallyPaidMonthlyPanel: document.getElementById("chartPartiallyPaidMonthlyPanel"),
-    legendPartiallyPaidMonthly: document.getElementById("legendPartiallyPaidMonthly"),
-    chartPartiallyPaidMonthlyEmpty: document.getElementById("chartPartiallyPaidMonthlyEmpty"),
-    chartPartiallyPaidMonthlyFrame: document.getElementById("chartPartiallyPaidMonthlyFrame"),
-    chartPartiallyPaidMonthlySvg: document.getElementById("chartPartiallyPaidMonthlySvg"),
-    chartPartiallyPaidMonthlyTooltip: document.getElementById("chartPartiallyPaidMonthlyTooltip"),
-    chartOverallMonthlyPanel: document.getElementById("chartOverallMonthlyPanel"),
-    legendOverallMonthly: document.getElementById("legendOverallMonthly"),
-    chartOverallMonthlyEmpty: document.getElementById("chartOverallMonthlyEmpty"),
-    chartOverallMonthlyFrame: document.getElementById("chartOverallMonthlyFrame"),
-    chartOverallMonthlySvg: document.getElementById("chartOverallMonthlySvg"),
-    chartOverallMonthlyTooltip: document.getElementById("chartOverallMonthlyTooltip"),
     reconciliation: document.getElementById("reconciliation"),
     pnlMonth: document.getElementById("pnlMonth"),
     pnlLoadBtn: document.getElementById("pnlLoadBtn"),
@@ -1733,42 +1657,43 @@
     return `Rs ${Number(value || 0).toLocaleString("en-IN", { minimumFractionDigits: 2, maximumFractionDigits: 2 })}`;
   }
 
-  function getRangeLabel(range, fromDate, toDate) {
-    if (range === "today") return "Today";
-    if (range === "yesterday") return "Yesterday";
-    if (!fromDate || !toDate) return "Custom";
-    if (fromDate === toDate) return formatDateLabel(fromDate);
-    return `${formatDateLabel(fromDate)} to ${formatDateLabel(toDate)}`;
+  function percentOf(count, total) {
+    return total > 0 ? (Number(count || 0) / Number(total || 0)) * 100 : null;
   }
 
-  function getAppliedRangeLabel() {
-    return getRangeLabel(state.appliedRange, state.appliedFromDate, state.appliedToDate);
+  function getMonthEndDateKey(year, month) {
+    const date = new Date(Date.UTC(year, month, 0));
+    return `${date.getUTCFullYear()}-${String(date.getUTCMonth() + 1).padStart(2, "0")}-${String(date.getUTCDate()).padStart(2, "0")}`;
   }
 
-  function rangesMatch() {
-    if (state.range !== state.appliedRange) return false;
-    if (state.range !== "custom") return true;
-    return state.fromDate === state.appliedFromDate && state.toDate === state.appliedToDate;
+  function getOrdersRange() {
+    const fromDate = `${state.ordersYear}-${String(state.ordersMonthStart).padStart(2, "0")}-01`;
+    const monthEnd = getMonthEndDateKey(state.ordersYear, state.ordersMonthEnd);
+    const toDate = monthEnd > getIstDateKey() ? getIstDateKey() : monthEnd;
+    return { fromDate, toDate };
   }
 
-  function hasPendingRangeChanges() {
-    return !rangesMatch();
+  function getOrdersRangeLabel() {
+    const startKey = `${state.ordersYear}-${String(state.ordersMonthStart).padStart(2, "0")}`;
+    if (state.ordersMonthStart === state.ordersMonthEnd) return formatMonthLabel(startKey);
+    return `${formatMonthLabel(startKey).split(" ").slice(0, -1).join(" ")} to ${formatMonthLabel(`${state.ordersYear}-${String(state.ordersMonthEnd).padStart(2, "0")}`)}`;
   }
 
-  function isValidCustomDraft() {
-    return Boolean(state.fromDate && state.toDate && state.fromDate <= state.toDate);
-  }
-
-  function getOrdersQueryString(refresh = false, rangeConfig = null) {
-    const activeRange = rangeConfig?.range || state.appliedRange;
-    const activeFromDate = rangeConfig?.fromDate || state.appliedFromDate;
-    const activeToDate = rangeConfig?.toDate || state.appliedToDate;
-    const params = new URLSearchParams();
-    params.set("range", activeRange);
-    if (activeRange === "custom") {
-      params.set("from", activeFromDate);
-      params.set("to", activeToDate);
+  function populateYearSelect() {
+    const currentYear = Number(getIstDateKey().slice(0, 4));
+    const options = [];
+    for (let year = currentYear; year >= ORDERS_MIN_YEAR; year -= 1) {
+      options.push(`<option value="${year}">${year}</option>`);
     }
+    el.yearSelect.innerHTML = options.join("");
+  }
+
+  function getOrdersQueryString(refresh = false) {
+    const { fromDate, toDate } = getOrdersRange();
+    const params = new URLSearchParams();
+    params.set("range", "custom");
+    params.set("from", fromDate);
+    params.set("to", toDate);
     if (refresh) params.set("refresh", "1");
     return params.toString();
   }
@@ -1785,9 +1710,7 @@
     volume: {
       target: { empty: el.chartVolumeEmpty, frame: el.chartVolumeFrame, svg: el.chartVolumeSvg, tooltip: el.chartVolumeTooltip },
       legend: el.legendVolume,
-      monthly: { empty: el.chartVolumeMonthlyEmpty, frame: el.chartVolumeMonthlyFrame, svg: el.chartVolumeMonthlySvg, tooltip: el.chartVolumeMonthlyTooltip },
-      monthlyLegend: el.legendVolumeMonthly,
-      monthlyPanel: el.chartVolumeMonthlyPanel,
+      title: el.chartVolumeTitle,
       emptyMessage: "No order trend data matched the selected range.",
       series: [
         { key: "totalOrders", color: "#dc2626", label: "Total Orders" },
@@ -1800,9 +1723,7 @@
     cod: {
       target: { empty: el.chartCodEmpty, frame: el.chartCodFrame, svg: el.chartCodSvg, tooltip: el.chartCodTooltip },
       legend: el.legendCod,
-      monthly: { empty: el.chartCodMonthlyEmpty, frame: el.chartCodMonthlyFrame, svg: el.chartCodMonthlySvg, tooltip: el.chartCodMonthlyTooltip },
-      monthlyLegend: el.legendCodMonthly,
-      monthlyPanel: el.chartCodMonthlyPanel,
+      title: el.chartCodTitle,
       emptyMessage: "No COD trend data matched the selected range.",
       series: [
         { key: "codConfirmed", color: "#2563eb", label: "COD Confirmed" },
@@ -1814,9 +1735,7 @@
     prepaid: {
       target: { empty: el.chartPrepaidEmpty, frame: el.chartPrepaidFrame, svg: el.chartPrepaidSvg, tooltip: el.chartPrepaidTooltip },
       legend: el.legendPrepaid,
-      monthly: { empty: el.chartPrepaidMonthlyEmpty, frame: el.chartPrepaidMonthlyFrame, svg: el.chartPrepaidMonthlySvg, tooltip: el.chartPrepaidMonthlyTooltip },
-      monthlyLegend: el.legendPrepaidMonthly,
-      monthlyPanel: el.chartPrepaidMonthlyPanel,
+      title: el.chartPrepaidTitle,
       emptyMessage: "No prepaid trend data matched the selected range.",
       series: [
         { key: "prepaidOrders", color: "#2563eb", label: "Prepaid Orders" },
@@ -1828,9 +1747,7 @@
     partiallyPaid: {
       target: { empty: el.chartPartiallyPaidEmpty, frame: el.chartPartiallyPaidFrame, svg: el.chartPartiallyPaidSvg, tooltip: el.chartPartiallyPaidTooltip },
       legend: el.legendPartiallyPaid,
-      monthly: { empty: el.chartPartiallyPaidMonthlyEmpty, frame: el.chartPartiallyPaidMonthlyFrame, svg: el.chartPartiallyPaidMonthlySvg, tooltip: el.chartPartiallyPaidMonthlyTooltip },
-      monthlyLegend: el.legendPartiallyPaidMonthly,
-      monthlyPanel: el.chartPartiallyPaidMonthlyPanel,
+      title: el.chartPartiallyPaidTitle,
       emptyMessage: "No partially paid trend data matched the selected range.",
       series: [
         { key: "partiallyPaidOrders", color: "#2563eb", label: "PP Orders" },
@@ -1842,9 +1759,7 @@
     overall: {
       target: { empty: el.chartOverallEmpty, frame: el.chartOverallFrame, svg: el.chartOverallSvg, tooltip: el.chartOverallTooltip },
       legend: el.legendOverall,
-      monthly: { empty: el.chartOverallMonthlyEmpty, frame: el.chartOverallMonthlyFrame, svg: el.chartOverallMonthlySvg, tooltip: el.chartOverallMonthlyTooltip },
-      monthlyLegend: el.legendOverallMonthly,
-      monthlyPanel: el.chartOverallMonthlyPanel,
+      title: el.chartOverallTitle,
       emptyMessage: "No overall trend data matched the selected range.",
       series: [
         { key: "overallDelivered", color: "#16a34a", label: "Overall Delivered" },
@@ -2099,19 +2014,13 @@
   }
 
   function renderOrdersCharts() {
-    const rows = Array.isArray(state.dashboard?.dailyTrend) ? state.dashboard.dailyTrend : [];
-    const monthly = buildMonthlyTrend(rows);
-    const isMultiMonth = monthly.length > 1;
+    const dailyRows = Array.isArray(state.dashboard?.dailyTrend) ? state.dashboard.dailyTrend : [];
+    const isMonthly = state.trendMode === "monthly";
+    const rows = isMonthly ? buildMonthlyTrend(dailyRows) : dailyRows;
     Object.values(ORDER_CHARTS).forEach(chart => {
+      chart.title.textContent = isMonthly ? "Monthly Trend" : "Daily Trend";
       renderLegend(chart.legend, chart.series);
-      renderLineChart(chart.target, rows, chart.series, chart.emptyMessage);
-      if (chart.monthlyPanel) {
-        chart.monthlyPanel.classList.toggle("is-hidden", !isMultiMonth);
-        if (isMultiMonth) {
-          renderLegend(chart.monthlyLegend, chart.series);
-          renderLineChart(chart.monthly, monthly, chart.series, chart.emptyMessage, { isMonthly: true });
-        }
-      }
+      renderLineChart(chart.target, rows, chart.series, chart.emptyMessage, { isMonthly });
     });
   }
 
@@ -2188,7 +2097,7 @@
       return;
     }
 
-    el.heroRange.textContent = getAppliedRangeLabel();
+    el.heroRange.textContent = getOrdersRangeLabel();
     el.heroRefresh.textContent = formatTimestamp(state.dashboard?.dateRange?.lastRefreshedAt);
   }
 
@@ -2265,24 +2174,25 @@
     ].forEach(card => renderCard(el.rowVolume, card));
 
     [
-      { title: "COD Confirmed", count: dashboard.cod.confirmed, percent: dashboard.cod.confirmedPercent, sub: "of COD orders", accent: "rgba(37, 99, 235, 0.12)" },
-      { title: "COD Delivered", count: dashboard.cod.delivered, percent: dashboard.cod.deliveredPercent, sub: "of COD net orders", accent: "rgba(21, 128, 61, 0.12)" },
-      { title: "COD Cancelled", count: dashboard.cod.cancelled, percent: dashboard.cod.cancelledPercent, sub: "of COD orders", accent: "rgba(185, 28, 28, 0.12)" },
-      { title: "COD RTO", count: dashboard.cod.rto, percent: dashboard.cod.rtoPercent, sub: "of COD net orders", accent: "rgba(180, 83, 9, 0.12)" }
+      { title: "COD Orders", count: dashboard.cod.orders, percent: dashboard.cod.orderPercent, sub: "of total orders", accent: "rgba(180, 83, 9, 0.12)" },
+      { title: "COD Confirmed", count: dashboard.cod.confirmed, percent: percentOf(dashboard.cod.confirmed, dashboard.cod.orders), sub: "of COD orders", accent: "rgba(37, 99, 235, 0.12)" },
+      { title: "COD Delivered", count: dashboard.cod.delivered, percent: percentOf(dashboard.cod.delivered, dashboard.cod.orders), sub: "of COD orders", accent: "rgba(21, 128, 61, 0.12)" },
+      { title: "COD Cancelled", count: dashboard.cod.cancelled, percent: percentOf(dashboard.cod.cancelled, dashboard.cod.orders), sub: "of COD orders", accent: "rgba(185, 28, 28, 0.12)" },
+      { title: "COD RTO", count: dashboard.cod.rto, percent: percentOf(dashboard.cod.rto, dashboard.cod.orders), sub: "of COD orders", accent: "rgba(180, 83, 9, 0.12)" }
     ].forEach(card => renderCard(el.rowCod, card));
 
     [
       { title: "Prepaid Orders", count: dashboard.prepaid.orders, percent: dashboard.prepaid.orderPercent, sub: "of total orders", accent: "rgba(15, 118, 110, 0.12)" },
-      { title: "Prepaid Delivered", count: dashboard.prepaid.delivered, percent: dashboard.prepaid.deliveredPercent, sub: "of prepaid net orders", accent: "rgba(21, 128, 61, 0.12)" },
-      { title: "Prepaid Cancelled", count: dashboard.prepaid.cancelled, percent: dashboard.prepaid.cancelledPercent, sub: "of prepaid orders", accent: "rgba(185, 28, 28, 0.12)" },
-      { title: "Prepaid RTO", count: dashboard.prepaid.rto, percent: dashboard.prepaid.rtoPercent, sub: "of prepaid net orders", accent: "rgba(180, 83, 9, 0.12)" }
+      { title: "Prepaid Delivered", count: dashboard.prepaid.delivered, percent: percentOf(dashboard.prepaid.delivered, dashboard.prepaid.orders), sub: "of prepaid orders", accent: "rgba(21, 128, 61, 0.12)" },
+      { title: "Prepaid Cancelled", count: dashboard.prepaid.cancelled, percent: percentOf(dashboard.prepaid.cancelled, dashboard.prepaid.orders), sub: "of prepaid orders", accent: "rgba(185, 28, 28, 0.12)" },
+      { title: "Prepaid RTO", count: dashboard.prepaid.rto, percent: percentOf(dashboard.prepaid.rto, dashboard.prepaid.orders), sub: "of prepaid orders", accent: "rgba(180, 83, 9, 0.12)" }
     ].forEach(card => renderCard(el.rowPrepaid, card));
 
     [
       { title: "PP Orders", count: dashboard.partiallyPaid.orders, percent: dashboard.partiallyPaid.orderPercent, sub: "of total orders", accent: "rgba(202, 138, 4, 0.12)" },
-      { title: "PP Delivered", count: dashboard.partiallyPaid.delivered, percent: dashboard.partiallyPaid.deliveredPercent, sub: "of partially paid net orders", accent: "rgba(21, 128, 61, 0.12)" },
-      { title: "PP Cancelled", count: dashboard.partiallyPaid.cancelled, percent: dashboard.partiallyPaid.cancelledPercent, sub: "of partially paid orders", accent: "rgba(185, 28, 28, 0.12)" },
-      { title: "PP RTO", count: dashboard.partiallyPaid.rto, percent: dashboard.partiallyPaid.rtoPercent, sub: "of partially paid net orders", accent: "rgba(180, 83, 9, 0.12)" }
+      { title: "PP Delivered", count: dashboard.partiallyPaid.delivered, percent: percentOf(dashboard.partiallyPaid.delivered, dashboard.partiallyPaid.orders), sub: "of partially paid orders", accent: "rgba(21, 128, 61, 0.12)" },
+      { title: "PP Cancelled", count: dashboard.partiallyPaid.cancelled, percent: percentOf(dashboard.partiallyPaid.cancelled, dashboard.partiallyPaid.orders), sub: "of partially paid orders", accent: "rgba(185, 28, 28, 0.12)" },
+      { title: "PP RTO", count: dashboard.partiallyPaid.rto, percent: percentOf(dashboard.partiallyPaid.rto, dashboard.partiallyPaid.orders), sub: "of partially paid orders", accent: "rgba(180, 83, 9, 0.12)" }
     ].forEach(card => renderCard(el.rowPartiallyPaid, card));
 
     [
@@ -2343,7 +2253,7 @@
     }
 
     const totalOrders = Number(dashboard.orderVolume?.totalOrders || 0);
-    el.selectedRangePill.textContent = `Range: ${getAppliedRangeLabel()}`;
+    el.selectedRangePill.textContent = `Range: ${getOrdersRangeLabel()}`;
     el.refreshPill.textContent = `Last refreshed: ${formatTimestamp(dashboard.dateRange?.lastRefreshedAt)}`;
     const targetSummary = getCurrentTargetSummary();
     el.currentTargetMeta.textContent = targetSummary.meta;
@@ -2373,52 +2283,43 @@
   }
 
   function syncOrdersQueryState() {
-    if (state.loading) return;
-    if (state.range === "custom" && !isValidCustomDraft()) {
-      setOrdersQueryState("Choose valid custom range");
-      return;
-    }
-    if (hasPendingRangeChanges()) {
-      if (state.range === "custom") setOrdersQueryState("Custom range ready to apply");
-      else if (state.range === "yesterday") setOrdersQueryState("Yesterday selected. Click Apply.");
-      else setOrdersQueryState("Selected range changed");
-      return;
-    }
+    if (state.loading) return setOrdersQueryState("Loading");
     setOrdersQueryState(state.dashboard ? "Up to date" : "Ready");
   }
 
-  function syncOrdersRangeControls() {
-    el.customRange.classList.toggle("visible", state.range === "custom");
-    el.rangeButtons.querySelectorAll("button").forEach(button => {
-      button.classList.toggle("active", button.dataset.range === state.range);
+  function syncOrdersControls() {
+    const today = getIstDateKey();
+    const currentYear = Number(today.slice(0, 4));
+    const currentMonth = Number(today.slice(5, 7));
+    el.yearSelect.value = String(state.ordersYear);
+    el.monthTabs.querySelectorAll("button[data-month]").forEach(button => {
+      const month = Number(button.dataset.month);
+      const active = month >= state.ordersMonthStart && month <= state.ordersMonthEnd;
+      const disabled = state.ordersYear === currentYear && month > currentMonth;
+      button.classList.toggle("active", active);
+      button.setAttribute("aria-pressed", active ? "true" : "false");
+      button.disabled = state.loading || disabled;
     });
-    if (!state.fromDate || !state.toDate) {
-      const today = getIstDateKey();
-      state.fromDate = today;
-      state.toDate = today;
-    }
-    el.fromDate.value = state.fromDate;
-    el.toDate.value = state.toDate;
-    el.applyRangeBtn.disabled = state.loading || !hasPendingRangeChanges() || (state.range === "custom" && !isValidCustomDraft());
+    el.trendModeToggle.querySelectorAll("button[data-mode]").forEach(button => {
+      const active = button.dataset.mode === state.trendMode;
+      button.classList.toggle("active", active);
+      button.setAttribute("aria-pressed", active ? "true" : "false");
+      button.disabled = state.loading && !active;
+    });
     el.refreshBtn.disabled = state.loading;
-    el.resetBtn.disabled = state.loading;
-    el.filterHint.textContent = state.range === "custom"
-      ? "Custom range changes wait for Apply. Refresh reloads the applied range only."
-      : state.range === "yesterday"
-        ? "Yesterday is selected but not applied yet. Click Apply to load it."
-        : "Today loads immediately. Refresh reloads the applied range only.";
+    el.thisMonthBtn.disabled = state.loading;
+    el.yearSelect.disabled = state.loading;
     syncOrdersQueryState();
   }
 
-  async function loadOrdersDashboard(refresh = false, nextRange = null) {
+  async function loadOrdersDashboard(refresh = false) {
     if (state.requestController) state.requestController.abort();
 
     const requestId = ++state.requestId;
     const controller = new AbortController();
     state.requestController = controller;
     state.loading = true;
-    el.applyRangeBtn.disabled = true;
-    el.refreshBtn.disabled = true;
+    syncOrdersControls();
 
     if (!state.dashboard) {
       el.dashboardContent.style.display = "none";
@@ -2428,15 +2329,10 @@
     setOrdersQueryState(refresh ? "Refreshing" : "Loading");
 
     try {
-      const result = await apiFetch(`/api/founder/orders?${getOrdersQueryString(refresh, nextRange)}`, {
+      const result = await apiFetch(`/api/founder/orders?${getOrdersQueryString(refresh)}`, {
         signal: controller.signal
       });
       if (requestId !== state.requestId) return;
-      if (nextRange) {
-        state.appliedRange = nextRange.range;
-        state.appliedFromDate = nextRange.fromDate;
-        state.appliedToDate = nextRange.toDate;
-      }
       state.dashboard = result.dashboard || null;
       renderOrdersDashboard();
       setOrdersQueryState("Up to date");
@@ -2452,7 +2348,7 @@
       if (requestId !== state.requestId) return;
       state.loading = false;
       if (state.requestController === controller) state.requestController = null;
-      syncOrdersRangeControls();
+      syncOrdersControls();
     }
   }
 
@@ -2793,15 +2689,14 @@
     PremiumUX.applyNavAccess(state.currentUser);
   }
 
-  function setDefaultRange() {
+  function setDefaultOrdersRange() {
     const today = getIstDateKey();
-    state.range = "today";
-    state.fromDate = today;
-    state.toDate = today;
-    state.appliedRange = "today";
-    state.appliedFromDate = today;
-    state.appliedToDate = today;
-    syncOrdersRangeControls();
+    state.ordersYear = Number(today.slice(0, 4));
+    state.ordersMonthStart = Number(today.slice(5, 7));
+    state.ordersMonthEnd = state.ordersMonthStart;
+    state.trendMode = "daily";
+    populateYearSelect();
+    syncOrdersControls();
   }
 
   function setDefaultPnlMonth() {
@@ -2811,45 +2706,49 @@
     syncPnlControls();
   }
 
-  function handlePresetRange(range) {
-    state.range = range;
-    if (range === "today") {
-      const today = getIstDateKey();
-      state.fromDate = today;
-      state.toDate = today;
-      state.appliedRange = "today";
-      state.appliedFromDate = today;
-      state.appliedToDate = today;
-      syncOrdersRangeControls();
-      loadOrdersDashboard(false, { range: "today", fromDate: today, toDate: today });
-      return;
+  function handleMonthClick(month) {
+    if (month < 1 || month > 12) return;
+    const start = state.ordersMonthStart;
+    const end = state.ordersMonthEnd;
+    if (start === month && end === month) return;
+    if (start === end) {
+      state.ordersMonthStart = Math.min(start, month);
+      state.ordersMonthEnd = Math.max(end, month);
+    } else if (month >= start && month <= end) {
+      state.ordersMonthStart = month;
+      state.ordersMonthEnd = month;
+    } else {
+      state.ordersMonthStart = Math.min(start, month);
+      state.ordersMonthEnd = Math.max(end, month);
     }
-
-    if (range === "yesterday") {
-      const yesterday = shiftIstDate(getIstDateKey(), -1);
-      state.fromDate = yesterday;
-      state.toDate = yesterday;
-      syncOrdersRangeControls();
-      return;
-    }
-
-    state.fromDate = state.appliedFromDate || getIstDateKey();
-    state.toDate = state.appliedToDate || state.fromDate;
-    syncOrdersRangeControls();
+    syncOrdersControls();
+    loadOrdersDashboard(false);
   }
 
-  function applyDraftRange() {
-    if (state.range === "custom" && !isValidCustomDraft()) {
-      setOrdersQueryState("Choose valid custom range");
-      return;
+  function handleYearChange() {
+    const nextYear = Number(el.yearSelect.value || 0);
+    if (!nextYear || nextYear === state.ordersYear) return;
+    state.ordersYear = nextYear;
+    const today = getIstDateKey();
+    const currentYear = Number(today.slice(0, 4));
+    const currentMonth = Number(today.slice(5, 7));
+    if (state.ordersYear === currentYear) {
+      state.ordersMonthEnd = Math.min(state.ordersMonthEnd, currentMonth);
+      if (state.ordersMonthStart > currentMonth) {
+        state.ordersMonthStart = currentMonth;
+        state.ordersMonthEnd = currentMonth;
+      }
     }
-    if (!hasPendingRangeChanges()) return;
-    syncOrdersRangeControls();
-    loadOrdersDashboard(false, {
-      range: state.range,
-      fromDate: state.fromDate,
-      toDate: state.toDate
-    });
+    syncOrdersControls();
+    loadOrdersDashboard(false);
+  }
+
+  function setTrendMode(mode) {
+    const nextMode = mode === "monthly" ? "monthly" : "daily";
+    if (nextMode === state.trendMode) return;
+    state.trendMode = nextMode;
+    syncOrdersControls();
+    renderOrdersCharts();
   }
 
   el.sectionNav.addEventListener("click", event => {
@@ -2858,25 +2757,30 @@
     setSection(button.dataset.section);
   });
 
-  el.rangeButtons.addEventListener("click", event => {
-    const button = event.target.closest("button[data-range]");
+  el.monthTabs.addEventListener("click", event => {
+    const button = event.target.closest("button[data-month]");
     if (!button) return;
-    handlePresetRange(button.dataset.range);
+    if (button.disabled) return;
+    handleMonthClick(Number(button.dataset.month));
   });
-
-  el.fromDate.addEventListener("change", () => {
-    state.fromDate = el.fromDate.value;
-    syncOrdersRangeControls();
+  el.yearSelect.addEventListener("change", handleYearChange);
+  el.trendModeToggle.addEventListener("click", event => {
+    const button = event.target.closest("button[data-mode]");
+    if (!button) return;
+    setTrendMode(button.dataset.mode);
   });
-
-  el.toDate.addEventListener("change", () => {
-    state.toDate = el.toDate.value;
-    syncOrdersRangeControls();
-  });
-
-  el.applyRangeBtn.addEventListener("click", applyDraftRange);
   el.refreshBtn.addEventListener("click", () => loadOrdersDashboard(true));
-  el.resetBtn.addEventListener("click", () => handlePresetRange("today"));
+  el.thisMonthBtn.addEventListener("click", () => {
+    const today = getIstDateKey();
+    const year = Number(today.slice(0, 4));
+    const month = Number(today.slice(5, 7));
+    if (state.ordersYear === year && state.ordersMonthStart === month && state.ordersMonthEnd === month) return;
+    state.ordersYear = year;
+    state.ordersMonthStart = month;
+    state.ordersMonthEnd = month;
+    syncOrdersControls();
+    loadOrdersDashboard(false);
+  });
   el.targetsBtn.addEventListener("click", () => setDrawerOpen(true));
   el.closeDrawerBtn.addEventListener("click", () => setDrawerOpen(false));
   el.cancelSaveBtn.addEventListener("click", () => setDrawerOpen(false));
@@ -2897,11 +2801,6 @@
   window.addEventListener("keydown", event => {
     if (event.key === "Escape" && state.drawerOpen) {
       setDrawerOpen(false);
-      return;
-    }
-    if (event.key === "Enter" && state.section === "orders" && state.range === "custom" && (document.activeElement === el.fromDate || document.activeElement === el.toDate)) {
-      event.preventDefault();
-      applyDraftRange();
     }
   });
 
@@ -2912,7 +2811,7 @@
 
   (async function init() {
     try {
-      setDefaultRange();
+      setDefaultOrdersRange();
       setDefaultPnlMonth();
       await loadCurrentUser();
       await loadOrdersDashboard(false);
