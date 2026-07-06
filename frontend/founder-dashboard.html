@@ -490,8 +490,20 @@
     }
     .monthly-inputs-grid {
       display: grid;
-      grid-template-columns: repeat(2, minmax(0, 1fr));
+      grid-template-columns: minmax(0, 1fr) minmax(0, 1fr);
       gap: 12px;
+      align-items: start;
+    }
+    .monthly-inputs-layout {
+      display: grid;
+      grid-template-columns: minmax(0, 1fr) minmax(0, 1fr);
+      gap: 12px;
+      align-items: start;
+    }
+    .monthly-inputs-column {
+      display: grid;
+      gap: 12px;
+      align-items: start;
     }
     .monthly-inputs-section {
       display: grid;
@@ -500,10 +512,6 @@
       border-radius: 16px;
       border: 1px solid rgba(148, 163, 184, 0.16);
       background: rgba(248, 250, 252, 0.8);
-    }
-    .monthly-inputs-section.compact {
-      padding: 12px 14px;
-      gap: 10px;
     }
     .monthly-inputs-section-head {
       display: flex;
@@ -529,16 +537,27 @@
       grid-template-columns: repeat(2, minmax(0, 1fr));
       gap: 12px;
     }
-    .monthly-inputs-section-grid.tight {
+    .monthly-inputs-section-grid.product-ads {
       grid-template-columns: repeat(3, minmax(0, 1fr));
     }
-    .monthly-inputs-grid .field input,
-    .monthly-inputs-grid .field textarea,
-    .field textarea#monthlyInputsNotes {
+    .monthly-inputs-section .field input,
+    .monthly-inputs-section .field textarea,
+    .monthly-inputs-notes .field textarea {
       width: 100%;
     }
-    .field textarea#monthlyInputsNotes {
-      min-height: 84px;
+    .monthly-inputs-section .field input {
+      height: 46px;
+    }
+    .monthly-inputs-notes {
+      display: grid;
+      gap: 12px;
+      padding: 16px;
+      border-radius: 16px;
+      border: 1px solid rgba(148, 163, 184, 0.16);
+      background: rgba(248, 250, 252, 0.8);
+    }
+    .monthly-inputs-notes textarea {
+      min-height: 96px;
     }
     .data-table {
       width: 100%;
@@ -1016,6 +1035,7 @@
         flex: 1 1 0;
       }
       .monthly-inputs-grid,
+      .monthly-inputs-layout,
       .monthly-inputs-section-grid,
       .kpi-grid,
       .kpi-grid.five {
@@ -1555,13 +1575,11 @@
               <h2>Manual Inputs</h2>
               <div class="section-note">Fill in the month-specific costs and notes. Saving creates or updates the row for that month.</div>
             </div>
-            <div class="surface" style="border-radius:18px;">
-              <div class="surface-body">
-                <div class="monthly-inputs-grid" id="monthlyInputsGrid"></div>
-                <div class="field" style="margin-top:12px;">
-                  <label for="monthlyInputsNotes">Notes</label>
-                  <textarea id="monthlyInputsNotes" placeholder="Optional notes" disabled></textarea>
-                </div>
+            <div id="monthlyInputsGrid"></div>
+            <div class="monthly-inputs-notes">
+              <div class="field">
+                <label for="monthlyInputsNotes">Notes</label>
+                <textarea id="monthlyInputsNotes" placeholder="Optional notes" disabled></textarea>
               </div>
             </div>
           </section>
@@ -3228,7 +3246,12 @@
 
   function buildMonthlyInputsFields() {
     const row = state.monthlyInputsRow || {};
-    return MONTHLY_INPUT_SECTIONS.map(section => {
+    const sections = MONTHLY_INPUT_SECTIONS.reduce((acc, section) => {
+      acc[section.title] = section;
+      return acc;
+    }, {});
+
+    const renderSection = (section, extraClass = "") => {
       const fieldsHtml = section.fields.map(([key, label]) => {
         const inputId = `monthlyInputs-${key}`;
         return `
@@ -3239,17 +3262,29 @@
         `;
       }).join("");
       return `
-        <section class="monthly-inputs-section ${escapeHtml(section.title === "Product and Ads" ? "compact" : "")}">
+        <section class="monthly-inputs-section${extraClass ? ` ${extraClass}` : ""}">
           <div class="monthly-inputs-section-head">
             <div class="monthly-inputs-section-title">${escapeHtml(section.title)}</div>
             <div class="monthly-inputs-section-note">${escapeHtml(section.note)}</div>
           </div>
-          <div class="monthly-inputs-section-grid ${escapeHtml(section.title === "Product and Ads" ? "tight" : "")}">
+          <div class="monthly-inputs-section-grid${section.title === "Product and Ads" ? " product-ads" : ""}">
             ${fieldsHtml}
           </div>
         </section>
       `;
-    }).join("");
+    };
+
+    return `
+      <div class="monthly-inputs-layout">
+        <div class="monthly-inputs-column">
+          ${renderSection(sections["Product and Ads"])}
+          ${renderSection(sections["Team and Creative"])}
+        </div>
+        <div class="monthly-inputs-column">
+          ${renderSection(sections["Shipping and Platform"])}
+        </div>
+      </div>
+    `;
   }
 
   function renderMonthlyInputsDashboard() {
