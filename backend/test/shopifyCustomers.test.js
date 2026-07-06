@@ -29,6 +29,7 @@ test("buildCustomerRow maps customer totals and store credit", () => {
   assert.equal(row.customer_id, 98765);
   assert.equal(row.customer_name, "Asha Singh");
   assert.equal(row.total_spent, 1200);
+  assert.equal(row.orders_count, 4);
   assert.equal(row.average_order_value, 300);
   assert.equal(row.store_credit, 150.25);
 });
@@ -42,6 +43,7 @@ test("buildCustomerRow handles zero-order customers", () => {
   }, 0);
 
   assert.equal(row.average_order_value, 0);
+  assert.equal(row.orders_count, 0);
   assert.equal(row.total_spent, 0);
 });
 

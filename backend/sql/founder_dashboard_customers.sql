@@ -90,7 +90,7 @@ customers_needing_fallback as (
   left join public.shopify_customers sc
     on sc.customer_id = ac.customer_id
   where sc.customer_id is null
-     or sc.average_order_value <= 0
+     or (coalesce(sc.orders_count, 0) <= 0 and sc.average_order_value <= 0)
 ),
 lifetime_customer_orders_fallback as (
   -- Keep this order-shaping logic byte-identical with range_customer_orders.
@@ -156,23 +156,17 @@ customer_lifetime as (
   select
     ac.customer_id,
     coalesce(
+      nullif(sc.orders_count, 0),
       case
         when sc.average_order_value > 0
           then round(sc.total_spent / sc.average_order_value)::int
         else null
       end,
-      cf.lifetime_revenue_orders,
       cf.lifetime_orders,
       0
     ) as lifetime_orders,
     coalesce(
-      case
-        when sc.average_order_value > 0
-          then round(sc.total_spent / sc.average_order_value)::int
-        else null
-      end,
       cf.lifetime_revenue_orders,
-      cf.lifetime_orders,
       0
     ) as lifetime_revenue_orders,
     coalesce(sc.total_spent, cf.lifetime_revenue, 0)::numeric(14, 2) as lifetime_revenue
@@ -201,9 +195,9 @@ classified as (
     ra.range_orders,
     ra.range_revenue_orders,
     ra.range_revenue,
-    (cl.lifetime_revenue_orders < 2) as is_new,
-    (cl.lifetime_revenue_orders >= 2) as is_returning,
-    (cl.lifetime_revenue_orders >= 2) as is_repeat_lifetime
+    (cl.lifetime_orders < 2) as is_new,
+    (cl.lifetime_orders >= 2) as is_returning,
+    (cl.lifetime_orders >= 2) as is_repeat_lifetime
   from range_activity ra
   join customer_lifetime cl
     on cl.customer_id = ra.customer_id

@@ -12,6 +12,18 @@ Append-only, newest entry first. Per `CLAUDE.md`'s Worklog protocol: after each 
 
 ---
 
+## 2026-07-06 - Match founder returning customers to Shopify order history
+- What: Persisted Shopify `numberOfOrders` into `shopify_customers.orders_count` and changed the founder Customers RPC to classify New vs Returning from placed-order history instead of revenue-only orders. Revenue, AOV, and other sales metrics still exclude cancelled and RTO orders; only the lifetime classification basis changed.
+- Files: `backend/shopify/customers/customerSync.js`, `backend/sql/add_shopify_customers.sql`, `backend/sql/founder_dashboard_customers.sql`, `backend/test/shopifyCustomers.test.js`, `docs/WORKLOG.md`
+- Verification: `npm.cmd test` from `backend`; `git diff --check -- backend/shopify/customers/customerSync.js backend/sql/add_shopify_customers.sql backend/sql/founder_dashboard_customers.sql backend/test/shopifyCustomers.test.js`
+- Commit(s): (pending commit in this working tree)
+
+## 2026-07-06 - Count Shopify fulfilled manual orders as delivered in founder facts
+- What: Updated `refresh_report_order_facts` so founder dashboards treat non-cancelled `FULFILLED` orders with `courier_service = 'Other'` as delivered, which covers manually delivered Shopify orders that never get a courier-side `DELIVERED` status. Kept the change narrow to the facts builder and aligned `current_final_status` with the delivered flag.
+- Files: `backend/sql/report/report_order_facts.sql`, `docs/WORKLOG.md`
+- Verification: `npm.cmd test` from `backend`; live Supabase trace of orders `57485` and `61149`; `git diff --check -- backend/sql/report/report_order_facts.sql docs/WORKLOG.md`
+- Commit(s): (pending commit in this working tree)
+
 ## 2026-07-06 - Tune founder dashboard SQL for index-backed execution
 - What: Reworked the founder Customers, Products, and Orders RPC SQL to avoid full-history scans and unblock the intended indexes without changing the JSON payloads. The customer path now limits lifetime fallback to active customers missing usable `shopify_customers` AOV, drops the redundant Shopify customer lookup index, and keeps the manual Supabase SQL-editor apply step explicit; the pre-existing `idx_shopify_order_clean_created_at` was left alone because it uses a different normalized order-key expression.
 - Files: `backend/sql/founder_dashboard_customers.sql`, `backend/sql/founder_dashboard_products.sql`, `backend/sql/founder_dashboard_orders.sql`, `docs/WORKLOG.md`

@@ -171,6 +171,7 @@ function buildCustomerRow(customer, storeCredit) {
     email: normalizeText(customer?.email),
     phone: normalizeText(customer?.phone),
     total_spent: totalSpent,
+    orders_count: orderCount,
     average_order_value: averageOrderValue,
     store_credit: Number(Number(storeCredit || 0).toFixed(2)),
     updated_at: new Date().toISOString(),
