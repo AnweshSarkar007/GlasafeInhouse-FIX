@@ -463,11 +463,6 @@
       line-height: 1.6;
     }
     .warning.visible { display: block; }
-    .pnl-summary-grid {
-      display: grid;
-      grid-template-columns: repeat(4, minmax(0, 1fr));
-      gap: 12px;
-    }
     .mini-stat {
       border-radius: 14px;
       border: 1px solid rgba(148, 163, 184, 0.18);
@@ -493,64 +488,39 @@
       color: var(--muted);
       line-height: 1.45;
     }
-    .pnl-form-grid {
+    .monthly-inputs-grid {
       display: grid;
-      grid-template-columns: repeat(3, minmax(0, 1fr));
+      grid-template-columns: repeat(2, minmax(0, 1fr));
       gap: 12px;
     }
-    .pnl-sheet {
+    .monthly-inputs-grid .field input,
+    .monthly-inputs-grid .field textarea,
+    .field textarea#monthlyInputsNotes {
+      width: 100%;
+    }
+    .field textarea#monthlyInputsNotes {
+      min-height: 84px;
+    }
+    .data-table {
       width: 100%;
       border-collapse: collapse;
       border-spacing: 0;
     }
-    .pnl-sheet th,
-    .pnl-sheet td {
+    .data-table th,
+    .data-table td {
       border-bottom: 1px solid rgba(148, 163, 184, 0.14);
       padding: 12px 10px;
       font-size: 13px;
       vertical-align: middle;
       text-align: left;
     }
-    .pnl-sheet th {
+    .data-table th {
       font-size: 11px;
       font-weight: 800;
       text-transform: uppercase;
       letter-spacing: 0.06em;
       color: var(--muted);
       background: rgba(248, 250, 252, 0.92);
-    }
-    .pnl-sheet tr.section-row td {
-      background: rgba(241, 245, 249, 0.92);
-      font-size: 12px;
-      font-weight: 800;
-      letter-spacing: 0.05em;
-      text-transform: uppercase;
-      color: var(--slate);
-    }
-    .pnl-sheet .metric-name {
-      font-weight: 700;
-      color: var(--ink);
-    }
-    .pnl-sheet .metric-type {
-      width: 110px;
-      color: var(--muted);
-      font-size: 12px;
-    }
-    .pnl-sheet .metric-note {
-      color: var(--muted);
-      font-size: 12px;
-      line-height: 1.45;
-    }
-    .pnl-sheet .metric-value {
-      width: 220px;
-      font-variant-numeric: tabular-nums;
-    }
-    .pnl-sheet .metric-value input,
-    .pnl-sheet .metric-value textarea {
-      width: 100%;
-    }
-    .pnl-sheet .metric-value textarea {
-      min-height: 84px;
     }
     .status-strip {
       display: flex;
@@ -973,8 +943,7 @@
       .founder-sidebar {
         position: static;
       }
-      .pnl-summary-grid,
-      .pnl-form-grid,
+      .monthly-inputs-grid,
       .kpi-grid,
       .kpi-grid.five {
         grid-template-columns: repeat(2, minmax(0, 1fr));
@@ -1007,32 +976,28 @@
       .actions .btn {
         flex: 1 1 0;
       }
-      .pnl-summary-grid,
-      .pnl-form-grid,
+      .monthly-inputs-grid,
       .kpi-grid,
       .kpi-grid.five {
         grid-template-columns: 1fr;
       }
-      .pnl-sheet,
-      .pnl-sheet tbody,
-      .pnl-sheet tr,
-      .pnl-sheet td,
-      .pnl-sheet th {
+      .data-table,
+      .data-table tbody,
+      .data-table tr,
+      .data-table td,
+      .data-table th {
         display: block;
         width: 100%;
       }
-      .pnl-sheet thead {
+      .data-table thead {
         display: none;
       }
-      .pnl-sheet tr {
+      .data-table tr {
         padding: 10px 0;
       }
-      .pnl-sheet td {
+      .data-table td {
         border-bottom: none;
         padding: 6px 0;
-      }
-      .pnl-sheet tr.section-row td {
-        padding: 12px 0 6px;
       }
     }
   </style>
@@ -1064,7 +1029,9 @@
     <div class="sidebar-title">Founder Sections</div>
     <div class="section-nav" id="sectionNav">
       <button type="button" data-section="orders" class="active">Orders</button>
-      <button type="button" data-section="pnl">PNL</button>
+      <button type="button" data-section="products">Products</button>
+      <button type="button" data-section="customers">Customers</button>
+      <button type="button" data-section="monthly-inputs">Monthly Inputs</button>
     </div>
   </aside>
 
@@ -1281,12 +1248,226 @@
   </section>
   </section>
 
-  <section id="pnlView" class="dashboard-view is-hidden">
+  <section id="productsView" class="dashboard-view is-hidden">
     <section class="panel">
       <div class="panel-head">
         <div>
-          <div class="panel-title">PNL Controls</div>
-          <div class="panel-sub">Load one month at a time, edit manual finance inputs, and review the combined PNL view from automatic sales data plus monthly expenses.</div>
+          <div class="panel-title">Products Filters</div>
+          <div class="panel-sub">Use the same year and consecutive-month range as Orders. Delivered component-unit sales only; cancelled and RTO orders stay excluded.</div>
+        </div>
+      </div>
+      <div class="panel-body">
+        <div class="filters">
+          <div class="filter-row">
+            <div class="field-group">
+              <div class="field-label">Products Range</div>
+              <div class="field">
+                <label for="productsYearSelect">Year</label>
+                <select id="productsYearSelect"></select>
+              </div>
+              <div class="field">
+                <label for="productsMonthTabs">Months</label>
+                <div class="segmented month-tabs" id="productsMonthTabs" role="group" aria-label="Products month range">
+                  <button type="button" data-month="1" aria-pressed="false">Jan</button>
+                  <button type="button" data-month="2" aria-pressed="false">Feb</button>
+                  <button type="button" data-month="3" aria-pressed="false">Mar</button>
+                  <button type="button" data-month="4" aria-pressed="false">Apr</button>
+                  <button type="button" data-month="5" aria-pressed="false">May</button>
+                  <button type="button" data-month="6" aria-pressed="false">Jun</button>
+                  <button type="button" data-month="7" aria-pressed="false">Jul</button>
+                  <button type="button" data-month="8" aria-pressed="false">Aug</button>
+                  <button type="button" data-month="9" aria-pressed="false">Sep</button>
+                  <button type="button" data-month="10" aria-pressed="false">Oct</button>
+                  <button type="button" data-month="11" aria-pressed="false">Nov</button>
+                  <button type="button" data-month="12" aria-pressed="false">Dec</button>
+                </div>
+              </div>
+            </div>
+          </div>
+          <div class="field-inline">
+            <div class="footer-note">Click a month to view it. Click a second month to extend the range. Click inside a range to collapse to that month.</div>
+            <div class="actions">
+              <button type="button" class="btn btn-ghost" id="productsThisMonthBtn">This Month</button>
+              <button type="button" class="btn btn-refresh" id="productsRefreshBtn">Refresh</button>
+            </div>
+          </div>
+          <div class="toolbar-meta">
+            <div class="meta-pill" id="productsRangePill">Range: -</div>
+            <div class="meta-pill" id="productsRefreshPill">Last refreshed: -</div>
+            <div class="meta-pill" id="productsQueryState">Ready</div>
+          </div>
+        </div>
+      </div>
+    </section>
+
+    <section class="surface">
+      <div class="surface-head">
+        <div>
+          <div class="surface-title">Delivered Product Sales</div>
+          <div class="surface-sub">Aggregated over the full selected range after bundle-to-component expansion via <code>product_map_items</code>.</div>
+        </div>
+      </div>
+      <div class="surface-body">
+        <div id="productsStates" class="state-shell">Loading products...</div>
+        <div id="productsContent" class="section-grid" style="display:none;">
+          <section class="section">
+            <div>
+              <h2>Top 5 Best Sellers</h2>
+              <div class="section-note">Highest delivered component-unit volume in the selected range.</div>
+            </div>
+            <div class="kpi-grid five" id="rowTopSkus"></div>
+          </section>
+
+          <section class="section">
+            <div>
+              <h2>Category Share</h2>
+              <div class="section-note">Pie split of delivered component units by mapped product category.</div>
+            </div>
+            <div class="chart-panel">
+              <div class="chart-meta">
+                <div class="chart-title">Category Mix</div>
+                <div class="chart-note">Share of total delivered units in the applied range.</div>
+              </div>
+              <div class="trend-legend" id="legendCategory"></div>
+              <div class="chart-shell">
+                <div class="empty-state" id="chartCategoryEmpty">Loading category mix...</div>
+                <div class="chart-frame is-hidden" id="chartCategoryFrame">
+                  <svg class="chart-svg" id="chartCategorySvg" viewBox="0 0 320 320" aria-label="Category share chart" role="img"></svg>
+                  <div class="chart-tooltip" id="chartCategoryTooltip"></div>
+                </div>
+              </div>
+            </div>
+          </section>
+
+          <section class="section">
+            <div>
+              <h2>SKU-wise Sales</h2>
+              <div class="section-note">Delivered component-unit sales ordered by quantity sold descending.</div>
+            </div>
+            <div class="panel">
+              <div class="panel-body" style="padding-top:0;">
+                <table class="data-table">
+                  <thead>
+                    <tr>
+                      <th>SKU</th>
+                      <th>Product Name</th>
+                      <th>Qty Sold</th>
+                      <th>Allocation %</th>
+                    </tr>
+                  </thead>
+                  <tbody id="skuSalesBody"></tbody>
+                </table>
+              </div>
+            </div>
+          </section>
+        </div>
+      </div>
+    </section>
+  </section>
+
+  <section id="customersView" class="dashboard-view is-hidden">
+    <section class="panel">
+      <div class="panel-head">
+        <div>
+          <div class="panel-title">Customers Filters</div>
+          <div class="panel-sub">Use the same year and consecutive-month range as Orders. Counts every customer who placed an order in the range (including cancelled), identified by Shopify customer ID.</div>
+        </div>
+      </div>
+      <div class="panel-body">
+        <div class="filters">
+          <div class="filter-row">
+            <div class="field-group">
+              <div class="field-label">Customers Range</div>
+              <div class="field">
+                <label for="customersYearSelect">Year</label>
+                <select id="customersYearSelect"></select>
+              </div>
+              <div class="field">
+                <label for="customersMonthTabs">Months</label>
+                <div class="segmented month-tabs" id="customersMonthTabs" role="group" aria-label="Customers month range">
+                  <button type="button" data-month="1" aria-pressed="false">Jan</button>
+                  <button type="button" data-month="2" aria-pressed="false">Feb</button>
+                  <button type="button" data-month="3" aria-pressed="false">Mar</button>
+                  <button type="button" data-month="4" aria-pressed="false">Apr</button>
+                  <button type="button" data-month="5" aria-pressed="false">May</button>
+                  <button type="button" data-month="6" aria-pressed="false">Jun</button>
+                  <button type="button" data-month="7" aria-pressed="false">Jul</button>
+                  <button type="button" data-month="8" aria-pressed="false">Aug</button>
+                  <button type="button" data-month="9" aria-pressed="false">Sep</button>
+                  <button type="button" data-month="10" aria-pressed="false">Oct</button>
+                  <button type="button" data-month="11" aria-pressed="false">Nov</button>
+                  <button type="button" data-month="12" aria-pressed="false">Dec</button>
+                </div>
+              </div>
+            </div>
+          </div>
+          <div class="field-inline">
+            <div class="footer-note">Click a month to view it. Click a second month to extend the range. Click inside a range to collapse to that month.</div>
+            <div class="actions">
+              <button type="button" class="btn btn-ghost" id="customersThisMonthBtn">This Month</button>
+              <button type="button" class="btn btn-refresh" id="customersRefreshBtn">Refresh</button>
+            </div>
+          </div>
+          <div class="toolbar-meta">
+            <div class="meta-pill" id="customersRangePill">Range: -</div>
+            <div class="meta-pill" id="customersRefreshPill">Last refreshed: -</div>
+            <div class="meta-pill" id="customersQueryState">Ready</div>
+          </div>
+        </div>
+      </div>
+    </section>
+
+    <section class="surface">
+      <div class="surface-head">
+        <div>
+          <div class="surface-title">Customer Analytics</div>
+          <div class="surface-sub">Range activity is windowed on Shopify order creation in IST. Historical customer status is matched by Shopify customer ID, with sales excluding cancelled and RTO orders.</div>
+        </div>
+      </div>
+      <div class="surface-body">
+        <div id="customersStates" class="state-shell">Loading customers...</div>
+        <div id="customersContent" class="section-grid" style="display:none;">
+          <section class="section">
+            <div>
+              <h2>Customer KPIs</h2>
+              <div class="section-note">Returning customers are determined from historical Shopify customer records matched by customer ID. Sales in this view continue to exclude cancelled and RTO orders.</div>
+            </div>
+            <div class="kpi-grid five" id="rowCustomerKpis"></div>
+          </section>
+
+          <section class="section">
+            <div>
+              <h2>New vs Returning</h2>
+              <div class="section-note">Range-only customer, order, and sales split across the two customer segments.</div>
+            </div>
+            <div class="panel">
+              <div class="panel-body" style="padding-top:0;">
+                <table class="data-table">
+                  <thead>
+                    <tr>
+                      <th>Segment</th>
+                      <th>Customers</th>
+                      <th>Orders</th>
+                      <th>Sales</th>
+                      <th>% of Customers</th>
+                    </tr>
+                  </thead>
+                  <tbody id="newVsReturningBody"></tbody>
+                </table>
+              </div>
+            </div>
+          </section>
+        </div>
+      </div>
+    </section>
+  </section>
+
+  <section id="monthlyInputsView" class="dashboard-view is-hidden">
+    <section class="panel">
+      <div class="panel-head">
+        <div>
+          <div class="panel-title">Monthly Inputs</div>
+          <div class="panel-sub">Load one month at a time, edit the founder's manual monthly values, and save the row for reuse.</div>
         </div>
       </div>
       <div class="panel-body">
@@ -1296,25 +1477,23 @@
               <div class="field-label">Month</div>
               <div class="date-range-inputs visible" style="display:flex;">
                 <div class="field">
-                  <label for="pnlMonth">Selected Month</label>
-                  <input type="month" id="pnlMonth" />
+                  <label for="monthlyInputsMonth">Selected Month</label>
+                  <input type="month" id="monthlyInputsMonth" />
                 </div>
               </div>
             </div>
           </div>
           <div class="field-inline">
-            <div class="footer-note" id="pnlHint">Load one month, then update manual cost inputs and save.</div>
+            <div class="footer-note" id="monthlyInputsHint">Load one month, then update manual values and save.</div>
             <div class="actions">
-              <button type="button" class="btn btn-ghost" id="pnlLoadBtn">Load</button>
-              <button type="button" class="btn btn-refresh" id="pnlRefreshBtn">Refresh</button>
-              <button type="button" class="btn btn-ghost" id="pnlSaveBtn">Save Inputs</button>
+              <button type="button" class="btn btn-ghost" id="monthlyInputsLoadBtn">Load</button>
+              <button type="button" class="btn btn-ghost" id="monthlyInputsSaveBtn">Save Inputs</button>
             </div>
           </div>
           <div class="toolbar-meta">
-            <div class="meta-pill" id="pnlSelectedMonthPill">Month: -</div>
-            <div class="meta-pill" id="pnlRefreshPill">Last refreshed: -</div>
-            <div class="meta-pill" id="pnlInputsPill">Inputs updated: -</div>
-            <div class="meta-pill" id="pnlQueryState">Ready</div>
+            <div class="meta-pill" id="monthlyInputsSelectedMonthPill">Month: -</div>
+            <div class="meta-pill" id="monthlyInputsUpdatedPill">Inputs updated: -</div>
+            <div class="meta-pill" id="monthlyInputsQueryState">Ready</div>
           </div>
         </div>
       </div>
@@ -1323,37 +1502,25 @@
     <section class="surface">
       <div class="surface-head">
         <div>
-          <div class="surface-title">Summary</div>
-          <div class="surface-sub">Automatic sales indicators for the selected month.</div>
+          <div class="surface-title">Monthly Inputs</div>
+          <div class="surface-sub">One row per month. Empty months load as zeros until the first save.</div>
         </div>
       </div>
       <div class="surface-body">
-        <div id="pnlStates" class="state-shell">Loading PNL...</div>
-        <div id="pnlContent" style="display:none;" class="section-grid">
-          <div class="pnl-summary-grid" id="pnlSummaryGrid"></div>
-
+        <div id="monthlyInputsStates" class="state-shell">Loading Monthly Inputs...</div>
+        <div id="monthlyInputsContent" style="display:none;" class="section-grid">
           <section class="section">
             <div>
-              <h2>Profit and Loss Sheet</h2>
-              <div class="section-note">Manual rows are editable. Automatic rows come from monthly order data. Pending metrics stay visible without forcing placeholder values into the PNL.</div>
-            </div>
-            <div class="status-strip">
-              <div class="meta-pill pending" id="pnlPreliminaryPill">Preliminary: Packaging cost formula pending</div>
-              <div class="meta-pill" id="pnlPendingPill">Pending automatic metrics: PCS sold and packaging cost</div>
+              <h2>Manual Inputs</h2>
+              <div class="section-note">Fill in the month-specific costs and notes. Saving creates or updates the row for that month.</div>
             </div>
             <div class="surface" style="border-radius:18px;">
               <div class="surface-body">
-                <table class="pnl-sheet">
-                  <thead>
-                    <tr>
-                      <th>Metric</th>
-                      <th>Type</th>
-                      <th>Value</th>
-                      <th>Note</th>
-                    </tr>
-                  </thead>
-                  <tbody id="pnlSheetBody"></tbody>
-                </table>
+                <div class="monthly-inputs-grid" id="monthlyInputsGrid"></div>
+                <div class="field" style="margin-top:12px;">
+                  <label for="monthlyInputsNotes">Notes</label>
+                  <textarea id="monthlyInputsNotes" placeholder="Optional notes"></textarea>
+                </div>
               </div>
             </div>
           </section>
@@ -1436,17 +1603,29 @@
       subtitle: "Clean founder view for order volume, payment mix, COD performance, delivery outcomes, and target tracking. Every metric is computed on unique orders for the selected IST date range.",
       metaLabel: "Selected Range"
     },
-    pnl: {
-      title: "Founder Dashboard - PNL",
-      subtitle: "Month-wise profit and loss view with automatic sales values from report facts and monthly manual finance inputs saved for reuse and edits.",
+    products: {
+      title: "Founder Dashboard - Products",
+      subtitle: "Delivered-only component-unit sales by SKU and category for the selected IST range, with cancelled and RTO orders excluded before bundle expansion.",
+      metaLabel: "Selected Range"
+    },
+    customers: {
+      title: "Founder Dashboard - Customers",
+      subtitle: "Delivered customer metrics for the selected IST range, classified from all available delivered-clean order history starting on 2024-05-16.",
+      metaLabel: "Selected Range"
+    },
+    "monthly-inputs": {
+      title: "Founder Dashboard - Monthly Inputs",
+      subtitle: "Month-wise manual finance inputs saved directly to the founder monthly inputs table.",
       metaLabel: "Selected Month"
     }
   };
 
-  const PNL_MANUAL_FIELDS = [
+  const MONTHLY_INPUT_FIELDS = [
     ["costOfProduct", "Cost of Product"],
-    ["adSpends", "Ad Spends"],
-    ["shippingCharges", "Shipping Charges"],
+    ["adSpendsGoogle", "Ad Spends (Google)"],
+    ["adSpendsMeta", "Ad Spends (Meta)"],
+    ["shippingChargesShiprocket", "Shipping Charges - Shiprocket"],
+    ["shippingChargesDelhivery", "Shipping Charges - Delhivery"],
     ["shiprocketPlatformFees", "Shiprocket Platform Fees"],
     ["shopifyCommission", "Shopify Commission"],
     ["shopifyPlatformFees", "Shopify Platform Fees"],
@@ -1458,7 +1637,6 @@
     ["shootCost", "Shoot Cost"],
     ["abandonedCartClosingTeam", "Abandoned Cart Closing Team"],
     ["agencyCost", "Agency Cost"],
-    ["websiteTeamCost", "Website Team Cost"]
   ];
 
   const ORDERS_MIN_YEAR = 2024;
@@ -1472,34 +1650,55 @@
     trendMode: "daily",
     dashboard: null,
     loading: false,
+    ordersLoadedKey: "",
     savingTargets: false,
     drawerOpen: false,
     history: [],
     historyLoaded: false,
     requestController: null,
     requestId: 0,
-    pnlMonthKey: "",
-    appliedPnlMonthKey: "",
-    pnlDashboard: null,
-    pnlLoading: false,
-    pnlSaving: false,
-    pnlLoadedOnce: false,
-    pnlRequestController: null,
-    pnlRequestId: 0
+    productsDashboard: null,
+    productsLoading: false,
+    productsLoadedKey: "",
+    productsRequestController: null,
+    productsRequestId: 0,
+    customersDashboard: null,
+    customersLoading: false,
+    customersLoadedKey: "",
+    customersRequestController: null,
+    customersRequestId: 0,
+    monthlyInputsMonthKey: "",
+    appliedMonthlyInputsMonthKey: "",
+    monthlyInputsRow: null,
+    monthlyInputsLoading: false,
+    monthlyInputsSaving: false,
+    monthlyInputsLoadedOnce: false,
+    monthlyInputsRequestController: null,
+    monthlyInputsRequestId: 0
   };
 
   const el = {
     sectionNav: document.getElementById("sectionNav"),
     ordersView: document.getElementById("ordersView"),
-    pnlView: document.getElementById("pnlView"),
+    productsView: document.getElementById("productsView"),
+    customersView: document.getElementById("customersView"),
+    monthlyInputsView: document.getElementById("monthlyInputsView"),
     heroTitle: document.getElementById("heroTitle"),
     heroSubtitle: document.getElementById("heroSubtitle"),
     heroMetaLabel: document.getElementById("heroMetaLabel"),
     yearSelect: document.getElementById("yearSelect"),
     monthTabs: document.getElementById("monthTabs"),
+    productsYearSelect: document.getElementById("productsYearSelect"),
+    productsMonthTabs: document.getElementById("productsMonthTabs"),
+    customersYearSelect: document.getElementById("customersYearSelect"),
+    customersMonthTabs: document.getElementById("customersMonthTabs"),
     trendModeToggle: document.getElementById("trendModeToggle"),
     refreshBtn: document.getElementById("refreshBtn"),
     thisMonthBtn: document.getElementById("thisMonthBtn"),
+    productsRefreshBtn: document.getElementById("productsRefreshBtn"),
+    productsThisMonthBtn: document.getElementById("productsThisMonthBtn"),
+    customersRefreshBtn: document.getElementById("customersRefreshBtn"),
+    customersThisMonthBtn: document.getElementById("customersThisMonthBtn"),
     targetsBtn: document.getElementById("targetsBtn"),
     dashboardStates: document.getElementById("dashboardStates"),
     dashboardContent: document.getElementById("dashboardContent"),
@@ -1510,6 +1709,25 @@
     refreshPill: document.getElementById("refreshPill"),
     filterHint: document.getElementById("filterHint"),
     queryState: document.getElementById("queryState"),
+    productsRangePill: document.getElementById("productsRangePill"),
+    productsRefreshPill: document.getElementById("productsRefreshPill"),
+    productsQueryState: document.getElementById("productsQueryState"),
+    customersRangePill: document.getElementById("customersRangePill"),
+    customersRefreshPill: document.getElementById("customersRefreshPill"),
+    customersQueryState: document.getElementById("customersQueryState"),
+    productsStates: document.getElementById("productsStates"),
+    productsContent: document.getElementById("productsContent"),
+    customersStates: document.getElementById("customersStates"),
+    customersContent: document.getElementById("customersContent"),
+    rowTopSkus: document.getElementById("rowTopSkus"),
+    rowCustomerKpis: document.getElementById("rowCustomerKpis"),
+    legendCategory: document.getElementById("legendCategory"),
+    chartCategoryEmpty: document.getElementById("chartCategoryEmpty"),
+    chartCategoryFrame: document.getElementById("chartCategoryFrame"),
+    chartCategorySvg: document.getElementById("chartCategorySvg"),
+    chartCategoryTooltip: document.getElementById("chartCategoryTooltip"),
+    skuSalesBody: document.getElementById("skuSalesBody"),
+    newVsReturningBody: document.getElementById("newVsReturningBody"),
     rowVolume: document.getElementById("rowVolume"),
     rowCod: document.getElementById("rowCod"),
     rowPrepaid: document.getElementById("rowPrepaid"),
@@ -1546,21 +1764,17 @@
     chartOverallSvg: document.getElementById("chartOverallSvg"),
     chartOverallTooltip: document.getElementById("chartOverallTooltip"),
     reconciliation: document.getElementById("reconciliation"),
-    pnlMonth: document.getElementById("pnlMonth"),
-    pnlLoadBtn: document.getElementById("pnlLoadBtn"),
-    pnlRefreshBtn: document.getElementById("pnlRefreshBtn"),
-    pnlSaveBtn: document.getElementById("pnlSaveBtn"),
-    pnlSelectedMonthPill: document.getElementById("pnlSelectedMonthPill"),
-    pnlRefreshPill: document.getElementById("pnlRefreshPill"),
-    pnlInputsPill: document.getElementById("pnlInputsPill"),
-    pnlQueryState: document.getElementById("pnlQueryState"),
-    pnlHint: document.getElementById("pnlHint"),
-    pnlStates: document.getElementById("pnlStates"),
-    pnlContent: document.getElementById("pnlContent"),
-    pnlSummaryGrid: document.getElementById("pnlSummaryGrid"),
-    pnlSheetBody: document.getElementById("pnlSheetBody"),
-    pnlPreliminaryPill: document.getElementById("pnlPreliminaryPill"),
-    pnlPendingPill: document.getElementById("pnlPendingPill"),
+    monthlyInputsMonth: document.getElementById("monthlyInputsMonth"),
+    monthlyInputsLoadBtn: document.getElementById("monthlyInputsLoadBtn"),
+    monthlyInputsSaveBtn: document.getElementById("monthlyInputsSaveBtn"),
+    monthlyInputsSelectedMonthPill: document.getElementById("monthlyInputsSelectedMonthPill"),
+    monthlyInputsUpdatedPill: document.getElementById("monthlyInputsUpdatedPill"),
+    monthlyInputsQueryState: document.getElementById("monthlyInputsQueryState"),
+    monthlyInputsHint: document.getElementById("monthlyInputsHint"),
+    monthlyInputsStates: document.getElementById("monthlyInputsStates"),
+    monthlyInputsContent: document.getElementById("monthlyInputsContent"),
+    monthlyInputsGrid: document.getElementById("monthlyInputsGrid"),
+    monthlyInputsNotes: document.getElementById("monthlyInputsNotes"),
     drawerBackdrop: document.getElementById("drawerBackdrop"),
     drawer: document.getElementById("drawer"),
     closeDrawerBtn: document.getElementById("closeDrawerBtn"),
@@ -1691,13 +1905,20 @@
     return `${formatMonthLabel(startKey).split(" ").slice(0, -1).join(" ")} to ${formatMonthLabel(`${state.ordersYear}-${String(state.ordersMonthEnd).padStart(2, "0")}`)}`;
   }
 
+  function getOrdersRangeKey() {
+    return `${state.ordersYear}-${state.ordersMonthStart}-${state.ordersMonthEnd}`;
+  }
+
   function populateYearSelect() {
     const currentYear = Number(getIstDateKey().slice(0, 4));
     const options = [];
     for (let year = currentYear; year >= ORDERS_MIN_YEAR; year -= 1) {
       options.push(`<option value="${year}">${year}</option>`);
     }
-    el.yearSelect.innerHTML = options.join("");
+    const html = options.join("");
+    el.yearSelect.innerHTML = html;
+    el.productsYearSelect.innerHTML = html;
+    el.customersYearSelect.innerHTML = html;
   }
 
   function getOrdersQueryString(refresh = false) {
@@ -1710,11 +1931,9 @@
     return params.toString();
   }
 
-  function getPnlQueryString(refresh = false, monthKey = null) {
-    const activeMonth = monthKey || state.appliedPnlMonthKey;
+  function getMonthlyInputsQueryString(monthKey = null) {
     const params = new URLSearchParams();
-    params.set("month", activeMonth);
-    if (refresh) params.set("refresh", "1");
+    if (monthKey) params.set("month", monthKey);
     return params.toString();
   }
 
@@ -1780,6 +1999,19 @@
       ]
     }
   };
+
+  const PRODUCT_CHART_COLORS = [
+    "#2563eb",
+    "#16a34a",
+    "#f59e0b",
+    "#dc2626",
+    "#7c3aed",
+    "#0f766e",
+    "#ca8a04",
+    "#1d4ed8",
+    "#059669",
+    "#9333ea"
+  ];
 
   function buildMonthlyTrend(dailyRows) {
     const map = new Map();
@@ -2064,6 +2296,394 @@
     });
   }
 
+  function setProductsQueryState(message) {
+    el.productsQueryState.textContent = message;
+  }
+
+  function syncProductsQueryState() {
+    if (state.productsLoading) return setProductsQueryState("Loading");
+    setProductsQueryState(state.productsDashboard ? "Up to date" : "Ready");
+  }
+
+  function syncProductsControls() {
+    const today = getIstDateKey();
+    const currentYear = Number(today.slice(0, 4));
+    const currentMonth = Number(today.slice(5, 7));
+    el.productsYearSelect.value = String(state.ordersYear);
+    el.productsMonthTabs.querySelectorAll("button[data-month]").forEach(button => {
+      const month = Number(button.dataset.month);
+      const active = month >= state.ordersMonthStart && month <= state.ordersMonthEnd;
+      const disabled = state.ordersYear === currentYear && month > currentMonth;
+      button.classList.toggle("active", active);
+      button.setAttribute("aria-pressed", active ? "true" : "false");
+      button.disabled = state.productsLoading || disabled;
+    });
+    el.productsRefreshBtn.disabled = state.productsLoading;
+    el.productsThisMonthBtn.disabled = state.productsLoading;
+    el.productsYearSelect.disabled = state.productsLoading;
+    syncProductsQueryState();
+  }
+
+  function setCustomersQueryState(message) {
+    el.customersQueryState.textContent = message;
+  }
+
+  function syncCustomersQueryState() {
+    if (state.customersLoading) return setCustomersQueryState("Loading");
+    setCustomersQueryState(state.customersDashboard ? "Up to date" : "Ready");
+  }
+
+  function syncCustomersControls() {
+    const today = getIstDateKey();
+    const currentYear = Number(today.slice(0, 4));
+    const currentMonth = Number(today.slice(5, 7));
+    el.customersYearSelect.value = String(state.ordersYear);
+    el.customersMonthTabs.querySelectorAll("button[data-month]").forEach(button => {
+      const month = Number(button.dataset.month);
+      const active = month >= state.ordersMonthStart && month <= state.ordersMonthEnd;
+      const disabled = state.ordersYear === currentYear && month > currentMonth;
+      button.classList.toggle("active", active);
+      button.setAttribute("aria-pressed", active ? "true" : "false");
+      button.disabled = state.customersLoading || disabled;
+    });
+    el.customersRefreshBtn.disabled = state.customersLoading;
+    el.customersThisMonthBtn.disabled = state.customersLoading;
+    el.customersYearSelect.disabled = state.customersLoading;
+    syncCustomersQueryState();
+  }
+
+  function renderTopSkus(rows, totalUnits) {
+    el.rowTopSkus.innerHTML = "";
+    rows.slice(0, 5).forEach((row, index) => {
+      renderCard(el.rowTopSkus, {
+        title: row.productName || "Unnamed Product",
+        count: row.qtySold,
+        percent: percentOf(row.qtySold, totalUnits),
+        sub: row.productSku || "-",
+        flag: `#${index + 1}`,
+        accent: `${PRODUCT_CHART_COLORS[index % PRODUCT_CHART_COLORS.length]}22`
+      });
+    });
+  }
+
+  function renderCategoryDonut(rows, totalUnits) {
+    if (!Array.isArray(rows) || !rows.length || Number(totalUnits || 0) <= 0) {
+      el.chartCategoryEmpty.textContent = "No category sales matched the selected range.";
+      el.chartCategoryEmpty.classList.remove("is-hidden");
+      el.chartCategoryFrame.classList.add("is-hidden");
+      el.chartCategorySvg.innerHTML = "";
+      el.legendCategory.innerHTML = "";
+      hideTooltip(el.chartCategoryTooltip);
+      return;
+    }
+
+    const radius = 84;
+    const circumference = 2 * Math.PI * radius;
+    let cumulative = 0;
+    const slices = rows.map((row, index) => {
+      const qty = Number(row.qtySold || 0);
+      const ratio = totalUnits > 0 ? qty / totalUnits : 0;
+      const dash = circumference * ratio;
+      const offset = -cumulative;
+      cumulative += dash;
+      const color = PRODUCT_CHART_COLORS[index % PRODUCT_CHART_COLORS.length];
+      const pct = ratio * 100;
+      return {
+        ...row,
+        index,
+        color,
+        pct,
+        dash,
+        offset
+      };
+    });
+
+    el.chartCategoryEmpty.classList.add("is-hidden");
+    el.chartCategoryFrame.classList.remove("is-hidden");
+    el.chartCategorySvg.innerHTML = `
+      <g transform="translate(160 160) rotate(-90)">
+        <circle cx="0" cy="0" r="${radius}" fill="none" stroke="rgba(148, 163, 184, 0.18)" stroke-width="34"></circle>
+        ${slices.map(slice => `
+          <circle
+            cx="0"
+            cy="0"
+            r="${radius}"
+            fill="none"
+            stroke="${escapeHtml(slice.color)}"
+            stroke-width="34"
+            stroke-linecap="${slices.length === 1 ? "butt" : "round"}"
+            stroke-dasharray="${slice.dash.toFixed(2)} ${(circumference - slice.dash).toFixed(2)}"
+            stroke-dashoffset="${slice.offset.toFixed(2)}"
+            data-slice-index="${escapeHtml(String(slice.index))}"
+            tabindex="0"
+            style="cursor:pointer"
+          >
+            <title>${escapeHtml(`${slice.category} - ${formatCount(slice.qtySold)} (${formatRateCompact(slice.pct)})`)}</title>
+          </circle>
+        `).join("")}
+      </g>
+      <text x="160" y="152" text-anchor="middle" font-size="14" font-weight="800" fill="#64748b">Total Units</text>
+      <text x="160" y="178" text-anchor="middle" font-size="26" font-weight="900" fill="#0f172a">${escapeHtml(formatCount(totalUnits))}</text>
+    `;
+
+    renderLegend(el.legendCategory, slices.map(slice => ({
+      color: slice.color,
+      label: `${slice.category} - ${formatCount(slice.qtySold)} (${formatRateCompact(slice.pct)})`
+    })));
+
+    const sliceNodes = el.chartCategorySvg.querySelectorAll("[data-slice-index]");
+    sliceNodes.forEach(node => {
+      const index = Number(node.getAttribute("data-slice-index"));
+      const slice = slices[index];
+      if (!slice) return;
+
+      const payload = `
+        <strong>${escapeHtml(slice.category || "Uncategorized")}</strong>
+        Qty Sold: ${escapeHtml(formatCount(slice.qtySold))}<br>
+        Allocation: ${escapeHtml(formatRateCompact(slice.pct))}
+      `;
+      const getPointerPosition = event => {
+        if (Number.isFinite(event?.clientX) && Number.isFinite(event?.clientY)) {
+          return { x: event.clientX, y: event.clientY };
+        }
+        const bounds = node.getBoundingClientRect();
+        return { x: bounds.left + (bounds.width / 2), y: bounds.top + (bounds.height / 2) };
+      };
+      const enter = event => {
+        const point = getPointerPosition(event);
+        showTooltip(el.chartCategoryTooltip, payload, point.x, point.y, el.chartCategoryFrame);
+      };
+      const move = event => {
+        const point = getPointerPosition(event);
+        setTooltipPosition(el.chartCategoryTooltip, point.x, point.y, el.chartCategoryFrame);
+      };
+      const leave = () => hideTooltip(el.chartCategoryTooltip);
+
+      node.addEventListener("mouseenter", enter);
+      node.addEventListener("mousemove", move);
+      node.addEventListener("mouseleave", leave);
+      node.addEventListener("focus", enter);
+      node.addEventListener("blur", leave);
+    });
+  }
+
+  function renderSkuTable(rows, totalUnits) {
+    el.skuSalesBody.innerHTML = rows.map(row => `
+      <tr>
+        <td class="metric-name">${escapeHtml(row.productSku || "-")}</td>
+        <td>${escapeHtml(row.productName || "-")}</td>
+        <td>${escapeHtml(formatCount(row.qtySold))}</td>
+        <td>${escapeHtml(formatRateCompact(percentOf(row.qtySold, totalUnits)))}</td>
+      </tr>
+    `).join("");
+  }
+
+  function renderNewVsReturningTable(rows, totalCustomers) {
+    el.newVsReturningBody.innerHTML = rows.map(row => `
+      <tr>
+        <td class="metric-name">${escapeHtml(row.segment || "-")}</td>
+        <td>${escapeHtml(formatCount(row.customers))}</td>
+        <td>${escapeHtml(formatCount(row.orders))}</td>
+        <td>${escapeHtml(formatMoney(row.revenue))}</td>
+        <td>${escapeHtml(formatRateCompact(percentOf(row.customers, totalCustomers)))}</td>
+      </tr>
+    `).join("");
+  }
+
+  function renderProductsDashboard() {
+    const dashboard = state.productsDashboard;
+    if (!dashboard) {
+      el.productsContent.style.display = "none";
+      el.productsStates.style.display = "";
+      el.productsStates.textContent = "No product sales data available.";
+      return;
+    }
+
+    const totalUnits = Number(dashboard?.totals?.totalUnits || 0);
+    const skuRows = Array.isArray(dashboard?.skuSales) ? dashboard.skuSales : [];
+    const categoryRows = Array.isArray(dashboard?.categorySales) ? dashboard.categorySales : [];
+
+    el.productsRangePill.textContent = `Range: ${getOrdersRangeLabel()}`;
+    el.productsRefreshPill.textContent = `Last refreshed: ${formatTimestamp(dashboard?.dateRange?.lastRefreshedAt)}`;
+
+    if (totalUnits === 0) {
+      el.productsContent.style.display = "none";
+      el.productsStates.style.display = "";
+      el.productsStates.textContent = "No delivered product sales matched the selected range.";
+      el.rowTopSkus.innerHTML = "";
+      el.skuSalesBody.innerHTML = "";
+      renderCategoryDonut([], 0);
+      if (state.section === "products") setHero("products");
+      return;
+    }
+
+    el.productsStates.style.display = "none";
+    el.productsContent.style.display = "";
+    renderTopSkus(skuRows, totalUnits);
+    renderCategoryDonut(categoryRows, totalUnits);
+    renderSkuTable(skuRows, totalUnits);
+    if (state.section === "products") setHero("products");
+  }
+
+  function renderCustomersDashboard() {
+    const dashboard = state.customersDashboard;
+    if (!dashboard) {
+      el.customersContent.style.display = "none";
+      el.customersStates.style.display = "";
+      el.customersStates.textContent = "No customer data available.";
+      return;
+    }
+
+    const totals = dashboard?.totals || {};
+    const totalCustomers = Number(totals.totalCustomers || 0);
+    const newVsReturning = Array.isArray(dashboard?.newVsReturning) ? dashboard.newVsReturning : [];
+
+    el.customersRangePill.textContent = `Range: ${getOrdersRangeLabel()}`;
+    el.customersRefreshPill.textContent = `Last refreshed: ${formatTimestamp(dashboard?.dateRange?.lastRefreshedAt)}`;
+
+    if (totalCustomers === 0) {
+      el.customersContent.style.display = "none";
+      el.customersStates.style.display = "";
+      el.customersStates.textContent = "No customer activity matched the selected range.";
+      el.rowCustomerKpis.innerHTML = "";
+      el.newVsReturningBody.innerHTML = "";
+      if (state.section === "customers") setHero("customers");
+      return;
+    }
+
+    el.customersStates.style.display = "none";
+    el.customersContent.style.display = "";
+    el.rowCustomerKpis.innerHTML = "";
+    [
+      {
+        title: "Total Customers",
+        count: totalCustomers,
+        percent: null,
+        sub: "Customers who placed an order in range",
+        accent: "rgba(37, 99, 235, 0.12)"
+      },
+      {
+        title: "New Customers",
+        count: Number(totals.newCustomers || 0),
+        percent: percentOf(totals.newCustomers, totalCustomers),
+        sub: "Fewer than 2 lifetime eligible orders",
+        accent: "rgba(21, 128, 61, 0.12)"
+      },
+      {
+        title: "Returning Customers",
+        count: Number(totals.returningCustomers || 0),
+        percent: percentOf(totals.returningCustomers, totalCustomers),
+        sub: "2 or more lifetime eligible orders",
+        accent: "rgba(180, 83, 9, 0.12)"
+      },
+      {
+        title: "Repeat Rate",
+        count: Number(totals.repeatRatePct || 0),
+        displayCount: formatRate(totals.repeatRatePct || 0),
+        percent: null,
+        sub: "Returning customers / total customers",
+        accent: "rgba(124, 58, 237, 0.12)"
+      },
+      {
+        title: "AOV",
+        count: Number(totals.avgOrderValue || 0),
+        displayCount: formatMoney(totals.avgOrderValue || 0),
+        percent: null,
+        sub: "Sales excluding cancelled and RTO / eligible orders in range",
+        accent: "rgba(15, 118, 110, 0.12)"
+      }
+    ].forEach(card => renderCard(el.rowCustomerKpis, card));
+
+    renderNewVsReturningTable(newVsReturning, totalCustomers);
+    if (state.section === "customers") setHero("customers");
+  }
+
+  async function loadProductsDashboard(refresh = false) {
+    if (state.productsRequestController) state.productsRequestController.abort();
+
+    const requestId = ++state.productsRequestId;
+    const controller = new AbortController();
+    state.productsRequestController = controller;
+    state.productsLoading = true;
+    syncProductsControls();
+
+    if (!state.productsDashboard) {
+      el.productsContent.style.display = "none";
+      el.productsStates.style.display = "";
+      el.productsStates.textContent = "Loading products...";
+    }
+    setProductsQueryState(refresh ? "Refreshing" : "Loading");
+
+    try {
+      const result = await apiFetch(`/api/founder/products?${getOrdersQueryString(refresh)}`, {
+        signal: controller.signal
+      });
+      if (requestId !== state.productsRequestId) return;
+      state.productsDashboard = result.dashboard || null;
+      state.productsLoadedKey = getOrdersRangeKey();
+      renderProductsDashboard();
+      setProductsQueryState("Up to date");
+    } catch (error) {
+      if (error?.name === "AbortError" || requestId !== state.productsRequestId) return;
+      if (!state.productsDashboard) {
+        el.productsContent.style.display = "none";
+        el.productsStates.style.display = "";
+        el.productsStates.textContent = error.message || "Failed to load products dashboard.";
+      }
+      setProductsQueryState("Load failed");
+    } finally {
+      if (requestId !== state.productsRequestId) return;
+      state.productsLoading = false;
+      if (state.productsRequestController === controller) state.productsRequestController = null;
+      syncProductsControls();
+      syncOrdersControls();
+      syncCustomersControls();
+    }
+  }
+
+  async function loadCustomersDashboard(refresh = false) {
+    if (state.customersRequestController) state.customersRequestController.abort();
+
+    const requestId = ++state.customersRequestId;
+    const controller = new AbortController();
+    state.customersRequestController = controller;
+    state.customersLoading = true;
+    syncCustomersControls();
+
+    if (!state.customersDashboard) {
+      el.customersContent.style.display = "none";
+      el.customersStates.style.display = "";
+      el.customersStates.textContent = "Loading customers...";
+    }
+    setCustomersQueryState(refresh ? "Refreshing" : "Loading");
+
+    try {
+      const result = await apiFetch(`/api/founder/customers?${getOrdersQueryString(refresh)}`, {
+        signal: controller.signal
+      });
+      if (requestId !== state.customersRequestId) return;
+      state.customersDashboard = result.dashboard || null;
+      state.customersLoadedKey = getOrdersRangeKey();
+      renderCustomersDashboard();
+      setCustomersQueryState("Up to date");
+    } catch (error) {
+      if (error?.name === "AbortError" || requestId !== state.customersRequestId) return;
+      if (!state.customersDashboard) {
+        el.customersContent.style.display = "none";
+        el.customersStates.style.display = "";
+        el.customersStates.textContent = error.message || "Failed to load customers dashboard.";
+      }
+      setCustomersQueryState("Load failed");
+    } finally {
+      if (requestId !== state.customersRequestId) return;
+      state.customersLoading = false;
+      if (state.customersRequestController === controller) state.customersRequestController = null;
+      syncCustomersControls();
+      syncOrdersControls();
+      syncProductsControls();
+    }
+  }
+
   function getTargetMeta(targets) {
     return {
       delivered: targets?.overall_delivered_percent || null,
@@ -2130,10 +2750,23 @@
     el.heroSubtitle.textContent = meta.subtitle;
     el.heroMetaLabel.textContent = meta.metaLabel;
 
-    if (section === "pnl") {
-      const dashboard = state.pnlDashboard;
-      el.heroRange.textContent = formatMonthLabel(state.appliedPnlMonthKey || state.pnlMonthKey);
-      el.heroRefresh.textContent = formatTimestamp(dashboard?.period?.lastRefreshedAt);
+    if (section === "monthly-inputs") {
+      el.heroRange.textContent = formatMonthLabel(state.appliedMonthlyInputsMonthKey || state.monthlyInputsMonthKey);
+      el.heroRefresh.textContent = formatTimestamp(state.monthlyInputsRow?.updatedAt);
+      return;
+    }
+
+    if (section === "products") {
+      const dashboard = state.productsDashboard;
+      el.heroRange.textContent = getOrdersRangeLabel();
+      el.heroRefresh.textContent = formatTimestamp(dashboard?.dateRange?.lastRefreshedAt);
+      return;
+    }
+
+    if (section === "customers") {
+      const dashboard = state.customersDashboard;
+      el.heroRange.textContent = getOrdersRangeLabel();
+      el.heroRefresh.textContent = formatTimestamp(dashboard?.dateRange?.lastRefreshedAt);
       return;
     }
 
@@ -2142,22 +2775,36 @@
   }
 
   function setSection(section, syncHash = true) {
-    state.section = section === "pnl" ? "pnl" : "orders";
+    state.section = ["orders", "products", "customers", "monthly-inputs"].includes(section) ? section : "orders";
     el.ordersView.classList.toggle("is-hidden", state.section !== "orders");
-    el.pnlView.classList.toggle("is-hidden", state.section !== "pnl");
+    el.productsView.classList.toggle("is-hidden", state.section !== "products");
+    el.customersView.classList.toggle("is-hidden", state.section !== "customers");
+    el.monthlyInputsView.classList.toggle("is-hidden", state.section !== "monthly-inputs");
     el.sectionNav.querySelectorAll("button").forEach(button => {
       button.classList.toggle("active", button.dataset.section === state.section);
     });
     setHero(state.section);
     if (syncHash) {
-      history.replaceState(null, "", state.section === "orders" ? "#orders" : "#pnl");
+      history.replaceState(null, "", `#${state.section}`);
     }
-    if (state.section === "pnl" && !state.pnlLoadedOnce && !state.pnlLoading) {
-      loadPnlDashboard(false, state.appliedPnlMonthKey);
+    if (state.section === "orders" && state.ordersLoadedKey !== getOrdersRangeKey() && !state.loading) {
+      loadOrdersDashboard(false);
+    }
+    if (state.section === "products" && state.productsLoadedKey !== getOrdersRangeKey() && !state.productsLoading) {
+      loadProductsDashboard(false);
+    }
+    if (state.section === "customers" && state.customersLoadedKey !== getOrdersRangeKey() && !state.customersLoading) {
+      loadCustomersDashboard(false);
+    }
+    if (state.section === "monthly-inputs" && !state.monthlyInputsLoadedOnce && !state.monthlyInputsLoading) {
+      loadMonthlyInputs(false, state.monthlyInputsMonthKey);
     }
   }
 
   function renderCard(container, config) {
+    const countHtml = config.displayCount === null || config.displayCount === undefined
+      ? escapeHtml(formatCount(config.count))
+      : config.displayCount;
     const percentHtml = config.percent === null || config.percent === undefined
       ? `<div class="card-percent">No data</div>`
       : `<div class="card-percent">${escapeHtml(formatRate(config.percent))}</div>`;
@@ -2181,7 +2828,7 @@
           ${flagHtml}
         </div>
         <div class="card-value">
-          <div class="card-count">${escapeHtml(formatCount(config.count))}</div>
+          <div class="card-count">${countHtml}</div>
           ${percentHtml}
           <div class="card-sub">${escapeHtml(config.sub || "")}</div>
         </div>
@@ -2374,6 +3021,7 @@
       });
       if (requestId !== state.requestId) return;
       state.dashboard = result.dashboard || null;
+      state.ordersLoadedKey = getOrdersRangeKey();
       renderOrdersDashboard();
       setOrdersQueryState("Up to date");
     } catch (error) {
@@ -2389,6 +3037,8 @@
       state.loading = false;
       if (state.requestController === controller) state.requestController = null;
       syncOrdersControls();
+      syncProductsControls();
+      syncCustomersControls();
     }
   }
 
@@ -2496,226 +3146,123 @@
     }
   }
 
-  function syncPnlControls() {
-    el.pnlMonth.value = state.pnlMonthKey;
-    const hasPendingMonth = state.pnlMonthKey !== state.appliedPnlMonthKey;
-    el.pnlLoadBtn.disabled = state.pnlLoading || !state.pnlMonthKey || !hasPendingMonth;
-    el.pnlRefreshBtn.disabled = state.pnlLoading || !state.appliedPnlMonthKey;
-    el.pnlSaveBtn.disabled = state.pnlLoading || state.pnlSaving || !state.pnlDashboard || state.pnlMonthKey !== state.appliedPnlMonthKey;
-    el.pnlHint.textContent = hasPendingMonth
-      ? `Month changed to ${formatMonthLabel(state.pnlMonthKey)}. Click Load to switch the PNL sheet.`
-      : "Load one month, review the automatic figures, edit manual finance inputs, and save.";
-    el.pnlSelectedMonthPill.textContent = `Month: ${formatMonthLabel(state.appliedPnlMonthKey || state.pnlMonthKey)}`;
-    el.pnlQueryState.textContent = state.pnlLoading ? el.pnlQueryState.textContent : (hasPendingMonth ? "Month changed. Click Load." : (state.pnlDashboard ? "Up to date" : "Ready"));
+  function syncMonthlyInputsControls() {
+    el.monthlyInputsMonth.value = state.monthlyInputsMonthKey;
+    el.monthlyInputsLoadBtn.disabled = state.monthlyInputsLoading || !state.monthlyInputsMonthKey;
+    el.monthlyInputsSaveBtn.disabled = state.monthlyInputsLoading || state.monthlyInputsSaving || !state.appliedMonthlyInputsMonthKey;
+    el.monthlyInputsHint.textContent = state.monthlyInputsLoading
+      ? "Loading the selected month..."
+      : "Load one month, enter manual values, and save.";
+    el.monthlyInputsSelectedMonthPill.textContent = `Month: ${formatMonthLabel(state.appliedMonthlyInputsMonthKey || state.monthlyInputsMonthKey)}`;
+    el.monthlyInputsQueryState.textContent = state.monthlyInputsLoading
+      ? el.monthlyInputsQueryState.textContent
+      : (state.monthlyInputsRow ? "Up to date" : "Ready");
   }
 
-  function renderPnlSummary() {
-    const dashboard = state.pnlDashboard || {};
-    const automatic = dashboard.automatic || {};
-    const derived = dashboard.derived || {};
-    const summaryCards = [
-      { label: "Total Orders", value: formatCount(automatic.totalOrders), note: "Monthly order count" },
-      { label: "Delivered Orders", value: formatCount(automatic.deliveredOrders), note: "Monthly delivered order count" },
-      { label: "Gross Sale", value: formatMoney(automatic.grossSale), note: "All monthly order value" },
-      { label: "Net Sales", value: formatMoney(automatic.netSales), note: "Delivered order value" },
-      { label: "Net Sales ex GST", value: formatMoney(automatic.netSalesWithoutGst), note: "Computed as net sales / 1.18" },
-      { label: "AOV", value: formatMoney(automatic.aov), note: "Gross sale / total orders" },
-      { label: "Final Performance", value: formatMoney(derived.finalPerformance), note: derived.isPreliminary ? "Preliminary while packaging formula is pending" : "Profit after costs and expenses" },
-      { label: "ROAS", value: derived.roas === null || derived.roas === undefined ? "Pending" : `${Number(derived.roas).toLocaleString("en-IN", { minimumFractionDigits: 2, maximumFractionDigits: 2 })}x`, note: "Net sales / ad spends" }
-    ];
-
-    el.pnlSummaryGrid.innerHTML = summaryCards.map(card => `
-      <article class="mini-stat">
-        <div class="mini-stat-label">${escapeHtml(card.label)}</div>
-        <div class="mini-stat-value">${escapeHtml(card.value)}</div>
-        <div class="mini-stat-note">${escapeHtml(card.note)}</div>
-      </article>
-    `).join("");
-  }
-
-  function buildPnlRows() {
-    const dashboard = state.pnlDashboard || {};
-    const automatic = dashboard.automatic || {};
-    const manual = dashboard.manualInputs || {};
-    const derived = dashboard.derived || {};
-    const pending = dashboard.pending || {};
-
-    const rows = [];
-    rows.push({ kind: "section", label: "Automatic Sales" });
-    rows.push({ name: "Total Orders", type: "AUTO", value: formatCount(automatic.totalOrders), note: "Distinct monthly orders" });
-    rows.push({ name: "Delivered Orders", type: "AUTO", value: formatCount(automatic.deliveredOrders), note: "Delivered order count" });
-    rows.push({ name: "No. of PCS Sold", type: "AUTO", value: pending.pcsSold ? "Pending" : formatCount(automatic.pcsSold), note: "Formula will be added after source confirmation" });
-    rows.push({ name: "1 PC Sold", type: "FORMULA", value: pending.pcsBreakup ? "Pending" : formatCount(automatic.onePcSold), note: "Pending product quantity logic" });
-    rows.push({ name: "2 PCS Sold", type: "FORMULA", value: pending.pcsBreakup ? "Pending" : formatCount(automatic.twoPcSold), note: "Pending product quantity logic" });
-    rows.push({ name: "3 PCS Sold", type: "FORMULA", value: pending.pcsBreakup ? "Pending" : formatCount(automatic.threePcsSold), note: "Pending product quantity logic" });
-    rows.push({ name: "Above 3 PCS Sold", type: "FORMULA", value: pending.pcsBreakup ? "Pending" : formatCount(automatic.aboveThreePcsSold), note: "Pending product quantity logic" });
-    rows.push({ name: "Gross Sale", type: "AUTO", value: formatMoney(automatic.grossSale), note: "Sum of monthly order_total" });
-    rows.push({ name: "Cancelled", type: "AUTO", value: formatMoney(automatic.cancelled), note: "Actual cancelled value excluding RTO and C2P overlaps" });
-    rows.push({ name: "RTO", type: "AUTO", value: formatMoney(automatic.rto), note: "Monthly RTO order value" });
-    rows.push({ name: "Delivered / Net Sales", type: "AUTO", value: formatMoney(automatic.netSales), note: "Delivered order value" });
-    rows.push({ name: "Net Sales without GST", type: "FORMULA", value: formatMoney(automatic.netSalesWithoutGst), note: "Net sales / 1.18" });
-    rows.push({ name: "AOV", type: "FORMULA", value: formatMoney(automatic.aov), note: "Gross sale / total orders" });
-
-    rows.push({ kind: "section", label: "Manual Inputs" });
-    PNL_MANUAL_FIELDS.forEach(([key, label]) => {
-      rows.push({
-        name: label,
-        type: "MANUAL",
-        key,
-        inputType: "number",
-        inputValue: manual[key] ?? 0,
-        note: "Saved month-wise"
-      });
-    });
-
-    rows.push({ kind: "section", label: "Derived PNL" });
-    rows.push({ name: "Packaging Cost", type: "AUTO", value: pending.packagingCost ? "Pending" : formatMoney(automatic.packagingCost), note: "Formula will be added later" });
-    rows.push({ name: "Platform Level", type: "FORMULA", value: formatMoney(derived.platformLevel), note: "Shipping and platform-related fees" });
-    rows.push({ name: "Total Indirect Expense", type: "FORMULA", value: formatMoney(derived.totalIndirectExpense), note: "Team and overhead costs" });
-    rows.push({ name: "Bleed on Sales %", type: "FORMULA", value: formatRateCompact(derived.bleedOnSalesPercent), note: "Zero when final performance is positive" });
-    rows.push({ name: "Final Performance", type: "FORMULA", value: formatMoney(derived.finalPerformance), note: derived.isPreliminary ? "Preliminary while packaging cost is pending" : "Final monthly profit / loss" });
-    rows.push({ name: "ROAS", type: "FORMULA", value: derived.roas === null || derived.roas === undefined ? "Pending" : `${Number(derived.roas).toLocaleString("en-IN", { minimumFractionDigits: 2, maximumFractionDigits: 2 })}x`, note: "Net sales / ad spends" });
-    rows.push({ kind: "section", label: "Notes" });
-    rows.push({ name: "Notes", type: "MANUAL", key: "notes", inputType: "textarea", inputValue: manual.notes || "", note: "Optional monthly context" });
-    return rows;
-  }
-
-  function renderPnlSheet() {
-    el.pnlSheetBody.innerHTML = buildPnlRows().map(row => {
-      if (row.kind === "section") {
-        return `<tr class="section-row"><td colspan="4">${escapeHtml(row.label)}</td></tr>`;
-      }
-      if (row.type === "MANUAL") {
-        if (row.inputType === "textarea") {
-          return `
-            <tr>
-              <td class="metric-name">${escapeHtml(row.name)}</td>
-              <td class="metric-type">${escapeHtml(row.type)}</td>
-              <td class="metric-value"><textarea id="pnl-${escapeHtml(row.key)}" placeholder="Optional notes">${escapeHtml(row.inputValue)}</textarea></td>
-              <td class="metric-note">${escapeHtml(row.note)}</td>
-            </tr>
-          `;
-        }
-        return `
-          <tr>
-            <td class="metric-name">${escapeHtml(row.name)}</td>
-            <td class="metric-type">${escapeHtml(row.type)}</td>
-            <td class="metric-value"><input id="pnl-${escapeHtml(row.key)}" type="number" min="0" step="0.01" value="${escapeHtml(row.inputValue)}" /></td>
-            <td class="metric-note">${escapeHtml(row.note)}</td>
-          </tr>
-        `;
-      }
+  function buildMonthlyInputsFields() {
+    const row = state.monthlyInputsRow || {};
+    return MONTHLY_INPUT_FIELDS.map(([key, label]) => {
+      const inputId = `monthlyInputs-${key}`;
       return `
-        <tr>
-          <td class="metric-name">${escapeHtml(row.name)}</td>
-          <td class="metric-type">${escapeHtml(row.type)}</td>
-          <td class="metric-value">${escapeHtml(row.value)}</td>
-          <td class="metric-note">${escapeHtml(row.note)}</td>
-        </tr>
+        <div class="field">
+          <label for="${escapeHtml(inputId)}">${escapeHtml(label)}</label>
+          <input type="number" id="${escapeHtml(inputId)}" min="0" step="0.01" value="${escapeHtml(row[key] ?? 0)}" />
+        </div>
       `;
     }).join("");
   }
 
-  function renderPnlDashboard() {
-    const dashboard = state.pnlDashboard;
-    if (!dashboard) {
-      el.pnlContent.style.display = "none";
-      el.pnlStates.style.display = "";
-      el.pnlStates.textContent = "No PNL data available.";
-      return;
-    }
-
-    el.pnlStates.style.display = "none";
-    el.pnlContent.style.display = "";
-    el.pnlRefreshPill.textContent = `Last refreshed: ${formatTimestamp(dashboard.period?.lastRefreshedAt)}`;
-    el.pnlInputsPill.textContent = `Inputs updated: ${dashboard.period?.inputsUpdatedAt ? `${formatTimestamp(dashboard.period.inputsUpdatedAt)}${dashboard.period?.inputsUpdatedByName ? ` by ${dashboard.period.inputsUpdatedByName}` : ""}` : "Not saved yet"}`;
-    el.pnlPreliminaryPill.textContent = dashboard.derived?.isPreliminary
-      ? "Preliminary: Packaging cost formula pending"
-      : "Final PNL";
-    el.pnlPendingPill.textContent = "Pending automatic metrics: PCS sold and packaging cost";
-    renderPnlSummary();
-    renderPnlSheet();
-    syncPnlControls();
-    if (state.section === "pnl") setHero("pnl");
+  function renderMonthlyInputsDashboard() {
+    const inputs = state.monthlyInputsRow;
+    el.monthlyInputsStates.style.display = "none";
+    el.monthlyInputsContent.style.display = "";
+    el.monthlyInputsUpdatedPill.textContent = inputs?.updatedAt
+      ? `Inputs updated: ${formatTimestamp(inputs.updatedAt)}${inputs.updatedByName ? ` by ${inputs.updatedByName}` : ""}`
+      : "Inputs updated: Not saved yet";
+    el.monthlyInputsNotes.value = inputs?.notes || "";
+    el.monthlyInputsGrid.innerHTML = buildMonthlyInputsFields();
+    syncMonthlyInputsControls();
+    if (state.section === "monthly-inputs") setHero("monthly-inputs");
   }
 
-  async function loadPnlDashboard(refresh = false, monthKey = null) {
-    const targetMonth = monthKey || state.appliedPnlMonthKey;
+  async function loadMonthlyInputs(refresh = false, monthKey = null) {
+    const targetMonth = monthKey || state.monthlyInputsMonthKey;
     if (!targetMonth) return;
-    if (state.pnlRequestController) state.pnlRequestController.abort();
+    if (state.monthlyInputsRequestController) state.monthlyInputsRequestController.abort();
 
-    const requestId = ++state.pnlRequestId;
+    const requestId = ++state.monthlyInputsRequestId;
     const controller = new AbortController();
-    state.pnlRequestController = controller;
-    state.pnlLoading = true;
-    el.pnlQueryState.textContent = refresh ? "Refreshing" : "Loading";
-    syncPnlControls();
+    state.monthlyInputsRequestController = controller;
+    state.monthlyInputsLoading = true;
+    PremiumUX.setButtonLoading(el.monthlyInputsLoadBtn, true, refresh ? "Refreshing..." : "Loading...");
+    el.monthlyInputsQueryState.textContent = refresh ? "Refreshing" : "Loading";
+    syncMonthlyInputsControls();
 
-    if (!state.pnlDashboard) {
-      el.pnlContent.style.display = "none";
-      el.pnlStates.style.display = "";
-      el.pnlStates.textContent = "Loading PNL...";
+    if (!state.monthlyInputsLoadedOnce) {
+      el.monthlyInputsContent.style.display = "none";
+      el.monthlyInputsStates.style.display = "";
+      el.monthlyInputsStates.textContent = "Loading Monthly Inputs...";
     }
 
     try {
-      const result = await apiFetch(`/api/founder/pnl?${getPnlQueryString(refresh, targetMonth)}`, {
+      const result = await apiFetch(`/api/founder/monthly-inputs?${getMonthlyInputsQueryString(targetMonth)}`, {
         signal: controller.signal
       });
-      if (requestId !== state.pnlRequestId) return;
-      state.appliedPnlMonthKey = targetMonth;
-      state.pnlMonthKey = targetMonth;
-      state.pnlDashboard = result.dashboard || null;
-      state.pnlLoadedOnce = true;
-      el.pnlQueryState.textContent = "Up to date";
-      renderPnlDashboard();
+      if (requestId !== state.monthlyInputsRequestId) return;
+      state.appliedMonthlyInputsMonthKey = targetMonth;
+      state.monthlyInputsMonthKey = targetMonth;
+      state.monthlyInputsRow = result.inputs || null;
+      state.monthlyInputsLoadedOnce = true;
+      el.monthlyInputsQueryState.textContent = "Up to date";
+      renderMonthlyInputsDashboard();
     } catch (error) {
-      if (error?.name === "AbortError" || requestId !== state.pnlRequestId) return;
-      if (!state.pnlDashboard) {
-        el.pnlContent.style.display = "none";
-        el.pnlStates.style.display = "";
-        el.pnlStates.textContent = error.message || "Failed to load PNL.";
+      if (error?.name === "AbortError" || requestId !== state.monthlyInputsRequestId) return;
+      if (!state.monthlyInputsLoadedOnce) {
+        el.monthlyInputsContent.style.display = "none";
+        el.monthlyInputsStates.style.display = "";
+        el.monthlyInputsStates.textContent = error.message || "Failed to load Monthly Inputs.";
       }
-      el.pnlQueryState.textContent = "Load failed";
+      el.monthlyInputsQueryState.textContent = "Load failed";
     } finally {
-      if (requestId !== state.pnlRequestId) return;
-      state.pnlLoading = false;
-      if (state.pnlRequestController === controller) state.pnlRequestController = null;
-      syncPnlControls();
-      if (state.section === "pnl") setHero("pnl");
+      if (requestId !== state.monthlyInputsRequestId) return;
+      state.monthlyInputsLoading = false;
+      if (state.monthlyInputsRequestController === controller) state.monthlyInputsRequestController = null;
+      PremiumUX.setButtonLoading(el.monthlyInputsLoadBtn, false);
+      syncMonthlyInputsControls();
+      if (state.section === "monthly-inputs") setHero("monthly-inputs");
     }
   }
 
-  function getPnlPayload() {
+  function getMonthlyInputsPayload() {
     const payload = {
-      month: state.appliedPnlMonthKey,
-      notes: document.getElementById("pnl-notes")?.value || ""
+      month: state.appliedMonthlyInputsMonthKey,
+      notes: el.monthlyInputsNotes?.value || ""
     };
-    PNL_MANUAL_FIELDS.forEach(([key]) => {
-      payload[key] = document.getElementById(`pnl-${key}`)?.value || 0;
+    MONTHLY_INPUT_FIELDS.forEach(([key]) => {
+      payload[key] = document.getElementById(`monthlyInputs-${key}`)?.value || 0;
     });
     return payload;
   }
 
-  async function savePnlInputs() {
-    if (state.pnlSaving || !state.appliedPnlMonthKey || !state.pnlDashboard) return;
-    state.pnlSaving = true;
-    el.pnlSaveBtn.disabled = true;
-    el.pnlSaveBtn.textContent = "Saving...";
-    el.pnlQueryState.textContent = "Saving";
+  async function saveMonthlyInputs() {
+    if (state.monthlyInputsSaving || state.monthlyInputsLoading || !state.appliedMonthlyInputsMonthKey) return;
+    state.monthlyInputsSaving = true;
+    PremiumUX.setButtonLoading(el.monthlyInputsSaveBtn, true, "Saving...");
+    el.monthlyInputsQueryState.textContent = "Saving";
 
     try {
-      await apiFetch("/api/founder/pnl/inputs", {
+      await apiFetch("/api/founder/monthly-inputs", {
         method: "POST",
-        body: JSON.stringify(getPnlPayload())
+        body: JSON.stringify(getMonthlyInputsPayload())
       });
-      await loadPnlDashboard(true, state.appliedPnlMonthKey);
-      el.pnlQueryState.textContent = "Saved";
+      await loadMonthlyInputs(true, state.appliedMonthlyInputsMonthKey);
+      el.monthlyInputsQueryState.textContent = "Saved";
     } catch (error) {
-      el.pnlQueryState.textContent = error.message || "Save failed";
+      el.monthlyInputsQueryState.textContent = error.message || "Save failed";
     } finally {
-      state.pnlSaving = false;
-      el.pnlSaveBtn.textContent = "Save Inputs";
-      syncPnlControls();
+      state.monthlyInputsSaving = false;
+      PremiumUX.setButtonLoading(el.monthlyInputsSaveBtn, false);
+      syncMonthlyInputsControls();
     }
   }
 
@@ -2737,20 +3284,21 @@
     state.trendMode = "daily";
     populateYearSelect();
     syncOrdersControls();
+    syncProductsControls();
+    syncCustomersControls();
   }
 
-  function setDefaultPnlMonth() {
+  function setDefaultMonthlyInputsMonth() {
     const currentMonth = getIstMonthKey();
-    state.pnlMonthKey = currentMonth;
-    state.appliedPnlMonthKey = currentMonth;
-    syncPnlControls();
+    state.monthlyInputsMonthKey = currentMonth;
+    syncMonthlyInputsControls();
   }
 
-  function handleMonthClick(month) {
+  function applyMonthSelection(month) {
     if (month < 1 || month > 12) return;
     const start = state.ordersMonthStart;
     const end = state.ordersMonthEnd;
-    if (start === month && end === month) return;
+    if (start === month && end === month) return false;
     if (start === end) {
       state.ordersMonthStart = Math.min(start, month);
       state.ordersMonthEnd = Math.max(end, month);
@@ -2761,13 +3309,12 @@
       state.ordersMonthStart = Math.min(start, month);
       state.ordersMonthEnd = Math.max(end, month);
     }
-    syncOrdersControls();
-    loadOrdersDashboard(false);
+    return true;
   }
 
-  function handleYearChange() {
-    const nextYear = Number(el.yearSelect.value || 0);
-    if (!nextYear || nextYear === state.ordersYear) return;
+  function applyYearSelection(year) {
+    const nextYear = Number(year || 0);
+    if (!nextYear || nextYear === state.ordersYear) return false;
     state.ordersYear = nextYear;
     const today = getIstDateKey();
     const currentYear = Number(today.slice(0, 4));
@@ -2779,8 +3326,7 @@
         state.ordersMonthEnd = currentMonth;
       }
     }
-    syncOrdersControls();
-    loadOrdersDashboard(false);
+    return true;
   }
 
   function setTrendMode(mode) {
@@ -2789,6 +3335,18 @@
     state.trendMode = nextMode;
     syncOrdersControls();
     renderOrdersCharts();
+  }
+
+  function reloadActiveRangeSection() {
+    if (state.section === "products") {
+      loadProductsDashboard(false);
+      return;
+    }
+    if (state.section === "customers") {
+      loadCustomersDashboard(false);
+      return;
+    }
+    loadOrdersDashboard(false);
   }
 
   el.sectionNav.addEventListener("click", event => {
@@ -2801,9 +3359,21 @@
     const button = event.target.closest("button[data-month]");
     if (!button) return;
     if (button.disabled) return;
-    handleMonthClick(Number(button.dataset.month));
+    const changed = applyMonthSelection(Number(button.dataset.month));
+    if (!changed) return;
+    syncOrdersControls();
+    syncProductsControls();
+    syncCustomersControls();
+    reloadActiveRangeSection();
   });
-  el.yearSelect.addEventListener("change", handleYearChange);
+  el.yearSelect.addEventListener("change", () => {
+    const changed = applyYearSelection(el.yearSelect.value);
+    if (!changed) return;
+    syncOrdersControls();
+    syncProductsControls();
+    syncCustomersControls();
+    reloadActiveRangeSection();
+  });
   el.trendModeToggle.addEventListener("click", event => {
     const button = event.target.closest("button[data-mode]");
     if (!button) return;
@@ -2819,7 +3389,75 @@
     state.ordersMonthStart = month;
     state.ordersMonthEnd = month;
     syncOrdersControls();
-    loadOrdersDashboard(false);
+    syncProductsControls();
+    syncCustomersControls();
+    reloadActiveRangeSection();
+  });
+  el.productsMonthTabs.addEventListener("click", event => {
+    const button = event.target.closest("button[data-month]");
+    if (!button) return;
+    if (button.disabled) return;
+    const changed = applyMonthSelection(Number(button.dataset.month));
+    if (!changed) return;
+    syncOrdersControls();
+    syncProductsControls();
+    syncCustomersControls();
+    reloadActiveRangeSection();
+  });
+  el.productsYearSelect.addEventListener("change", () => {
+    const changed = applyYearSelection(el.productsYearSelect.value);
+    if (!changed) return;
+    syncOrdersControls();
+    syncProductsControls();
+    syncCustomersControls();
+    reloadActiveRangeSection();
+  });
+  el.productsRefreshBtn.addEventListener("click", () => loadProductsDashboard(true));
+  el.productsThisMonthBtn.addEventListener("click", () => {
+    const today = getIstDateKey();
+    const year = Number(today.slice(0, 4));
+    const month = Number(today.slice(5, 7));
+    if (state.ordersYear === year && state.ordersMonthStart === month && state.ordersMonthEnd === month) return;
+    state.ordersYear = year;
+    state.ordersMonthStart = month;
+    state.ordersMonthEnd = month;
+    syncOrdersControls();
+    syncProductsControls();
+    syncCustomersControls();
+    reloadActiveRangeSection();
+  });
+  el.customersMonthTabs.addEventListener("click", event => {
+    const button = event.target.closest("button[data-month]");
+    if (!button) return;
+    if (button.disabled) return;
+    const changed = applyMonthSelection(Number(button.dataset.month));
+    if (!changed) return;
+    syncOrdersControls();
+    syncProductsControls();
+    syncCustomersControls();
+    reloadActiveRangeSection();
+  });
+  el.customersYearSelect.addEventListener("change", () => {
+    const changed = applyYearSelection(el.customersYearSelect.value);
+    if (!changed) return;
+    syncOrdersControls();
+    syncProductsControls();
+    syncCustomersControls();
+    reloadActiveRangeSection();
+  });
+  el.customersRefreshBtn.addEventListener("click", () => loadCustomersDashboard(true));
+  el.customersThisMonthBtn.addEventListener("click", () => {
+    const today = getIstDateKey();
+    const year = Number(today.slice(0, 4));
+    const month = Number(today.slice(5, 7));
+    if (state.ordersYear === year && state.ordersMonthStart === month && state.ordersMonthEnd === month) return;
+    state.ordersYear = year;
+    state.ordersMonthStart = month;
+    state.ordersMonthEnd = month;
+    syncOrdersControls();
+    syncProductsControls();
+    syncCustomersControls();
+    reloadActiveRangeSection();
   });
   el.targetsBtn.addEventListener("click", () => setDrawerOpen(true));
   el.closeDrawerBtn.addEventListener("click", () => setDrawerOpen(false));
@@ -2827,14 +3465,13 @@
   el.drawerBackdrop.addEventListener("click", () => setDrawerOpen(false));
   el.saveTargetsBtn.addEventListener("click", saveTargets);
 
-  el.pnlMonth.addEventListener("change", () => {
-    state.pnlMonthKey = el.pnlMonth.value;
-    syncPnlControls();
-    if (state.section === "pnl") setHero("pnl");
+  el.monthlyInputsMonth.addEventListener("change", () => {
+    state.monthlyInputsMonthKey = el.monthlyInputsMonth.value;
+    syncMonthlyInputsControls();
+    loadMonthlyInputs(false, state.monthlyInputsMonthKey);
   });
-  el.pnlLoadBtn.addEventListener("click", () => loadPnlDashboard(false, state.pnlMonthKey));
-  el.pnlRefreshBtn.addEventListener("click", () => loadPnlDashboard(true, state.appliedPnlMonthKey));
-  el.pnlSaveBtn.addEventListener("click", savePnlInputs);
+  el.monthlyInputsLoadBtn.addEventListener("click", () => loadMonthlyInputs(false, state.monthlyInputsMonthKey));
+  el.monthlyInputsSaveBtn.addEventListener("click", saveMonthlyInputs);
 
   PremiumUX.initLogout();
 
@@ -2845,25 +3482,39 @@
   });
 
   window.addEventListener("hashchange", () => {
-    const nextSection = location.hash === "#pnl" ? "pnl" : "orders";
+    const nextSection = location.hash === "#products"
+      ? "products"
+      : (location.hash === "#customers"
+        ? "customers"
+        : (location.hash === "#monthly-inputs" ? "monthly-inputs" : "orders"));
     if (nextSection !== state.section) setSection(nextSection, false);
   });
 
   (async function init() {
     try {
       setDefaultOrdersRange();
-      setDefaultPnlMonth();
+      setDefaultMonthlyInputsMonth();
       await loadCurrentUser();
       await loadOrdersDashboard(false);
-      const initialSection = location.hash === "#pnl" ? "pnl" : "orders";
+      const initialSection = location.hash === "#products"
+        ? "products"
+        : (location.hash === "#customers"
+          ? "customers"
+          : (location.hash === "#monthly-inputs" ? "monthly-inputs" : "orders"));
       setSection(initialSection, false);
     } catch (error) {
       el.dashboardStates.style.display = "";
       el.dashboardStates.textContent = error.message || "Failed to initialize founder dashboard.";
       setOrdersQueryState("Init failed");
-      el.pnlStates.style.display = "";
-      el.pnlStates.textContent = error.message || "Failed to initialize founder PNL.";
-      el.pnlQueryState.textContent = "Init failed";
+      el.productsStates.style.display = "";
+      el.productsStates.textContent = error.message || "Failed to initialize founder products.";
+      el.productsQueryState.textContent = "Init failed";
+      el.customersStates.style.display = "";
+      el.customersStates.textContent = error.message || "Failed to initialize founder customers.";
+      el.customersQueryState.textContent = "Init failed";
+      el.monthlyInputsStates.style.display = "";
+      el.monthlyInputsStates.textContent = error.message || "Failed to initialize founder monthly inputs.";
+      el.monthlyInputsQueryState.textContent = "Init failed";
     }
   })();
 </script>

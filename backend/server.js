@@ -4212,6 +4212,45 @@ function parseFounderMonthKey(rawValue) {
   };
 }
 
+const FOUNDER_MONTHLY_INPUT_FIELDS = [
+  ["costOfProduct", "cost_of_product"],
+  ["adSpendsGoogle", "ad_spends_google"],
+  ["adSpendsMeta", "ad_spends_meta"],
+  ["shippingChargesShiprocket", "shipping_charges_shiprocket"],
+  ["shippingChargesDelhivery", "shipping_charges_delhivery"],
+  ["shiprocketPlatformFees", "shiprocket_platform_fees"],
+  ["shopifyCommission", "shopify_commission"],
+  ["shopifyPlatformFees", "shopify_platform_fees"],
+  ["shopifyAppsFees", "shopify_apps_fees"],
+  ["gokwikCommission", "gokwik_commission"],
+  ["gokwikEngageFees", "gokwik_engage_fees"],
+  ["gokwikEngageMarketing", "gokwik_engage_marketing"],
+  ["marketingTeamExpense", "marketing_team_expense"],
+  ["shootCost", "shoot_cost"],
+  ["abandonedCartClosingTeam", "abandoned_cart_closing_team"],
+  ["agencyCost", "agency_cost"]
+];
+
+function normalizeFounderMonthlyInputsRow(row) {
+  if (!row) return null;
+  const inputs = {};
+  for (const [key, column] of FOUNDER_MONTHLY_INPUT_FIELDS) {
+    inputs[key] = row[column];
+  }
+  return {
+    id: row.id,
+    periodMonth: row.period_month,
+    ...inputs,
+    notes: row.notes || "",
+    createdByUserId: row.created_by_user_id || null,
+    createdByName: row.created_by_name || "",
+    createdAt: row.created_at || null,
+    updatedByUserId: row.updated_by_user_id || null,
+    updatedByName: row.updated_by_name || "",
+    updatedAt: row.updated_at || null
+  };
+}
+
 function buildFounderTargetHistory(rows) {
   const versions = new Map();
   for (const row of rows || []) {
@@ -4955,17 +4994,18 @@ app.get("/api/founder/orders", requireAuth, requireAdmin, async (req, res) => {
   }
 });
 
-app.get("/api/founder/pnl", requireAuth, requireAdmin, async (req, res) => {
+app.get("/api/founder/products", requireAuth, requireAdmin, async (req, res) => {
   const startedAt = Date.now();
   let queryMs = 0;
+  let rowCount = 0;
   try {
-    const { monthKey, monthStart } = parseFounderMonthKey(req.query.month || reportEngine.todayIst().slice(0, 7));
+    const { fromDate, toDate } = resolveReportRange(req.query);
     const factsVersion = await getReportFactsVersion();
-    const cacheKey = buildReportCacheKey("founder-pnl", {
-      fromDate: monthStart,
-      toDate: monthStart,
-      agentMode: "MONTH",
-      agentUserId: monthKey,
+    const cacheKey = buildReportCacheKey("founder-products", {
+      fromDate,
+      toDate,
+      agentMode: "ALL",
+      agentUserId: null,
       factsVersion
     });
     const canUseCache = String(req.query.refresh || "") !== "1";
@@ -4973,6 +5013,7 @@ app.get("/api/founder/pnl", requireAuth, requireAdmin, async (req, res) => {
     if (canUseCache) {
       const cached = readReportCache(cacheKey);
       if (cached) {
+        rowCount = Array.isArray(cached?.dashboard?.skuSales) ? cached.dashboard.skuSales.length : 0;
         applyReportCache(req, res);
         res.setHeader("X-Report-Cache", "HIT");
         return res.json(cached);
@@ -4980,29 +5021,31 @@ app.get("/api/founder/pnl", requireAuth, requireAdmin, async (req, res) => {
     }
 
     const queryStartedAt = Date.now();
-    const { data, error } = await supabase.rpc("get_founder_pnl_dashboard", {
-      p_month: monthStart
+    const { data, error } = await supabase.rpc("get_founder_products_dashboard", {
+      p_start_date: fromDate,
+      p_end_date: toDate
     });
     queryMs = Date.now() - queryStartedAt;
 
     if (error) {
-      console.error("get_founder_pnl_dashboard failed", error);
+      console.error("get_founder_products_dashboard failed", error);
       return res.status(isStatementTimeoutError(error) ? 504 : 500).json({
         success: false,
         error: isStatementTimeoutError(error)
-          ? "Founder PNL query timed out for this month."
-          : (error.message || "Failed to load founder PNL dashboard"),
+          ? "Founder products query timed out for this range."
+          : (error.message || "Failed to load founder products dashboard"),
         supabase_error: error
       });
     }
 
     const dashboard = typeof data === "string" ? JSON.parse(data) : (data || {});
+    rowCount = Array.isArray(dashboard?.skuSales) ? dashboard.skuSales.length : 0;
+    applyReportCache(req, res);
     const responseBody = {
       success: true,
-      month: monthKey,
+      range: { from: fromDate, to: toDate },
       dashboard
     };
-    applyReportCache(req, res);
     if (canUseCache) {
       writeReportCache(cacheKey, responseBody);
       res.setHeader("X-Report-Cache", "MISS");
@@ -5011,49 +5054,128 @@ app.get("/api/founder/pnl", requireAuth, requireAdmin, async (req, res) => {
   } catch (err) {
     res.status(err.statusCode || 500).json({ success: false, error: err.message });
   } finally {
-    logReportTiming("founder-pnl", startedAt, queryMs, 1);
+    logReportTiming("founder-products", startedAt, queryMs, rowCount);
   }
 });
 
-app.post("/api/founder/pnl/inputs", requireAuth, requireAdmin, async (req, res) => {
+app.get("/api/founder/customers", requireAuth, requireAdmin, async (req, res) => {
+  const startedAt = Date.now();
+  let queryMs = 0;
+  let rowCount = 0;
   try {
-    const { monthStart } = parseFounderMonthKey(req.body?.month);
-    const notes = String(req.body?.notes || "").trim() || null;
-
-    const { data, error } = await supabase.rpc("save_founder_pnl_inputs", {
-      p_period_month: monthStart,
-      p_cost_of_product: parseFounderMoneyValue(req.body?.costOfProduct, "costOfProduct"),
-      p_ad_spends: parseFounderMoneyValue(req.body?.adSpends, "adSpends"),
-      p_shipping_charges: parseFounderMoneyValue(req.body?.shippingCharges, "shippingCharges"),
-      p_shiprocket_platform_fees: parseFounderMoneyValue(req.body?.shiprocketPlatformFees, "shiprocketPlatformFees"),
-      p_shopify_commission: parseFounderMoneyValue(req.body?.shopifyCommission, "shopifyCommission"),
-      p_shopify_platform_fees: parseFounderMoneyValue(req.body?.shopifyPlatformFees, "shopifyPlatformFees"),
-      p_shopify_apps_fees: parseFounderMoneyValue(req.body?.shopifyAppsFees, "shopifyAppsFees"),
-      p_gokwik_commission: parseFounderMoneyValue(req.body?.gokwikCommission, "gokwikCommission"),
-      p_gokwik_engage_fees: parseFounderMoneyValue(req.body?.gokwikEngageFees, "gokwikEngageFees"),
-      p_gokwik_engage_marketing: parseFounderMoneyValue(req.body?.gokwikEngageMarketing, "gokwikEngageMarketing"),
-      p_marketing_team_expense: parseFounderMoneyValue(req.body?.marketingTeamExpense, "marketingTeamExpense"),
-      p_shoot_cost: parseFounderMoneyValue(req.body?.shootCost, "shootCost"),
-      p_abandoned_cart_closing_team: parseFounderMoneyValue(req.body?.abandonedCartClosingTeam, "abandonedCartClosingTeam"),
-      p_agency_cost: parseFounderMoneyValue(req.body?.agencyCost, "agencyCost"),
-      p_website_team_cost: parseFounderMoneyValue(req.body?.websiteTeamCost, "websiteTeamCost"),
-      p_notes: notes,
-      p_updated_by_user_id: req.user?.id || null,
-      p_updated_by_name: req.user?.employeeName || null
+    const { fromDate, toDate } = resolveReportRange(req.query);
+    const factsVersion = await getReportFactsVersion();
+    const cacheKey = buildReportCacheKey("founder-customers", {
+      fromDate,
+      toDate,
+      agentMode: "ALL",
+      agentUserId: null,
+      factsVersion
     });
+    const canUseCache = String(req.query.refresh || "") !== "1";
+
+    if (canUseCache) {
+      const cached = readReportCache(cacheKey);
+      if (cached) {
+        rowCount = Number(cached?.dashboard?.totals?.totalCustomers || 0);
+        applyReportCache(req, res);
+        res.setHeader("X-Report-Cache", "HIT");
+        return res.json(cached);
+      }
+    }
+
+    const queryStartedAt = Date.now();
+    const { data, error } = await supabase.rpc("get_founder_customers_dashboard", {
+      p_start_date: fromDate,
+      p_end_date: toDate
+    });
+    queryMs = Date.now() - queryStartedAt;
 
     if (error) {
-      return res.status(500).json({
+      console.error("get_founder_customers_dashboard failed", error);
+      return res.status(isStatementTimeoutError(error) ? 504 : 500).json({
         success: false,
-        error: error.message || "Failed to save founder PNL inputs",
+        error: isStatementTimeoutError(error)
+          ? "Founder customers query timed out for this range."
+          : (error.message || "Failed to load founder customers dashboard"),
         supabase_error: error
       });
     }
 
-    clearReportCache();
+    const dashboard = typeof data === "string" ? JSON.parse(data) : (data || {});
+    rowCount = Number(dashboard?.totals?.totalCustomers || 0);
+    applyReportCache(req, res);
+    const responseBody = {
+      success: true,
+      range: { from: fromDate, to: toDate },
+      dashboard
+    };
+    if (canUseCache) {
+      writeReportCache(cacheKey, responseBody);
+      res.setHeader("X-Report-Cache", "MISS");
+    }
+    res.json(responseBody);
+  } catch (err) {
+    res.status(err.statusCode || 500).json({ success: false, error: err.message });
+  } finally {
+    logReportTiming("founder-customers", startedAt, queryMs, rowCount);
+  }
+});
+
+app.get("/api/founder/monthly-inputs", requireAuth, requireAdmin, async (req, res) => {
+  try {
+    const { monthKey, monthStart } = parseFounderMonthKey(req.query.month || reportEngine.todayIst().slice(0, 7));
+    const { data, error } = await supabase
+      .from("founder_monthly_inputs")
+      .select("*")
+      .eq("period_month", monthStart)
+      .maybeSingle();
+
+    if (error) throw error;
+
+    res.json({
+      success: true,
+      month: monthKey,
+      inputs: normalizeFounderMonthlyInputsRow(data)
+    });
+  } catch (err) {
+    res.status(err.statusCode || 500).json({ success: false, error: err.message });
+  }
+});
+
+app.post("/api/founder/monthly-inputs", requireAuth, requireAdmin, async (req, res) => {
+  try {
+    const { monthKey, monthStart } = parseFounderMonthKey(req.body?.month);
+    const notes = String(req.body?.notes || "").trim() || null;
+    const now = new Date().toISOString();
+
+    const payload = {
+      period_month: monthStart,
+      notes,
+      created_by_user_id: req.user?.id || null,
+      created_by_name: req.user?.employeeName || null,
+      created_at: now,
+      updated_by_user_id: req.user?.id || null,
+      updated_by_name: req.user?.employeeName || null,
+      updated_at: now
+    };
+
+    for (const [key, column] of FOUNDER_MONTHLY_INPUT_FIELDS) {
+      payload[column] = parseFounderMoneyValue(req.body?.[key], key);
+    }
+
+    const { data, error } = await supabase
+      .from("founder_monthly_inputs")
+      .upsert(payload, { onConflict: "period_month" })
+      .select("*")
+      .single();
+
+    if (error) throw error;
+
     res.status(201).json({
       success: true,
-      result: typeof data === "string" ? JSON.parse(data) : (data || {})
+      month: monthKey,
+      inputs: normalizeFounderMonthlyInputsRow(data)
     });
   } catch (err) {
     res.status(err.statusCode || 500).json({ success: false, error: err.message });

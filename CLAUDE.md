@@ -15,7 +15,7 @@ Internal order-operations dashboard for Glasafe, a D2C e-commerce brand (India; 
   - `customers/` - Shopify customer sync flow, currently `customerSync.js`.
   - `storeCredit/` - store-credit-specific enrichment, currently `storeCreditService.js`.
   - `shared/` - helpers reused by multiple Shopify flows, currently `syncConfig.js` and `money.js`.
-- `backend/sql/` - 50 `.sql` files defining Postgres RPCs/views/indexes. **Applied manually** - see the hazard callout in [Database](#database-supabase).
+- `backend/sql/` - 60 `.sql` files defining Postgres RPCs/views/indexes. **Applied manually** - see the hazard callout in [Database](#database-supabase).
 - `frontend/*.html` - 10 pages, each with shared `<link>`/`<script>` tags plus one large inline `<style>` and one large inline `<script>` (inline-per-page is the accepted status quo - do not extract).
 - `frontend/js/premium-ux.js` -> `window.PremiumUX` / `window.apiFetch` - transport (fetch wrapper with credentials, JSON helper) + UX chrome (toasts, button/section loading states, dialog handling, nav-link highlighting).
 - `frontend/js/helpers.js` -> `window.WorkspaceUtils` - shared formatting/parsing utilities (`escapeHtml`, `formatMoney`, `formatDate`, `parseDbTimestamp`, `debounce`, sort-direction persistence).
@@ -23,10 +23,36 @@ Internal order-operations dashboard for Glasafe, a D2C e-commerce brand (India; 
 
 ### Backend file meaning
 
+**Folder rule:** `backend/scripts/` holds runnable entrypoints and manual harnesses; `backend/services/` holds reusable app/domain logic; `backend/shopify/` holds Shopify-specific integration internals.
+
+#### Scripts
+
 | File | What it is for | Why it lives there |
 |---|---|---|
+| `backend/scripts/sync.js` | Main CSV ingestion command for Delhivery, Shiprocket, ABC, Kwikengage, and Ozontel uploads; dedupes source rows, upserts source tables, then calls `update_master_orders` | `scripts/` is for operator-run or server-spawned entrypoints, not reusable library code |
+| `backend/scripts/manage-user.js` | Interactive CLI for creating users, resetting passwords, and toggling active status in `employee_users` | It is a one-off admin command, so it belongs in `scripts/` rather than request-path service code |
 | `backend/scripts/fetch-shopify.js` | CLI/server entrypoint for Shopify order sync | `scripts/` is for runnable commands and wrappers |
 | `backend/scripts/fetch-shopify-customers.js` | CLI/server entrypoint for Shopify customer sync | `scripts/` is for runnable commands and wrappers |
+| `backend/scripts/test-work-ui.js` | Safe jsdom harness that loads `work.html`, stubs `fetch`, and checks client-side workspace behavior without touching Supabase | It is a manual verification harness, not an application service and not part of the regular test runner |
+| `backend/scripts/test-reports.js` | Manual end-to-end report harness that boots the app, seeds synthetic data in live Supabase, and checks report behavior | It is an operator test script with side effects, so it stays in `scripts/` and outside `npm test` |
+| `backend/scripts/test-workspace-save.js` | Manual live-DB harness for workspace save flows, including temporary users, order mutations, and cleanup | It is a deliberate operational test entrypoint with side effects, not reusable runtime logic |
+
+#### Services
+
+| File | What it is for | Why it lives there |
+|---|---|---|
+| `backend/services/courierStatus.js` | Normalizes raw Delhivery and Shiprocket shipment states into Glasafe's canonical delivery status model (`In Transit`, `OFD`, `DELIVERED`, `NDR`, `RTO`) | This logic is reusable domain behavior shared by sync/import flows, not a standalone command |
+| `backend/services/reportEngine.js` | Node-side report computation helpers: IST date math, journey-transition attribution, chunked Supabase reads, and fallback report assembly | It is reusable reporting domain logic used by app routes/tests rather than a runnable script |
+| `backend/services/csWorkspace.js` | Canonical CS action definitions plus validation, normalization, patch-building, and summary generation for lead replacement, debit note, store credit, and refund actions | It centralizes CS workspace business rules so routes do not duplicate workflow logic |
+| `backend/services/updateMasterOrders.js` | Batched RPC orchestrator for `update_master_orders`, `update_order_journey_logs`, and `refresh_report_order_facts`, including retry and perf logging | It is shared backend write-orchestration logic that multiple sync entrypoints can call |
+| `backend/services/syncService.js` | Shared sync-status readers and log-text parsers used to summarize import/sync runs and downstream `updateMasterOrders` outcomes | It is reusable application logic for sync monitoring, not a direct entrypoint |
+| `backend/services/paymentMethod.js` | Derives Glasafe payment-method classification from Shopify order payloads, including store-credit handling and amount inspection | It is domain logic reused by Shopify ingestion/mapping, not a command wrapper |
+| `backend/services/workspaceOrderFilters.js` | Pure helpers that decide whether an order belongs in the NDR, OFD, or RTO workspace queues based on canonical status and delivered/cancelled signals | It isolates queue-membership rules so filters stay reusable and testable outside route handlers |
+
+#### Shopify modules
+
+| File | What it is for | Why it lives there |
+|---|---|---|
 | `backend/shopify/client/graphqlClient.js` | Shared authenticated Shopify GraphQL POST + retry behavior | `client/` holds vendor transport code |
 | `backend/shopify/storeCredit/storeCreditService.js` | Fetches Shopify customer `storeCreditAccounts` totals | `storeCredit/` names the business concept directly |
 | `backend/shopify/orders/orderSync.js` | Order backfill config, fetch, row mapping, upsert, `updateMasterOrders` handoff | `orders/` owns order-sync behavior |
@@ -46,7 +72,7 @@ Internal order-operations dashboard for Glasafe, a D2C e-commerce brand (India; 
 | `cs-workspace.html` | Post-delivery resolution: lead replacement, debit note, store credit, refund | Customer Service |
 | `abc-workspace.html` | Abandoned-cart calling queue | ABC/tele-sales agents |
 | `report.html` | Team + operational reports (COD/ABC/OPS team, OFD-NDR-RTO, agent, team performance) | team leads + admins |
-| `founder-dashboard.html` | Order KPIs, P&L, targets, trend charts - **ADMIN only** (server-enforced) | founder |
+| `founder-dashboard.html` | Order KPIs, product sales analysis, customer analytics, monthly inputs, targets, trend charts - **ADMIN only** (server-enforced) | founder |
 | `users.html` | Employee CRUD, roles, permissions, report tags | user-management admins |
 
 ## How to run & test
@@ -71,9 +97,9 @@ From `backend/`:
 
 ## Database (Supabase)
 
-Postgres, accessed via the service-role key (`@supabase/supabase-js`). Key tables: `employee_users`, `master_orders`, `order_journey_logs`, `order_logs`, `abc_leads`, `report_order_facts`, `daily_agent_team_assignments`, `founder_dashboard_targets`, `deleted_journey_events`, `shopify`, `shopify_customers`, `delhivery`, `shiprocket`.
+Postgres, accessed via the service-role key (`@supabase/supabase-js`). Key tables: `employee_users`, `master_orders`, `order_journey_logs`, `order_logs`, `abc_leads`, `report_order_facts`, `daily_agent_team_assignments`, `founder_dashboard_targets`, `founder_monthly_inputs`, `deleted_journey_events`, `shopify`, `shopify_customers`, `delhivery`, `shiprocket`.
 
-RPCs (defined in `backend/sql/`, called via `.rpc()`): `get_workspace_orders_paginated`, `get_abc_workspace_orders_paginated`, `save_abc_workspace_case`, `delete_abc_workspace_case`, `get_cod_confirmation_orders_paginated`, `get_ops_workspace_orders_paginated`, `save_workspace_case`, `get_cs_workspace_orders_paginated_v2`, `save_cs_workspace_case`, `record_manual_rto_transition`, `delete_workspace_action`, `update_master_orders`, `refresh_report_order_facts`, `get_team_performance_dashboard_v2`, `get_report_summary`, `get_agent_performance_report`, `get_recent_transitions_report`, `get_operations_report`, `get_cod_team_report_v2`, `get_abc_team_report_v2`, `get_ops_team_report`, `get_ofd_ndr_rto_report`, `get_founder_orders_dashboard`, `get_founder_pnl_dashboard`, `save_founder_pnl_inputs`, `save_founder_orders_targets`, `get_daily_ndr_work_report`.
+RPCs (defined in `backend/sql/`, called via `.rpc()`): `get_workspace_orders_paginated`, `get_abc_workspace_orders_paginated`, `save_abc_workspace_case`, `delete_abc_workspace_case`, `get_cod_confirmation_orders_paginated`, `get_ops_workspace_orders_paginated`, `save_workspace_case`, `get_cs_workspace_orders_paginated_v2`, `save_cs_workspace_case`, `record_manual_rto_transition`, `delete_workspace_action`, `update_master_orders`, `refresh_report_order_facts`, `get_team_performance_dashboard_v2`, `get_report_summary`, `get_agent_performance_report`, `get_recent_transitions_report`, `get_operations_report`, `get_cod_team_report_v2`, `get_abc_team_report_v2`, `get_ops_team_report`, `get_ofd_ndr_rto_report`, `get_founder_orders_dashboard`, `get_founder_products_dashboard`, `get_founder_customers_dashboard`, `save_founder_orders_targets`, `get_daily_ndr_work_report`.
 
 > **HAZARD:** `backend/sql/*.sql` is applied **manually** in the Supabase SQL editor - there is no migration runner. Editing a `.sql` file in this repo does **not** change the database. Any RPC/schema change requires running the updated file in the Supabase SQL editor as a separate step, and keeping the file and the deployed function in sync.
 
