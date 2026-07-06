@@ -12,6 +12,84 @@ Append-only, newest entry first. Per `CLAUDE.md`'s Worklog protocol: after each 
 
 ---
 
+## 2026-07-06 - Tune founder dashboard SQL for index-backed execution
+- What: Reworked the founder Customers, Products, and Orders RPC SQL to avoid full-history scans and unblock the intended indexes without changing the JSON payloads. The customer path now limits lifetime fallback to active customers missing usable `shopify_customers` AOV, drops the redundant Shopify customer lookup index, and keeps the manual Supabase SQL-editor apply step explicit; the pre-existing `idx_shopify_order_clean_created_at` was left alone because it uses a different normalized order-key expression.
+- Files: `backend/sql/founder_dashboard_customers.sql`, `backend/sql/founder_dashboard_products.sql`, `backend/sql/founder_dashboard_orders.sql`, `docs/WORKLOG.md`
+- Verification: `git diff --check -- backend/sql/founder_dashboard_customers.sql backend/sql/founder_dashboard_products.sql backend/sql/founder_dashboard_orders.sql`; `npm.cmd test` from `backend`
+- Commit(s): (pending commit in this working tree)
+
+## 2026-07-04 - Use Shopify customer history for founder returning customers
+- What: Updated the Founder Customers RPC so lifetime customer classification is matched by `customer_id` against `shopify_customers`, using raw Shopify order history only as a fallback when the customer snapshot is missing. This keeps in-range counts on placed orders while grounding returning/new logic in the broader historical customer dataset.
+- Files: `backend/sql/founder_dashboard_customers.sql`, `frontend/founder-dashboard.html`, `docs/WORKLOG.md`
+- Verification: targeted source review of `shopify_customers` join and fallback flow; `cmd /c npm test` from `backend`
+- Commit(s): (pending commit in this working tree)
+
+## 2026-07-04 - Align founder returning customer rate with Shopify
+- What: Changed the Founder Customers segmentation so returning customers are defined by first-ever Shopify order date before the selected range, matching Shopify's returning customer rate logic. Kept total customer counts based on all placed orders, while sales and AOV continue to exclude cancelled and RTO orders.
+- Files: `backend/sql/founder_dashboard_customers.sql`, `frontend/founder-dashboard.html`, `docs/WORKLOG.md`
+- Verification: targeted source review of new/returning classification and customer copy; `cmd /c npm test` from `backend`
+- Commit(s): (pending commit in this working tree)
+
+## 2026-07-04 - Rebase founder customers dashboard on Shopify orders
+- What: Rewrote `get_founder_customers_dashboard` to count customers from Shopify order activity instead of delivered-only report facts, including cancelled orders and ordered-value AOV/revenue so the Customers tab aligns with Shopify's definition. Also updated the Founder Dashboard customer copy to describe the new counting logic.
+- Files: `backend/sql/founder_dashboard_customers.sql`, `frontend/founder-dashboard.html`, `docs/WORKLOG.md`
+- Verification: source review of the rewritten SQL/CTE flow and removed delivered-only filters; `cmd /c npm test` from `backend`
+- Commit(s): (pending commit in this working tree)
+
+## 2026-07-04 - Fix founder report date bucketing to Shopify IST
+- What: Updated `refresh_report_order_facts` so report sale dates prefer the earliest Shopify `created_at` per order, with `master_orders.order_date` kept as a fallback for non-Shopify orders. Added a matching Shopify normalized-order-date index so full and scoped fact refreshes can rebuild founder month buckets without re-scanning the whole table inefficiently.
+- Files: `backend/sql/report/report_order_facts.sql`, `backend/sql/report/report_indexes.sql`, `docs/WORKLOG.md`
+- Verification: `git diff --check -- backend/sql/report/report_order_facts.sql backend/sql/report/report_indexes.sql docs/WORKLOG.md`; targeted source review of founder dashboards using `report_order_facts`
+- Commit(s): (pending commit in this working tree)
+
+## 2026-07-04 - Simplify founder customers metrics to AOV
+- What: Removed the unhelpful top-customers lifetime-value block from the founder Customers dashboard and replaced the LTV KPI with selected-range delivered AOV. The Customers RPC now returns `avgOrderValue` instead of LTV-style sales-per-customer aggregates, which also trims unnecessary SQL work from the endpoint.
+- Files: `backend/sql/founder_dashboard_customers.sql`, `frontend/founder-dashboard.html`, `docs/WORKLOG.md`
+- Verification: inline-script syntax compile for `frontend/founder-dashboard.html`; `git diff --check -- backend/sql/founder_dashboard_customers.sql frontend/founder-dashboard.html docs/WORKLOG.md`
+- Commit(s): (pending commit in this working tree)
+
+## 2026-07-04 - Optimize founder customers dashboard query path
+- What: Reworked the founder Customers RPC to stop deduplicating the full historical `shopify` table on every request. The query now starts from range-active delivered orders, derives the active customer set, then expands to lifetime history only for those customer IDs, with new partial indexes added for the delivered-facts and Shopify customer lookup paths.
+- Files: `backend/sql/founder_dashboard_customers.sql`, `docs/WORKLOG.md`
+- Verification: `git diff --check -- backend/sql/founder_dashboard_customers.sql`; targeted source review of the rewritten CTE flow and added indexes
+- Commit(s): (pending commit in this working tree)
+
+## 2026-07-04 - Add founder customers dashboard tab and RPC
+- What: Added a delivered-only Customers dashboard path for founders with a new Supabase RPC, cached admin API route, and inline founder-dashboard tab covering total/new/returning customers, repeat rate, LTV, segment splits, and top customers. The SQL is still manual-apply: `backend/sql/founder_dashboard_customers.sql` must be run in the Supabase SQL editor before the new route works.
+- Files: `backend/sql/founder_dashboard_customers.sql`, `backend/server.js`, `frontend/founder-dashboard.html`, `CLAUDE.md`, `docs/WORKLOG.md`
+- Verification: `node --check backend/server.js`; inline-script syntax compile for `frontend/founder-dashboard.html`; `npm.cmd test` from `backend`; targeted review of `backend/sql/founder_dashboard_customers.sql`
+- Commit(s): (pending commit in this working tree)
+
+## 2026-07-04 - Optimize founder products dashboard query path
+- What: Reworked the founder Products RPC to source delivered-order eligibility from `report_order_facts` instead of rebuilding RTO and delivered status from raw courier tables on every request. Added targeted lookup indexes and removed the redundant Shopify `distinct on (s.id)` pass so large month ranges do less scanning before SKU parsing and expansion.
+- Files: `backend/sql/founder_dashboard_products.sql`, `docs/WORKLOG.md`
+- Verification: `git diff --check -- backend/sql/founder_dashboard_products.sql`; targeted source review of `backend/sql/founder_dashboard_products.sql` against `backend/sql/report/report_order_facts.sql`
+- Commit(s): (pending commit in this working tree)
+
+## 2026-07-04 - Add founder products hover tooltip and SKU allocation column
+- What: Extended the founder Products tab so the category donut shows a shared hover tooltip with category, sold quantity, and allocation percentage. Added an Allocation % column to the SKU-wise sales table so each SKU shows its share of total delivered units in the selected range.
+- Files: `frontend/founder-dashboard.html`, `docs/WORKLOG.md`
+- Verification: inline-script syntax compile for `frontend/founder-dashboard.html`; `git diff --check -- frontend/founder-dashboard.html`
+- Commit(s): (pending commit in this working tree)
+
+## 2026-07-04 - Add founder products dashboard tab and RPC
+- What: Added a new founder Products tab with shared month-range controls, delivered-only SKU/category sales rendering, and a new Supabase RPC plus API route to serve the aggregated product dashboard payload. Kept the scope inline to the existing founder page and mirrored the existing founder orders cache and auth behavior.
+- Files: `backend/sql/founder_dashboard_products.sql`, `backend/server.js`, `frontend/founder-dashboard.html`, `CLAUDE.md`, `docs/WORKLOG.md`
+- Verification: `npm.cmd test` from `backend`; inline-script syntax compile for `frontend/founder-dashboard.html`; `node --check backend/server.js`; targeted diff review of SQL/API/frontend/docs changes
+- Commit(s): (pending commit in this working tree)
+
+## 2026-07-04 - Validate Supabase delivered SKU sales query inputs
+- What: Verified the live Supabase schemas and profiled Shopify, courier, mapping, and master-order data to design a production PostgreSQL query for delivered sales quantity by date and SKU. Confirmed the stable Shopify line-item key, checked duplicate and unmapped SKU patterns, and aligned delivered-order logic with the app's canonical master-order status model.
+- Files: `docs/WORKLOG.md`
+- Verification: read-only Supabase schema probes; full paginated validation scans of `shopify`, `product_map_items`, and `master_orders`; source review of `backend/shopify/orders/orderSync.js`, `backend/sql/update_master_orders.sql`, and `backend/sql/report/report_order_facts.sql`
+- Commit(s): (pending commit in this working tree)
+
+## 2026-07-04 - Remove Ozontel legacy fallback and add productive hours
+- What: Removed the `break_name` compatibility path from the Ozontel agent-login import so the sync now requires the real `break` column, and updated the team-performance report logic so `pause` rows with `MeetingReview` count toward productive time. Also kept the OFD / NDR / RTO report layout aligned with the new productive-hours column and dropped the `NDR to RTO` display block.
+- Files: `backend/scripts/sync.js`, `backend/sql/get_team_performance_dashboard.sql`, `frontend/report.html`, `docs/WORKLOG.md`
+- Verification: `node --check backend/scripts/sync.js`; inline-script compile check for `frontend/report.html`; `npm.cmd test` from `backend/`; manual source review of `backend/sql/get_team_performance_dashboard.sql`
+- Commit(s): (pending commit in this working tree)
+
 ## 2026-07-04 - Founder orders chart containment and smooth trend lines
 - What: Tightened the Founder Orders trend chart renderer so lines, markers, and hover targets stay inside the plot area, while restoring smooth curves with monotone cubic spline interpolation to avoid visual overshoot. Also shortened monthly axis labels and added chart headroom so peaks do not clip the frame.
 - Files: `frontend/founder-dashboard.html`, `docs/WORKLOG.md`
