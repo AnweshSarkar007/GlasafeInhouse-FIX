@@ -12,6 +12,12 @@ Append-only, newest entry first. Per `CLAUDE.md`'s Worklog protocol: after each 
 
 ---
 
+## 2026-07-06 - Add founder P&L drawer and MER wiring
+- What: Reintroduced founder P&L as a month-wise backend RPC plus a slide-in dashboard drawer, added `website_team_cost` to Monthly Inputs, and wired the Marketing MER tile to the same P&L snapshot instead of a placeholder. Packaging cost stays client-derived from qty buckets so the drawer can show the visible bucket breakdown without duplicating SQL.
+- Files: `backend/sql/founder_dashboard_pnl.sql`, `backend/sql/founder_monthly_inputs.sql`, `backend/server.js`, `frontend/founder-dashboard.html`, `CLAUDE.md`, `docs/WORKLOG.md`
+- Verification: `node --check backend/server.js`; inline-script syntax compile for `frontend/founder-dashboard.html`; `npm.cmd test` from `backend`; `git diff --check -- backend/server.js backend/sql/founder_monthly_inputs.sql backend/sql/founder_dashboard_pnl.sql frontend/founder-dashboard.html CLAUDE.md docs/WORKLOG.md`
+- Commit(s): (pending commit in this working tree)
+
 ## 2026-07-06 - Fix founder marketing return percentage
 - What: Corrected the Marketing section's `Return %` card to use returning customers divided by total customers for the selected month, instead of reusing the customers RPC's order-based repeat-rate field. This keeps the tile aligned with its label and the adjacent New/Return customer counts.
 - Files: `frontend/founder-dashboard.html`, `docs/WORKLOG.md`

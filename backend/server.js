@@ -4212,6 +4212,23 @@ function parseFounderMonthKey(rawValue) {
   };
 }
 
+function getMonthEndDateKey(year, month) {
+  const date = new Date(Date.UTC(year, month, 0));
+  return `${date.getUTCFullYear()}-${String(date.getUTCMonth() + 1).padStart(2, "0")}-${String(date.getUTCDate()).padStart(2, "0")}`;
+}
+
+function resolveFounderMonthRange(monthKey) {
+  const monthStart = `${monthKey}-01`;
+  const year = Number(monthKey.slice(0, 4));
+  const month = Number(monthKey.slice(5, 7));
+  const monthEnd = getMonthEndDateKey(year, month);
+  const today = reportEngine.todayIst();
+  return {
+    startDate: monthStart,
+    endDate: monthEnd > today ? today : monthEnd
+  };
+}
+
 const FOUNDER_MONTHLY_INPUT_FIELDS = [
   ["costOfProduct", "cost_of_product"],
   ["adSpendsGoogle", "ad_spends_google"],
@@ -4228,7 +4245,8 @@ const FOUNDER_MONTHLY_INPUT_FIELDS = [
   ["marketingTeamExpense", "marketing_team_expense"],
   ["shootCost", "shoot_cost"],
   ["abandonedCartClosingTeam", "abandoned_cart_closing_team"],
-  ["agencyCost", "agency_cost"]
+  ["agencyCost", "agency_cost"],
+  ["websiteTeamCost", "website_team_cost"]
 ];
 
 function normalizeFounderMonthlyInputsRow(row) {
@@ -5137,6 +5155,44 @@ app.get("/api/founder/monthly-inputs", requireAuth, requireAdmin, async (req, re
       success: true,
       month: monthKey,
       inputs: normalizeFounderMonthlyInputsRow(data)
+    });
+  } catch (err) {
+    res.status(err.statusCode || 500).json({ success: false, error: err.message });
+  }
+});
+
+app.get("/api/founder/pnl", requireAuth, requireAdmin, async (req, res) => {
+  try {
+    const { monthKey, monthStart } = parseFounderMonthKey(req.query.month || reportEngine.todayIst().slice(0, 7));
+    const { startDate, endDate } = resolveFounderMonthRange(monthKey);
+
+    const [metricsResult, inputsResult] = await Promise.all([
+      supabase.rpc("get_founder_pnl_dashboard", {
+        p_start_date: startDate,
+        p_end_date: endDate
+      }),
+      supabase
+        .from("founder_monthly_inputs")
+        .select("*")
+        .eq("period_month", monthStart)
+        .maybeSingle()
+    ]);
+
+    if (metricsResult.error) {
+      throw metricsResult.error;
+    }
+    if (inputsResult.error) {
+      throw inputsResult.error;
+    }
+
+    res.setHeader("Cache-Control", "no-store, no-cache, must-revalidate, proxy-revalidate");
+    res.setHeader("Pragma", "no-cache");
+    res.json({
+      success: true,
+      month: monthKey,
+      range: { from: startDate, to: endDate },
+      metrics: typeof metricsResult.data === "string" ? JSON.parse(metricsResult.data) : (metricsResult.data || {}),
+      inputs: normalizeFounderMonthlyInputsRow(inputsResult.data)
     });
   } catch (err) {
     res.status(err.statusCode || 500).json({ success: false, error: err.message });

@@ -162,6 +162,20 @@
     .marketing-status.is-error {
       color: var(--red);
     }
+    .hero-controls {
+      display: grid;
+      gap: 12px;
+      justify-items: stretch;
+    }
+    .hero-actions {
+      display: flex;
+      justify-content: flex-end;
+      gap: 10px;
+      flex-wrap: wrap;
+    }
+    .hero-actions .btn {
+      min-width: 128px;
+    }
     .page-shell {
       display: grid;
       gap: 16px;
@@ -1103,6 +1117,125 @@
       min-height: 18px;
       font-weight: 800;
     }
+    .pnl-drawer {
+      width: min(620px, 100%);
+      background: linear-gradient(180deg, #fffdfa 0%, #f8fafc 100%);
+    }
+    .pnl-toolbar {
+      display: grid;
+      grid-template-columns: minmax(0, 1fr) auto;
+      gap: 12px;
+      align-items: end;
+    }
+    .pnl-toolbar .actions {
+      justify-content: flex-end;
+    }
+    .pnl-toolbar input[type="month"] {
+      max-width: 160px;
+      min-height: 42px;
+    }
+    .pnl-status {
+      min-height: 18px;
+      color: var(--muted);
+      font-size: 12px;
+      line-height: 1.5;
+    }
+    .pnl-status.is-error {
+      color: var(--red);
+    }
+    .pnl-statement {
+      display: grid;
+      gap: 18px;
+    }
+    .pnl-group {
+      display: grid;
+      gap: 10px;
+    }
+    .pnl-group-title {
+      margin: 0;
+      font-size: 13px;
+      font-weight: 800;
+      letter-spacing: 0.06em;
+      text-transform: uppercase;
+      color: var(--muted);
+    }
+    .pnl-row {
+      display: flex;
+      justify-content: space-between;
+      gap: 16px;
+      align-items: flex-start;
+      padding: 10px 12px;
+      border-radius: 14px;
+      border: 1px solid rgba(148, 163, 184, 0.14);
+      background: rgba(248, 250, 252, 0.72);
+    }
+    .pnl-row.is-highlight {
+      background: rgba(255, 255, 255, 0.96);
+      border-color: rgba(37, 99, 235, 0.16);
+      box-shadow: 0 10px 24px rgba(15, 23, 42, 0.05);
+    }
+    .pnl-row.is-subtotal {
+      background: rgba(15, 23, 42, 0.04);
+      border-color: rgba(148, 163, 184, 0.22);
+    }
+    .pnl-row.is-total {
+      background: linear-gradient(135deg, rgba(37, 99, 235, 0.08), rgba(13, 148, 136, 0.08));
+      border-color: rgba(37, 99, 235, 0.18);
+    }
+    .pnl-label {
+      display: grid;
+      gap: 4px;
+      min-width: 0;
+    }
+    .pnl-label strong {
+      font-size: 13px;
+      letter-spacing: -0.01em;
+    }
+    .pnl-note {
+      color: var(--muted);
+      font-size: 12px;
+      line-height: 1.45;
+    }
+    .pnl-value {
+      text-align: right;
+      font-size: 14px;
+      font-weight: 800;
+      font-variant-numeric: tabular-nums;
+      white-space: nowrap;
+    }
+    .pnl-value.is-negative {
+      color: var(--red);
+    }
+    .pnl-breakdown {
+      margin: 0;
+      border-top: 1px dashed rgba(148, 163, 184, 0.24);
+      padding-top: 10px;
+      display: grid;
+      gap: 8px;
+    }
+    .pnl-breakdown summary {
+      cursor: pointer;
+      color: var(--slate);
+      font-size: 12px;
+      font-weight: 800;
+      letter-spacing: 0.02em;
+      list-style: none;
+    }
+    .pnl-breakdown summary::-webkit-details-marker {
+      display: none;
+    }
+    .pnl-breakdown-list {
+      display: grid;
+      gap: 6px;
+    }
+    .pnl-breakdown-item {
+      display: flex;
+      justify-content: space-between;
+      gap: 10px;
+      color: var(--muted);
+      font-size: 12px;
+      line-height: 1.45;
+    }
     @media (max-width: 1220px) {
       .founder-shell {
         grid-template-columns: 1fr;
@@ -1113,6 +1246,9 @@
       .marketing-toolbar input[type="month"] {
         max-width: none;
       }
+      .hero-actions {
+        justify-content: flex-start;
+      }
       .monthly-inputs-grid,
       .kpi-grid,
       .kpi-grid.five {
@@ -1122,6 +1258,11 @@
     @media (max-width: 820px) {
       .hero-grid {
         grid-template-columns: 1fr;
+      }
+      .hero-controls,
+      .hero-actions,
+      .hero-actions .btn {
+        width: 100%;
       }
       .panel-head,
       .field-inline {
@@ -1156,6 +1297,12 @@
       .monthly-inputs-toolbar {
         grid-template-columns: 1fr;
         align-items: start;
+      }
+      .pnl-toolbar {
+        grid-template-columns: 1fr;
+      }
+      .pnl-toolbar .actions {
+        justify-content: stretch;
       }
       .monthly-inputs-toolbar .toolbar-meta {
         justify-content: flex-start;
@@ -1227,14 +1374,19 @@
         <h1 id="heroTitle">Founder Dashboard - Orders</h1>
         <p id="heroSubtitle">Clean founder view for order volume, payment mix, COD performance, delivery outcomes, and target tracking. Every metric is computed on unique orders for the selected IST date range.</p>
       </div>
-      <div class="hero-meta">
-        <div class="hero-pill">
-          <span id="heroMetaLabel">Selected Range</span>
-          <strong id="heroRange">-</strong>
+      <div class="hero-controls">
+        <div class="hero-actions">
+          <button type="button" class="btn ghost" id="pnlBtn">P&amp;L</button>
         </div>
-        <div class="hero-pill">
-          <span>Last Refreshed</span>
-          <strong id="heroRefresh">-</strong>
+        <div class="hero-meta">
+          <div class="hero-pill">
+            <span id="heroMetaLabel">Selected Range</span>
+            <strong id="heroRange">-</strong>
+          </div>
+          <div class="hero-pill">
+            <span>Last Refreshed</span>
+            <strong id="heroRefresh">-</strong>
+          </div>
         </div>
       </div>
     </div>
@@ -1659,7 +1811,7 @@
           <div class="marketing-toolbar">
             <div class="marketing-summary">
               <h2 class="marketing-summary-title">Marketing Snapshot</h2>
-              <div class="marketing-summary-sub">Spend comes from Monthly Inputs. Revenue, new customers, returning customers, and return rate reuse the founder customers RPC for the same month.</div>
+              <div class="marketing-summary-sub">Spend comes from Monthly Inputs. Revenue and customer counts reuse the founder customers RPC for the same month, and MER is derived from the P&amp;L snapshot for that same window.</div>
             </div>
             <div class="field-group">
               <div class="field-label">Marketing Month</div>
@@ -1678,7 +1830,7 @@
             <div class="marketing-stat" data-metric="googleSpend"><span class="marketing-stat-label">Google Spend</span><strong class="marketing-stat-value">-</strong></div>
             <div class="marketing-stat" data-metric="totalSpend"><span class="marketing-stat-label">Total Spend</span><strong class="marketing-stat-value">-</strong></div>
             <div class="marketing-stat" data-metric="roas"><span class="marketing-stat-label">ROAS</span><strong class="marketing-stat-value">-</strong></div>
-            <div class="marketing-stat" data-metric="mer"><span class="marketing-stat-label" title="Available after PNL">MER</span><strong class="marketing-stat-value is-muted" title="Available after PNL">-</strong></div>
+            <div class="marketing-stat" data-metric="mer"><span class="marketing-stat-label" title="Derived from P&L">MER</span><strong class="marketing-stat-value is-muted" title="Derived from P&L">-</strong></div>
             <div class="marketing-stat" data-metric="newCustomers"><span class="marketing-stat-label">New Customers</span><strong class="marketing-stat-value">-</strong></div>
             <div class="marketing-stat" data-metric="returnCustomers"><span class="marketing-stat-label">Return Customers</span><strong class="marketing-stat-value">-</strong></div>
             <div class="marketing-stat" data-metric="cac"><span class="marketing-stat-label">CAC</span><strong class="marketing-stat-value">-</strong></div>
@@ -1809,6 +1961,44 @@
   </div>
 </aside>
 
+<div class="drawer-backdrop" id="pnlDrawerBackdrop"></div>
+<aside class="drawer pnl-drawer" id="pnlDrawer">
+  <div class="drawer-head">
+    <div style="display:flex; justify-content:space-between; gap:12px; align-items:flex-start;">
+      <div>
+        <h2 class="drawer-title">Founder P&amp;L</h2>
+        <div class="drawer-sub">Month-wise order, sales, packaging, and bottom-line view. Packaging cost is derived client-side from the qty buckets returned by the P&amp;L RPC.</div>
+      </div>
+      <button type="button" class="btn ghost" id="closePnlDrawerBtn">Close</button>
+    </div>
+  </div>
+  <div class="drawer-body">
+    <section class="drawer-card">
+      <div class="pnl-toolbar">
+        <div class="field-group">
+          <div class="field-label">P&amp;L Month</div>
+          <div class="field">
+            <label for="pnlMonth">Selected Month</label>
+            <input type="month" id="pnlMonth" />
+          </div>
+        </div>
+        <div class="actions">
+          <button type="button" class="btn secondary" id="pnlRefreshBtn">Refresh</button>
+        </div>
+      </div>
+      <div class="toolbar-meta">
+        <div class="meta-pill" id="pnlMonthPill">Month: -</div>
+        <div class="meta-pill" id="pnlStatePill">Ready</div>
+      </div>
+      <div class="pnl-status" id="pnlStatus">Load a month to view P&amp;L.</div>
+    </section>
+
+    <section class="drawer-card">
+      <div class="pnl-statement" id="pnlStatement"></div>
+    </section>
+  </div>
+</aside>
+
 <script src="./js/premium-ux.js?v=20260703"></script>
 <script src="./js/helpers.js?v=20260703"></script>
 <script>
@@ -1875,12 +2065,20 @@
         ["marketingTeamExpense", "Marketing Exp - Marketing Team"],
         ["shootCost", "Shoot Cost"],
         ["abandonedCartClosingTeam", "Abandoned Cart Closing Team"],
-        ["agencyCost", "Agency Cost"]
+        ["agencyCost", "Agency Cost"],
+        ["websiteTeamCost", "Website Team Cost"]
       ]
     }
   ];
 
   const MONTHLY_INPUT_FIELDS = MONTHLY_INPUT_SECTIONS.flatMap(section => section.fields);
+  const PNL_PACKAGING_RATES = {
+    "1": 10,
+    "2": 15,
+    "3": 15,
+    "4plus": 21,
+    unknown: 0
+  };
 
   const ORDERS_MIN_YEAR = 2024;
 
@@ -1925,7 +2123,14 @@
     marketingRequestId: 0,
     marketingOverview: null,
     marketingLoadedMonthKey: "",
-    marketingLoadedAt: ""
+    marketingLoadedAt: "",
+    pnlMonthKey: "",
+    pnlLoading: false,
+    pnlRequestController: null,
+    pnlRequestId: 0,
+    pnlOverview: null,
+    pnlLoadedMonthKey: "",
+    pnlOpen: false
   };
 
   const el = {
@@ -1938,6 +2143,7 @@
     heroTitle: document.getElementById("heroTitle"),
     heroSubtitle: document.getElementById("heroSubtitle"),
     heroMetaLabel: document.getElementById("heroMetaLabel"),
+    pnlBtn: document.getElementById("pnlBtn"),
     yearSelect: document.getElementById("yearSelect"),
     monthTabs: document.getElementById("monthTabs"),
     productsYearSelect: document.getElementById("productsYearSelect"),
@@ -2045,7 +2251,16 @@
     rtoTargetInput: document.getElementById("rtoTargetInput"),
     effectiveFromInput: document.getElementById("effectiveFromInput"),
     notesInput: document.getElementById("notesInput"),
-    drawerError: document.getElementById("drawerError")
+    drawerError: document.getElementById("drawerError"),
+    pnlDrawerBackdrop: document.getElementById("pnlDrawerBackdrop"),
+    pnlDrawer: document.getElementById("pnlDrawer"),
+    closePnlDrawerBtn: document.getElementById("closePnlDrawerBtn"),
+    pnlMonth: document.getElementById("pnlMonth"),
+    pnlRefreshBtn: document.getElementById("pnlRefreshBtn"),
+    pnlMonthPill: document.getElementById("pnlMonthPill"),
+    pnlStatePill: document.getElementById("pnlStatePill"),
+    pnlStatus: document.getElementById("pnlStatus"),
+    pnlStatement: document.getElementById("pnlStatement")
   };
 
   function getIstDateKey(date = new Date()) {
@@ -2201,6 +2416,12 @@
   }
 
   function getMonthlyInputsQueryString(monthKey = null) {
+    const params = new URLSearchParams();
+    if (monthKey) params.set("month", monthKey);
+    return params.toString();
+  }
+
+  function getPnlQueryString(monthKey = null) {
     const params = new URLSearchParams();
     if (monthKey) params.set("month", monthKey);
     return params.toString();
@@ -2877,6 +3098,141 @@
     node.classList.toggle("is-muted", muted);
   }
 
+  function toNumericOrZero(value) {
+    const numeric = Number(value);
+    return Number.isFinite(numeric) ? numeric : 0;
+  }
+
+  function formatMoneyOrDash(value) {
+    return Number.isFinite(value) ? formatMoney(value) : "-";
+  }
+
+  function formatRatioOrDash(value) {
+    return Number.isFinite(value)
+      ? `${Number(value).toLocaleString("en-IN", { minimumFractionDigits: 2, maximumFractionDigits: 2 })}x`
+      : "-";
+  }
+
+  function getPnlBucketLabel(bucket) {
+    if (bucket === "1") return "1 pc";
+    if (bucket === "2") return "2 pcs";
+    if (bucket === "3") return "3 pcs";
+    if (bucket === "4plus") return "4+ pcs";
+    return "No SKU qty";
+  }
+
+  function buildPackagingBuckets(qtyBuckets) {
+    const bucketMap = new Map((Array.isArray(qtyBuckets) ? qtyBuckets : []).map(bucket => [String(bucket.bucket || ""), bucket]));
+    return ["1", "2", "3", "4plus", "unknown"].map(bucketKey => {
+      const source = bucketMap.get(bucketKey) || {};
+      const orders = toNumericOrZero(source.orders);
+      const pieces = toNumericOrZero(source.pieces);
+      const rate = toNumericOrZero(PNL_PACKAGING_RATES[bucketKey]);
+      return {
+        bucket: bucketKey,
+        label: getPnlBucketLabel(bucketKey),
+        orders,
+        pieces,
+        rate,
+        total: orders * rate
+      };
+    });
+  }
+
+  function derivePnlSummary(metrics = {}, inputs = null) {
+    const orders = metrics.orders || {};
+    const sales = metrics.sales || {};
+    const pieces = metrics.pieces || {};
+    const normalizedInputs = inputs || {};
+    const packagingBuckets = buildPackagingBuckets(metrics.qtyBuckets);
+    const packagingCost = packagingBuckets.reduce((sum, bucket) => sum + bucket.total, 0);
+    const adSpends = toNumericOrZero(normalizedInputs.adSpendsGoogle) + toNumericOrZero(normalizedInputs.adSpendsMeta);
+    const shippingCharges = toNumericOrZero(normalizedInputs.shippingChargesShiprocket) + toNumericOrZero(normalizedInputs.shippingChargesDelhivery);
+    const totalIndirectExp =
+      toNumericOrZero(normalizedInputs.shiprocketPlatformFees) +
+      toNumericOrZero(normalizedInputs.shopifyCommission) +
+      toNumericOrZero(normalizedInputs.shopifyPlatformFees) +
+      toNumericOrZero(normalizedInputs.shopifyAppsFees) +
+      toNumericOrZero(normalizedInputs.gokwikCommission) +
+      toNumericOrZero(normalizedInputs.gokwikEngageFees) +
+      toNumericOrZero(normalizedInputs.gokwikEngageMarketing) +
+      packagingCost +
+      toNumericOrZero(normalizedInputs.marketingTeamExpense) +
+      toNumericOrZero(normalizedInputs.abandonedCartClosingTeam) +
+      toNumericOrZero(normalizedInputs.shootCost) +
+      toNumericOrZero(normalizedInputs.agencyCost);
+    const basicSales = toNumericOrZero(sales.basicSales);
+    const contribution = basicSales
+      - toNumericOrZero(normalizedInputs.costOfProduct)
+      - adSpends
+      - shippingCharges;
+    const platformLevelPerformance = contribution - totalIndirectExp;
+    const websiteTeamCost = toNumericOrZero(normalizedInputs.websiteTeamCost);
+    const finalPerformance = platformLevelPerformance - websiteTeamCost;
+    const denominatorForMer = adSpends + totalIndirectExp;
+    const bleedOnSalesPct = basicSales > 0
+      ? ((basicSales - adSpends - totalIndirectExp) / basicSales) * 100
+      : NaN;
+    const mer = denominatorForMer > 0 ? basicSales / denominatorForMer : NaN;
+    const nonCancelledOrders = toNumericOrZero(orders.netOrders);
+    const aovExcludingCancelled = nonCancelledOrders > 0
+      ? toNumericOrZero(sales.totalSalesNet) / nonCancelledOrders
+      : NaN;
+
+    return {
+      orders: {
+        total: toNumericOrZero(orders.total),
+        cancelled: toNumericOrZero(orders.cancelled),
+        delivered: toNumericOrZero(orders.delivered),
+        rto: toNumericOrZero(orders.rto),
+        netOrders: toNumericOrZero(orders.netOrders)
+      },
+      sales: {
+        totalSalesNet: toNumericOrZero(sales.totalSalesNet),
+        deliveredSales: toNumericOrZero(sales.deliveredSales),
+        deliveredGst: toNumericOrZero(sales.deliveredGst),
+        basicSales
+      },
+      pieces: {
+        totalPiecesSold: toNumericOrZero(pieces.totalPiecesSold)
+      },
+      directCosts: {
+        costOfProduct: toNumericOrZero(normalizedInputs.costOfProduct),
+        adSpends,
+        shippingCharges
+      },
+      indirectCosts: {
+        shiprocketPlatformFees: toNumericOrZero(normalizedInputs.shiprocketPlatformFees),
+        shopifyCommission: toNumericOrZero(normalizedInputs.shopifyCommission),
+        shopifyPlatformFees: toNumericOrZero(normalizedInputs.shopifyPlatformFees),
+        shopifyAppsFees: toNumericOrZero(normalizedInputs.shopifyAppsFees),
+        gokwikCommission: toNumericOrZero(normalizedInputs.gokwikCommission),
+        gokwikEngageFees: toNumericOrZero(normalizedInputs.gokwikEngageFees),
+        gokwikEngageMarketing: toNumericOrZero(normalizedInputs.gokwikEngageMarketing),
+        packagingCost,
+        marketingTeamExpense: toNumericOrZero(normalizedInputs.marketingTeamExpense),
+        abandonedCartClosingTeam: toNumericOrZero(normalizedInputs.abandonedCartClosingTeam),
+        shootCost: toNumericOrZero(normalizedInputs.shootCost),
+        agencyCost: toNumericOrZero(normalizedInputs.agencyCost)
+      },
+      packagingBuckets,
+      calculations: {
+        totalIndirectExp,
+        contribution,
+        platformLevelPerformance,
+        websiteTeamCost,
+        finalPerformance,
+        bleedOnSalesPct,
+        mer,
+        aovExcludingCancelled
+      }
+    };
+  }
+
+  async function fetchPnlSnapshot(monthKey, signal) {
+    return apiFetch(`/api/founder/pnl?${getPnlQueryString(monthKey)}`, { signal });
+  }
+
   function renderMarketingOverview() {
     const overview = state.marketingOverview || {};
     const spend = overview.spend || {};
@@ -2891,12 +3247,13 @@
     const returnCustomerPct = hasTotalCustomers && Number.isFinite(customers.returningCustomers)
       ? (customers.returningCustomers * 100) / totalCustomers
       : NaN;
+    const mer = overview.pnl?.calculations?.mer;
 
     setMarketingMetric("metaSpend", Number.isFinite(spend.metaSpend) ? formatMoney(spend.metaSpend) : "-", !Number.isFinite(spend.metaSpend));
     setMarketingMetric("googleSpend", Number.isFinite(spend.googleSpend) ? formatMoney(spend.googleSpend) : "-", !Number.isFinite(spend.googleSpend));
     setMarketingMetric("totalSpend", hasSpend ? formatMoney(totalSpend) : "-", !hasSpend);
     setMarketingMetric("roas", hasSpend && Number.isFinite(rangeRevenue) ? `${(rangeRevenue / totalSpend).toLocaleString("en-IN", { minimumFractionDigits: 2, maximumFractionDigits: 2 })}x` : "-", !(hasSpend && Number.isFinite(rangeRevenue)));
-    setMarketingMetric("mer", "-", true);
+    setMarketingMetric("mer", formatRatioOrDash(mer), !Number.isFinite(mer));
     setMarketingMetric("newCustomers", Number.isFinite(newCustomers) ? formatCount(newCustomers) : "-", !Number.isFinite(newCustomers));
     setMarketingMetric("returnCustomers", Number.isFinite(customers.returningCustomers) ? formatCount(customers.returningCustomers) : "-", !Number.isFinite(customers.returningCustomers));
     setMarketingMetric("cac", hasSpend && hasNewCustomers ? formatMoney(totalSpend / newCustomers) : "-", !(hasSpend && hasNewCustomers));
@@ -2925,18 +3282,22 @@
 
     const monthKey = state.marketingMonthKey;
     try {
-      const [inputsResult, customersResult] = await Promise.allSettled([
+      const [inputsResult, customersResult, pnlResult] = await Promise.allSettled([
         apiFetch(`/api/founder/monthly-inputs?${getMonthlyInputsQueryString(monthKey)}`, {
           signal: controller.signal
         }),
         apiFetch(`/api/founder/customers?${getMarketingCustomersQueryString(refresh)}`, {
           signal: controller.signal
-        })
+        }),
+        fetchPnlSnapshot(monthKey, controller.signal)
       ]);
       if (requestId !== state.marketingRequestId) return;
 
       const inputs = inputsResult.status === "fulfilled" ? (inputsResult.value?.inputs || null) : null;
       const dashboard = customersResult.status === "fulfilled" ? (customersResult.value?.dashboard || null) : null;
+      const pnl = pnlResult.status === "fulfilled"
+        ? derivePnlSummary(pnlResult.value?.metrics || {}, pnlResult.value?.inputs || null)
+        : null;
       const metaSpend = inputs && inputs.adSpendsMeta !== null && inputs.adSpendsMeta !== undefined ? Number(inputs.adSpendsMeta) : null;
       const googleSpend = inputs && inputs.adSpendsGoogle !== null && inputs.adSpendsGoogle !== undefined ? Number(inputs.adSpendsGoogle) : null;
       const spendPresent = metaSpend !== null || googleSpend !== null;
@@ -2947,6 +3308,7 @@
       const failedParts = [];
       if (inputsResult.status === "rejected" && inputsResult.reason?.name !== "AbortError") failedParts.push("spend");
       if (customersResult.status === "rejected" && customersResult.reason?.name !== "AbortError") failedParts.push("customers");
+      if (pnlResult.status === "rejected" && pnlResult.reason?.name !== "AbortError") failedParts.push("pnl");
 
       state.marketingOverview = {
         spend: { metaSpend, googleSpend, totalSpend },
@@ -2957,6 +3319,7 @@
           rangeRevenue: Number(rawAggregates.rangeRevenue ?? NaN),
           repeatRatePct: Number(totals.repeatRatePct ?? NaN)
         },
+        pnl,
         hasError: failedParts.length > 0,
         queryState: failedParts.length > 0 ? "Partial data" : "Up to date",
         statusText: failedParts.length
@@ -2971,6 +3334,7 @@
       state.marketingOverview = {
         spend: {},
         customers: {},
+        pnl: null,
         hasError: true,
         queryState: "Load failed",
         statusText: error.message || "Failed to load marketing overview."
@@ -3497,7 +3861,7 @@
     state.drawerOpen = open;
     el.drawer.classList.toggle("open", open);
     el.drawerBackdrop.classList.toggle("open", open);
-    document.body.style.overflow = open ? "hidden" : "";
+    document.body.style.overflow = open || state.pnlOpen ? "hidden" : "";
     if (open) {
       populateTargetFormFromCurrent();
       loadHistory(false);
@@ -3560,6 +3924,177 @@
     el.marketingMonth.disabled = state.marketingLoading;
     if (!state.marketingLoading && !state.marketingOverview) {
       el.marketingQueryState.textContent = "Ready";
+    }
+  }
+
+  function syncPnlControls() {
+    el.pnlMonth.value = state.pnlMonthKey;
+    el.pnlMonth.max = getIstMonthKey();
+    el.pnlMonth.disabled = state.pnlLoading;
+    el.pnlRefreshBtn.disabled = state.pnlLoading || !state.pnlMonthKey;
+    el.pnlRefreshBtn.textContent = state.pnlLoading ? "Refreshing..." : "Refresh";
+    el.pnlMonthPill.textContent = `Month: ${formatMonthLabel(state.pnlMonthKey)}`;
+  }
+
+  function renderPnlValue(value, formatter = formatMoneyOrDash) {
+    const formatted = formatter(value);
+    const negative = Number.isFinite(value) && value < 0;
+    return `<span class="pnl-value${negative ? " is-negative" : ""}">${escapeHtml(formatted)}</span>`;
+  }
+
+  function renderPnlRow({ label, note = "", value, formatter = formatMoneyOrDash, className = "" }) {
+    return `
+      <div class="pnl-row${className ? ` ${className}` : ""}">
+        <div class="pnl-label">
+          <strong>${escapeHtml(label)}</strong>
+          ${note ? `<div class="pnl-note">${escapeHtml(note)}</div>` : ""}
+        </div>
+        ${renderPnlValue(value, formatter)}
+      </div>
+    `;
+  }
+
+  function renderPnlDrawer() {
+    const overview = state.pnlOverview || {};
+    const summary = overview.summary || derivePnlSummary({}, null);
+    const inputsMissing = !overview.inputs;
+    const packagingBreakdown = summary.packagingBuckets.map(bucket => `
+      <div class="pnl-breakdown-item">
+        <span>${escapeHtml(bucket.label)}: ${escapeHtml(formatCount(bucket.orders))} orders x ${escapeHtml(formatMoney(bucket.rate))}</span>
+        <strong>${escapeHtml(formatMoney(bucket.total))}</strong>
+      </div>
+    `).join("");
+
+    el.pnlStatement.innerHTML = `
+      <section class="pnl-group">
+        <h3 class="pnl-group-title">Sales</h3>
+        ${renderPnlRow({ label: "Total Orders", note: "All orders in the applied order-date window.", value: summary.orders.total, formatter: value => formatCount(value), className: "is-highlight" })}
+        ${renderPnlRow({ label: "Delivered Orders", note: "Delivered and not marked RTO or cancelled in report facts.", value: summary.orders.delivered, formatter: value => formatCount(value) })}
+        ${renderPnlRow({ label: "Cancelled Orders", note: "Actual cancelled only: cancelled and not RTO/C2P.", value: summary.orders.cancelled, formatter: value => formatCount(value) })}
+        ${renderPnlRow({ label: "RTO Orders", value: summary.orders.rto, formatter: value => formatCount(value) })}
+        ${renderPnlRow({ label: "No of Pcs Sold", note: "Parsed raw line-item quantities on non-cancelled, non-RTO orders.", value: summary.pieces.totalPiecesSold, formatter: value => formatCount(value) })}
+        ${renderPnlRow({ label: "AOV (Total Sales - Cancellation)", note: "Non-cancelled sales divided by non-cancelled order count.", value: summary.calculations.aovExcludingCancelled })}
+        ${renderPnlRow({ label: "Delivered Sales", value: summary.sales.deliveredSales })}
+        ${renderPnlRow({ label: "GST on Delivered", note: "Shopify per-order tax summed over delivered orders.", value: summary.sales.deliveredGst })}
+        ${renderPnlRow({ label: "Basic Sales (less GST)", value: summary.sales.basicSales, className: "is-total" })}
+      </section>
+      <section class="pnl-group">
+        <h3 class="pnl-group-title">Direct Costs</h3>
+        ${renderPnlRow({ label: "Cost of Product", value: summary.directCosts.costOfProduct })}
+        ${renderPnlRow({ label: "Ad Spends", note: "Meta + Google from Monthly Inputs.", value: summary.directCosts.adSpends })}
+        ${renderPnlRow({ label: "Shipping Charges", note: "Shiprocket + Delhivery from Monthly Inputs.", value: summary.directCosts.shippingCharges })}
+        ${renderPnlRow({ label: "Contribution", value: summary.calculations.contribution, className: "is-subtotal" })}
+      </section>
+      <section class="pnl-group">
+        <h3 class="pnl-group-title">Indirect Expenses</h3>
+        ${renderPnlRow({ label: "Shiprocket Platform Fees", value: summary.indirectCosts.shiprocketPlatformFees })}
+        ${renderPnlRow({ label: "Shopify Commission", value: summary.indirectCosts.shopifyCommission })}
+        ${renderPnlRow({ label: "Shopify Platform Fees", value: summary.indirectCosts.shopifyPlatformFees })}
+        ${renderPnlRow({ label: "Shopify Apps Fees", value: summary.indirectCosts.shopifyAppsFees })}
+        ${renderPnlRow({ label: "GoKwik Commission", value: summary.indirectCosts.gokwikCommission })}
+        ${renderPnlRow({ label: "GoKwik Engage Fees", value: summary.indirectCosts.gokwikEngageFees })}
+        ${renderPnlRow({ label: "GoKwik Engage Marketing", value: summary.indirectCosts.gokwikEngageMarketing })}
+        <div class="pnl-row">
+          <div class="pnl-label">
+            <strong>Packaging Cost</strong>
+            <div class="pnl-note">Computed from per-order piece buckets on non-cancelled, non-RTO orders.</div>
+            <details class="pnl-breakdown">
+              <summary>View packaging bucket breakdown</summary>
+              <div class="pnl-breakdown-list">
+                ${packagingBreakdown}
+              </div>
+            </details>
+          </div>
+          ${renderPnlValue(summary.indirectCosts.packagingCost)}
+        </div>
+        ${renderPnlRow({ label: "Marketing Team Expense", value: summary.indirectCosts.marketingTeamExpense })}
+        ${renderPnlRow({ label: "Abandoned Cart Closing Team", value: summary.indirectCosts.abandonedCartClosingTeam })}
+        ${renderPnlRow({ label: "Shoot Cost", value: summary.indirectCosts.shootCost })}
+        ${renderPnlRow({ label: "Agency Cost", value: summary.indirectCosts.agencyCost })}
+        ${renderPnlRow({ label: "Total Indirect Exp", value: summary.calculations.totalIndirectExp, className: "is-subtotal" })}
+      </section>
+      <section class="pnl-group">
+        <h3 class="pnl-group-title">Results</h3>
+        ${renderPnlRow({ label: "Platform-level Performance", value: summary.calculations.platformLevelPerformance, className: "is-highlight" })}
+        ${renderPnlRow({ label: "Bleed on Sales %", note: "Basic Sales - Ad Spends - Total Indirect Exp, divided by Basic Sales.", value: summary.calculations.bleedOnSalesPct, formatter: value => Number.isFinite(value) ? `${Number(value).toLocaleString("en-IN", { minimumFractionDigits: 2, maximumFractionDigits: 2 })}%` : "-" })}
+        ${renderPnlRow({ label: "MER", note: "Basic Sales / (Ad Spends + Total Indirect Exp).", value: summary.calculations.mer, formatter: formatRatioOrDash })}
+        ${renderPnlRow({ label: "Website Team Cost", value: summary.calculations.websiteTeamCost })}
+        ${renderPnlRow({ label: "Final Performance", value: summary.calculations.finalPerformance, className: "is-total" })}
+      </section>
+    `;
+
+    el.pnlStatePill.textContent = overview.queryState || "Ready";
+    el.pnlStatus.textContent = overview.statusText
+      || (inputsMissing
+        ? `No Monthly Inputs row saved for ${formatMonthLabel(state.pnlMonthKey)}. Showing order-derived metrics with 0 for manual expense inputs.`
+        : `Month: ${formatMonthLabel(state.pnlMonthKey)}`);
+    el.pnlStatus.classList.toggle("is-error", Boolean(overview.hasError));
+    syncPnlControls();
+  }
+
+  function setPnlDrawerOpen(open) {
+    state.pnlOpen = open;
+    el.pnlDrawer.classList.toggle("open", open);
+    el.pnlDrawerBackdrop.classList.toggle("open", open);
+    document.body.style.overflow = open || state.drawerOpen ? "hidden" : "";
+    if (open) {
+      syncPnlControls();
+      if (state.pnlLoadedMonthKey !== state.pnlMonthKey && !state.pnlLoading) {
+        loadPnl(false);
+      } else {
+        renderPnlDrawer();
+      }
+    }
+  }
+
+  async function loadPnl(refresh = false) {
+    if (!state.pnlMonthKey) return;
+    if (state.pnlRequestController) state.pnlRequestController.abort();
+
+    const requestId = ++state.pnlRequestId;
+    const controller = new AbortController();
+    state.pnlRequestController = controller;
+    state.pnlLoading = true;
+    state.pnlStatus.textContent = refresh ? "Refreshing P&L..." : "Loading P&L...";
+    state.pnlStatus.classList.remove("is-error");
+    state.pnlStatePill.textContent = refresh ? "Refreshing" : "Loading";
+    syncPnlControls();
+
+    try {
+      const result = await fetchPnlSnapshot(state.pnlMonthKey, controller.signal);
+      if (requestId !== state.pnlRequestId) return;
+      state.pnlOverview = {
+        month: result.month,
+        range: result.range,
+        metrics: result.metrics || {},
+        inputs: result.inputs || null,
+        summary: derivePnlSummary(result.metrics || {}, result.inputs || null),
+        hasError: false,
+        queryState: "Up to date",
+        statusText: result.inputs
+          ? `Month: ${formatMonthLabel(state.pnlMonthKey)}`
+          : `No Monthly Inputs row saved for ${formatMonthLabel(state.pnlMonthKey)}. Showing order-derived metrics with 0 for manual expense inputs.`
+      };
+      state.pnlLoadedMonthKey = state.pnlMonthKey;
+      renderPnlDrawer();
+    } catch (error) {
+      if (error?.name === "AbortError" || requestId !== state.pnlRequestId) return;
+      state.pnlOverview = {
+        month: state.pnlMonthKey,
+        range: null,
+        metrics: {},
+        inputs: null,
+        summary: derivePnlSummary({}, null),
+        hasError: true,
+        queryState: "Load failed",
+        statusText: error.message || "Failed to load P&L."
+      };
+      renderPnlDrawer();
+    } finally {
+      if (requestId !== state.pnlRequestId) return;
+      state.pnlLoading = false;
+      if (state.pnlRequestController === controller) state.pnlRequestController = null;
+      syncPnlControls();
     }
   }
 
@@ -3747,6 +4282,11 @@
     syncMarketingControls();
   }
 
+  function setDefaultPnlMonth() {
+    state.pnlMonthKey = getIstMonthKey();
+    syncPnlControls();
+  }
+
   function applyMonthSelection(month) {
     if (month < 1 || month > 12) return;
     const start = state.ordersMonthStart;
@@ -3917,6 +4457,15 @@
   el.cancelSaveBtn.addEventListener("click", () => setDrawerOpen(false));
   el.drawerBackdrop.addEventListener("click", () => setDrawerOpen(false));
   el.saveTargetsBtn.addEventListener("click", saveTargets);
+  el.pnlBtn.addEventListener("click", () => setPnlDrawerOpen(true));
+  el.closePnlDrawerBtn.addEventListener("click", () => setPnlDrawerOpen(false));
+  el.pnlDrawerBackdrop.addEventListener("click", () => setPnlDrawerOpen(false));
+  el.pnlMonth.addEventListener("change", () => {
+    state.pnlMonthKey = el.pnlMonth.value || getIstMonthKey();
+    syncPnlControls();
+    if (state.pnlOpen) loadPnl(false);
+  });
+  el.pnlRefreshBtn.addEventListener("click", () => loadPnl(true));
 
   el.monthlyInputsMonth.addEventListener("change", () => {
     state.monthlyInputsMonthKey = el.monthlyInputsMonth.value;
@@ -3935,6 +4484,10 @@
   PremiumUX.initLogout();
 
   window.addEventListener("keydown", event => {
+    if (event.key === "Escape" && state.pnlOpen) {
+      setPnlDrawerOpen(false);
+      return;
+    }
     if (event.key === "Escape" && state.drawerOpen) {
       setDrawerOpen(false);
     }
@@ -3956,6 +4509,7 @@
       setDefaultOrdersRange();
       setDefaultMonthlyInputsMonth();
       setDefaultMarketingMonth();
+      setDefaultPnlMonth();
       await loadCurrentUser();
       loadMarketingOverview(false);
       await loadOrdersDashboard(false);

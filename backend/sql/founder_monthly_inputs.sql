@@ -41,6 +41,7 @@ create table if not exists public.founder_monthly_inputs (
   shoot_cost numeric(14,2) not null default 0,
   abandoned_cart_closing_team numeric(14,2) not null default 0,
   agency_cost numeric(14,2) not null default 0,
+  website_team_cost numeric(14,2) not null default 0,
   notes text,
   created_by_user_id uuid,
   created_by_name text,
@@ -53,6 +54,9 @@ create table if not exists public.founder_monthly_inputs (
 );
 
 alter table public.founder_monthly_inputs enable row level security;
+
+alter table if exists public.founder_monthly_inputs
+  add column if not exists website_team_cost numeric(14,2) not null default 0;
 
 revoke all on table public.founder_monthly_inputs from public;
 revoke all on table public.founder_monthly_inputs from anon;
