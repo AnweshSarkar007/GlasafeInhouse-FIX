@@ -12,6 +12,12 @@ Append-only, newest entry first. Per `CLAUDE.md`'s Worklog protocol: after each 
 
 ---
 
+## 2026-07-06 - Replace founder P&L with monthly inputs
+- What: Removed the founder P&L dashboard route/SQL surface and replaced it with a direct-table Monthly Inputs section on the founder dashboard. The new flow uses `founder_monthly_inputs`, keeps the shared month parsing and money validation helpers, and drops the retired P&L table/RPCs from the SQL editor script.
+- Files: `backend/server.js`, `backend/sql/founder_monthly_inputs.sql`, `backend/sql/founder_dashboard_pnl.sql`, `frontend/founder-dashboard.html`, `CLAUDE.md`, `docs/WORKLOG.md`
+- Verification: `node --check backend/server.js`; inline-script syntax compile for `frontend/founder-dashboard.html`; `npm.cmd test` from `backend`; `git diff --check`
+- Commit(s): `6b3a9c1` Replace founder pnl with monthly inputs
+
 ## 2026-07-06 - Match founder returning customers to Shopify order history
 - What: Persisted Shopify `numberOfOrders` into `shopify_customers.orders_count` and changed the founder Customers RPC to classify New vs Returning from placed-order history instead of revenue-only orders. Revenue, AOV, and other sales metrics still exclude cancelled and RTO orders; only the lifetime classification basis changed.
 - Files: `backend/shopify/customers/customerSync.js`, `backend/sql/add_shopify_customers.sql`, `backend/sql/founder_dashboard_customers.sql`, `backend/test/shopifyCustomers.test.js`, `docs/WORKLOG.md`
