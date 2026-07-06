@@ -493,6 +493,38 @@
       grid-template-columns: repeat(2, minmax(0, 1fr));
       gap: 12px;
     }
+    .monthly-inputs-section {
+      display: grid;
+      gap: 12px;
+      padding: 16px;
+      border-radius: 16px;
+      border: 1px solid rgba(148, 163, 184, 0.16);
+      background: rgba(248, 250, 252, 0.8);
+    }
+    .monthly-inputs-section-head {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 12px;
+      flex-wrap: wrap;
+    }
+    .monthly-inputs-section-title {
+      font-size: 13px;
+      font-weight: 800;
+      letter-spacing: 0.04em;
+      text-transform: uppercase;
+      color: var(--slate);
+    }
+    .monthly-inputs-section-note {
+      font-size: 12px;
+      color: var(--muted);
+      line-height: 1.45;
+    }
+    .monthly-inputs-section-grid {
+      display: grid;
+      grid-template-columns: repeat(2, minmax(0, 1fr));
+      gap: 12px;
+    }
     .monthly-inputs-grid .field input,
     .monthly-inputs-grid .field textarea,
     .field textarea#monthlyInputsNotes {
@@ -977,6 +1009,7 @@
         flex: 1 1 0;
       }
       .monthly-inputs-grid,
+      .monthly-inputs-section-grid,
       .kpi-grid,
       .kpi-grid.five {
         grid-template-columns: 1fr;
@@ -1620,24 +1653,44 @@
     }
   };
 
-  const MONTHLY_INPUT_FIELDS = [
-    ["costOfProduct", "Cost of Product"],
-    ["adSpendsGoogle", "Ad Spends (Google)"],
-    ["adSpendsMeta", "Ad Spends (Meta)"],
-    ["shippingChargesShiprocket", "Shipping Charges - Shiprocket"],
-    ["shippingChargesDelhivery", "Shipping Charges - Delhivery"],
-    ["shiprocketPlatformFees", "Shiprocket Platform Fees"],
-    ["shopifyCommission", "Shopify Commission"],
-    ["shopifyPlatformFees", "Shopify Platform Fees"],
-    ["shopifyAppsFees", "Shopify Apps Fees"],
-    ["gokwikCommission", "GoKwik Commission"],
-    ["gokwikEngageFees", "GoKwik Engage Fees"],
-    ["gokwikEngageMarketing", "GoKwik Engage Marketing"],
-    ["marketingTeamExpense", "Marketing Team Expense"],
-    ["shootCost", "Shoot Cost"],
-    ["abandonedCartClosingTeam", "Abandoned Cart Closing Team"],
-    ["agencyCost", "Agency Cost"],
+  const MONTHLY_INPUT_SECTIONS = [
+    {
+      title: "Product and Ads",
+      note: "Core spend inputs tied to acquisition and unit cost.",
+      fields: [
+        ["costOfProduct", "Cost of Product"],
+        ["adSpendsGoogle", "Ad Spends (Google)"],
+        ["adSpendsMeta", "Ad Spends (Meta)"]
+      ]
+    },
+    {
+      title: "Shipping and Platform",
+      note: "Logistics and commerce platform fees.",
+      fields: [
+        ["shippingChargesShiprocket", "Shipping Charges - Shiprocket"],
+        ["shippingChargesDelhivery", "Shipping Charges - Delhivery"],
+        ["shiprocketPlatformFees", "Shiprocket Platform Fees"],
+        ["shopifyCommission", "Shopify Commission"],
+        ["shopifyPlatformFees", "Shopify Platform Fees"],
+        ["shopifyAppsFees", "Shopify Apps Fees"],
+        ["gokwikCommission", "GoKwik Commission"],
+        ["gokwikEngageFees", "GoKwik Engage Fees"],
+        ["gokwikEngageMarketing", "GoKwik Engage Marketing"]
+      ]
+    },
+    {
+      title: "Team and Creative",
+      note: "Internal and external execution costs.",
+      fields: [
+        ["marketingTeamExpense", "Marketing Exp - Marketing Team"],
+        ["shootCost", "Shoot Cost"],
+        ["abandonedCartClosingTeam", "Abandoned Cart Closing Team"],
+        ["agencyCost", "Agency Cost"]
+      ]
+    }
   ];
+
+  const MONTHLY_INPUT_FIELDS = MONTHLY_INPUT_SECTIONS.flatMap(section => section.fields);
 
   const ORDERS_MIN_YEAR = 2024;
 
@@ -3161,13 +3214,26 @@
 
   function buildMonthlyInputsFields() {
     const row = state.monthlyInputsRow || {};
-    return MONTHLY_INPUT_FIELDS.map(([key, label]) => {
-      const inputId = `monthlyInputs-${key}`;
+    return MONTHLY_INPUT_SECTIONS.map(section => {
+      const fieldsHtml = section.fields.map(([key, label]) => {
+        const inputId = `monthlyInputs-${key}`;
+        return `
+          <div class="field">
+            <label for="${escapeHtml(inputId)}">${escapeHtml(label)}</label>
+            <input type="number" id="${escapeHtml(inputId)}" min="0" step="0.01" value="${escapeHtml(row[key] ?? 0)}" />
+          </div>
+        `;
+      }).join("");
       return `
-        <div class="field">
-          <label for="${escapeHtml(inputId)}">${escapeHtml(label)}</label>
-          <input type="number" id="${escapeHtml(inputId)}" min="0" step="0.01" value="${escapeHtml(row[key] ?? 0)}" />
-        </div>
+        <section class="monthly-inputs-section">
+          <div class="monthly-inputs-section-head">
+            <div class="monthly-inputs-section-title">${escapeHtml(section.title)}</div>
+            <div class="monthly-inputs-section-note">${escapeHtml(section.note)}</div>
+          </div>
+          <div class="monthly-inputs-section-grid">
+            ${fieldsHtml}
+          </div>
+        </section>
       `;
     }).join("");
   }
