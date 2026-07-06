@@ -12,6 +12,12 @@ Append-only, newest entry first. Per `CLAUDE.md`'s Worklog protocol: after each 
 
 ---
 
+## 2026-07-06 - Fix founder new vs returning customer segmentation
+- What: Corrected the founder Customers segmentation so New means no earlier non-EX Shopify order before the selected range and Returning means at least one earlier non-EX Shopify order before the selected range. Kept revenue and AOV logic unchanged, still excluding cancelled and RTO orders.
+- Files: `backend/sql/founder_dashboard_customers.sql`, `frontend/founder-dashboard.html`, `docs/WORKLOG.md`
+- Verification: `npm.cmd test` from `backend`; `git diff --check -- backend/sql/founder_dashboard_customers.sql frontend/founder-dashboard.html docs/WORKLOG.md`
+- Commit(s): (pending commit in this working tree)
+
 ## 2026-07-06 - Fix Monthly Inputs null hint reference
 - What: Removed the stale `monthlyInputsHint` DOM write from the founder Monthly Inputs toolbar so loading the section no longer throws `Cannot set properties of null`. The toolbar remains compact and the view/edit/save flow is unchanged.
 - Files: `frontend/founder-dashboard.html`, `docs/WORKLOG.md`

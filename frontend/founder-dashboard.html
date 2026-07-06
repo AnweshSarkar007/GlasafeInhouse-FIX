@@ -1520,7 +1520,7 @@
       <div class="surface-head">
         <div>
           <div class="surface-title">Customer Analytics</div>
-          <div class="surface-sub">Range activity is windowed on Shopify order creation in IST. Historical customer status is matched by Shopify customer ID, with sales excluding cancelled and RTO orders.</div>
+          <div class="surface-sub">Range activity is windowed on Shopify order creation in IST. New vs Returning is based on whether the customer had an earlier non-EX Shopify order before the selected range, with sales excluding cancelled and RTO orders.</div>
         </div>
       </div>
       <div class="surface-body">
@@ -1529,7 +1529,7 @@
           <section class="section">
             <div>
               <h2>Customer KPIs</h2>
-              <div class="section-note">Returning customers are determined from historical Shopify customer records matched by customer ID. Sales in this view continue to exclude cancelled and RTO orders.</div>
+              <div class="section-note">Returning customers had at least one earlier non-EX Shopify order before the selected range. Sales in this view continue to exclude cancelled and RTO orders.</div>
             </div>
             <div class="kpi-grid five" id="rowCustomerKpis"></div>
           </section>
@@ -2676,14 +2676,14 @@
         title: "New Customers",
         count: Number(totals.newCustomers || 0),
         percent: percentOf(totals.newCustomers, totalCustomers),
-        sub: "Fewer than 2 lifetime eligible orders",
+        sub: "No earlier orders before selected range",
         accent: "rgba(21, 128, 61, 0.12)"
       },
       {
         title: "Returning Customers",
         count: Number(totals.returningCustomers || 0),
         percent: percentOf(totals.returningCustomers, totalCustomers),
-        sub: "2 or more lifetime eligible orders",
+        sub: "At least 1 earlier order before selected range",
         accent: "rgba(180, 83, 9, 0.12)"
       },
       {

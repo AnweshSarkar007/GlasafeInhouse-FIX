@@ -84,6 +84,19 @@ active_customers as (
   from range_customer_orders rco
   where rco.customer_id is not null
 ),
+prior_customer_history as (
+  -- Returning means the customer had any earlier placed Shopify order before the selected range.
+  select ac.customer_id
+  from active_customers ac
+  where exists (
+    select 1
+    from public.shopify s
+    where s.customer_id = ac.customer_id
+      and s.created_at < (p_start_date::timestamp at time zone 'Asia/Kolkata')
+      and coalesce(trim(s.name), '') !~* '^EX-'
+      and coalesce(nullif(trim(s.order_id_clean), ''), replace(replace(s.name, '#', ''), ' ', '')) is not null
+  )
+),
 customers_needing_fallback as (
   select ac.customer_id
   from active_customers ac
@@ -195,12 +208,14 @@ classified as (
     ra.range_orders,
     ra.range_revenue_orders,
     ra.range_revenue,
-    (cl.lifetime_orders < 2) as is_new,
-    (cl.lifetime_orders >= 2) as is_returning,
+    (pch.customer_id is null) as is_new,
+    (pch.customer_id is not null) as is_returning,
     (cl.lifetime_orders >= 2) as is_repeat_lifetime
   from range_activity ra
   join customer_lifetime cl
     on cl.customer_id = ra.customer_id
+  left join prior_customer_history pch
+    on pch.customer_id = ra.customer_id
 ),
 summary as (
   select
