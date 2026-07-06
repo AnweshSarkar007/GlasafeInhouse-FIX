@@ -501,6 +501,10 @@
       border: 1px solid rgba(148, 163, 184, 0.16);
       background: rgba(248, 250, 252, 0.8);
     }
+    .monthly-inputs-section.compact {
+      padding: 12px 14px;
+      gap: 10px;
+    }
     .monthly-inputs-section-head {
       display: flex;
       align-items: center;
@@ -524,6 +528,9 @@
       display: grid;
       grid-template-columns: repeat(2, minmax(0, 1fr));
       gap: 12px;
+    }
+    .monthly-inputs-section-grid.tight {
+      grid-template-columns: repeat(3, minmax(0, 1fr));
     }
     .monthly-inputs-grid .field input,
     .monthly-inputs-grid .field textarea,
@@ -1656,7 +1663,7 @@
   const MONTHLY_INPUT_SECTIONS = [
     {
       title: "Product and Ads",
-      note: "Core spend inputs tied to acquisition and unit cost.",
+      note: "Acquisition and product cost inputs.",
       fields: [
         ["costOfProduct", "Cost of Product"],
         ["adSpendsGoogle", "Ad Spends (Google)"],
@@ -3225,12 +3232,12 @@
         `;
       }).join("");
       return `
-        <section class="monthly-inputs-section">
+        <section class="monthly-inputs-section ${escapeHtml(section.title === "Product and Ads" ? "compact" : "")}">
           <div class="monthly-inputs-section-head">
             <div class="monthly-inputs-section-title">${escapeHtml(section.title)}</div>
             <div class="monthly-inputs-section-note">${escapeHtml(section.note)}</div>
           </div>
-          <div class="monthly-inputs-section-grid">
+          <div class="monthly-inputs-section-grid ${escapeHtml(section.title === "Product and Ads" ? "tight" : "")}">
             ${fieldsHtml}
           </div>
         </section>

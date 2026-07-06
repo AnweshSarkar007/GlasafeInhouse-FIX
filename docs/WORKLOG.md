@@ -12,6 +12,12 @@ Append-only, newest entry first. Per `CLAUDE.md`'s Worklog protocol: after each 
 
 ---
 
+## 2026-07-06 - Compact founder Product and Ads inputs
+- What: Tightened the Product and Ads Monthly Inputs card so it uses a denser layout and shorter copy, matching the visual weight of the Shipping and Team sections. The field order and saved payload stayed unchanged.
+- Files: `frontend/founder-dashboard.html`, `docs/WORKLOG.md`
+- Verification: inline-script syntax compile for `frontend/founder-dashboard.html`; `git diff --check -- frontend/founder-dashboard.html`
+- Commit(s): (pending commit in this working tree)
+
 ## 2026-07-06 - Group founder monthly inputs fields
 - What: Reorganized the founder Monthly Inputs form into grouped sections so ads, shipping/platform, and team/creative costs read as a structured form instead of one flat list. The saved payload and database shape did not change.
 - Files: `frontend/founder-dashboard.html`, `docs/WORKLOG.md`
