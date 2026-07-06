@@ -69,7 +69,6 @@ range_customer_orders as (
     from public.shopify s
     where s.created_at >= (p_start_date::timestamp at time zone 'Asia/Kolkata')
       and s.created_at < ((p_end_date + 1)::timestamp at time zone 'Asia/Kolkata')
-      and coalesce(trim(s.name), '') !~* '^EX-'
       and coalesce(nullif(trim(s.order_id_clean), ''), replace(replace(s.name, '#', ''), ' ', '')) is not null
   ) base
   order by order_key, updated_at desc nulls last, created_at desc nulls last, auto_id desc
@@ -93,7 +92,6 @@ prior_customer_history as (
     from public.shopify s
     where s.customer_id = ac.customer_id
       and s.created_at < (p_start_date::timestamp at time zone 'Asia/Kolkata')
-      and coalesce(trim(s.name), '') !~* '^EX-'
       and coalesce(nullif(trim(s.order_id_clean), ''), replace(replace(s.name, '#', ''), ' ', '')) is not null
   )
 ),
@@ -151,8 +149,7 @@ lifetime_customer_orders_fallback as (
     from public.shopify s
     join customers_needing_fallback cnf
       on cnf.customer_id = s.customer_id
-    where coalesce(trim(s.name), '') !~* '^EX-'
-      and coalesce(nullif(trim(s.order_id_clean), ''), replace(replace(s.name, '#', ''), ' ', '')) is not null
+    where coalesce(nullif(trim(s.order_id_clean), ''), replace(replace(s.name, '#', ''), ' ', '')) is not null
   ) base
   order by order_key, updated_at desc nulls last, created_at desc nulls last, auto_id desc
 ),
