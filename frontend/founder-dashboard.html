@@ -1520,7 +1520,7 @@
       <div class="surface-head">
         <div>
           <div class="surface-title">Customer Analytics</div>
-          <div class="surface-sub">Range activity is windowed on Shopify order creation in IST. New vs Returning is based on whether the customer had an earlier Shopify order before the selected range, with sales excluding cancelled and RTO orders.</div>
+          <div class="surface-sub">Range activity is windowed on Shopify order creation in IST. New vs Returning is classified per order using the customer&apos;s prior Shopify order history at purchase time, with guest orders matched by email and sales excluding cancelled and RTO orders.</div>
         </div>
       </div>
       <div class="surface-body">
@@ -1529,7 +1529,7 @@
           <section class="section">
             <div>
               <h2>Customer KPIs</h2>
-              <div class="section-note">Returning customers had at least one earlier Shopify order before the selected range. Sales in this view continue to exclude cancelled and RTO orders.</div>
+              <div class="section-note">Returning orders come from identities with at least one earlier Shopify order at the time of purchase. Guest checkouts are matched by email, and customer counts can overlap across the two segments.</div>
             </div>
             <div class="kpi-grid five" id="rowCustomerKpis"></div>
           </section>
@@ -1537,7 +1537,7 @@
           <section class="section">
             <div>
               <h2>New vs Returning</h2>
-              <div class="section-note">Range-only customer, order, and sales split across the two customer segments.</div>
+              <div class="section-note">Range-only customer, order, and sales split across the two segments. Customer counts are distinct per segment, while order share follows Shopify-style returning-order logic.</div>
             </div>
             <div class="panel">
               <div class="panel-body" style="padding-top:0;">
@@ -1548,7 +1548,7 @@
                       <th>Customers</th>
                       <th>Orders</th>
                       <th>Sales</th>
-                      <th>% of Customers</th>
+                      <th>% of Orders</th>
                     </tr>
                   </thead>
                   <tbody id="newVsReturningBody"></tbody>
@@ -2588,14 +2588,14 @@
     `).join("");
   }
 
-  function renderNewVsReturningTable(rows, totalCustomers) {
+  function renderNewVsReturningTable(rows, totalOrders) {
     el.newVsReturningBody.innerHTML = rows.map(row => `
       <tr>
         <td class="metric-name">${escapeHtml(row.segment || "-")}</td>
         <td>${escapeHtml(formatCount(row.customers))}</td>
         <td>${escapeHtml(formatCount(row.orders))}</td>
         <td>${escapeHtml(formatMoney(row.revenue))}</td>
-        <td>${escapeHtml(formatRateCompact(percentOf(row.customers, totalCustomers)))}</td>
+        <td>${escapeHtml(formatRateCompact(percentOf(row.orders, totalOrders)))}</td>
       </tr>
     `).join("");
   }
@@ -2646,6 +2646,7 @@
 
     const totals = dashboard?.totals || {};
     const totalCustomers = Number(totals.totalCustomers || 0);
+    const totalOrders = Number(dashboard?.rawAggregates?.rangeOrders || 0);
     const newVsReturning = Array.isArray(dashboard?.newVsReturning) ? dashboard.newVsReturning : [];
 
     el.customersRangePill.textContent = `Range: ${getOrdersRangeLabel()}`;
@@ -2676,14 +2677,14 @@
         title: "New Customers",
         count: Number(totals.newCustomers || 0),
         percent: percentOf(totals.newCustomers, totalCustomers),
-        sub: "No earlier orders before selected range",
+        sub: "Distinct customers with at least one first-time order in range",
         accent: "rgba(21, 128, 61, 0.12)"
       },
       {
         title: "Returning Customers",
         count: Number(totals.returningCustomers || 0),
         percent: percentOf(totals.returningCustomers, totalCustomers),
-        sub: "At least 1 earlier order before selected range",
+        sub: "Distinct customers with at least one returning order in range",
         accent: "rgba(180, 83, 9, 0.12)"
       },
       {
@@ -2691,7 +2692,7 @@
         count: Number(totals.repeatRatePct || 0),
         displayCount: formatRate(totals.repeatRatePct || 0),
         percent: null,
-        sub: "Returning customers / total customers",
+        sub: "Returning orders / total classified orders",
         accent: "rgba(124, 58, 237, 0.12)"
       },
       {
@@ -2704,7 +2705,7 @@
       }
     ].forEach(card => renderCard(el.rowCustomerKpis, card));
 
-    renderNewVsReturningTable(newVsReturning, totalCustomers);
+    renderNewVsReturningTable(newVsReturning, totalOrders);
     if (state.section === "customers") setHero("customers");
   }
 
