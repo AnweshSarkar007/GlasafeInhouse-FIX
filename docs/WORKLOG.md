@@ -12,6 +12,12 @@ Append-only, newest entry first. Per `CLAUDE.md`'s Worklog protocol: after each 
 
 ---
 
+## 2026-07-06 - Fix Monthly Inputs null hint reference
+- What: Removed the stale `monthlyInputsHint` DOM write from the founder Monthly Inputs toolbar so loading the section no longer throws `Cannot set properties of null`. The toolbar remains compact and the view/edit/save flow is unchanged.
+- Files: `frontend/founder-dashboard.html`, `docs/WORKLOG.md`
+- Verification: `rg -n "monthlyInputsHint" frontend/founder-dashboard.html`; `git diff --check -- frontend/founder-dashboard.html`
+- Commit(s): (pending commit in this working tree)
+
 ## 2026-07-06 - Compact founder monthly inputs toolbar
 - What: Replaced the tall Monthly Inputs control stack with a compact toolbar row that keeps the month selector, load/edit/save actions, and status chips together on desktop while still wrapping cleanly on smaller screens. Also tightened the lower header copy to avoid duplicate Monthly Inputs emphasis.
 - Files: `frontend/founder-dashboard.html`, `docs/WORKLOG.md`

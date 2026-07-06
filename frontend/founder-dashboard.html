@@ -1881,7 +1881,6 @@
     monthlyInputsSelectedMonthPill: document.getElementById("monthlyInputsSelectedMonthPill"),
     monthlyInputsUpdatedPill: document.getElementById("monthlyInputsUpdatedPill"),
     monthlyInputsQueryState: document.getElementById("monthlyInputsQueryState"),
-    monthlyInputsHint: document.getElementById("monthlyInputsHint"),
     monthlyInputsStates: document.getElementById("monthlyInputsStates"),
     monthlyInputsContent: document.getElementById("monthlyInputsContent"),
     monthlyInputsGrid: document.getElementById("monthlyInputsGrid"),
@@ -3263,11 +3262,6 @@
     el.monthlyInputsEditBtn.disabled = state.monthlyInputsLoading || !state.appliedMonthlyInputsMonthKey;
     el.monthlyInputsEditBtn.textContent = state.monthlyInputsEditing ? "Lock View" : "Enable Edit";
     el.monthlyInputsSaveBtn.disabled = state.monthlyInputsLoading || state.monthlyInputsSaving || !state.appliedMonthlyInputsMonthKey || !state.monthlyInputsEditing;
-    el.monthlyInputsHint.textContent = state.monthlyInputsLoading
-      ? "Loading the selected month..."
-      : (state.monthlyInputsEditing
-        ? "Edit the values for this month, then save to replace the stored row."
-        : "Load a month to view the stored values. Enable edit to make changes.");
     el.monthlyInputsSelectedMonthPill.textContent = `Month: ${formatMonthLabel(state.appliedMonthlyInputsMonthKey || state.monthlyInputsMonthKey)}`;
     el.monthlyInputsQueryState.textContent = state.monthlyInputsLoading
       ? el.monthlyInputsQueryState.textContent
