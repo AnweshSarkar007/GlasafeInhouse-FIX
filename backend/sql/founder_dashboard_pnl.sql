@@ -1,5 +1,20 @@
 drop function if exists public.get_founder_pnl_dashboard(date, date);
 
+drop index if exists public.idx_shopify_founder_pnl_order_lookup;
+
+create index if not exists idx_shopify_founder_pnl_order_lookup
+  on public.shopify (
+    (
+      coalesce(
+        nullif(trim(order_id_clean), ''),
+        replace(replace(trim(coalesce(name, '')), '#', ''), ' ', '')
+      )
+    ),
+    updated_at desc,
+    created_at desc,
+    auto_id desc
+  );
+
 create or replace function public.get_founder_pnl_dashboard(
   p_start_date date,
   p_end_date date
@@ -44,29 +59,6 @@ classified_orders as (
     bo.refreshed_at
   from base_orders bo
 ),
-shopify_order_rows as (
-  select distinct on (order_key)
-    order_key,
-    coalesce(nullif(trim(s.taxes::text), ''), '0')::numeric(14, 2) as taxes,
-    nullif(trim(coalesce(s.lineitem_sku_details, '')), '') as lineitem_sku_details,
-    s.updated_at,
-    s.created_at,
-    s.auto_id
-  from (
-    select
-      coalesce(nullif(trim(s.order_id_clean), ''), replace(replace(s.name, '#', ''), ' ', '')) as order_key,
-      s.taxes,
-      s.lineitem_sku_details,
-      s.updated_at,
-      s.created_at,
-      s.auto_id
-    from public.shopify s
-    join classified_orders co
-      on co.order_id_clean = coalesce(nullif(trim(s.order_id_clean), ''), replace(replace(s.name, '#', ''), ' ', ''))
-  ) s
-  where s.order_key is not null
-  order by s.order_key, s.updated_at desc nulls last, s.created_at desc nulls last, s.auto_id desc
-),
 orders_with_shopify as (
   select
     co.order_id_clean,
@@ -78,11 +70,21 @@ orders_with_shopify as (
     co.actual_is_cancelled,
     co.is_delivered,
     co.refreshed_at,
-    coalesce(sor.taxes, 0)::numeric(14, 2) as taxes,
-    sor.lineitem_sku_details
+    coalesce(shopify_row.taxes, 0)::numeric(14, 2) as taxes,
+    shopify_row.lineitem_sku_details
   from classified_orders co
-  left join shopify_order_rows sor
-    on sor.order_key = co.order_id_clean
+  left join lateral (
+    select
+      coalesce(nullif(trim(s.taxes::text), ''), '0')::numeric(14, 2) as taxes,
+      nullif(trim(coalesce(s.lineitem_sku_details, '')), '') as lineitem_sku_details
+    from public.shopify s
+    where coalesce(
+      nullif(trim(s.order_id_clean), ''),
+      replace(replace(trim(coalesce(s.name, '')), '#', ''), ' ', '')
+    ) = co.order_id_clean
+    order by s.updated_at desc nulls last, s.created_at desc nulls last, s.auto_id desc
+    limit 1
+  ) shopify_row on true
 ),
 order_metrics as (
   select
