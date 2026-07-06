@@ -12,6 +12,12 @@ Append-only, newest entry first. Per `CLAUDE.md`'s Worklog protocol: after each 
 
 ---
 
+## 2026-07-06 - Compact founder monthly inputs toolbar
+- What: Replaced the tall Monthly Inputs control stack with a compact toolbar row that keeps the month selector, load/edit/save actions, and status chips together on desktop while still wrapping cleanly on smaller screens. Also tightened the lower header copy to avoid duplicate Monthly Inputs emphasis.
+- Files: `frontend/founder-dashboard.html`, `docs/WORKLOG.md`
+- Verification: inline-script syntax compile for `frontend/founder-dashboard.html`; `git diff --check -- frontend/founder-dashboard.html`
+- Commit(s): (pending commit in this working tree)
+
 ## 2026-07-06 - Rebalance founder monthly inputs layout
 - What: Reworked the Monthly Inputs form into a true two-column layout with the left column stacking Product and Ads above Team and Creative, the right column holding Shipping and Platform, and notes spanning the full width below. Inputs now render at normal height and the form uses top-aligned natural card heights instead of stretching.
 - Files: `frontend/founder-dashboard.html`, `docs/WORKLOG.md`

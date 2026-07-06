@@ -559,6 +559,38 @@
     .monthly-inputs-notes textarea {
       min-height: 96px;
     }
+    .monthly-inputs-panel .panel-body {
+      padding: 16px 18px 16px;
+    }
+    .monthly-inputs-toolbar {
+      display: grid;
+      grid-template-columns: minmax(220px, 240px) auto minmax(0, 1fr);
+      gap: 12px;
+      align-items: end;
+    }
+    .monthly-inputs-toolbar .field-group {
+      gap: 6px;
+    }
+    .monthly-inputs-toolbar .field-label {
+      margin-bottom: 0;
+    }
+    .monthly-inputs-toolbar .field input {
+      height: 44px;
+    }
+    .monthly-inputs-toolbar .actions {
+      justify-content: flex-start;
+      align-items: flex-end;
+    }
+    .monthly-inputs-toolbar .actions .btn {
+      min-height: 44px;
+    }
+    .monthly-inputs-toolbar .toolbar-meta {
+      justify-content: flex-end;
+      align-self: end;
+    }
+    .monthly-inputs-toolbar .meta-pill {
+      min-height: 32px;
+    }
     .data-table {
       width: 100%;
       border-collapse: collapse;
@@ -1040,6 +1072,13 @@
       .kpi-grid,
       .kpi-grid.five {
         grid-template-columns: 1fr;
+      }
+      .monthly-inputs-toolbar {
+        grid-template-columns: 1fr;
+        align-items: start;
+      }
+      .monthly-inputs-toolbar .toolbar-meta {
+        justify-content: flex-start;
       }
       .data-table,
       .data-table tbody,
@@ -1523,39 +1562,30 @@
   </section>
 
   <section id="monthlyInputsView" class="dashboard-view is-hidden">
-    <section class="panel">
+    <section class="panel monthly-inputs-panel">
       <div class="panel-head">
         <div>
           <div class="panel-title">Monthly Inputs</div>
           <div class="panel-sub">Load one month at a time, edit the founder's manual monthly values, and save the row for reuse.</div>
         </div>
       </div>
-      <div class="panel-body">
-        <div class="filters">
-          <div class="filter-row">
-            <div class="field-group">
-              <div class="field-label">Month</div>
-              <div class="date-range-inputs visible" style="display:flex;">
-                <div class="field">
-                  <label for="monthlyInputsMonth">Selected Month</label>
-                  <input type="month" id="monthlyInputsMonth" />
-                </div>
-              </div>
-            </div>
+      <div class="panel-body monthly-inputs-toolbar">
+        <div class="field-group">
+          <div class="field-label">Month</div>
+          <div class="field">
+            <label for="monthlyInputsMonth">Selected Month</label>
+            <input type="month" id="monthlyInputsMonth" />
           </div>
-          <div class="field-inline">
-            <div class="footer-note" id="monthlyInputsHint">Load one month, then update manual values and save.</div>
-            <div class="actions">
-              <button type="button" class="btn btn-ghost" id="monthlyInputsLoadBtn">Load</button>
-              <button type="button" class="btn btn-ghost" id="monthlyInputsEditBtn">Enable Edit</button>
-              <button type="button" class="btn btn-ghost" id="monthlyInputsSaveBtn">Save Inputs</button>
-            </div>
-          </div>
-          <div class="toolbar-meta">
-            <div class="meta-pill" id="monthlyInputsSelectedMonthPill">Month: -</div>
-            <div class="meta-pill" id="monthlyInputsUpdatedPill">Inputs updated: -</div>
-            <div class="meta-pill" id="monthlyInputsQueryState">Ready</div>
-          </div>
+        </div>
+        <div class="actions">
+          <button type="button" class="btn btn-ghost" id="monthlyInputsLoadBtn">Load</button>
+          <button type="button" class="btn btn-ghost" id="monthlyInputsEditBtn">Enable Edit</button>
+          <button type="button" class="btn btn-ghost" id="monthlyInputsSaveBtn">Save Inputs</button>
+        </div>
+        <div class="toolbar-meta">
+          <div class="meta-pill" id="monthlyInputsSelectedMonthPill">Month: -</div>
+          <div class="meta-pill" id="monthlyInputsUpdatedPill">Inputs updated: -</div>
+          <div class="meta-pill" id="monthlyInputsQueryState">Ready</div>
         </div>
       </div>
     </section>
@@ -1563,8 +1593,8 @@
     <section class="surface">
       <div class="surface-head">
         <div>
-          <div class="surface-title">Monthly Inputs</div>
-          <div class="surface-sub">One row per month. Empty months load as zeros until the first save.</div>
+          <div class="surface-title">Field Groups</div>
+          <div class="surface-sub">One row per month. Load to view, enable edit to change, and save to replace the stored values.</div>
         </div>
       </div>
       <div class="surface-body">
@@ -1572,8 +1602,8 @@
         <div id="monthlyInputsContent" style="display:none;" class="section-grid">
           <section class="section">
             <div>
-              <h2>Manual Inputs</h2>
-              <div class="section-note">Fill in the month-specific costs and notes. Saving creates or updates the row for that month.</div>
+              <h2>Monthly Cost Inputs</h2>
+              <div class="section-note">Month-specific costs and notes. The selected month always loads the stored row first.</div>
             </div>
             <div id="monthlyInputsGrid"></div>
             <div class="monthly-inputs-notes">
