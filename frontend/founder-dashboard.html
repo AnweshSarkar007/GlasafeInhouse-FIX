@@ -1527,6 +1527,7 @@
             <div class="footer-note" id="monthlyInputsHint">Load one month, then update manual values and save.</div>
             <div class="actions">
               <button type="button" class="btn btn-ghost" id="monthlyInputsLoadBtn">Load</button>
+              <button type="button" class="btn btn-ghost" id="monthlyInputsEditBtn">Enable Edit</button>
               <button type="button" class="btn btn-ghost" id="monthlyInputsSaveBtn">Save Inputs</button>
             </div>
           </div>
@@ -1559,7 +1560,7 @@
                 <div class="monthly-inputs-grid" id="monthlyInputsGrid"></div>
                 <div class="field" style="margin-top:12px;">
                   <label for="monthlyInputsNotes">Notes</label>
-                  <textarea id="monthlyInputsNotes" placeholder="Optional notes"></textarea>
+                  <textarea id="monthlyInputsNotes" placeholder="Optional notes" disabled></textarea>
                 </div>
               </div>
             </div>
@@ -1732,6 +1733,7 @@
     monthlyInputsRow: null,
     monthlyInputsLoading: false,
     monthlyInputsSaving: false,
+    monthlyInputsEditing: false,
     monthlyInputsLoadedOnce: false,
     monthlyInputsRequestController: null,
     monthlyInputsRequestId: 0
@@ -1826,6 +1828,7 @@
     reconciliation: document.getElementById("reconciliation"),
     monthlyInputsMonth: document.getElementById("monthlyInputsMonth"),
     monthlyInputsLoadBtn: document.getElementById("monthlyInputsLoadBtn"),
+    monthlyInputsEditBtn: document.getElementById("monthlyInputsEditBtn"),
     monthlyInputsSaveBtn: document.getElementById("monthlyInputsSaveBtn"),
     monthlyInputsSelectedMonthPill: document.getElementById("monthlyInputsSelectedMonthPill"),
     monthlyInputsUpdatedPill: document.getElementById("monthlyInputsUpdatedPill"),
@@ -3209,14 +3212,18 @@
   function syncMonthlyInputsControls() {
     el.monthlyInputsMonth.value = state.monthlyInputsMonthKey;
     el.monthlyInputsLoadBtn.disabled = state.monthlyInputsLoading || !state.monthlyInputsMonthKey;
-    el.monthlyInputsSaveBtn.disabled = state.monthlyInputsLoading || state.monthlyInputsSaving || !state.appliedMonthlyInputsMonthKey;
+    el.monthlyInputsEditBtn.disabled = state.monthlyInputsLoading || !state.appliedMonthlyInputsMonthKey;
+    el.monthlyInputsEditBtn.textContent = state.monthlyInputsEditing ? "Lock View" : "Enable Edit";
+    el.monthlyInputsSaveBtn.disabled = state.monthlyInputsLoading || state.monthlyInputsSaving || !state.appliedMonthlyInputsMonthKey || !state.monthlyInputsEditing;
     el.monthlyInputsHint.textContent = state.monthlyInputsLoading
       ? "Loading the selected month..."
-      : "Load one month, enter manual values, and save.";
+      : (state.monthlyInputsEditing
+        ? "Edit the values for this month, then save to replace the stored row."
+        : "Load a month to view the stored values. Enable edit to make changes.");
     el.monthlyInputsSelectedMonthPill.textContent = `Month: ${formatMonthLabel(state.appliedMonthlyInputsMonthKey || state.monthlyInputsMonthKey)}`;
     el.monthlyInputsQueryState.textContent = state.monthlyInputsLoading
       ? el.monthlyInputsQueryState.textContent
-      : (state.monthlyInputsRow ? "Up to date" : "Ready");
+      : (state.monthlyInputsRow ? (state.monthlyInputsEditing ? "Editing" : "View only") : "Ready");
   }
 
   function buildMonthlyInputsFields() {
@@ -3227,7 +3234,7 @@
         return `
           <div class="field">
             <label for="${escapeHtml(inputId)}">${escapeHtml(label)}</label>
-            <input type="number" id="${escapeHtml(inputId)}" min="0" step="0.01" value="${escapeHtml(row[key] ?? 0)}" />
+            <input type="number" id="${escapeHtml(inputId)}" min="0" step="0.01" value="${escapeHtml(row[key] ?? 0)}" ${state.monthlyInputsEditing ? "" : "disabled"} />
           </div>
         `;
       }).join("");
@@ -3253,6 +3260,7 @@
       ? `Inputs updated: ${formatTimestamp(inputs.updatedAt)}${inputs.updatedByName ? ` by ${inputs.updatedByName}` : ""}`
       : "Inputs updated: Not saved yet";
     el.monthlyInputsNotes.value = inputs?.notes || "";
+    el.monthlyInputsNotes.disabled = !state.monthlyInputsEditing;
     el.monthlyInputsGrid.innerHTML = buildMonthlyInputsFields();
     syncMonthlyInputsControls();
     if (state.section === "monthly-inputs") setHero("monthly-inputs");
@@ -3285,6 +3293,7 @@
       state.appliedMonthlyInputsMonthKey = targetMonth;
       state.monthlyInputsMonthKey = targetMonth;
       state.monthlyInputsRow = result.inputs || null;
+      state.monthlyInputsEditing = false;
       state.monthlyInputsLoadedOnce = true;
       el.monthlyInputsQueryState.textContent = "Up to date";
       renderMonthlyInputsDashboard();
@@ -3328,6 +3337,7 @@
         method: "POST",
         body: JSON.stringify(getMonthlyInputsPayload())
       });
+      state.monthlyInputsEditing = false;
       await loadMonthlyInputs(true, state.appliedMonthlyInputsMonthKey);
       el.monthlyInputsQueryState.textContent = "Saved";
     } catch (error) {
@@ -3337,6 +3347,17 @@
       PremiumUX.setButtonLoading(el.monthlyInputsSaveBtn, false);
       syncMonthlyInputsControls();
     }
+  }
+
+  function toggleMonthlyInputsEdit() {
+    if (!state.appliedMonthlyInputsMonthKey) return;
+    state.monthlyInputsEditing = !state.monthlyInputsEditing;
+    if (state.monthlyInputsEditing) {
+      state.monthlyInputsLoadedOnce = true;
+    } else {
+      el.monthlyInputsNotes.value = state.monthlyInputsRow?.notes || "";
+    }
+    renderMonthlyInputsDashboard();
   }
 
   async function loadCurrentUser() {
@@ -3544,6 +3565,7 @@
     loadMonthlyInputs(false, state.monthlyInputsMonthKey);
   });
   el.monthlyInputsLoadBtn.addEventListener("click", () => loadMonthlyInputs(false, state.monthlyInputsMonthKey));
+  el.monthlyInputsEditBtn.addEventListener("click", toggleMonthlyInputsEdit);
   el.monthlyInputsSaveBtn.addEventListener("click", saveMonthlyInputs);
 
   PremiumUX.initLogout();

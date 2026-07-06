@@ -12,6 +12,12 @@ Append-only, newest entry first. Per `CLAUDE.md`'s Worklog protocol: after each 
 
 ---
 
+## 2026-07-06 - Add view/edit lock for founder monthly inputs
+- What: Changed the Monthly Inputs flow to load a month in view-only mode first, then require an explicit Enable Edit toggle before fields become writable. Saving still overwrites the single row for that month via upsert, so there is no separate edit history.
+- Files: `frontend/founder-dashboard.html`, `docs/WORKLOG.md`
+- Verification: inline-script syntax compile for `frontend/founder-dashboard.html`; `git diff --check -- frontend/founder-dashboard.html`
+- Commit(s): (pending commit in this working tree)
+
 ## 2026-07-06 - Compact founder Product and Ads inputs
 - What: Tightened the Product and Ads Monthly Inputs card so it uses a denser layout and shorter copy, matching the visual weight of the Shipping and Team sections. The field order and saved payload stayed unchanged.
 - Files: `frontend/founder-dashboard.html`, `docs/WORKLOG.md`
