@@ -205,50 +205,82 @@ begin
         when p_to_date is not null then ((p_to_date + 1)::timestamp at time zone 'Asia/Kolkata')
       end as end_at
   ),
+  master_scope as (
+    select
+      mo.*
+    from public.master_orders mo
+    where (
+      p_order_ids is null
+      or mo.order_id_clean = any (p_order_ids)
+    )
+      and (
+        p_order_ids is not null
+        or (select start_at from ist_bounds) is null
+        or mo.order_date >= (select start_at from ist_bounds)
+      )
+      and (
+        p_order_ids is not null
+        or (select end_at from ist_bounds) is null
+        or mo.order_date < (select end_at from ist_bounds)
+      )
+  ),
+  shopify_order_dates as (
+    select
+      ms.order_id_clean,
+      min(s.created_at) as shopify_created_at
+    from master_scope ms
+    join public.shopify s
+      on coalesce(
+        nullif(trim(s.order_id_clean), ''),
+        replace(replace(trim(coalesce(s.name, '')), '#', ''), ' ', '')
+      ) = ms.order_id_clean
+    where s.created_at is not null
+    group by ms.order_id_clean
+  ),
   candidate_orders as (
-    select distinct on (mo.order_id_clean)
-      mo.order_id_clean,
-      mo.order_id,
-      mo.order_date,
-      (mo.order_date at time zone 'Asia/Kolkata')::date as order_date_ist,
-      mo.customer_name,
-      mo.phone,
-      mo.payment_method,
-      upper(trim(coalesce(mo.payment_method, ''))) as payment_group,
-      mo.city,
-      mo.state,
-      mo.pincode,
-      mo.order_total::numeric(14,2) as order_total,
-      mo.courier_service,
-      mo.awb,
-      mo.shopify_status,
-      mo.current_status,
-      mo.cancelled_at,
-      mo.cod_confirm_remark,
-      mo.cod_confirm_updated_at,
-      mo.cod_confirmed_at,
-      mo.punched_by_name,
-      mo.punched_by_user_id,
-      mo.punched_at,
-      (mo.punched_at at time zone 'Asia/Kolkata')::date as punched_date,
-      extract(isodow from (mo.punched_at at time zone 'Asia/Kolkata'))::int as punched_isodow,
-      mo.quick_dispatch_by_name,
-      mo.quick_dispatch_by_user_id,
-      mo.quick_dispatch_at,
-      extract(epoch from (mo.quick_dispatch_at - mo.punched_at)) / 86400 as quick_dispatch_days,
-      mo.pickup_date,
+    select distinct on (ms.order_id_clean)
+      ms.order_id_clean,
+      ms.order_id,
+      coalesce(sod.shopify_created_at, ms.order_date) as order_date,
+      (coalesce(sod.shopify_created_at, ms.order_date) at time zone 'Asia/Kolkata')::date as order_date_ist,
+      ms.customer_name,
+      ms.phone,
+      ms.payment_method,
+      upper(trim(coalesce(ms.payment_method, ''))) as payment_group,
+      ms.city,
+      ms.state,
+      ms.pincode,
+      ms.order_total::numeric(14,2) as order_total,
+      ms.courier_service,
+      ms.awb,
+      ms.shopify_status,
+      ms.current_status,
+      ms.cancelled_at,
+      ms.cod_confirm_remark,
+      ms.cod_confirm_updated_at,
+      ms.cod_confirmed_at,
+      ms.punched_by_name,
+      ms.punched_by_user_id,
+      ms.punched_at,
+      (ms.punched_at at time zone 'Asia/Kolkata')::date as punched_date,
+      extract(isodow from (ms.punched_at at time zone 'Asia/Kolkata'))::int as punched_isodow,
+      ms.quick_dispatch_by_name,
+      ms.quick_dispatch_by_user_id,
+      ms.quick_dispatch_at,
+      extract(epoch from (ms.quick_dispatch_at - ms.punched_at)) / 86400 as quick_dispatch_days,
+      ms.pickup_date,
       case
-        when mo.pickup_date ~ '^\d{2}-\d{2}-\d{4}$'
-        then to_date(mo.pickup_date, 'DD-MM-YYYY')
+        when ms.pickup_date ~ '^\d{2}-\d{2}-\d{4}$'
+        then to_date(ms.pickup_date, 'DD-MM-YYYY')
       end as pickup_dt,
       case
-        when mo.cancelled_at is not null
-          and trim(coalesce(mo.cancelled_at::text, '')) <> ''
+        when ms.cancelled_at is not null
+          and trim(coalesce(ms.cancelled_at::text, '')) <> ''
         then true
         else false
       end as current_is_cancelled,
       case
-        when upper(trim(coalesce(mo.current_status, ''))) in (
+        when upper(trim(coalesce(ms.current_status, ''))) in (
           'RTO',
           'RTO IN TRANSIT',
           'RTO_IN_TRANSIT',
@@ -269,9 +301,37 @@ begin
         then true
         else false
       end as current_is_rto,
-      upper(trim(coalesce(mo.current_status, ''))) = 'DELIVERED' as current_is_delivered,
+      (
+        upper(trim(coalesce(ms.current_status, ''))) = 'DELIVERED'
+        or (
+          upper(trim(coalesce(ms.current_status, ''))) = 'FULFILLED'
+          and upper(trim(coalesce(ms.courier_service, ''))) = 'OTHER'
+          and not (
+            ms.cancelled_at is not null
+            and trim(coalesce(ms.cancelled_at::text, '')) <> ''
+          )
+          and upper(trim(coalesce(ms.current_status, ''))) not in (
+            'RTO',
+            'RTO IN TRANSIT',
+            'RTO_IN_TRANSIT',
+            'RTO DELIVERED',
+            'RTO_DELIVERED',
+            'RTO ACKNOWLEDGED',
+            'RTO_ACKNOWLEDGED',
+            'RTO NDR',
+            'RETURN DELIVERED',
+            'RETURN PENDING',
+            'RETURNING_TO_ORIGIN',
+            'RETURNED_TO_ORIGIN',
+            'REACHED BACK AT_SELLER_CITY',
+            'REACHED BACK AT SELLER CITY',
+            'DESTROYED',
+            'LOST'
+          )
+        )
+      ) as current_is_delivered,
       case
-        when upper(trim(coalesce(mo.current_status, ''))) in (
+        when upper(trim(coalesce(ms.current_status, ''))) in (
           'RTO',
           'RTO IN TRANSIT',
           'RTO_IN_TRANSIT',
@@ -290,33 +350,25 @@ begin
           'LOST'
         )
         then 'RTO'
-        when mo.cancelled_at is not null
-          and trim(coalesce(mo.cancelled_at::text, '')) <> ''
+        when ms.cancelled_at is not null
+          and trim(coalesce(ms.cancelled_at::text, '')) <> ''
         then 'Cancelled'
-        when upper(trim(coalesce(mo.current_status, ''))) = 'DELIVERED'
+        when upper(trim(coalesce(ms.current_status, ''))) = 'DELIVERED'
+          or (
+            upper(trim(coalesce(ms.current_status, ''))) = 'FULFILLED'
+            and upper(trim(coalesce(ms.courier_service, ''))) = 'OTHER'
+          )
         then 'Delivered'
         else 'Not RTO'
       end as current_final_status
-    from public.master_orders mo
-    where (
-      p_order_ids is null
-      or mo.order_id_clean = any (p_order_ids)
-    )
-      and (
-      p_order_ids is not null
-        or (select start_at from ist_bounds) is null
-        or mo.order_date >= (select start_at from ist_bounds)
-      )
-      and (
-        p_order_ids is not null
-        or (select end_at from ist_bounds) is null
-        or mo.order_date < (select end_at from ist_bounds)
-      )
+    from master_scope ms
+    left join shopify_order_dates sod
+      on sod.order_id_clean = ms.order_id_clean
     order by
-      mo.order_id_clean,
-      mo.order_date desc nulls last,
-      mo.cancelled_at desc nulls last,
-      mo.order_id desc
+      ms.order_id_clean,
+      coalesce(sod.shopify_created_at, ms.order_date) desc nulls last,
+      ms.cancelled_at desc nulls last,
+      ms.order_id desc
   ),
   tag_rollup as (
     select

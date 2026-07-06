@@ -2253,13 +2253,20 @@
               : formatTpMetric(metrics[column.key]);
             return `<td class="${column.className || ""}">${escapeHtml(value)}</td>`;
           }).join("");
+          const productiveCells = (config.singles || [])
+            .filter(column => column.key === "productive_seconds")
+            .map(column => {
+              const value = column.formatter
+                ? column.formatter(metrics[column.key])
+                : formatTpMetric(metrics[column.key]);
+              return `<td class="${column.className || ""}">${escapeHtml(value)}</td>`;
+            }).join("");
 
           const summaryCells = idx === 0
             ? [
                 { key: "ofd_to_delivered_pct", formatter: formatTpPercent },
                 { key: "ofd_to_ndr_pct", formatter: formatTpPercent },
-                { key: "ofd_to_rto_pct", formatter: formatTpPercent },
-                { key: "ndr_to_rto_pct", formatter: formatTpPercent }
+                { key: "ofd_to_rto_pct", formatter: formatTpPercent }
               ].map(metric => `<td class="team-value" rowspan="${teamRowSpan}">${escapeHtml(buildTpPrintCellValue(ofdSummary[metric.key], metric.formatter))}</td>`).join("")
             : "";
 
@@ -2267,6 +2274,7 @@
             <tr>
               <td class="agent">${escapeHtml(agent.agent_name)}</td>
               ${outboundCells}
+              ${productiveCells}
               ${summaryCells}
             </tr>
           `);
@@ -2276,10 +2284,13 @@
           bodyRows.push(`
             <tr>
               <td class="agent">Team total</td>
+              <td class="team-value">--</td>
+              <td class="team-value">--</td>
+              <td class="team-value">--</td>
+              <td class="team-value">${escapeHtml(buildTpPrintCellValue(0, formatDuration))}</td>
               <td class="team-value">${escapeHtml(buildTpPrintCellValue(ofdSummary.ofd_to_delivered_pct, formatTpPercent))}</td>
               <td class="team-value">${escapeHtml(buildTpPrintCellValue(ofdSummary.ofd_to_ndr_pct, formatTpPercent))}</td>
               <td class="team-value">${escapeHtml(buildTpPrintCellValue(ofdSummary.ofd_to_rto_pct, formatTpPercent))}</td>
-              <td class="team-value">${escapeHtml(buildTpPrintCellValue(ofdSummary.ndr_to_rto_pct, formatTpPercent))}</td>
             </tr>
           `);
         }
@@ -2313,16 +2324,17 @@
           <tr>
             <th rowspan="2">Agent Name</th>
             <th colspan="3">Outbound</th>
-            <th colspan="4">Outcome</th>
+            <th colspan="1">Productivity</th>
+            <th colspan="3">Outcome</th>
           </tr>
           <tr>
             <th>Total</th>
             <th>Answered</th>
             <th>Unanswered</th>
+            <th>Total Productive Hours</th>
             <th>OFD to Delivered %</th>
             <th>OFD to NDR %</th>
             <th>OFD to RTO %</th>
-            <th>NDR to RTO %</th>
           </tr>
         `
         : config.groups.length
@@ -2472,7 +2484,8 @@
             { key: "abc_cod_orders", label: "COD Orders", className: "num" },
             { key: "abc_prepaid_orders", label: "Prepaid Orders", className: "num" },
             { key: "abc_total_order_value", label: "Total Order Value", className: "num", formatter: formatTpMoney },
-            { key: "talk_time_seconds", label: "Total Talktime (HH:MM)", className: "num", formatter: formatDuration }
+            { key: "talk_time_seconds", label: "Total Talktime (HH:MM)", className: "num", formatter: formatDuration },
+            { key: "productive_seconds", label: "Total Productive Hours", className: "num", formatter: formatDuration }
           ]
         },
         COD: {
@@ -2480,7 +2493,8 @@
           singles: [
             { key: "cod_confirmed", label: "COD Confirmed", className: "num" },
             { key: "cod_c2p", label: "COD Converted To Prepaid", className: "num" },
-            { key: "talk_time_seconds", label: "Total Talktime (HH:MM)", className: "num", formatter: formatDuration }
+            { key: "talk_time_seconds", label: "Total Talktime (HH:MM)", className: "num", formatter: formatDuration },
+            { key: "productive_seconds", label: "Total Productive Hours", className: "num", formatter: formatDuration }
           ]
         },
         OFD_NDR_RTO: {
@@ -2489,15 +2503,14 @@
             metrics: [
               { key: "ofd_to_delivered_pct", label: "OFD to Delivered %", formatter: formatTpPercent },
               { key: "ofd_to_ndr_pct", label: "OFD to NDR %", formatter: formatTpPercent },
-              { key: "ofd_to_rto_pct", label: "OFD to RTO %", formatter: formatTpPercent },
-              { key: "ndr_to_rto_pct", label: "NDR to RTO %", formatter: formatTpPercent }
+              { key: "ofd_to_rto_pct", label: "OFD to RTO %", formatter: formatTpPercent }
             ]
           },
           singles: [
             { key: "ofd_to_delivered_pct", label: "OFD to Delivered %", className: "num", formatter: formatTpPercent },
             { key: "ofd_to_ndr_pct", label: "OFD to NDR %", className: "num", formatter: formatTpPercent },
             { key: "ofd_to_rto_pct", label: "OFD to RTO %", className: "num", formatter: formatTpPercent },
-            { key: "ndr_to_rto_pct", label: "NDR to RTO %", className: "num", formatter: formatTpPercent }
+            { key: "productive_seconds", label: "Total Productive Hours", className: "num", formatter: formatDuration }
           ]
         },
         DISPATCH_OPS: {
@@ -2507,7 +2520,8 @@
             { key: "ops_punched_orders", label: "Punched Orders", className: "num" },
             { key: "ops_orders_picked_up", label: "Order Picked Up", className: "num" },
             { key: "ops_pickup_24h_pct", label: "24 Hours Pick Up", className: "num", formatter: formatTpPercent },
-            { key: "ops_pickup_48h_pct", label: "48 Hours Pick Up", className: "num", formatter: formatTpPercent }
+            { key: "ops_pickup_48h_pct", label: "48 Hours Pick Up", className: "num", formatter: formatTpPercent },
+            { key: "productive_seconds", label: "Total Productive Hours", className: "num", formatter: formatDuration }
           ]
         }
       };
@@ -2573,8 +2587,16 @@
             : formatTpMetric(metrics[column.key]);
           return `<td class="${column.className || ""}">${value}</td>`;
         }).join("");
+        const productiveCells = isMergedOutcomeDeck
+          ? singleColumns.filter(column => column.key === "productive_seconds").map(column => {
+              const value = column.formatter
+                ? column.formatter(metrics[column.key])
+                : formatTpMetric(metrics[column.key]);
+              return `<td class="${column.className || ""}">${value}</td>`;
+            }).join("")
+          : "";
         const mergedSummaryCells = isMergedOutcomeDeck && config.teamSummary && teamSummary && agent === agents[0]
-          ? config.teamSummary.metrics.map(metric => {
+          ? config.teamSummary.metrics.filter(metric => metric.key !== "ndr_to_rto_pct").map(metric => {
               const value = formatTpSummaryMetric(teamSummary[metric.key], metric.formatter);
               return `<td class="num tp-merged-summary-cell" rowspan="${mergedOutcomeCount}">${escapeHtml(value)}</td>`;
             }).join("")
@@ -2583,7 +2605,7 @@
           <tr>
             <td class="agent"><strong>${escapeHtml(agent.agent_name)}</strong></td>
             ${baseCells}
-            ${isMergedOutcomeDeck ? mergedSummaryCells : singleColumns.map(column => {
+            ${isMergedOutcomeDeck ? productiveCells + mergedSummaryCells : singleColumns.map(column => {
               const value = column.formatter
                 ? column.formatter(metrics[column.key])
                 : formatTpMetric(metrics[column.key]);
@@ -2595,22 +2617,40 @@
       }).join("");
 
       const hasGroups = config.groups.length > 0;
-      const topHeaderCells = hasGroups
-        ? [
-            '<th rowspan="2" class="agent">Agent Name</th>',
-            ...config.groups.map(group => `<th class="group" colspan="${group.columns.length}">${escapeHtml(group.label)}</th>`),
-            ...singleColumns.map(column => `<th rowspan="2" class="${column.className || ""} ${getTpColumnWidthClass(column)}">${escapeHtml(column.label)}</th>`),
-            ...(editable ? ['<th rowspan="2" class="action"></th>'] : [])
-          ].join("")
-        : [
-            '<th class="agent">Agent Name</th>',
-            ...singleColumns.map(column => `<th class="${column.className || ""} ${getTpColumnWidthClass(column)}">${escapeHtml(column.label)}</th>`),
-            ...(editable ? ['<th class="action"></th>'] : [])
-          ].join("");
+      const productiveColumn = singleColumns.find(column => column.key === "productive_seconds") || null;
+      const outcomeColumns = isMergedOutcomeDeck && config.teamSummary
+        ? config.teamSummary.metrics.filter(metric => metric.key !== "ndr_to_rto_pct")
+        : [];
+      const topHeaderCells = isMergedOutcomeDeck
+          ? [
+              '<th rowspan="2" class="agent">Agent Name</th>',
+              ...config.groups.map(group => `<th class="group" colspan="${group.columns.length}">${escapeHtml(group.label)}</th>`),
+              productiveColumn ? '<th colspan="1" class="group">Productivity</th>' : "",
+              outcomeColumns.length ? `<th class="group" colspan="${outcomeColumns.length}">Outcome</th>` : "",
+              ...(editable ? ['<th rowspan="2" class="action"></th>'] : [])
+            ].filter(Boolean).join("")
+        : hasGroups
+          ? [
+              '<th rowspan="2" class="agent">Agent Name</th>',
+              ...config.groups.map(group => `<th class="group" colspan="${group.columns.length}">${escapeHtml(group.label)}</th>`),
+              ...singleColumns.map(column => `<th rowspan="2" class="${column.className || ""} ${getTpColumnWidthClass(column)}">${escapeHtml(column.label)}</th>`),
+              ...(editable ? ['<th rowspan="2" class="action"></th>'] : [])
+            ].join("")
+          : [
+              '<th class="agent">Agent Name</th>',
+              ...singleColumns.map(column => `<th class="${column.className || ""} ${getTpColumnWidthClass(column)}">${escapeHtml(column.label)}</th>`),
+              ...(editable ? ['<th class="action"></th>'] : [])
+            ].join("");
 
-      const secondHeaderRow = hasGroups
-        ? `<tr>${config.groups.flatMap(group => group.columns).map(column => `<th class="${column.className || ""} ${getTpColumnWidthClass(column)}">${escapeHtml(column.label)}</th>`).join("")}</tr>`
-        : "";
+      const secondHeaderRow = isMergedOutcomeDeck
+        ? `<tr>
+            ${config.groups.flatMap(group => group.columns).map(column => `<th class="${column.className || ""} ${getTpColumnWidthClass(column)}">${escapeHtml(column.label)}</th>`).join("")}
+            ${productiveColumn ? `<th class="${productiveColumn.className || ""} ${getTpColumnWidthClass(productiveColumn)}">${escapeHtml(productiveColumn.label)}</th>` : ""}
+            ${outcomeColumns.map(metric => `<th class="num ${getTpColumnWidthClass({ key: metric.key })}">${escapeHtml(metric.label)}</th>`).join("")}
+          </tr>`
+        : hasGroups
+          ? `<tr>${config.groups.flatMap(group => group.columns).map(column => `<th class="${column.className || ""} ${getTpColumnWidthClass(column)}">${escapeHtml(column.label)}</th>`).join("")}</tr>`
+          : "";
 
       return `
         <div class="productivity-team-table-wrap">

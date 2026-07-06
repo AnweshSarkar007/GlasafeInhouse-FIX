@@ -15,6 +15,18 @@ create index if not exists idx_shopify_order_id_clean_expr
 create index if not exists idx_shopify_order_clean_latest
   on public.shopify ((replace(name, '#', '')), updated_at desc, created_at desc, auto_id desc);
 
+create index if not exists idx_shopify_order_clean_created_at
+  on public.shopify (
+    (
+      coalesce(
+        nullif(trim(order_id_clean), ''),
+        replace(replace(trim(coalesce(name, '')), '#', ''), ' ', '')
+      )
+    ),
+    created_at
+  )
+  where created_at is not null;
+
 create index if not exists idx_shopify_tags_trgm
   on public.shopify using gin (tags gin_trgm_ops);
 

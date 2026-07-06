@@ -357,7 +357,9 @@ async function syncAgentLoginDetails() {
 
   const hasRowHashColumn = await probeTableColumn("ozontel_agent_login_details", "row_hash");
   const hasBreakColumn = await probeTableColumn("ozontel_agent_login_details", "break");
-  const hasBreakNameColumn = !hasBreakColumn && await probeTableColumn("ozontel_agent_login_details", "break_name");
+  if (!hasBreakColumn) {
+    throw new Error("ozontel_agent_login_details.break column is required");
+  }
 
   const mappedRows = validRows.map(row => {
     const agent = clean(getRowValue(row, ["Agent"]));
@@ -407,7 +409,7 @@ async function syncAgentLoginDetails() {
         normalizeHashText(row.agent),
         normalizeHashText(row.mode),
         normalizeHashText(row.event),
-        normalizeHashText(row.break ?? row.break_name ?? ""),
+        normalizeHashText(row.break ?? ""),
         row.start_date || row.startDate || "",
         row.end_date || row.endDate || ""
       ]))
@@ -438,13 +440,7 @@ async function syncAgentLoginDetails() {
         payload.row_hash = row.row_hash;
       }
 
-      if (hasBreakColumn) {
-        payload.break = row.break;
-      } else if (hasBreakNameColumn) {
-        payload.break_name = row.break;
-      } else {
-        payload.break = row.break;
-      }
+      payload.break = row.break;
 
       return payload;
     });
@@ -453,11 +449,6 @@ async function syncAgentLoginDetails() {
       const payload = { ...row };
       if (!hasRowHashColumn) {
         delete payload.row_hash;
-      }
-      if (hasBreakColumn) {
-        delete payload.break_name;
-      } else if (hasBreakNameColumn) {
-        delete payload.break;
       }
       return payload;
     });

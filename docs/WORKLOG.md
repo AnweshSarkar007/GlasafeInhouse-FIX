@@ -12,6 +12,30 @@ Append-only, newest entry first. Per `CLAUDE.md`'s Worklog protocol: after each 
 
 ---
 
+## 2026-07-06 - Fix founder marketing return percentage
+- What: Corrected the Marketing section's `Return %` card to use returning customers divided by total customers for the selected month, instead of reusing the customers RPC's order-based repeat-rate field. This keeps the tile aligned with its label and the adjacent New/Return customer counts.
+- Files: `frontend/founder-dashboard.html`, `docs/WORKLOG.md`
+- Verification: targeted source review of marketing metric parsing and rendering
+- Commit(s): (pending commit in this working tree)
+
+## 2026-07-06 - Promote founder marketing into its own section
+- What: Moved Marketing out of the fixed founder sidebar block and into a first-class founder section with its own nav button, hero state, month picker, and query-state pills. Reused the same frontend-computed marketing metrics and kept the existing Monthly Inputs plus Customers RPC composition unchanged.
+- Files: `frontend/founder-dashboard.html`, `docs/WORKLOG.md`
+- Verification: targeted source review of section nav, hero sync, month picker wiring, and marketing status states
+- Commit(s): (pending commit in this working tree)
+
+## 2026-07-06 - Add founder marketing overview sidebar
+- What: Added a compact Marketing panel to the founder dashboard sidebar with its own month picker, pulling spend from Monthly Inputs and customer/revenue metrics from the existing Customers RPC. The panel computes Total Spend, ROAS, CAC, and Return % on the frontend, keeps MER as a placeholder, and degrades gracefully when one data source fails or a month has no spend row.
+- Files: `frontend/founder-dashboard.html`, `docs/WORKLOG.md`
+- Verification: targeted source review of marketing panel HTML/CSS/JS wiring; `npm.cmd test` from `backend`; `git diff --check -- frontend/founder-dashboard.html docs/WORKLOG.md`
+- Commit(s): (pending commit in this working tree)
+
+## 2026-07-06 - Simplify founder customer sales and AOV presentation
+- What: Removed the Repeat Rate KPI from the founder Customers UI and tightened the copy so Sales and AOV are described exactly as the current RPC computes them: summed eligible order values excluding cancelled and RTO orders, with AOV dividing by the same eligible order count. Left refund-deducted Shopify Total Sales out of scope because that data is not modeled in this RPC path.
+- Files: `frontend/founder-dashboard.html`, `docs/WORKLOG.md`
+- Verification: targeted source review of customer KPI rendering and copy; `npm.cmd test` from `backend`
+- Commit(s): (pending commit in this working tree)
+
 ## 2026-07-06 - Match founder customers to Shopify returning-order semantics
 - What: Reworked the founder Customers RPC to classify New vs Returning at the order level using lifetime Shopify history at purchase time, including guest-email identity matching. Updated the founder dashboard copy and table share column to reflect overlapping segment customer counts and order-based repeat rate semantics.
 - Files: `backend/sql/founder_dashboard_customers.sql`, `frontend/founder-dashboard.html`, `docs/WORKLOG.md`

@@ -255,6 +255,7 @@ classified_orders as (
     crs.order_total,
     crs.is_cancelled,
     crs.is_rto,
+    lr.lifetime_order_number,
     coalesce(ls.lifetime_orders, 0) as lifetime_orders,
     coalesce(ls.lifetime_revenue_orders, 0) as lifetime_revenue_orders,
     coalesce(ls.lifetime_revenue, 0)::numeric(14, 2) as lifetime_revenue,
@@ -278,12 +279,20 @@ active_identity_lifetime as (
   left join lifetime_summary ls
     on ls.identity_key = ai.identity_key
 ),
+customer_segments as (
+  select
+    co.identity_key,
+    min(co.lifetime_order_number)::int as first_range_lifetime_order_number,
+    bool_or(co.is_repeat_lifetime) as is_repeat_lifetime
+  from classified_orders co
+  group by co.identity_key
+),
 summary as (
   select
-    count(distinct co.identity_key)::int as total_customers,
-    count(distinct co.identity_key) filter (where co.is_new_order)::int as new_customers,
-    count(distinct co.identity_key) filter (where co.is_returning_order)::int as returning_customers,
-    count(distinct co.identity_key) filter (where co.is_repeat_lifetime)::int as repeat_lifetime_customers,
+    (select count(*)::int from customer_segments cs) as total_customers,
+    (select count(*)::int from customer_segments cs where cs.first_range_lifetime_order_number = 1) as new_customers,
+    (select count(*)::int from customer_segments cs where cs.first_range_lifetime_order_number >= 2) as returning_customers,
+    (select count(*)::int from customer_segments cs where cs.is_repeat_lifetime) as repeat_lifetime_customers,
     count(*)::int as range_orders,
     count(*) filter (where not co.is_cancelled and not co.is_rto)::int as range_revenue_orders,
     coalesce(sum(co.order_total) filter (where not co.is_cancelled and not co.is_rto), 0)::numeric(14, 2) as range_revenue,
@@ -348,8 +357,9 @@ select jsonb_build_object(
   ),
   'newVsReturning', nvr.value,
   'reconciliation', jsonb_build_object(
+    'newPlusReturningMatches', (s.new_customers + s.returning_customers) = s.total_customers,
     'segmentOrdersMatch', (s.new_orders + s.returning_orders) = s.range_orders,
-    'customerSegmentsCanOverlap', (s.new_customers + s.returning_customers) >= s.total_customers
+    'customerSegmentsCanOverlap', false
   )
 )
 from params p

@@ -85,6 +85,83 @@
       background: linear-gradient(135deg, rgba(37, 99, 235, 0.12), rgba(13, 148, 136, 0.12));
       border-color: rgba(37, 99, 235, 0.22);
     }
+    .marketing-layout {
+      display: grid;
+      gap: 18px;
+    }
+    .marketing-toolbar {
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+      gap: 14px;
+      flex-wrap: wrap;
+    }
+    .marketing-summary {
+      display: grid;
+      gap: 6px;
+    }
+    .marketing-summary-title {
+      margin: 0;
+      font-size: 18px;
+      letter-spacing: -0.02em;
+    }
+    .marketing-summary-sub {
+      color: var(--muted);
+      font-size: 13px;
+      line-height: 1.6;
+    }
+    .marketing-toolbar input[type="month"] {
+      width: 100%;
+      max-width: 140px;
+      min-height: 36px;
+      border-radius: 10px;
+      border: 1px solid rgba(148, 163, 184, 0.24);
+      background: rgba(248, 250, 252, 0.92);
+      padding: 0 10px;
+      color: var(--ink);
+      font: inherit;
+      font-size: 13px;
+      font-weight: 600;
+    }
+    .marketing-stats {
+      display: grid;
+      gap: 10px;
+    }
+    .marketing-stat {
+      display: flex;
+      justify-content: space-between;
+      align-items: baseline;
+      gap: 10px;
+      padding: 12px 14px;
+      border-radius: 14px;
+      border: 1px solid rgba(148, 163, 184, 0.14);
+      background: rgba(248, 250, 252, 0.72);
+    }
+    .marketing-stat-label {
+      color: var(--muted);
+      font-size: 13px;
+      font-weight: 600;
+    }
+    .marketing-stat-value {
+      color: var(--ink);
+      font-size: 15px;
+      font-weight: 800;
+      text-align: right;
+      font-variant-numeric: tabular-nums;
+    }
+    .marketing-stat-value.is-muted {
+      color: var(--muted);
+      font-weight: 700;
+    }
+    .marketing-status {
+      min-height: 18px;
+      color: var(--muted);
+      font-size: 12px;
+      line-height: 1.4;
+    }
+    .marketing-status.is-error {
+      color: var(--red);
+    }
     .page-shell {
       display: grid;
       gap: 16px;
@@ -1033,6 +1110,9 @@
       .founder-sidebar {
         position: static;
       }
+      .marketing-toolbar input[type="month"] {
+        max-width: none;
+      }
       .monthly-inputs-grid,
       .kpi-grid,
       .kpi-grid.five {
@@ -1079,6 +1159,10 @@
       }
       .monthly-inputs-toolbar .toolbar-meta {
         justify-content: flex-start;
+      }
+      .marketing-toolbar,
+      .marketing-toolbar input[type="month"] {
+        width: 100%;
       }
       .data-table,
       .data-table tbody,
@@ -1130,6 +1214,7 @@
       <button type="button" data-section="orders" class="active">Orders</button>
       <button type="button" data-section="products">Products</button>
       <button type="button" data-section="customers">Customers</button>
+      <button type="button" data-section="marketing">Marketing</button>
       <button type="button" data-section="monthly-inputs">Monthly Inputs</button>
     </div>
   </aside>
@@ -1520,7 +1605,7 @@
       <div class="surface-head">
         <div>
           <div class="surface-title">Customer Analytics</div>
-          <div class="surface-sub">Range activity is windowed on Shopify order creation in IST. New vs Returning is classified per order using the customer&apos;s prior Shopify order history at purchase time, with guest orders matched by email and sales excluding cancelled and RTO orders.</div>
+          <div class="surface-sub">Range activity is windowed on Shopify order creation in IST. New vs Returning is classified per order using the customer&apos;s prior Shopify order history at purchase time, with guest orders matched by email and sales summed from eligible order values excluding cancelled and RTO orders.</div>
         </div>
       </div>
       <div class="surface-body">
@@ -1529,15 +1614,15 @@
           <section class="section">
             <div>
               <h2>Customer KPIs</h2>
-              <div class="section-note">Returning orders come from identities with at least one earlier Shopify order at the time of purchase. Guest checkouts are matched by email, and customer counts can overlap across the two segments.</div>
+              <div class="section-note">Customer counts are exclusive: each customer is tagged by their first order inside the selected range. Sales and AOV use the same eligible order set: summed order values excluding cancelled and RTO orders, divided by eligible order count for AOV.</div>
             </div>
-            <div class="kpi-grid five" id="rowCustomerKpis"></div>
+            <div class="kpi-grid" id="rowCustomerKpis"></div>
           </section>
 
           <section class="section">
             <div>
               <h2>New vs Returning</h2>
-              <div class="section-note">Range-only customer, order, and sales split across the two segments. Customer counts are distinct per segment, while order share follows Shopify-style returning-order logic.</div>
+              <div class="section-note">Sales here are the sum of eligible order values in the selected range. Eligible orders exclude cancelled and RTO orders.</div>
             </div>
             <div class="panel">
               <div class="panel-body" style="padding-top:0;">
@@ -1556,6 +1641,50 @@
               </div>
             </div>
           </section>
+        </div>
+      </div>
+    </section>
+  </section>
+
+  <section id="marketingView" class="dashboard-view is-hidden">
+    <section class="panel">
+      <div class="panel-head">
+        <div>
+          <div class="panel-title">Marketing Overview</div>
+          <div class="panel-sub">Single-month founder view using saved ad spends and the customers dashboard for the same IST month-to-date window.</div>
+        </div>
+      </div>
+      <div class="panel-body">
+        <div class="marketing-layout">
+          <div class="marketing-toolbar">
+            <div class="marketing-summary">
+              <h2 class="marketing-summary-title">Marketing Snapshot</h2>
+              <div class="marketing-summary-sub">Spend comes from Monthly Inputs. Revenue, new customers, returning customers, and return rate reuse the founder customers RPC for the same month.</div>
+            </div>
+            <div class="field-group">
+              <div class="field-label">Marketing Month</div>
+              <div class="field">
+                <label for="marketingMonth">Selected Month</label>
+                <input type="month" id="marketingMonth" />
+              </div>
+            </div>
+          </div>
+          <div class="toolbar-meta">
+            <div class="meta-pill" id="marketingSelectedMonthPill">Month: -</div>
+            <div class="meta-pill" id="marketingQueryState">Ready</div>
+          </div>
+          <div class="marketing-stats kpi-grid" id="marketingStats">
+            <div class="marketing-stat" data-metric="metaSpend"><span class="marketing-stat-label">Meta Spend</span><strong class="marketing-stat-value">-</strong></div>
+            <div class="marketing-stat" data-metric="googleSpend"><span class="marketing-stat-label">Google Spend</span><strong class="marketing-stat-value">-</strong></div>
+            <div class="marketing-stat" data-metric="totalSpend"><span class="marketing-stat-label">Total Spend</span><strong class="marketing-stat-value">-</strong></div>
+            <div class="marketing-stat" data-metric="roas"><span class="marketing-stat-label">ROAS</span><strong class="marketing-stat-value">-</strong></div>
+            <div class="marketing-stat" data-metric="mer"><span class="marketing-stat-label" title="Available after PNL">MER</span><strong class="marketing-stat-value is-muted" title="Available after PNL">-</strong></div>
+            <div class="marketing-stat" data-metric="newCustomers"><span class="marketing-stat-label">New Customers</span><strong class="marketing-stat-value">-</strong></div>
+            <div class="marketing-stat" data-metric="returnCustomers"><span class="marketing-stat-label">Return Customers</span><strong class="marketing-stat-value">-</strong></div>
+            <div class="marketing-stat" data-metric="cac"><span class="marketing-stat-label">CAC</span><strong class="marketing-stat-value">-</strong></div>
+            <div class="marketing-stat" data-metric="returnPct"><span class="marketing-stat-label">Return %</span><strong class="marketing-stat-value">-</strong></div>
+          </div>
+          <div class="marketing-status" id="marketingStatus">Loading marketing overview...</div>
         </div>
       </div>
     </section>
@@ -1702,6 +1831,11 @@
       subtitle: "Delivered customer metrics for the selected IST range, classified from all available delivered-clean order history starting on 2024-05-16.",
       metaLabel: "Selected Range"
     },
+    marketing: {
+      title: "Founder Dashboard - Marketing",
+      subtitle: "Month-specific marketing spend and acquisition snapshot, combining saved ad spends with customer and revenue metrics for the same IST month-to-date range.",
+      metaLabel: "Selected Month"
+    },
     "monthly-inputs": {
       title: "Founder Dashboard - Monthly Inputs",
       subtitle: "Month-wise manual finance inputs saved directly to the founder monthly inputs table.",
@@ -1784,7 +1918,14 @@
     monthlyInputsEditing: false,
     monthlyInputsLoadedOnce: false,
     monthlyInputsRequestController: null,
-    monthlyInputsRequestId: 0
+    monthlyInputsRequestId: 0,
+    marketingMonthKey: "",
+    marketingLoading: false,
+    marketingRequestController: null,
+    marketingRequestId: 0,
+    marketingOverview: null,
+    marketingLoadedMonthKey: "",
+    marketingLoadedAt: ""
   };
 
   const el = {
@@ -1792,6 +1933,7 @@
     ordersView: document.getElementById("ordersView"),
     productsView: document.getElementById("productsView"),
     customersView: document.getElementById("customersView"),
+    marketingView: document.getElementById("marketingView"),
     monthlyInputsView: document.getElementById("monthlyInputsView"),
     heroTitle: document.getElementById("heroTitle"),
     heroSubtitle: document.getElementById("heroSubtitle"),
@@ -1878,6 +2020,11 @@
     monthlyInputsLoadBtn: document.getElementById("monthlyInputsLoadBtn"),
     monthlyInputsEditBtn: document.getElementById("monthlyInputsEditBtn"),
     monthlyInputsSaveBtn: document.getElementById("monthlyInputsSaveBtn"),
+    marketingMonth: document.getElementById("marketingMonth"),
+    marketingStats: document.getElementById("marketingStats"),
+    marketingStatus: document.getElementById("marketingStatus"),
+    marketingSelectedMonthPill: document.getElementById("marketingSelectedMonthPill"),
+    marketingQueryState: document.getElementById("marketingQueryState"),
     monthlyInputsSelectedMonthPill: document.getElementById("monthlyInputsSelectedMonthPill"),
     monthlyInputsUpdatedPill: document.getElementById("monthlyInputsUpdatedPill"),
     monthlyInputsQueryState: document.getElementById("monthlyInputsQueryState"),
@@ -2002,6 +2149,18 @@
     return `${date.getUTCFullYear()}-${String(date.getUTCMonth() + 1).padStart(2, "0")}-${String(date.getUTCDate()).padStart(2, "0")}`;
   }
 
+  function getMarketingRange(monthKey) {
+    const [year, month] = String(monthKey || "").split("-").map(Number);
+    if (!year || !month) return { fromDate: "", toDate: "" };
+    const fromDate = `${year}-${String(month).padStart(2, "0")}-01`;
+    const monthEnd = getMonthEndDateKey(year, month);
+    const today = getIstDateKey();
+    return {
+      fromDate,
+      toDate: monthEnd > today ? today : monthEnd
+    };
+  }
+
   function getOrdersRange() {
     const fromDate = `${state.ordersYear}-${String(state.ordersMonthStart).padStart(2, "0")}-01`;
     const monthEnd = getMonthEndDateKey(state.ordersYear, state.ordersMonthEnd);
@@ -2044,6 +2203,16 @@
   function getMonthlyInputsQueryString(monthKey = null) {
     const params = new URLSearchParams();
     if (monthKey) params.set("month", monthKey);
+    return params.toString();
+  }
+
+  function getMarketingCustomersQueryString(refresh = false) {
+    const { fromDate, toDate } = getMarketingRange(state.marketingMonthKey);
+    const params = new URLSearchParams();
+    params.set("range", "custom");
+    params.set("from", fromDate);
+    params.set("to", toDate);
+    if (refresh) params.set("refresh", "1");
     return params.toString();
   }
 
@@ -2677,36 +2846,142 @@
         title: "New Customers",
         count: Number(totals.newCustomers || 0),
         percent: percentOf(totals.newCustomers, totalCustomers),
-        sub: "Distinct customers with at least one first-time order in range",
+        sub: "Customers whose first in-range order was their first lifetime order",
         accent: "rgba(21, 128, 61, 0.12)"
       },
       {
         title: "Returning Customers",
         count: Number(totals.returningCustomers || 0),
         percent: percentOf(totals.returningCustomers, totalCustomers),
-        sub: "Distinct customers with at least one returning order in range",
+        sub: "Customers whose first in-range order already had prior history",
         accent: "rgba(180, 83, 9, 0.12)"
-      },
-      {
-        title: "Repeat Rate",
-        count: Number(totals.repeatRatePct || 0),
-        displayCount: formatRate(totals.repeatRatePct || 0),
-        percent: null,
-        sub: "Returning orders / total classified orders",
-        accent: "rgba(124, 58, 237, 0.12)"
       },
       {
         title: "AOV",
         count: Number(totals.avgOrderValue || 0),
         displayCount: formatMoney(totals.avgOrderValue || 0),
         percent: null,
-        sub: "Sales excluding cancelled and RTO / eligible orders in range",
+        sub: "Eligible sales / eligible orders in range, excluding cancelled and RTO",
         accent: "rgba(15, 118, 110, 0.12)"
       }
     ].forEach(card => renderCard(el.rowCustomerKpis, card));
 
     renderNewVsReturningTable(newVsReturning, totalOrders);
     if (state.section === "customers") setHero("customers");
+  }
+
+  function setMarketingMetric(metric, value, muted = false) {
+    const node = el.marketingStats.querySelector(`[data-metric="${metric}"] .marketing-stat-value`);
+    if (!node) return;
+    node.textContent = value;
+    node.classList.toggle("is-muted", muted);
+  }
+
+  function renderMarketingOverview() {
+    const overview = state.marketingOverview || {};
+    const spend = overview.spend || {};
+    const customers = overview.customers || {};
+    const totalSpend = spend.totalSpend;
+    const hasSpend = Number.isFinite(totalSpend) && totalSpend > 0;
+    const newCustomers = customers.newCustomers;
+    const hasNewCustomers = Number.isFinite(newCustomers) && newCustomers > 0;
+    const rangeRevenue = customers.rangeRevenue;
+    const totalCustomers = customers.totalCustomers;
+    const hasTotalCustomers = Number.isFinite(totalCustomers) && totalCustomers > 0;
+    const returnCustomerPct = hasTotalCustomers && Number.isFinite(customers.returningCustomers)
+      ? (customers.returningCustomers * 100) / totalCustomers
+      : NaN;
+
+    setMarketingMetric("metaSpend", Number.isFinite(spend.metaSpend) ? formatMoney(spend.metaSpend) : "-", !Number.isFinite(spend.metaSpend));
+    setMarketingMetric("googleSpend", Number.isFinite(spend.googleSpend) ? formatMoney(spend.googleSpend) : "-", !Number.isFinite(spend.googleSpend));
+    setMarketingMetric("totalSpend", hasSpend ? formatMoney(totalSpend) : "-", !hasSpend);
+    setMarketingMetric("roas", hasSpend && Number.isFinite(rangeRevenue) ? `${(rangeRevenue / totalSpend).toLocaleString("en-IN", { minimumFractionDigits: 2, maximumFractionDigits: 2 })}x` : "-", !(hasSpend && Number.isFinite(rangeRevenue)));
+    setMarketingMetric("mer", "-", true);
+    setMarketingMetric("newCustomers", Number.isFinite(newCustomers) ? formatCount(newCustomers) : "-", !Number.isFinite(newCustomers));
+    setMarketingMetric("returnCustomers", Number.isFinite(customers.returningCustomers) ? formatCount(customers.returningCustomers) : "-", !Number.isFinite(customers.returningCustomers));
+    setMarketingMetric("cac", hasSpend && hasNewCustomers ? formatMoney(totalSpend / newCustomers) : "-", !(hasSpend && hasNewCustomers));
+    setMarketingMetric("returnPct", Number.isFinite(returnCustomerPct) ? `${Number(returnCustomerPct).toLocaleString("en-IN", { minimumFractionDigits: 1, maximumFractionDigits: 1 })}%` : "-", !Number.isFinite(returnCustomerPct));
+
+    el.marketingSelectedMonthPill.textContent = `Month: ${formatMonthLabel(state.marketingMonthKey)}`;
+    el.marketingQueryState.textContent = overview.queryState || (overview.hasError ? "Partial data" : "Up to date");
+    el.marketingStatus.textContent = overview.statusText || `Month: ${formatMonthLabel(state.marketingMonthKey)}`;
+    el.marketingStatus.classList.toggle("is-error", Boolean(overview.hasError));
+    if (state.section === "marketing") setHero("marketing");
+  }
+
+  async function loadMarketingOverview(refresh = false) {
+    if (!state.marketingMonthKey) return;
+    if (state.marketingRequestController) state.marketingRequestController.abort();
+
+    const requestId = ++state.marketingRequestId;
+    const controller = new AbortController();
+    state.marketingRequestController = controller;
+    state.marketingLoading = true;
+    syncMarketingControls();
+    el.marketingQueryState.textContent = refresh ? "Refreshing" : "Loading";
+    el.marketingSelectedMonthPill.textContent = `Month: ${formatMonthLabel(state.marketingMonthKey)}`;
+    el.marketingStatus.textContent = "Loading marketing overview...";
+    el.marketingStatus.classList.remove("is-error");
+
+    const monthKey = state.marketingMonthKey;
+    try {
+      const [inputsResult, customersResult] = await Promise.allSettled([
+        apiFetch(`/api/founder/monthly-inputs?${getMonthlyInputsQueryString(monthKey)}`, {
+          signal: controller.signal
+        }),
+        apiFetch(`/api/founder/customers?${getMarketingCustomersQueryString(refresh)}`, {
+          signal: controller.signal
+        })
+      ]);
+      if (requestId !== state.marketingRequestId) return;
+
+      const inputs = inputsResult.status === "fulfilled" ? (inputsResult.value?.inputs || null) : null;
+      const dashboard = customersResult.status === "fulfilled" ? (customersResult.value?.dashboard || null) : null;
+      const metaSpend = inputs && inputs.adSpendsMeta !== null && inputs.adSpendsMeta !== undefined ? Number(inputs.adSpendsMeta) : null;
+      const googleSpend = inputs && inputs.adSpendsGoogle !== null && inputs.adSpendsGoogle !== undefined ? Number(inputs.adSpendsGoogle) : null;
+      const spendPresent = metaSpend !== null || googleSpend !== null;
+      const totalSpend = spendPresent ? Number(metaSpend || 0) + Number(googleSpend || 0) : null;
+      const totals = dashboard?.totals || {};
+      const rawAggregates = dashboard?.rawAggregates || {};
+
+      const failedParts = [];
+      if (inputsResult.status === "rejected" && inputsResult.reason?.name !== "AbortError") failedParts.push("spend");
+      if (customersResult.status === "rejected" && customersResult.reason?.name !== "AbortError") failedParts.push("customers");
+
+      state.marketingOverview = {
+        spend: { metaSpend, googleSpend, totalSpend },
+        customers: {
+          totalCustomers: Number(totals.totalCustomers ?? NaN),
+          newCustomers: Number(totals.newCustomers ?? NaN),
+          returningCustomers: Number(totals.returningCustomers ?? NaN),
+          rangeRevenue: Number(rawAggregates.rangeRevenue ?? NaN),
+          repeatRatePct: Number(totals.repeatRatePct ?? NaN)
+        },
+        hasError: failedParts.length > 0,
+        queryState: failedParts.length > 0 ? "Partial data" : "Up to date",
+        statusText: failedParts.length
+          ? `Partial data: failed to load ${failedParts.join(" and ")} for ${formatMonthLabel(monthKey)}`
+          : `Month: ${formatMonthLabel(monthKey)}`
+      };
+      state.marketingLoadedMonthKey = monthKey;
+      state.marketingLoadedAt = new Date().toISOString();
+      renderMarketingOverview();
+    } catch (error) {
+      if (error?.name === "AbortError" || requestId !== state.marketingRequestId) return;
+      state.marketingOverview = {
+        spend: {},
+        customers: {},
+        hasError: true,
+        queryState: "Load failed",
+        statusText: error.message || "Failed to load marketing overview."
+      };
+      renderMarketingOverview();
+    } finally {
+      if (requestId !== state.marketingRequestId) return;
+      state.marketingLoading = false;
+      if (state.marketingRequestController === controller) state.marketingRequestController = null;
+      syncMarketingControls();
+    }
   }
 
   async function loadProductsDashboard(refresh = false) {
@@ -2881,15 +3156,22 @@
       return;
     }
 
+    if (section === "marketing") {
+      el.heroRange.textContent = formatMonthLabel(state.marketingMonthKey);
+      el.heroRefresh.textContent = formatTimestamp(state.marketingLoadedAt);
+      return;
+    }
+
     el.heroRange.textContent = getOrdersRangeLabel();
     el.heroRefresh.textContent = formatTimestamp(state.dashboard?.dateRange?.lastRefreshedAt);
   }
 
   function setSection(section, syncHash = true) {
-    state.section = ["orders", "products", "customers", "monthly-inputs"].includes(section) ? section : "orders";
+    state.section = ["orders", "products", "customers", "marketing", "monthly-inputs"].includes(section) ? section : "orders";
     el.ordersView.classList.toggle("is-hidden", state.section !== "orders");
     el.productsView.classList.toggle("is-hidden", state.section !== "products");
     el.customersView.classList.toggle("is-hidden", state.section !== "customers");
+    el.marketingView.classList.toggle("is-hidden", state.section !== "marketing");
     el.monthlyInputsView.classList.toggle("is-hidden", state.section !== "monthly-inputs");
     el.sectionNav.querySelectorAll("button").forEach(button => {
       button.classList.toggle("active", button.dataset.section === state.section);
@@ -2906,6 +3188,9 @@
     }
     if (state.section === "customers" && state.customersLoadedKey !== getOrdersRangeKey() && !state.customersLoading) {
       loadCustomersDashboard(false);
+    }
+    if (state.section === "marketing" && state.marketingLoadedMonthKey !== state.marketingMonthKey && !state.marketingLoading) {
+      loadMarketingOverview(false);
     }
     if (state.section === "monthly-inputs" && !state.monthlyInputsLoadedOnce && !state.monthlyInputsLoading) {
       loadMonthlyInputs(false, state.monthlyInputsMonthKey);
@@ -3269,6 +3554,15 @@
       : (state.monthlyInputsRow ? (state.monthlyInputsEditing ? "Editing" : "View only") : "Ready");
   }
 
+  function syncMarketingControls() {
+    el.marketingMonth.value = state.marketingMonthKey;
+    el.marketingMonth.max = getIstMonthKey();
+    el.marketingMonth.disabled = state.marketingLoading;
+    if (!state.marketingLoading && !state.marketingOverview) {
+      el.marketingQueryState.textContent = "Ready";
+    }
+  }
+
   function buildMonthlyInputsFields() {
     const row = state.monthlyInputsRow || {};
     const sections = MONTHLY_INPUT_SECTIONS.reduce((acc, section) => {
@@ -3448,6 +3742,11 @@
     syncMonthlyInputsControls();
   }
 
+  function setDefaultMarketingMonth() {
+    state.marketingMonthKey = getIstMonthKey();
+    syncMarketingControls();
+  }
+
   function applyMonthSelection(month) {
     if (month < 1 || month > 12) return;
     const start = state.ordersMonthStart;
@@ -3624,6 +3923,11 @@
     syncMonthlyInputsControls();
     loadMonthlyInputs(false, state.monthlyInputsMonthKey);
   });
+  el.marketingMonth.addEventListener("change", () => {
+    state.marketingMonthKey = el.marketingMonth.value || getIstMonthKey();
+    syncMarketingControls();
+    loadMarketingOverview(false);
+  });
   el.monthlyInputsLoadBtn.addEventListener("click", () => loadMonthlyInputs(false, state.monthlyInputsMonthKey));
   el.monthlyInputsEditBtn.addEventListener("click", toggleMonthlyInputsEdit);
   el.monthlyInputsSaveBtn.addEventListener("click", saveMonthlyInputs);
@@ -3641,7 +3945,9 @@
       ? "products"
       : (location.hash === "#customers"
         ? "customers"
-        : (location.hash === "#monthly-inputs" ? "monthly-inputs" : "orders"));
+        : (location.hash === "#marketing"
+          ? "marketing"
+          : (location.hash === "#monthly-inputs" ? "monthly-inputs" : "orders")));
     if (nextSection !== state.section) setSection(nextSection, false);
   });
 
@@ -3649,13 +3955,17 @@
     try {
       setDefaultOrdersRange();
       setDefaultMonthlyInputsMonth();
+      setDefaultMarketingMonth();
       await loadCurrentUser();
+      loadMarketingOverview(false);
       await loadOrdersDashboard(false);
       const initialSection = location.hash === "#products"
         ? "products"
         : (location.hash === "#customers"
           ? "customers"
-          : (location.hash === "#monthly-inputs" ? "monthly-inputs" : "orders"));
+          : (location.hash === "#marketing"
+            ? "marketing"
+            : (location.hash === "#monthly-inputs" ? "monthly-inputs" : "orders")));
       setSection(initialSection, false);
     } catch (error) {
       el.dashboardStates.style.display = "";
@@ -3670,6 +3980,9 @@
       el.monthlyInputsStates.style.display = "";
       el.monthlyInputsStates.textContent = error.message || "Failed to initialize founder monthly inputs.";
       el.monthlyInputsQueryState.textContent = "Init failed";
+      el.marketingQueryState.textContent = "Init failed";
+      el.marketingStatus.textContent = error.message || "Failed to initialize marketing overview.";
+      el.marketingStatus.classList.add("is-error");
     }
   })();
 </script>

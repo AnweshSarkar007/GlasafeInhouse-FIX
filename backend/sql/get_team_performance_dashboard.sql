@@ -52,7 +52,13 @@ productive_events as (
     and ld.start_date < b.ts_end_exclusive
     and ld.end_date is not null
     and ld.end_date > ld.start_date
-    and lower(trim(ld.event)) in ('idle', 'calling', 'busy', 'acw', 'aux', 'meetingreview')
+    and (
+      lower(trim(ld.event)) in ('idle', 'calling', 'busy', 'acw', 'aux', 'meetingreview')
+      or (
+        lower(trim(ld.event)) = 'pause'
+        and lower(trim(coalesce(ld."break", ''))) = 'meetingreview'
+      )
+    )
     and nullif(trim(coalesce(ld.agent, '')), '') is not null
 ),
 oz_prod as (
