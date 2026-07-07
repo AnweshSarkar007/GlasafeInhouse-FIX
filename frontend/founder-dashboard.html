@@ -1122,17 +1122,50 @@
       background: linear-gradient(180deg, #fffdfa 0%, #f8fafc 100%);
     }
     .pnl-toolbar {
-      display: grid;
-      grid-template-columns: minmax(0, 1fr) auto;
+      display: flex;
+      justify-content: space-between;
+      align-items: flex-start;
       gap: 12px;
-      align-items: end;
+      flex-wrap: wrap;
+    }
+    .pnl-toolbar .field-group {
+      display: flex;
+      flex-direction: column;
+      align-items: flex-start;
+      gap: 6px;
+      min-width: 0;
+    }
+    .pnl-toolbar .field {
+      min-width: 0;
+      gap: 4px;
+    }
+    .pnl-toolbar .field-label {
+      margin: 0;
     }
     .pnl-toolbar .actions {
       justify-content: flex-end;
+      margin-left: auto;
     }
     .pnl-toolbar input[type="month"] {
-      max-width: 160px;
-      min-height: 42px;
+      width: 100%;
+      max-width: 140px;
+      min-height: 36px;
+      border-radius: 10px;
+      padding: 0 10px;
+      font-size: 13px;
+      font-weight: 600;
+    }
+    .pnl-toolbar-meta {
+      display: flex;
+      flex-wrap: wrap;
+      align-items: center;
+      gap: 8px;
+      margin-top: 2px;
+      margin-left: 0;
+    }
+    .pnl-toolbar .meta-pill {
+      min-height: 30px;
+      padding: 0 10px;
     }
     .pnl-status {
       min-height: 18px;
@@ -1860,20 +1893,20 @@
       </div>
       <div class="panel-body">
         <div class="pnl-toolbar">
-          <div class="field-group">
+          <div class="field-group pnl-filter-stack">
             <div class="field-label">P&amp;L Month</div>
             <div class="field">
               <label for="pnlMonth">Selected Month</label>
               <input type="month" id="pnlMonth" />
             </div>
+            <div class="toolbar-meta pnl-toolbar-meta">
+              <div class="meta-pill" id="pnlMonthPill">Month: -</div>
+              <div class="meta-pill" id="pnlStatePill">Ready</div>
+            </div>
           </div>
           <div class="actions">
             <button type="button" class="btn secondary" id="pnlRefreshBtn">Refresh</button>
           </div>
-        </div>
-        <div class="toolbar-meta">
-          <div class="meta-pill" id="pnlMonthPill">Month: -</div>
-          <div class="meta-pill" id="pnlStatePill">Ready</div>
         </div>
         <div class="pnl-status" id="pnlStatus">Load a month to view P&amp;L.</div>
       </div>

@@ -1,21 +1,18 @@
 drop function if exists public.get_founder_products_dashboard(date, date);
 drop index if exists public.idx_report_order_facts_founder_products;
+drop index if exists public.idx_shopify_founder_products_lookup;
 
 create index if not exists idx_product_map_items_sku_code
   on public.product_map_items (sku_code);
 
 create index if not exists idx_report_order_facts_founder_products
-  on public.report_order_facts (order_date desc, order_id_clean)
+  on public.report_order_facts (order_date_ist desc, order_id_clean)
   where current_is_delivered = true
     and current_is_rto = false
     and current_is_cancelled = false;
 
-create index if not exists idx_shopify_founder_products_lookup
-  on public.shopify (
-    created_at,
-    (coalesce(nullif(trim(order_id_clean), ''), replace(replace(name, '#', ''), ' ', '')))
-  )
-  where cancelled_at is null;
+create index if not exists idx_shopify_founder_products_created_at
+  on public.shopify (created_at);
 
 create or replace function public.get_founder_products_dashboard(
   p_start_date date,
@@ -33,21 +30,14 @@ with params as (
     'Asia/Kolkata'::text as applied_timezone,
     now() as last_refreshed_at
 ),
-ist_bounds as (
-  select
-    (p.start_date::timestamp at time zone 'Asia/Kolkata') as ts_start,
-    ((p.end_date + 1)::timestamp at time zone 'Asia/Kolkata') as ts_end_exclusive
-  from params p
-),
 delivered_orders as (
   select
     f.order_id_clean,
     max(f.refreshed_at) as facts_last_refreshed_at
   from public.report_order_facts f
-  cross join ist_bounds b
   where f.order_id_clean is not null
-    and f.order_date >= b.ts_start
-    and f.order_date < b.ts_end_exclusive
+    and f.order_date_ist >= p_start_date
+    and f.order_date_ist <= p_end_date
     and f.current_is_delivered = true
     and f.current_is_rto = false
     and f.current_is_cancelled = false
@@ -55,36 +45,26 @@ delivered_orders as (
 ),
 valid_line_items as (
   select
-    s.id as shopify_line_id,
     coalesce(nullif(trim(s.order_id_clean), ''), replace(replace(s.name, '#', ''), ' ', '')) as order_id_clean,
-    s.name,
-    s.created_at,
-    (s.created_at at time zone 'Asia/Kolkata')::date as sale_date,
     trim(s.lineitem_sku_details) as lineitem_sku_details
   from public.shopify s
   join delivered_orders d
     on d.order_id_clean = coalesce(nullif(trim(s.order_id_clean), ''), replace(replace(s.name, '#', ''), ' ', ''))
-  cross join ist_bounds b
-  where s.created_at >= b.ts_start
-    and s.created_at < b.ts_end_exclusive
+  where s.created_at >= (p_start_date::timestamp at time zone 'Asia/Kolkata')
+    and s.created_at < ((p_end_date + 1)::timestamp at time zone 'Asia/Kolkata')
     and s.cancelled_at is null
     and coalesce(trim(s.name), '') !~* '^EX-'
     and nullif(trim(coalesce(s.lineitem_sku_details, '')), '') is not null
 ),
 split_line_items as (
   select
-    v.shopify_line_id,
     v.order_id_clean,
-    v.sale_date,
     trim(x.line_item_text) as line_item_text
   from valid_line_items v
   cross join lateral regexp_split_to_table(v.lineitem_sku_details, '\s*,\s*') as x(line_item_text)
 ),
 parsed_line_items as (
   select
-    s.shopify_line_id,
-    s.order_id_clean,
-    s.sale_date,
     trim(m[1]) as parsed_sku,
     (m[2])::numeric as ordered_qty
   from split_line_items s
@@ -95,7 +75,6 @@ parsed_line_items as (
 ),
 component_sales as (
   select
-    p.sale_date,
     coalesce(nullif(trim(m.category), ''), 'uncategorized') as category,
     m.component_sku_code as product_sku,
     m.component_name as product_name,

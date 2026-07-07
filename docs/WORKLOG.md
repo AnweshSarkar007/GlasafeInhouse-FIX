@@ -12,6 +12,18 @@ Append-only, newest entry first. Per `CLAUDE.md`'s Worklog protocol: after each 
 
 ---
 
+## 2026-07-07 - Speed up founder Products and Customers
+- What: Reworked the founder Products RPC to filter on `order_date_ist` and use narrower indexes, and rewrote the founder Customers RPC to bulk-load identity history instead of running correlated lifetime probes per order. This keeps the existing metrics and JSON shape intact while reducing first-load query work.
+- Files: `backend/sql/founder_dashboard_products.sql`, `backend/sql/founder_dashboard_customers.sql`, `docs/WORKLOG.md`
+- Verification: `git diff --check -- backend/sql/founder_dashboard_products.sql backend/sql/founder_dashboard_customers.sql`; `npm.cmd test` from `backend`
+- Commit(s): (pending commit in this working tree)
+
+## 2026-07-07 - Compact P&L month filter row
+- What: Tightened the founder P&L month control so the picker stays compact and the status chips sit beside it in the same row where space allows. Reduced the month input width, height, and padding without changing the selected value or date-picker behavior.
+- Files: `frontend/founder-dashboard.html`
+- Verification: static layout check of the P&L toolbar in `frontend/founder-dashboard.html`
+- Commit(s): (pending commit in this working tree)
+
 ## 2026-07-07 - Revert strict customer cancellation filter
 - What: Rolled back the last customer-metric adjustment so the founder Customers tab returns to the earlier range-based calculation path. Removed the extra cancellation-only exclusions and restored the previous repeat-rate basis and dashboard copy.
 - Files: `backend/sql/founder_dashboard_customers.sql`, `frontend/founder-dashboard.html`

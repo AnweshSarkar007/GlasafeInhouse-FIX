@@ -12,11 +12,19 @@ create index if not exists idx_shopify_founder_customers_range_lookup
   on public.shopify (created_at);
 
 create index if not exists idx_shopify_founder_customers_customer_created_lookup
-  on public.shopify (customer_id, created_at)
+  on public.shopify (
+    customer_id,
+    created_at,
+    (coalesce(nullif(trim(order_id_clean), ''), replace(replace(name, '#', ''), ' ', '')))
+  )
   where customer_id is not null;
 
 create index if not exists idx_shopify_founder_customers_email_created_lookup
-  on public.shopify ((lower(trim(email))), created_at)
+  on public.shopify (
+    (lower(trim(email))),
+    created_at,
+    (coalesce(nullif(trim(order_id_clean), ''), replace(replace(name, '#', ''), ' ', '')))
+  )
   where nullif(trim(coalesce(email, '')), '') is not null;
 
 create index if not exists idx_shopify_customers_email_normalized
@@ -38,12 +46,6 @@ with params as (
     p_end_date as end_date,
     'Asia/Kolkata'::text as applied_timezone,
     now() as fallback_last_refreshed_at
-),
-ist_bounds as (
-  select
-    (p.start_date::timestamp at time zone 'Asia/Kolkata') as ts_start,
-    ((p.end_date + 1)::timestamp at time zone 'Asia/Kolkata') as ts_end_exclusive
-  from params p
 ),
 range_customer_orders as (
   select distinct on (order_key)
@@ -91,9 +93,8 @@ range_customer_orders as (
         or upper(trim(coalesce(s.current_status, ''))) like '%RETURNING TO ORIGIN%'
       ) as is_rto
     from public.shopify s
-    cross join ist_bounds b
-    where s.created_at >= b.ts_start
-      and s.created_at < b.ts_end_exclusive
+    where s.created_at >= (p_start_date::timestamp at time zone 'Asia/Kolkata')
+      and s.created_at < ((p_end_date + 1)::timestamp at time zone 'Asia/Kolkata')
       and coalesce(nullif(trim(s.order_id_clean), ''), replace(replace(s.name, '#', ''), ' ', '')) is not null
   ) base
   order by order_key, updated_at desc nulls last, created_at desc nulls last, auto_id desc
@@ -138,6 +139,85 @@ classified_range_scope as (
   from range_orders_resolved ror
   where ror.identity_key is not null
 ),
+selected_customer_ids as (
+  select distinct resolved_customer_id as customer_id
+  from classified_range_scope
+  where resolved_customer_id is not null
+),
+selected_emails as (
+  select distinct normalized_email
+  from classified_range_scope
+  where resolved_customer_id is null
+    and normalized_email is not null
+),
+customer_history_orders as (
+  select
+    s.customer_id,
+    coalesce(nullif(trim(s.order_id_clean), ''), replace(replace(s.name, '#', ''), ' ', '')) as order_key,
+    s.created_at
+  from public.shopify s
+  join selected_customer_ids sci
+    on sci.customer_id = s.customer_id
+  where s.customer_id is not null
+    and coalesce(nullif(trim(s.order_id_clean), ''), replace(replace(s.name, '#', ''), ' ', '')) is not null
+),
+customer_history_dedup as (
+  select distinct on (customer_id, order_key)
+    customer_id,
+    order_key,
+    created_at
+  from customer_history_orders
+  order by customer_id, order_key, created_at asc
+),
+customer_first_order as (
+  select distinct on (customer_id)
+    customer_id,
+    created_at as first_created_at,
+    order_key as first_order_key
+  from customer_history_dedup
+  order by customer_id, created_at asc, order_key asc
+),
+customer_repeat_stats as (
+  select
+    customer_id,
+    count(*) > 1 as is_repeat_lifetime
+  from customer_history_dedup
+  group by customer_id
+),
+email_history_orders as (
+  select
+    lower(trim(coalesce(s.email, ''))) as normalized_email,
+    coalesce(nullif(trim(s.order_id_clean), ''), replace(replace(s.name, '#', ''), ' ', '')) as order_key,
+    s.created_at
+  from public.shopify s
+  join selected_emails se
+    on lower(trim(coalesce(s.email, ''))) = se.normalized_email
+  where nullif(trim(coalesce(s.email, '')), '') is not null
+    and coalesce(nullif(trim(s.order_id_clean), ''), replace(replace(s.name, '#', ''), ' ', '')) is not null
+),
+email_history_dedup as (
+  select distinct on (normalized_email, order_key)
+    normalized_email,
+    order_key,
+    created_at
+  from email_history_orders
+  order by normalized_email, order_key, created_at asc
+),
+email_first_order as (
+  select distinct on (normalized_email)
+    normalized_email,
+    created_at as first_created_at,
+    order_key as first_order_key
+  from email_history_dedup
+  order by normalized_email, created_at asc, order_key asc
+),
+email_repeat_stats as (
+  select
+    normalized_email,
+    count(*) > 1 as is_repeat_lifetime
+  from email_history_dedup
+  group by normalized_email
+),
 classified_orders as (
   select
     crs.identity_key,
@@ -147,56 +227,32 @@ classified_orders as (
     crs.is_cancelled,
     crs.is_rto,
     case
-      when crs.resolved_customer_id is not null then exists (
-        select 1
-        from public.shopify s
-        where s.customer_id = crs.resolved_customer_id
-          and coalesce(nullif(trim(s.order_id_clean), ''), replace(replace(s.name, '#', ''), ' ', '')) is not null
-          and coalesce(nullif(trim(s.order_id_clean), ''), replace(replace(s.name, '#', ''), ' ', '')) <> crs.order_key
-          and (
-            s.created_at < crs.created_at
-            or (
-              s.created_at = crs.created_at
-              and coalesce(nullif(trim(s.order_id_clean), ''), replace(replace(s.name, '#', ''), ' ', '')) < crs.order_key
-            )
-          )
-      )
-      when crs.normalized_email is not null then exists (
-        select 1
-        from public.shopify s
-        where lower(trim(coalesce(s.email, ''))) = crs.normalized_email
-          and trim(coalesce(s.email, '')) <> ''
-          and coalesce(nullif(trim(s.order_id_clean), ''), replace(replace(s.name, '#', ''), ' ', '')) is not null
-          and coalesce(nullif(trim(s.order_id_clean), ''), replace(replace(s.name, '#', ''), ' ', '')) <> crs.order_key
-          and (
-            s.created_at < crs.created_at
-            or (
-              s.created_at = crs.created_at
-              and coalesce(nullif(trim(s.order_id_clean), ''), replace(replace(s.name, '#', ''), ' ', '')) < crs.order_key
-            )
-          )
-      )
+      when crs.resolved_customer_id is not null then case
+        when cfo.first_created_at is null then false
+        else (crs.created_at, crs.order_key) > (cfo.first_created_at, cfo.first_order_key)
+      end
+      when crs.normalized_email is not null then case
+        when efo.first_created_at is null then false
+        else (crs.created_at, crs.order_key) > (efo.first_created_at, efo.first_order_key)
+      end
       else false
     end as is_returning_order,
-    case
-      when crs.resolved_customer_id is not null then exists (
-        select 1
-        from public.shopify s
-        where s.customer_id = crs.resolved_customer_id
-          and coalesce(nullif(trim(s.order_id_clean), ''), replace(replace(s.name, '#', ''), ' ', '')) is not null
-          and coalesce(nullif(trim(s.order_id_clean), ''), replace(replace(s.name, '#', ''), ' ', '')) <> crs.order_key
-      )
-      when crs.normalized_email is not null then exists (
-        select 1
-        from public.shopify s
-        where lower(trim(coalesce(s.email, ''))) = crs.normalized_email
-          and trim(coalesce(s.email, '')) <> ''
-          and coalesce(nullif(trim(s.order_id_clean), ''), replace(replace(s.name, '#', ''), ' ', '')) is not null
-          and coalesce(nullif(trim(s.order_id_clean), ''), replace(replace(s.name, '#', ''), ' ', '')) <> crs.order_key
-      )
-      else false
-    end as is_repeat_lifetime
+    coalesce(crs_repeat.is_repeat_lifetime, e_repeat.is_repeat_lifetime, false) as is_repeat_lifetime
   from classified_range_scope crs
+  left join customer_first_order cfo
+    on crs.resolved_customer_id is not null
+   and cfo.customer_id = crs.resolved_customer_id
+  left join customer_repeat_stats crs_repeat
+    on crs.resolved_customer_id is not null
+   and crs_repeat.customer_id = crs.resolved_customer_id
+  left join email_first_order efo
+    on crs.resolved_customer_id is null
+   and crs.normalized_email is not null
+   and efo.normalized_email = crs.normalized_email
+  left join email_repeat_stats e_repeat
+    on crs.resolved_customer_id is null
+   and crs.normalized_email is not null
+   and e_repeat.normalized_email = crs.normalized_email
 ),
 summary as (
   select
