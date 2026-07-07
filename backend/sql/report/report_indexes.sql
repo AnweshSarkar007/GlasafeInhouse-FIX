@@ -66,6 +66,9 @@ create index if not exists idx_deleted_journey_events_lookup
 create index if not exists idx_report_order_facts_order_date_ist
   on public.report_order_facts (order_date_ist desc);
 
+create index if not exists idx_report_order_facts_order_date
+  on public.report_order_facts (order_date desc, order_id_clean);
+
 create index if not exists idx_report_order_facts_payment_group
   on public.report_order_facts (payment_group);
 

@@ -1203,6 +1203,18 @@
       font-variant-numeric: tabular-nums;
       white-space: nowrap;
     }
+    .pnl-value-wrap {
+      display: grid;
+      gap: 2px;
+      justify-items: end;
+    }
+    .pnl-side-pct {
+      color: var(--muted);
+      font-size: 11.5px;
+      font-weight: 700;
+      font-variant-numeric: tabular-nums;
+      white-space: nowrap;
+    }
     .pnl-value.is-negative {
       color: var(--red);
     }
@@ -1753,7 +1765,7 @@
       <div class="surface-head">
         <div>
           <div class="surface-title">Customer Analytics</div>
-          <div class="surface-sub">Range activity is windowed on Shopify order creation in IST. New vs Returning is classified per order using the customer&apos;s prior Shopify order history at purchase time, with guest orders matched by email and sales summed from eligible order values excluding cancelled and RTO orders.</div>
+          <div class="surface-sub">Range activity is windowed on Shopify order creation in IST. New vs Returning is classified per order using the customer&apos;s prior Shopify order history at purchase time, with guest orders matched by email. AOV now follows the P&amp;L net-sales basis for the same selected range.</div>
         </div>
       </div>
       <div class="surface-body">
@@ -1762,7 +1774,7 @@
           <section class="section">
             <div>
               <h2>Customer KPIs</h2>
-              <div class="section-note">Customer counts are exclusive: each customer is tagged by their first order inside the selected range. Sales and AOV use the same eligible order set: summed order values excluding cancelled and RTO orders, divided by eligible order count for AOV.</div>
+              <div class="section-note">Total Customers is unique customers in range. New Customers and Returning Customers can overlap when a customer places both their first-ever order and a later repeat order inside the same selected range. AOV uses the P&amp;L net-sales basis for this range.</div>
             </div>
             <div class="kpi-grid" id="rowCustomerKpis"></div>
           </section>
@@ -1770,7 +1782,7 @@
           <section class="section">
             <div>
               <h2>New vs Returning</h2>
-              <div class="section-note">Sales here are the sum of eligible order values in the selected range. Eligible orders exclude cancelled and RTO orders.</div>
+              <div class="section-note">Customer counts can overlap across these two rows. Order counts still partition the selected range into first-time orders vs repeat orders.</div>
             </div>
             <div class="panel">
               <div class="panel-body" style="padding-top:0;">
@@ -1807,7 +1819,7 @@
           <div class="marketing-toolbar">
             <div class="marketing-summary">
               <h2 class="marketing-summary-title">Marketing Snapshot</h2>
-              <div class="marketing-summary-sub">Spend comes from Monthly Inputs. Revenue and customer counts reuse the founder customers RPC for the same month, and MER is derived from the P&amp;L snapshot for that same window.</div>
+              <div class="marketing-summary-sub">Spend comes from Monthly Inputs. Revenue, customer counts, ROAS, CAC, and MER are now derived server-side for the same IST month window.</div>
             </div>
             <div class="field-group">
               <div class="field-label">Marketing Month</div>
@@ -1871,7 +1883,7 @@
       <div class="surface-head">
         <div>
           <div class="surface-title">Statement</div>
-          <div class="surface-sub">Packaging cost is still derived on the frontend from the returned qty buckets so the visible bucket breakdown stays easy to audit.</div>
+          <div class="surface-sub">Packaging cost is derived from the backend-returned qty buckets and rendered here so the visible bucket breakdown stays easy to audit.</div>
         </div>
       </div>
       <div class="surface-body">
@@ -2019,7 +2031,7 @@
     },
     customers: {
       title: "Founder Dashboard - Customers",
-      subtitle: "Delivered customer metrics for the selected IST range, classified from all available delivered-clean order history starting on 2024-05-16.",
+      subtitle: "Customer counts for the selected IST range, classified from prior Shopify order history at purchase time, with AOV aligned to the P&L net-sales basis.",
       metaLabel: "Selected Range"
     },
     pnl: {
@@ -2078,14 +2090,6 @@
   ];
 
   const MONTHLY_INPUT_FIELDS = MONTHLY_INPUT_SECTIONS.flatMap(section => section.fields);
-  const PNL_PACKAGING_RATES = {
-    "1": 10,
-    "2": 15,
-    "3": 15,
-    "4plus": 21,
-    unknown: 0
-  };
-
   const ORDERS_MIN_YEAR = 2024;
 
   const state = {
@@ -2366,18 +2370,6 @@
     return `${date.getUTCFullYear()}-${String(date.getUTCMonth() + 1).padStart(2, "0")}-${String(date.getUTCDate()).padStart(2, "0")}`;
   }
 
-  function getMarketingRange(monthKey) {
-    const [year, month] = String(monthKey || "").split("-").map(Number);
-    if (!year || !month) return { fromDate: "", toDate: "" };
-    const fromDate = `${year}-${String(month).padStart(2, "0")}-01`;
-    const monthEnd = getMonthEndDateKey(year, month);
-    const today = getIstDateKey();
-    return {
-      fromDate,
-      toDate: monthEnd > today ? today : monthEnd
-    };
-  }
-
   function getOrdersRange() {
     const fromDate = `${state.ordersYear}-${String(state.ordersMonthStart).padStart(2, "0")}-01`;
     const monthEnd = getMonthEndDateKey(state.ordersYear, state.ordersMonthEnd);
@@ -2423,18 +2415,16 @@
     return params.toString();
   }
 
-  function getPnlQueryString(monthKey = null) {
+  function getPnlQueryString(monthKey = null, refresh = false) {
     const params = new URLSearchParams();
     if (monthKey) params.set("month", monthKey);
+    if (refresh) params.set("refresh", "1");
     return params.toString();
   }
 
-  function getMarketingCustomersQueryString(refresh = false) {
-    const { fromDate, toDate } = getMarketingRange(state.marketingMonthKey);
+  function getMarketingQueryString(monthKey = null, refresh = false) {
     const params = new URLSearchParams();
-    params.set("range", "custom");
-    params.set("from", fromDate);
-    params.set("to", toDate);
+    if (monthKey) params.set("month", monthKey);
     if (refresh) params.set("refresh", "1");
     return params.toString();
   }
@@ -3069,14 +3059,14 @@
         title: "New Customers",
         count: Number(totals.newCustomers || 0),
         percent: percentOf(totals.newCustomers, totalCustomers),
-        sub: "Customers whose first in-range order was their first lifetime order",
+        sub: "Customers whose first lifetime order happened in range",
         accent: "rgba(21, 128, 61, 0.12)"
       },
       {
         title: "Returning Customers",
         count: Number(totals.returningCustomers || 0),
         percent: percentOf(totals.returningCustomers, totalCustomers),
-        sub: "Customers whose first in-range order already had prior history",
+        sub: "Customers with at least one repeat order in range",
         accent: "rgba(180, 83, 9, 0.12)"
       },
       {
@@ -3084,7 +3074,7 @@
         count: Number(totals.avgOrderValue || 0),
         displayCount: formatMoney(totals.avgOrderValue || 0),
         percent: null,
-        sub: "Eligible sales / eligible orders in range, excluding cancelled and RTO",
+        sub: "P&L net sales / P&L net orders for the same selected range",
         accent: "rgba(15, 118, 110, 0.12)"
       }
     ].forEach(card => renderCard(el.rowCustomerKpis, card));
@@ -3123,143 +3113,78 @@
     return "No SKU qty";
   }
 
-  function buildPackagingBuckets(qtyBuckets) {
-    const bucketMap = new Map((Array.isArray(qtyBuckets) ? qtyBuckets : []).map(bucket => [String(bucket.bucket || ""), bucket]));
-    return ["1", "2", "3", "4plus", "unknown"].map(bucketKey => {
-      const source = bucketMap.get(bucketKey) || {};
-      const orders = toNumericOrZero(source.orders);
-      const pieces = toNumericOrZero(source.pieces);
-      const rate = toNumericOrZero(PNL_PACKAGING_RATES[bucketKey]);
-      return {
-        bucket: bucketKey,
-        label: getPnlBucketLabel(bucketKey),
-        orders,
-        pieces,
-        rate,
-        total: orders * rate
-      };
-    });
-  }
-
-  function derivePnlSummary(metrics = {}, inputs = null) {
-    const orders = metrics.orders || {};
-    const sales = metrics.sales || {};
-    const pieces = metrics.pieces || {};
-    const normalizedInputs = inputs || {};
-    const packagingBuckets = buildPackagingBuckets(metrics.qtyBuckets);
-    const packagingCost = packagingBuckets.reduce((sum, bucket) => sum + bucket.total, 0);
-    const adSpends = toNumericOrZero(normalizedInputs.adSpendsGoogle) + toNumericOrZero(normalizedInputs.adSpendsMeta);
-    const shippingCharges = toNumericOrZero(normalizedInputs.shippingChargesShiprocket) + toNumericOrZero(normalizedInputs.shippingChargesDelhivery);
-    const totalIndirectExp =
-      toNumericOrZero(normalizedInputs.shiprocketPlatformFees) +
-      toNumericOrZero(normalizedInputs.shopifyCommission) +
-      toNumericOrZero(normalizedInputs.shopifyPlatformFees) +
-      toNumericOrZero(normalizedInputs.shopifyAppsFees) +
-      toNumericOrZero(normalizedInputs.gokwikCommission) +
-      toNumericOrZero(normalizedInputs.gokwikEngageFees) +
-      toNumericOrZero(normalizedInputs.gokwikEngageMarketing) +
-      packagingCost +
-      toNumericOrZero(normalizedInputs.marketingTeamExpense) +
-      toNumericOrZero(normalizedInputs.abandonedCartClosingTeam) +
-      toNumericOrZero(normalizedInputs.shootCost) +
-      toNumericOrZero(normalizedInputs.agencyCost);
-    const basicSales = toNumericOrZero(sales.basicSales);
-    const contribution = basicSales
-      - toNumericOrZero(normalizedInputs.costOfProduct)
-      - adSpends
-      - shippingCharges;
-    const platformLevelPerformance = contribution - totalIndirectExp;
-    const websiteTeamCost = toNumericOrZero(normalizedInputs.websiteTeamCost);
-    const finalPerformance = platformLevelPerformance - websiteTeamCost;
-    const denominatorForMer = adSpends + totalIndirectExp;
-    const bleedOnSalesPct = basicSales > 0
-      ? ((basicSales - adSpends - totalIndirectExp) / basicSales) * 100
-      : NaN;
-    const mer = denominatorForMer > 0 ? basicSales / denominatorForMer : NaN;
-    const nonCancelledOrders = toNumericOrZero(orders.netOrders);
-    const aovExcludingCancelled = nonCancelledOrders > 0
-      ? toNumericOrZero(sales.totalSalesNet) / nonCancelledOrders
-      : NaN;
-
+  function createEmptyPnlSummary() {
+    const packagingBuckets = ["1", "2", "3", "4plus", "unknown"].map(bucketKey => ({
+      bucket: bucketKey,
+      label: getPnlBucketLabel(bucketKey),
+      orders: 0,
+      pieces: 0,
+      rate: 0,
+      total: 0
+    }));
     return {
       orders: {
-        total: toNumericOrZero(orders.total),
-        cancelled: toNumericOrZero(orders.cancelled),
-        delivered: toNumericOrZero(orders.delivered),
-        rto: toNumericOrZero(orders.rto),
-        netOrders: toNumericOrZero(orders.netOrders)
+        total: 0,
+        cancelled: 0,
+        delivered: 0,
+        rto: 0,
+        netOrders: 0
       },
       sales: {
-        totalSalesNet: toNumericOrZero(sales.totalSalesNet),
-        deliveredSales: toNumericOrZero(sales.deliveredSales),
-        deliveredGst: toNumericOrZero(sales.deliveredGst),
-        basicSales
+        totalSalesNet: 0,
+        deliveredSales: 0,
+        deliveredGst: 0,
+        basicSales: 0
       },
       pieces: {
-        totalPiecesSold: toNumericOrZero(pieces.totalPiecesSold)
+        totalPiecesSold: 0
       },
       directCosts: {
-        costOfProduct: toNumericOrZero(normalizedInputs.costOfProduct),
-        adSpends,
-        shippingCharges
+        costOfProduct: 0,
+        adSpends: 0,
+        shippingCharges: 0
       },
       indirectCosts: {
-        shiprocketPlatformFees: toNumericOrZero(normalizedInputs.shiprocketPlatformFees),
-        shopifyCommission: toNumericOrZero(normalizedInputs.shopifyCommission),
-        shopifyPlatformFees: toNumericOrZero(normalizedInputs.shopifyPlatformFees),
-        shopifyAppsFees: toNumericOrZero(normalizedInputs.shopifyAppsFees),
-        gokwikCommission: toNumericOrZero(normalizedInputs.gokwikCommission),
-        gokwikEngageFees: toNumericOrZero(normalizedInputs.gokwikEngageFees),
-        gokwikEngageMarketing: toNumericOrZero(normalizedInputs.gokwikEngageMarketing),
-        packagingCost,
-        marketingTeamExpense: toNumericOrZero(normalizedInputs.marketingTeamExpense),
-        abandonedCartClosingTeam: toNumericOrZero(normalizedInputs.abandonedCartClosingTeam),
-        shootCost: toNumericOrZero(normalizedInputs.shootCost),
-        agencyCost: toNumericOrZero(normalizedInputs.agencyCost)
+        shiprocketPlatformFees: 0,
+        shopifyCommission: 0,
+        shopifyPlatformFees: 0,
+        shopifyAppsFees: 0,
+        gokwikCommission: 0,
+        gokwikEngageFees: 0,
+        gokwikEngageMarketing: 0,
+        packagingCost: 0,
+        marketingTeamExpense: 0,
+        abandonedCartClosingTeam: 0,
+        shootCost: 0,
+        agencyCost: 0
       },
       packagingBuckets,
       calculations: {
-        totalIndirectExp,
-        contribution,
-        platformLevelPerformance,
-        websiteTeamCost,
-        finalPerformance,
-        bleedOnSalesPct,
-        mer,
-        aovExcludingCancelled
+        totalIndirectExp: 0,
+        contribution: 0,
+        platformLevelPerformance: 0,
+        websiteTeamCost: 0,
+        finalPerformance: 0,
+        bleedOnSalesPct: null,
+        mer: null,
+        aovExcludingCancelled: null
       }
     };
-  }
-
-  async function fetchPnlSnapshot(monthKey, signal) {
-    return apiFetch(`/api/founder/pnl?${getPnlQueryString(monthKey)}`, { signal });
   }
 
   function renderMarketingOverview() {
     const overview = state.marketingOverview || {};
     const spend = overview.spend || {};
     const customers = overview.customers || {};
-    const totalSpend = spend.totalSpend;
-    const hasSpend = Number.isFinite(totalSpend) && totalSpend > 0;
-    const newCustomers = customers.newCustomers;
-    const hasNewCustomers = Number.isFinite(newCustomers) && newCustomers > 0;
-    const rangeRevenue = customers.rangeRevenue;
-    const totalCustomers = customers.totalCustomers;
-    const hasTotalCustomers = Number.isFinite(totalCustomers) && totalCustomers > 0;
-    const returnCustomerPct = hasTotalCustomers && Number.isFinite(customers.returningCustomers)
-      ? (customers.returningCustomers * 100) / totalCustomers
-      : NaN;
-    const mer = overview.pnl?.calculations?.mer;
-
     setMarketingMetric("metaSpend", Number.isFinite(spend.metaSpend) ? formatMoney(spend.metaSpend) : "-", !Number.isFinite(spend.metaSpend));
     setMarketingMetric("googleSpend", Number.isFinite(spend.googleSpend) ? formatMoney(spend.googleSpend) : "-", !Number.isFinite(spend.googleSpend));
-    setMarketingMetric("totalSpend", hasSpend ? formatMoney(totalSpend) : "-", !hasSpend);
-    setMarketingMetric("roas", hasSpend && Number.isFinite(rangeRevenue) ? `${(rangeRevenue / totalSpend).toLocaleString("en-IN", { minimumFractionDigits: 2, maximumFractionDigits: 2 })}x` : "-", !(hasSpend && Number.isFinite(rangeRevenue)));
-    setMarketingMetric("mer", formatRatioOrDash(mer), !Number.isFinite(mer));
-    setMarketingMetric("newCustomers", Number.isFinite(newCustomers) ? formatCount(newCustomers) : "-", !Number.isFinite(newCustomers));
+    setMarketingMetric("totalSpend", Number.isFinite(spend.totalSpend) ? formatMoney(spend.totalSpend) : "-", !Number.isFinite(spend.totalSpend));
+    setMarketingMetric("roas", Number.isFinite(overview.roas) ? `${Number(overview.roas).toLocaleString("en-IN", { minimumFractionDigits: 2, maximumFractionDigits: 2 })}x` : "-", !Number.isFinite(overview.roas));
+    setMarketingMetric("mer", Number.isFinite(overview.mer) ? formatRatioOrDash(overview.mer) : "-", !Number.isFinite(overview.mer));
+    setMarketingMetric("newCustomers", Number.isFinite(customers.newCustomers) ? formatCount(customers.newCustomers) : "-", !Number.isFinite(customers.newCustomers));
     setMarketingMetric("returnCustomers", Number.isFinite(customers.returningCustomers) ? formatCount(customers.returningCustomers) : "-", !Number.isFinite(customers.returningCustomers));
-    setMarketingMetric("cac", hasSpend && hasNewCustomers ? formatMoney(totalSpend / newCustomers) : "-", !(hasSpend && hasNewCustomers));
-    setMarketingMetric("returnPct", Number.isFinite(returnCustomerPct) ? `${Number(returnCustomerPct).toLocaleString("en-IN", { minimumFractionDigits: 1, maximumFractionDigits: 1 })}%` : "-", !Number.isFinite(returnCustomerPct));
+    setMarketingMetric("cac", Number.isFinite(overview.cac) ? formatMoney(overview.cac) : "-", !Number.isFinite(overview.cac));
+    setMarketingMetric("returnPct", Number.isFinite(customers.returnPct) ? `${Number(customers.returnPct).toLocaleString("en-IN", { minimumFractionDigits: 1, maximumFractionDigits: 1 })}%` : "-", !Number.isFinite(customers.returnPct));
 
     el.marketingSelectedMonthPill.textContent = `Month: ${formatMonthLabel(state.marketingMonthKey)}`;
     el.marketingQueryState.textContent = overview.queryState || (overview.hasError ? "Partial data" : "Up to date");
@@ -3284,49 +3209,15 @@
 
     const monthKey = state.marketingMonthKey;
     try {
-      const [inputsResult, customersResult, pnlResult] = await Promise.allSettled([
-        apiFetch(`/api/founder/monthly-inputs?${getMonthlyInputsQueryString(monthKey)}`, {
-          signal: controller.signal
-        }),
-        apiFetch(`/api/founder/customers?${getMarketingCustomersQueryString(refresh)}`, {
-          signal: controller.signal
-        }),
-        fetchPnlSnapshot(monthKey, controller.signal)
-      ]);
+      const result = await apiFetch(`/api/founder/marketing?${getMarketingQueryString(monthKey, refresh)}`, {
+        signal: controller.signal
+      });
       if (requestId !== state.marketingRequestId) return;
-
-      const inputs = inputsResult.status === "fulfilled" ? (inputsResult.value?.inputs || null) : null;
-      const dashboard = customersResult.status === "fulfilled" ? (customersResult.value?.dashboard || null) : null;
-      const pnl = pnlResult.status === "fulfilled"
-        ? derivePnlSummary(pnlResult.value?.metrics || {}, pnlResult.value?.inputs || null)
-        : null;
-      const metaSpend = inputs && inputs.adSpendsMeta !== null && inputs.adSpendsMeta !== undefined ? Number(inputs.adSpendsMeta) : null;
-      const googleSpend = inputs && inputs.adSpendsGoogle !== null && inputs.adSpendsGoogle !== undefined ? Number(inputs.adSpendsGoogle) : null;
-      const spendPresent = metaSpend !== null || googleSpend !== null;
-      const totalSpend = spendPresent ? Number(metaSpend || 0) + Number(googleSpend || 0) : null;
-      const totals = dashboard?.totals || {};
-      const rawAggregates = dashboard?.rawAggregates || {};
-
-      const failedParts = [];
-      if (inputsResult.status === "rejected" && inputsResult.reason?.name !== "AbortError") failedParts.push("spend");
-      if (customersResult.status === "rejected" && customersResult.reason?.name !== "AbortError") failedParts.push("customers");
-      if (pnlResult.status === "rejected" && pnlResult.reason?.name !== "AbortError") failedParts.push("pnl");
-
       state.marketingOverview = {
-        spend: { metaSpend, googleSpend, totalSpend },
-        customers: {
-          totalCustomers: Number(totals.totalCustomers ?? NaN),
-          newCustomers: Number(totals.newCustomers ?? NaN),
-          returningCustomers: Number(totals.returningCustomers ?? NaN),
-          rangeRevenue: Number(rawAggregates.rangeRevenue ?? NaN),
-          repeatRatePct: Number(totals.repeatRatePct ?? NaN)
-        },
-        pnl,
-        hasError: failedParts.length > 0,
-        queryState: failedParts.length > 0 ? "Partial data" : "Up to date",
-        statusText: failedParts.length
-          ? `Partial data: failed to load ${failedParts.join(" and ")} for ${formatMonthLabel(monthKey)}`
-          : `Month: ${formatMonthLabel(monthKey)}`
+        ...(result.overview || {}),
+        hasError: Boolean(result.overview?.hasError),
+        queryState: result.overview?.queryState || "Up to date",
+        statusText: result.overview?.statusText || `Month: ${formatMonthLabel(monthKey)}`
       };
       state.marketingLoadedMonthKey = monthKey;
       state.marketingLoadedAt = new Date().toISOString();
@@ -3336,7 +3227,10 @@
       state.marketingOverview = {
         spend: {},
         customers: {},
-        pnl: null,
+        spendBasis: {},
+        roas: null,
+        mer: null,
+        cac: null,
         hasError: true,
         queryState: "Load failed",
         statusText: error.message || "Failed to load marketing overview."
@@ -3954,22 +3848,46 @@
     return `<span class="pnl-value${negative ? " is-negative" : ""}">${escapeHtml(formatted)}</span>`;
   }
 
-  function renderPnlRow({ label, note = "", value, formatter = formatMoneyOrDash, className = "" }) {
+  function renderPnlRow({ label, note = "", value, formatter = formatMoneyOrDash, className = "", sidePct = null }) {
+    const sidePctMarkup = Number.isFinite(sidePct)
+      ? `<span class="pnl-side-pct">${escapeHtml(formatRateCompact(sidePct))}</span>`
+      : "";
     return `
       <div class="pnl-row${className ? ` ${className}` : ""}">
         <div class="pnl-label">
           <strong>${escapeHtml(label)}</strong>
           ${note ? `<div class="pnl-note">${escapeHtml(note)}</div>` : ""}
         </div>
-        ${renderPnlValue(value, formatter)}
+        <div class="pnl-value-wrap">
+          ${renderPnlValue(value, formatter)}
+          ${sidePctMarkup}
+        </div>
       </div>
     `;
   }
 
   function renderPnlDrawer() {
     const overview = state.pnlOverview || {};
-    const summary = overview.summary || derivePnlSummary({}, null);
+    const summary = overview.summary || createEmptyPnlSummary();
     const inputsMissing = !overview.inputs;
+    const deliveredPct = percentOf(summary.orders.delivered, summary.orders.total);
+    const rtoPct = percentOf(summary.orders.rto, summary.orders.total);
+    const costOfProductPct = percentOf(summary.directCosts.costOfProduct, summary.sales.basicSales);
+    const adSpendsPct = percentOf(summary.directCosts.adSpends, summary.sales.basicSales);
+    const shippingPct = percentOf(summary.directCosts.shippingCharges, summary.sales.basicSales);
+    const indirectPct = percentOf(summary.calculations.totalIndirectExp, summary.sales.basicSales);
+    const shiprocketPlatformFeesPct = percentOf(summary.indirectCosts.shiprocketPlatformFees, summary.sales.basicSales);
+    const shopifyCommissionPct = percentOf(summary.indirectCosts.shopifyCommission, summary.sales.basicSales);
+    const shopifyPlatformFeesPct = percentOf(summary.indirectCosts.shopifyPlatformFees, summary.sales.basicSales);
+    const shopifyAppsFeesPct = percentOf(summary.indirectCosts.shopifyAppsFees, summary.sales.basicSales);
+    const gokwikCommissionPct = percentOf(summary.indirectCosts.gokwikCommission, summary.sales.basicSales);
+    const gokwikEngageFeesPct = percentOf(summary.indirectCosts.gokwikEngageFees, summary.sales.basicSales);
+    const gokwikEngageMarketingPct = percentOf(summary.indirectCosts.gokwikEngageMarketing, summary.sales.basicSales);
+    const packagingCostPct = percentOf(summary.indirectCosts.packagingCost, summary.sales.basicSales);
+    const marketingTeamExpensePct = percentOf(summary.indirectCosts.marketingTeamExpense, summary.sales.basicSales);
+    const abandonedCartClosingTeamPct = percentOf(summary.indirectCosts.abandonedCartClosingTeam, summary.sales.basicSales);
+    const shootCostPct = percentOf(summary.indirectCosts.shootCost, summary.sales.basicSales);
+    const agencyCostPct = percentOf(summary.indirectCosts.agencyCost, summary.sales.basicSales);
     const packagingBreakdown = summary.packagingBuckets.map(bucket => `
       <div class="pnl-breakdown-item">
         <span>${escapeHtml(bucket.label)}: ${escapeHtml(formatCount(bucket.orders))} orders x ${escapeHtml(formatMoney(bucket.rate))}</span>
@@ -3981,31 +3899,32 @@
       <section class="pnl-group">
         <h3 class="pnl-group-title">Sales</h3>
         ${renderPnlRow({ label: "Total Orders", note: "All orders in the applied order-date window.", value: summary.orders.total, formatter: value => formatCount(value), className: "is-highlight" })}
-        ${renderPnlRow({ label: "Delivered Orders", note: "Delivered and not marked RTO or cancelled in report facts.", value: summary.orders.delivered, formatter: value => formatCount(value) })}
-        ${renderPnlRow({ label: "Cancelled Orders", note: "Actual cancelled only: cancelled and not RTO/C2P.", value: summary.orders.cancelled, formatter: value => formatCount(value) })}
-        ${renderPnlRow({ label: "RTO Orders", value: summary.orders.rto, formatter: value => formatCount(value) })}
+        ${renderPnlRow({ label: "Delivered Orders", note: "Delivered and not marked RTO or cancelled in report facts. Side percentage is of total orders.", value: summary.orders.delivered, formatter: value => formatCount(value), sidePct: deliveredPct })}
+        ${renderPnlRow({ label: "Cancelled Orders", note: "Actual cancelled only: cancelled and not RTO/C2P. Side percentage is of total orders.", value: summary.orders.cancelled, formatter: value => formatCount(value), sidePct: percentOf(summary.orders.cancelled, summary.orders.total) })}
+        ${renderPnlRow({ label: "RTO Orders", note: "Shown as a share of total orders in the applied window.", value: summary.orders.rto, formatter: value => formatCount(value), sidePct: rtoPct })}
         ${renderPnlRow({ label: "No of Pcs Sold", note: "Parsed raw line-item quantities on non-cancelled, non-RTO orders.", value: summary.pieces.totalPiecesSold, formatter: value => formatCount(value) })}
+        ${renderPnlRow({ label: "Total Sales - Cancelled Sales", note: "Sum of order totals excluding actual-cancelled orders.", value: summary.sales.totalSalesNet })}
         ${renderPnlRow({ label: "AOV (Total Sales - Cancellation)", note: "Non-cancelled sales divided by non-cancelled order count.", value: summary.calculations.aovExcludingCancelled })}
         ${renderPnlRow({ label: "Delivered Sales", value: summary.sales.deliveredSales })}
-        ${renderPnlRow({ label: "GST on Delivered", note: "Shopify per-order tax summed over delivered orders.", value: summary.sales.deliveredGst })}
+        ${renderPnlRow({ label: "GST on Delivered", note: "Flat 18% GST estimated from delivered sales.", value: summary.sales.deliveredGst })}
         ${renderPnlRow({ label: "Basic Sales (less GST)", value: summary.sales.basicSales, className: "is-total" })}
       </section>
       <section class="pnl-group">
         <h3 class="pnl-group-title">Direct Costs</h3>
-        ${renderPnlRow({ label: "Cost of Product", value: summary.directCosts.costOfProduct })}
-        ${renderPnlRow({ label: "Ad Spends", note: "Meta + Google from Monthly Inputs.", value: summary.directCosts.adSpends })}
-        ${renderPnlRow({ label: "Shipping Charges", note: "Shiprocket + Delhivery from Monthly Inputs.", value: summary.directCosts.shippingCharges })}
+        ${renderPnlRow({ label: "Cost of Product", note: "Shown as a share of Basic Sales.", value: summary.directCosts.costOfProduct, sidePct: costOfProductPct })}
+        ${renderPnlRow({ label: "Ad Spends", note: "Meta + Google from Monthly Inputs, shown as a share of Basic Sales.", value: summary.directCosts.adSpends, sidePct: adSpendsPct })}
+        ${renderPnlRow({ label: "Shipping Charges", note: "Shiprocket + Delhivery from Monthly Inputs, shown as a share of Basic Sales.", value: summary.directCosts.shippingCharges, sidePct: shippingPct })}
         ${renderPnlRow({ label: "Contribution", value: summary.calculations.contribution, className: "is-subtotal" })}
       </section>
       <section class="pnl-group">
         <h3 class="pnl-group-title">Indirect Expenses</h3>
-        ${renderPnlRow({ label: "Shiprocket Platform Fees", value: summary.indirectCosts.shiprocketPlatformFees })}
-        ${renderPnlRow({ label: "Shopify Commission", value: summary.indirectCosts.shopifyCommission })}
-        ${renderPnlRow({ label: "Shopify Platform Fees", value: summary.indirectCosts.shopifyPlatformFees })}
-        ${renderPnlRow({ label: "Shopify Apps Fees", value: summary.indirectCosts.shopifyAppsFees })}
-        ${renderPnlRow({ label: "GoKwik Commission", value: summary.indirectCosts.gokwikCommission })}
-        ${renderPnlRow({ label: "GoKwik Engage Fees", value: summary.indirectCosts.gokwikEngageFees })}
-        ${renderPnlRow({ label: "GoKwik Engage Marketing", value: summary.indirectCosts.gokwikEngageMarketing })}
+        ${renderPnlRow({ label: "Shiprocket Platform Fees", note: "Shown as a share of Basic Sales.", value: summary.indirectCosts.shiprocketPlatformFees, sidePct: shiprocketPlatformFeesPct })}
+        ${renderPnlRow({ label: "Shopify Commission", note: "Shown as a share of Basic Sales.", value: summary.indirectCosts.shopifyCommission, sidePct: shopifyCommissionPct })}
+        ${renderPnlRow({ label: "Shopify Platform Fees", note: "Shown as a share of Basic Sales.", value: summary.indirectCosts.shopifyPlatformFees, sidePct: shopifyPlatformFeesPct })}
+        ${renderPnlRow({ label: "Shopify Apps Fees", note: "Shown as a share of Basic Sales.", value: summary.indirectCosts.shopifyAppsFees, sidePct: shopifyAppsFeesPct })}
+        ${renderPnlRow({ label: "GoKwik Commission", note: "Shown as a share of Basic Sales.", value: summary.indirectCosts.gokwikCommission, sidePct: gokwikCommissionPct })}
+        ${renderPnlRow({ label: "GoKwik Engage Fees", note: "Shown as a share of Basic Sales.", value: summary.indirectCosts.gokwikEngageFees, sidePct: gokwikEngageFeesPct })}
+        ${renderPnlRow({ label: "GoKwik Engage Marketing", note: "Shown as a share of Basic Sales.", value: summary.indirectCosts.gokwikEngageMarketing, sidePct: gokwikEngageMarketingPct })}
         <div class="pnl-row">
           <div class="pnl-label">
             <strong>Packaging Cost</strong>
@@ -4017,18 +3936,21 @@
               </div>
             </details>
           </div>
-          ${renderPnlValue(summary.indirectCosts.packagingCost)}
+          <div class="pnl-value-wrap">
+            ${renderPnlValue(summary.indirectCosts.packagingCost)}
+            <span class="pnl-side-pct">${escapeHtml(formatRateCompact(packagingCostPct))}</span>
+          </div>
         </div>
-        ${renderPnlRow({ label: "Marketing Team Expense", value: summary.indirectCosts.marketingTeamExpense })}
-        ${renderPnlRow({ label: "Abandoned Cart Closing Team", value: summary.indirectCosts.abandonedCartClosingTeam })}
-        ${renderPnlRow({ label: "Shoot Cost", value: summary.indirectCosts.shootCost })}
-        ${renderPnlRow({ label: "Agency Cost", value: summary.indirectCosts.agencyCost })}
-        ${renderPnlRow({ label: "Total Indirect Exp", value: summary.calculations.totalIndirectExp, className: "is-subtotal" })}
+        ${renderPnlRow({ label: "Marketing Team Expense", note: "Shown as a share of Basic Sales.", value: summary.indirectCosts.marketingTeamExpense, sidePct: marketingTeamExpensePct })}
+        ${renderPnlRow({ label: "Abandoned Cart Closing Team", note: "Shown as a share of Basic Sales.", value: summary.indirectCosts.abandonedCartClosingTeam, sidePct: abandonedCartClosingTeamPct })}
+        ${renderPnlRow({ label: "Shoot Cost", note: "Shown as a share of Basic Sales.", value: summary.indirectCosts.shootCost, sidePct: shootCostPct })}
+        ${renderPnlRow({ label: "Agency Cost", note: "Shown as a share of Basic Sales.", value: summary.indirectCosts.agencyCost, sidePct: agencyCostPct })}
+        ${renderPnlRow({ label: "Total Indirect Exp", note: "Shown as a share of Basic Sales.", value: summary.calculations.totalIndirectExp, className: "is-subtotal", sidePct: indirectPct })}
       </section>
       <section class="pnl-group">
         <h3 class="pnl-group-title">Results</h3>
         ${renderPnlRow({ label: "Platform-level Performance", value: summary.calculations.platformLevelPerformance, className: "is-highlight" })}
-        ${renderPnlRow({ label: "Bleed on Sales %", note: "Basic Sales - Ad Spends - Total Indirect Exp, divided by Basic Sales.", value: summary.calculations.bleedOnSalesPct, formatter: value => Number.isFinite(value) ? `${Number(value).toLocaleString("en-IN", { minimumFractionDigits: 2, maximumFractionDigits: 2 })}%` : "-" })}
+        ${renderPnlRow({ label: "Bleed on Sales %", note: "Platform-level Performance (Basic Sales - Cost of Product - Ad Spends - Shipping - Total Indirect Exp) divided by Basic Sales.", value: summary.calculations.bleedOnSalesPct, formatter: value => Number.isFinite(value) ? `${Number(value).toLocaleString("en-IN", { minimumFractionDigits: 2, maximumFractionDigits: 2 })}%` : "-" })}
         ${renderPnlRow({ label: "MER", note: "Basic Sales / (Ad Spends + Total Indirect Exp).", value: summary.calculations.mer, formatter: formatRatioOrDash })}
         ${renderPnlRow({ label: "Website Team Cost", value: summary.calculations.websiteTeamCost })}
         ${renderPnlRow({ label: "Final Performance", value: summary.calculations.finalPerformance, className: "is-total" })}
@@ -4053,20 +3975,22 @@
     const controller = new AbortController();
     state.pnlRequestController = controller;
     state.pnlLoading = true;
-    state.pnlStatus.textContent = refresh ? "Refreshing P&L..." : "Loading P&L...";
-    state.pnlStatus.classList.remove("is-error");
-    state.pnlStatePill.textContent = refresh ? "Refreshing" : "Loading";
+    el.pnlStatus.textContent = refresh ? "Refreshing P&L..." : "Loading P&L...";
+    el.pnlStatus.classList.remove("is-error");
+    el.pnlStatePill.textContent = refresh ? "Refreshing" : "Loading";
     syncPnlControls();
 
     try {
-      const result = await fetchPnlSnapshot(state.pnlMonthKey, controller.signal);
+      const result = await apiFetch(`/api/founder/pnl?${getPnlQueryString(state.pnlMonthKey, refresh)}`, {
+        signal: controller.signal
+      });
       if (requestId !== state.pnlRequestId) return;
       state.pnlOverview = {
         month: result.month,
         range: result.range,
         metrics: result.metrics || {},
         inputs: result.inputs || null,
-        summary: derivePnlSummary(result.metrics || {}, result.inputs || null),
+        summary: result.summary || createEmptyPnlSummary(),
         hasError: false,
         queryState: "Up to date",
         statusText: result.inputs
@@ -4082,7 +4006,7 @@
         range: null,
         metrics: {},
         inputs: null,
-        summary: derivePnlSummary({}, null),
+        summary: createEmptyPnlSummary(),
         hasError: true,
         queryState: "Load failed",
         statusText: error.message || "Failed to load P&L."

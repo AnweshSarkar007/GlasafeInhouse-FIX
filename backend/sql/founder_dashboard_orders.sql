@@ -46,6 +46,12 @@ with params as (
     'Asia/Kolkata'::text as applied_timezone,
     now() as last_refreshed_at
 ),
+ist_bounds as (
+  select
+    (p.start_date::timestamp at time zone 'Asia/Kolkata') as ts_start,
+    ((p.end_date + 1)::timestamp at time zone 'Asia/Kolkata') as ts_end_exclusive
+  from params p
+),
 base_orders as (
   select
     f.order_id_clean,
@@ -59,9 +65,9 @@ base_orders as (
     coalesce(f.is_c2p, false) as is_c2p,
     coalesce(f.refreshed_at, now()) as refreshed_at
   from public.report_order_facts f
-  cross join params p
-  where f.order_date_ist >= p.start_date
-    and f.order_date_ist <= p.end_date
+  cross join ist_bounds b
+  where f.order_date >= b.ts_start
+    and f.order_date < b.ts_end_exclusive
 ),
 classified as (
   select

@@ -12,6 +12,84 @@ Append-only, newest entry first. Per `CLAUDE.md`'s Worklog protocol: after each 
 
 ---
 
+## 2026-07-07 - Revert strict customer cancellation filter
+- What: Rolled back the last customer-metric adjustment so the founder Customers tab returns to the earlier range-based calculation path. Removed the extra cancellation-only exclusions and restored the previous repeat-rate basis and dashboard copy.
+- Files: `backend/sql/founder_dashboard_customers.sql`, `frontend/founder-dashboard.html`
+- Verification: `npm.cmd test` from `backend` (pending rerun after rollback)
+- Commit(s): (pending commit in this working tree)
+
+## 2026-07-07 - Match founder customer metrics to Shopify cancellation rules
+- What: Updated the founder Customers RPC so cancelled Shopify orders are excluded from customer metrics and the returned repeat-rate field uses the Shopify-validated unique-customer basis. Also tightened the dashboard copy to say customer buckets are range-based, non-cancelled, and overlapping when the same customer places both a first and repeat order in one range.
+- Files: `backend/sql/founder_dashboard_customers.sql`, `frontend/founder-dashboard.html`
+- Verification: `npm.cmd test` from `backend` (pending rerun after PowerShell `npm` script policy failure)
+- Commit(s): (pending commit in this working tree)
+
+## 2026-07-07 - Standardize founder order-date windows on UTC bounds
+- What: Switched founder Orders, P&L, Products, Customers, and the report-facts refresh path to use IST-derived UTC timestamp bounds for order-created-date filtering. Added a raw `report_order_facts.order_date` index and updated the founder Products partial index so the new range predicates stay index-backed.
+- Files: `backend/sql/founder_dashboard_orders.sql`, `backend/sql/founder_dashboard_pnl.sql`, `backend/sql/founder_dashboard_products.sql`, `backend/sql/founder_dashboard_customers.sql`, `backend/sql/report/report_order_facts.sql`, `backend/sql/report/report_indexes.sql`
+- Verification: `rg -n "order_date_ist >= p\\.start_date|order_date_ist <= p\\.end_date|order_date_ist >= p_from_date|order_date_ist <= p_to_date|order_date >= b\\.ts_start|order_date < b\\.ts_end_exclusive" backend/sql/...`; `npm.cmd test` from `backend`
+- Commit(s): (pending commit in this working tree)
+
+## 2026-07-07 - Align founder customers AOV to P&L and allow overlapping segments
+- What: Reworked the founder Customers SQL so New and Returning customer counts can overlap when a customer places both their first and repeat orders inside the same range, and switched the Customers API to source its AOV card from the P&L net-sales calculation for the same selected range. Also added indexed prior-order probes on `shopify` to make the lifetime classification path cheaper than the old lifetime-ranking approach.
+- Files: `backend/sql/founder_dashboard_customers.sql`, `backend/server.js`, `frontend/founder-dashboard.html`
+- Verification: `node --check backend/server.js`; `npm.cmd test` from `backend`
+- Commit(s): (pending commit in this working tree)
+
+## 2026-07-07 - Move founder marketing and P&L math backend-side
+- What: Added a backend founderMetrics service plus a new `/api/founder/marketing` route, moved P&L summary derivation into backend responses, and trimmed the founder dashboard so it only renders server-derived marketing and P&L values. Marketing now uses delivered-sales ROAS, current-month spend proration, and customer-share return %.
+- Files: `backend/services/founderMetrics.js`, `backend/server.js`, `backend/test/founderMetrics.test.js`, `frontend/founder-dashboard.html`, `CLAUDE.md`
+- Verification: `npm.cmd test` from `backend/`
+- Commit(s): (pending commit in this working tree)
+
+## 2026-07-07 - Add P&L net sales row and side percentages
+- What: Updated the founder P&L drawer to show net sales, delivered/cancelled/RTO side percentages, and Basic Sales percentage badges on all direct and indirect cost rows without changing backend or SQL.
+- Files: `frontend/founder-dashboard.html`
+- Verification: `npm.cmd test` from `backend/`; frontend text/row checks in `frontend/founder-dashboard.html`
+- Commit(s): (pending commit in this working tree)
+
+## 2026-07-07 - Align P&L bleed formula
+- What: Updated the founder P&L Bleed on Sales % calculation to use platform-level performance over Basic Sales, and fixed the explanatory note to match the displayed formula.
+- Files: `frontend/founder-dashboard.html`, `docs/WORKLOG.md`
+- Verification: `rg -n "Bleed on Sales %|bleedOnSalesPct|Basic Sales - Ad Spends - Total Indirect Exp" frontend/founder-dashboard.html`
+- Commit(s): (pending commit in this working tree)
+
+## 2026-07-07 - Share report fact timeout splitting
+- What: Moved the retry-and-split refresh helper into `backend/services/updateMasterOrders.js` so both the sync path and the report backfill script use the same timeout recovery. Also lowered the default `REPORT_REFRESH_BATCH_SIZE` to 200 so refresh RPCs are less likely to hit statement timeouts.
+- Files: `backend/services/updateMasterOrders.js`, `backend/scripts/refresh-report-facts.js`, `docs/WORKLOG.md`
+- Verification: `node --check backend/services/updateMasterOrders.js`; `node --check backend/scripts/refresh-report-facts.js`; `npm.cmd test` from `backend`
+- Commit(s): (pending commit in this working tree)
+
+## 2026-07-06 - Fix report fact refresh column mismatch
+- What: Restored the missing `shopify_taxes_total`, `shopify_lineitem_qty_total`, and `shopify_lineitem_qty_parsed_count` expressions in `refresh_report_order_facts` so the final `SELECT` again matches the `INSERT` target list. That resolves the `INSERT has more target columns than expressions` failure during the month-wise backfill.
+- Files: `backend/sql/report/report_order_facts.sql`, `docs/WORKLOG.md`
+- Verification: confirmed the `INSERT` and final `SELECT` now each have 70 top-level expressions; `npm.cmd test` from `backend`
+- Commit(s): (pending commit in this working tree)
+
+## 2026-07-06 - Backfill report facts and switch P&L GST to 18%
+- What: Changed founder P&L to estimate delivered GST from delivered sales at a flat 18% and added a month-wise `refresh-report-facts` operator script that pages `master_orders` by IST month, chunks `refresh_report_order_facts` calls, and retries timeouts by splitting batches. Also documented the new command in `CLAUDE.md`.
+- Files: `backend/sql/founder_dashboard_pnl.sql`, `backend/scripts/refresh-report-facts.js`, `backend/services/updateMasterOrders.js`, `frontend/founder-dashboard.html`, `CLAUDE.md`, `docs/WORKLOG.md`
+- Verification: `node --check backend/scripts/refresh-report-facts.js`; `node --check backend/services/updateMasterOrders.js`; `npm.cmd test` from `backend`; `git diff --check -- CLAUDE.md backend/scripts/refresh-report-facts.js backend/services/updateMasterOrders.js backend/sql/founder_dashboard_pnl.sql frontend/founder-dashboard.html docs/WORKLOG.md`
+- Commit(s): (pending commit in this working tree)
+
+## 2026-07-06 - Fix founder P&L loading crash
+- What: Corrected `loadPnl()` in the founder dashboard so it updates the existing `el.pnlStatus` and `el.pnlStatePill` DOM nodes instead of writing to undefined `state` fields. That removes the startup TypeError that prevented the P&L fetch from running.
+- Files: `frontend/founder-dashboard.html`, `docs/WORKLOG.md`
+- Verification: `rg -n "state\\.pnlStatus|state\\.pnlStatePill|state\\.pnl[A-Z]" frontend/founder-dashboard.html`; `npm.cmd test` from `backend`
+- Commit(s): (pending commit in this working tree)
+
+## 2026-07-06 - Speed up founder P&L refresh
+- What: Moved founder P&L off live Shopify lookups and onto precomputed `report_order_facts` columns, then cached the monthly metrics in-process so repeat opens are fast. Also stopped Marketing from eagerly fetching P&L during the initial dashboard load.
+- Files: `backend/sql/report/report_order_facts.sql`, `backend/sql/founder_dashboard_pnl.sql`, `backend/server.js`, `frontend/founder-dashboard.html`, `docs/WORKLOG.md`
+- Verification: `node --check backend/server.js`; `npm.cmd test` from `backend`; `git diff --check -- backend/server.js backend/sql/report/report_order_facts.sql backend/sql/founder_dashboard_pnl.sql frontend/founder-dashboard.html docs/WORKLOG.md`
+- Commit(s): (pending commit in this working tree)
+
+## 2026-07-06 - Harden founder SKU quantity parsing
+- What: Updated the founder Products and P&L SQL parsers so Shopify line item quantities accept `x`, uppercase `X`, and the multiplication symbol `×` consistently. This prevents valid rows from falling into the unparsed path and keeps product counts plus packaging buckets aligned.
+- Files: `backend/sql/founder_dashboard_pnl.sql`, `backend/sql/founder_dashboard_products.sql`, `docs/WORKLOG.md`
+- Verification: targeted source review of both `regexp_match` parsers; `npm.cmd test` from `backend`; `git diff --check -- backend/sql/founder_dashboard_pnl.sql backend/sql/founder_dashboard_products.sql docs/WORKLOG.md`
+- Commit(s): (pending commit in this working tree)
+
 ## 2026-07-06 - Promote founder P&L to a section and tighten RPC lookup
 - What: Moved founder P&L from a hero-triggered drawer into a first-class founder section so it behaves like Orders, Products, and Customers. Tightened the P&L RPC by replacing the broad Shopify join-plus-dedup pass with per-order lateral lookups backed by a matching normalized-order-key index, which should remove the worst Shopify-side sort cost.
 - Files: `backend/sql/founder_dashboard_pnl.sql`, `frontend/founder-dashboard.html`, `docs/WORKLOG.md`

@@ -1,20 +1,5 @@
 drop function if exists public.get_founder_pnl_dashboard(date, date);
 
-drop index if exists public.idx_shopify_founder_pnl_order_lookup;
-
-create index if not exists idx_shopify_founder_pnl_order_lookup
-  on public.shopify (
-    (
-      coalesce(
-        nullif(trim(order_id_clean), ''),
-        replace(replace(trim(coalesce(name, '')), '#', ''), ' ', '')
-      )
-    ),
-    updated_at desc,
-    created_at desc,
-    auto_id desc
-  );
-
 create or replace function public.get_founder_pnl_dashboard(
   p_start_date date,
   p_end_date date
@@ -31,60 +16,42 @@ with params as (
     'Asia/Kolkata'::text as applied_timezone,
     now() as fallback_last_refreshed_at
 ),
+ist_bounds as (
+  select
+    (p.start_date::timestamp at time zone 'Asia/Kolkata') as ts_start,
+    ((p.end_date + 1)::timestamp at time zone 'Asia/Kolkata') as ts_end_exclusive
+  from params p
+),
 base_orders as (
   select
     f.order_id_clean,
-    f.order_total,
-    f.order_date_ist,
+    coalesce(f.order_total, 0)::numeric(14, 2) as order_total,
+    coalesce(f.shopify_lineitem_qty_total, 0)::numeric(14, 2) as pieces,
+    coalesce(f.shopify_lineitem_qty_parsed_count, 0)::int as parsed_lines,
     coalesce(f.current_is_cancelled, false) as raw_is_cancelled,
     coalesce(f.current_is_rto, false) as is_rto,
     coalesce(f.current_is_delivered, false) as raw_is_delivered,
     coalesce(f.is_c2p, false) as is_c2p,
     coalesce(f.refreshed_at, now()) as refreshed_at
   from public.report_order_facts f
-  cross join params p
-  where f.order_date_ist >= p.start_date
-    and f.order_date_ist <= p.end_date
+  cross join ist_bounds b
+  where f.order_date >= b.ts_start
+    and f.order_date < b.ts_end_exclusive
 ),
 classified_orders as (
   select
     bo.order_id_clean,
-    coalesce(bo.order_total, 0)::numeric(14, 2) as order_total,
-    bo.order_date_ist,
+    bo.order_total,
+    bo.pieces,
+    bo.parsed_lines,
     bo.raw_is_cancelled,
     bo.is_rto,
+    bo.raw_is_delivered,
     bo.is_c2p,
     (bo.raw_is_cancelled and not bo.is_rto and not bo.is_c2p) as actual_is_cancelled,
     (bo.raw_is_delivered and not bo.is_rto and not bo.raw_is_cancelled) as is_delivered,
     bo.refreshed_at
   from base_orders bo
-),
-orders_with_shopify as (
-  select
-    co.order_id_clean,
-    co.order_total,
-    co.order_date_ist,
-    co.raw_is_cancelled,
-    co.is_rto,
-    co.is_c2p,
-    co.actual_is_cancelled,
-    co.is_delivered,
-    co.refreshed_at,
-    coalesce(shopify_row.taxes, 0)::numeric(14, 2) as taxes,
-    shopify_row.lineitem_sku_details
-  from classified_orders co
-  left join lateral (
-    select
-      coalesce(nullif(trim(s.taxes::text), ''), '0')::numeric(14, 2) as taxes,
-      nullif(trim(coalesce(s.lineitem_sku_details, '')), '') as lineitem_sku_details
-    from public.shopify s
-    where coalesce(
-      nullif(trim(s.order_id_clean), ''),
-      replace(replace(trim(coalesce(s.name, '')), '#', ''), ' ', '')
-    ) = co.order_id_clean
-    order by s.updated_at desc nulls last, s.created_at desc nulls last, s.auto_id desc
-    limit 1
-  ) shopify_row on true
 ),
 order_metrics as (
   select
@@ -95,58 +62,39 @@ order_metrics as (
     count(*) filter (where not actual_is_cancelled)::int as net_orders,
     coalesce(sum(order_total) filter (where not actual_is_cancelled), 0)::numeric(14, 2) as total_sales_net,
     coalesce(sum(order_total) filter (where is_delivered), 0)::numeric(14, 2) as delivered_sales,
-    coalesce(sum(taxes) filter (where is_delivered), 0)::numeric(14, 2) as delivered_gst,
+    round(coalesce(sum(order_total) filter (where is_delivered), 0) * 18 / 118, 2)::numeric(14, 2) as delivered_gst,
     max(refreshed_at) as last_refreshed_at
-  from orders_with_shopify
+  from classified_orders
 ),
 eligible_piece_orders as (
   select
-    ows.order_id_clean,
-    ows.lineitem_sku_details
-  from orders_with_shopify ows
-  where not ows.actual_is_cancelled
-    and not ows.is_rto
-),
-split_line_items as (
-  select
-    epo.order_id_clean,
-    trim(x.line_item_text) as line_item_text
-  from eligible_piece_orders epo
-  cross join lateral regexp_split_to_table(coalesce(epo.lineitem_sku_details, ''), '\s*,\s*') as x(line_item_text)
-),
-parsed_line_items as (
-  select
-    sli.order_id_clean,
-    (m[2])::numeric as qty
-  from split_line_items sli
-  cross join lateral regexp_match(
-    replace(sli.line_item_text, 'Ãƒâ€”', 'x'),
-    '^\s*(.*?)\s*x\s*([0-9]+(?:\.[0-9]+)?)\s*$'
-  ) as m
+    co.order_id_clean,
+    co.pieces,
+    co.parsed_lines
+  from classified_orders co
+  where not co.actual_is_cancelled
+    and not co.is_rto
 ),
 order_piece_totals as (
   select
     epo.order_id_clean,
-    coalesce(sum(pli.qty), 0)::numeric as pieces,
-    count(pli.qty)::int as parsed_lines
+    case
+      when epo.parsed_lines = 0 or epo.pieces <= 0 then 'unknown'
+      when epo.pieces = 1 then '1'
+      when epo.pieces = 2 then '2'
+      when epo.pieces = 3 then '3'
+      else '4plus'
+    end as bucket,
+    epo.pieces
   from eligible_piece_orders epo
-  left join parsed_line_items pli
-    on pli.order_id_clean = epo.order_id_clean
-  group by epo.order_id_clean
 ),
 qty_bucket_rollup as (
   select
-    case
-      when opt.parsed_lines = 0 or opt.pieces <= 0 then 'unknown'
-      when opt.pieces = 1 then '1'
-      when opt.pieces = 2 then '2'
-      when opt.pieces = 3 then '3'
-      else '4plus'
-    end as bucket,
+    bucket,
     count(*)::int as orders,
-    coalesce(sum(case when opt.parsed_lines = 0 or opt.pieces <= 0 then 0 else opt.pieces end), 0)::numeric as pieces
-  from order_piece_totals opt
-  group by 1
+    coalesce(sum(case when bucket = 'unknown' then 0 else pieces end), 0)::numeric as pieces
+  from order_piece_totals
+  group by bucket
 ),
 qty_bucket_seed as (
   select *
@@ -175,8 +123,8 @@ qty_buckets_json as (
     on qbr.bucket = qbs.bucket
 ),
 piece_totals as (
-  select coalesce(sum(case when opt.parsed_lines = 0 or opt.pieces <= 0 then 0 else opt.pieces end), 0)::numeric as total_pieces_sold
-  from order_piece_totals opt
+  select coalesce(sum(case when bucket = 'unknown' then 0 else pieces end), 0)::numeric as total_pieces_sold
+  from order_piece_totals
 )
 select jsonb_build_object(
   'appliedRange', jsonb_build_object(

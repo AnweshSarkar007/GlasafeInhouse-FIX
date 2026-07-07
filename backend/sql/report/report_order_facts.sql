@@ -13,6 +13,9 @@ create table if not exists public.report_order_facts (
   state text,
   pincode text,
   order_total numeric(14,2),
+  shopify_taxes_total numeric(14,2) not null default 0,
+  shopify_lineitem_qty_total numeric(14,2) not null default 0,
+  shopify_lineitem_qty_parsed_count integer not null default 0,
   courier_service text,
   awb text,
   shopify_status text,
@@ -76,10 +79,16 @@ alter table public.report_order_facts
   add column if not exists cod_cancel_reason_product_colour_change boolean not null default false,
   add column if not exists cod_confirm_remark text,
   add column if not exists cod_confirm_updated_at timestamptz,
-  add column if not exists cod_confirmed_at timestamptz;
+  add column if not exists cod_confirmed_at timestamptz,
+  add column if not exists shopify_taxes_total numeric(14,2) not null default 0,
+  add column if not exists shopify_lineitem_qty_total numeric(14,2) not null default 0,
+  add column if not exists shopify_lineitem_qty_parsed_count integer not null default 0;
 
 create index if not exists idx_report_order_facts_order_date_ist
   on public.report_order_facts (order_date_ist desc);
+
+create index if not exists idx_report_order_facts_order_date
+  on public.report_order_facts (order_date desc, order_id_clean);
 
 create index if not exists idx_report_order_facts_payment_group
   on public.report_order_facts (payment_group);
@@ -122,8 +131,14 @@ begin
     where (p_order_ids is not null and rof.order_id_clean = any (p_order_ids))
        or (
          p_order_ids is null
-         and (p_from_date is null or rof.order_date_ist >= p_from_date)
-         and (p_to_date is null or rof.order_date_ist <= p_to_date)
+         and (
+           p_from_date is null
+           or rof.order_date >= (p_from_date::timestamp at time zone 'Asia/Kolkata')
+         )
+         and (
+           p_to_date is null
+           or rof.order_date < ((p_to_date + 1)::timestamp at time zone 'Asia/Kolkata')
+         )
        );
   end if;
 
@@ -140,6 +155,9 @@ begin
     state,
     pincode,
     order_total,
+    shopify_taxes_total,
+    shopify_lineitem_qty_total,
+    shopify_lineitem_qty_parsed_count,
     courier_service,
     awb,
     shopify_status,
@@ -224,16 +242,27 @@ begin
         or mo.order_date < (select end_at from ist_bounds)
       )
   ),
-  shopify_order_dates as (
+  shopify_order_rollup as (
     select
       ms.order_id_clean,
-      min(s.created_at) as shopify_created_at
+      min(s.created_at) as shopify_created_at,
+      coalesce(max(coalesce(nullif(trim(s.taxes::text), ''), '0')::numeric(14,2)), 0)::numeric(14,2) as shopify_taxes_total,
+      coalesce(sum(parsed.ordered_qty), 0)::numeric(14,2) as shopify_lineitem_qty_total,
+      count(parsed.ordered_qty)::int as shopify_lineitem_qty_parsed_count
     from master_scope ms
     join public.shopify s
       on coalesce(
         nullif(trim(s.order_id_clean), ''),
         replace(replace(trim(coalesce(s.name, '')), '#', ''), ' ', '')
       ) = ms.order_id_clean
+    left join lateral (
+      select (m[2])::numeric(14,2) as ordered_qty
+      from regexp_split_to_table(coalesce(s.lineitem_sku_details, ''), '\s*,\s*') as x(line_item_text)
+      cross join lateral regexp_match(
+        replace(replace(trim(x.line_item_text), chr(215), 'x'), 'X', 'x'),
+        '^\s*(.*?)\s*x\s*([0-9]+(?:\.[0-9]+)?)\s*$'
+      ) as m
+    ) parsed on true
     where s.created_at is not null
     group by ms.order_id_clean
   ),
@@ -241,8 +270,8 @@ begin
     select distinct on (ms.order_id_clean)
       ms.order_id_clean,
       ms.order_id,
-      coalesce(sod.shopify_created_at, ms.order_date) as order_date,
-      (coalesce(sod.shopify_created_at, ms.order_date) at time zone 'Asia/Kolkata')::date as order_date_ist,
+      coalesce(sor.shopify_created_at, ms.order_date) as order_date,
+      (coalesce(sor.shopify_created_at, ms.order_date) at time zone 'Asia/Kolkata')::date as order_date_ist,
       ms.customer_name,
       ms.phone,
       ms.payment_method,
@@ -251,6 +280,9 @@ begin
       ms.state,
       ms.pincode,
       ms.order_total::numeric(14,2) as order_total,
+      coalesce(sor.shopify_taxes_total, 0)::numeric(14,2) as shopify_taxes_total,
+      coalesce(sor.shopify_lineitem_qty_total, 0)::numeric(14,2) as shopify_lineitem_qty_total,
+      coalesce(sor.shopify_lineitem_qty_parsed_count, 0)::int as shopify_lineitem_qty_parsed_count,
       ms.courier_service,
       ms.awb,
       ms.shopify_status,
@@ -362,11 +394,11 @@ begin
         else 'Not RTO'
       end as current_final_status
     from master_scope ms
-    left join shopify_order_dates sod
-      on sod.order_id_clean = ms.order_id_clean
+    left join shopify_order_rollup sor
+      on sor.order_id_clean = ms.order_id_clean
     order by
       ms.order_id_clean,
-      coalesce(sod.shopify_created_at, ms.order_date) desc nulls last,
+      coalesce(sor.shopify_created_at, ms.order_date) desc nulls last,
       ms.cancelled_at desc nulls last,
       ms.order_id desc
   ),
@@ -584,6 +616,9 @@ begin
     co.state,
     co.pincode,
     co.order_total,
+    co.shopify_taxes_total,
+    co.shopify_lineitem_qty_total,
+    co.shopify_lineitem_qty_parsed_count,
     co.courier_service,
     co.awb,
     co.shopify_status,
@@ -702,6 +737,9 @@ begin
     state = excluded.state,
     pincode = excluded.pincode,
     order_total = excluded.order_total,
+    shopify_taxes_total = excluded.shopify_taxes_total,
+    shopify_lineitem_qty_total = excluded.shopify_lineitem_qty_total,
+    shopify_lineitem_qty_parsed_count = excluded.shopify_lineitem_qty_parsed_count,
     courier_service = excluded.courier_service,
     awb = excluded.awb,
     shopify_status = excluded.shopify_status,

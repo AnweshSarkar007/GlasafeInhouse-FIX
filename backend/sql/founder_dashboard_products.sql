@@ -1,10 +1,11 @@
 drop function if exists public.get_founder_products_dashboard(date, date);
+drop index if exists public.idx_report_order_facts_founder_products;
 
 create index if not exists idx_product_map_items_sku_code
   on public.product_map_items (sku_code);
 
 create index if not exists idx_report_order_facts_founder_products
-  on public.report_order_facts (order_date_ist desc, order_id_clean)
+  on public.report_order_facts (order_date desc, order_id_clean)
   where current_is_delivered = true
     and current_is_rto = false
     and current_is_cancelled = false;
@@ -32,14 +33,21 @@ with params as (
     'Asia/Kolkata'::text as applied_timezone,
     now() as last_refreshed_at
 ),
+ist_bounds as (
+  select
+    (p.start_date::timestamp at time zone 'Asia/Kolkata') as ts_start,
+    ((p.end_date + 1)::timestamp at time zone 'Asia/Kolkata') as ts_end_exclusive
+  from params p
+),
 delivered_orders as (
   select
     f.order_id_clean,
     max(f.refreshed_at) as facts_last_refreshed_at
   from public.report_order_facts f
+  cross join ist_bounds b
   where f.order_id_clean is not null
-    and f.order_date_ist >= p_start_date
-    and f.order_date_ist <= p_end_date
+    and f.order_date >= b.ts_start
+    and f.order_date < b.ts_end_exclusive
     and f.current_is_delivered = true
     and f.current_is_rto = false
     and f.current_is_cancelled = false
@@ -56,8 +64,9 @@ valid_line_items as (
   from public.shopify s
   join delivered_orders d
     on d.order_id_clean = coalesce(nullif(trim(s.order_id_clean), ''), replace(replace(s.name, '#', ''), ' ', ''))
-  where s.created_at >= (p_start_date::timestamp at time zone 'Asia/Kolkata')
-    and s.created_at < ((p_end_date + 1)::timestamp at time zone 'Asia/Kolkata')
+  cross join ist_bounds b
+  where s.created_at >= b.ts_start
+    and s.created_at < b.ts_end_exclusive
     and s.cancelled_at is null
     and coalesce(trim(s.name), '') !~* '^EX-'
     and nullif(trim(coalesce(s.lineitem_sku_details, '')), '') is not null
@@ -80,7 +89,7 @@ parsed_line_items as (
     (m[2])::numeric as ordered_qty
   from split_line_items s
   cross join lateral regexp_match(
-    replace(s.line_item_text, 'Ã—', 'x'),
+    replace(replace(s.line_item_text, chr(215), 'x'), 'X', 'x'),
     '^\s*(.*?)\s*x\s*([0-9]+(?:\.[0-9]+)?)\s*$'
   ) as m
 ),

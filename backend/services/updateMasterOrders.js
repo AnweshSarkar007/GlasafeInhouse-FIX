@@ -16,7 +16,7 @@ const supabase = createClient(
 const MASTER_UPDATE_BATCH_SIZE = Number(process.env.MASTER_UPDATE_BATCH_SIZE || 2000);
 const MASTER_UPDATE_RPC_RETRY_LIMIT = Number(process.env.MASTER_UPDATE_RPC_RETRY_LIMIT || 3);
 // Smaller batches for facts refresh - each order triggers a lateral subquery.
-const REPORT_REFRESH_BATCH_SIZE = Number(process.env.REPORT_REFRESH_BATCH_SIZE || 500);
+const REPORT_REFRESH_BATCH_SIZE = Number(process.env.REPORT_REFRESH_BATCH_SIZE || 200);
 
 function uniqueOrderIds(orderIds) {
   return [...new Set((orderIds || []).map(value => String(value || "").trim()).filter(Boolean))];
@@ -84,6 +84,41 @@ async function invokeRpcWithRetry(rpcName, params, { maxAttempts = MASTER_UPDATE
   }
 
   return { data: null };
+}
+
+async function refreshReportFactsChunk(orderIds, context, failedChunks, { maxAttempts = 2 } = {}) {
+  const label = `${context.monthKey} ${context.scope} chunk ${context.chunkNo}`;
+  try {
+    await invokeRpcWithRetry("refresh_report_order_facts", {
+      p_order_ids: orderIds
+    }, {
+      maxAttempts,
+      retryLabel: label
+    });
+    console.log(`[${label}] refreshed ${orderIds.length} order(s)`);
+    return false;
+  } catch (error) {
+    if (isRetryableRpcError(error) && orderIds.length > 1) {
+      const midpoint = Math.ceil(orderIds.length / 2);
+      console.warn(`[${label}] timeout after retries for ${orderIds.length} order(s). Splitting into ${midpoint} + ${orderIds.length - midpoint}.`);
+      const leftFailed = await refreshReportFactsChunk(orderIds.slice(0, midpoint), { ...context, chunkNo: `${context.chunkNo}.1` }, failedChunks, { maxAttempts });
+      const rightFailed = await refreshReportFactsChunk(orderIds.slice(midpoint), { ...context, chunkNo: `${context.chunkNo}.2` }, failedChunks, { maxAttempts });
+      return leftFailed || rightFailed;
+    }
+
+    const failed = {
+      month: context.monthKey,
+      scope: context.scope,
+      chunk: context.chunkNo,
+      size: orderIds.length,
+      message: error?.message || String(error)
+    };
+    if (Array.isArray(failedChunks)) {
+      failedChunks.push(failed);
+    }
+    console.error(`[${label}] failed: ${failed.message}`);
+    return true;
+  }
 }
 
 function perfLog(scope, step, startedAt, extra = {}) {
@@ -195,19 +230,17 @@ async function updateMasterOrders(orderIds = null, options = {}) {
     const batch = changedOrderIds.slice(i, i + REPORT_REFRESH_BATCH_SIZE);
     const batchStart = Date.now();
     const batchNo = Math.floor(i / REPORT_REFRESH_BATCH_SIZE) + 1;
-    try {
-      await invokeRpcWithRetry("refresh_report_order_facts", {
-        p_order_ids: batch
-      }, {
-        maxAttempts: 2,
-        retryLabel: `refresh_report_order_facts batch ${batchNo}`
-      });
-      perfLog("updateMasterOrders", "refresh_report_order_facts_batch", batchStart, { success: true, batch: batchNo, orders: batch.length });
-    } catch (factsError) {
-      perfLog("updateMasterOrders", "refresh_report_order_facts_batch", batchStart, { success: false, batch: batchNo, orders: batch.length, code: factsError.code || "" });
-      console.warn(`refresh_report_order_facts batch ${batchNo} failed (non-fatal): ${factsError.message || factsError}`);
-      refreshFailed = true;
-    }
+    const batchFailed = await refreshReportFactsChunk(batch, {
+      monthKey: "sync",
+      scope: "refresh",
+      chunkNo: batchNo
+    }, null, { maxAttempts: 2 });
+    refreshFailed = refreshFailed || batchFailed;
+    perfLog("updateMasterOrders", "refresh_report_order_facts_batch", batchStart, {
+      success: !batchFailed,
+      batch: batchNo,
+      orders: batch.length
+    });
   }
 
   if (refreshFailed) {
@@ -223,10 +256,15 @@ async function updateMasterOrders(orderIds = null, options = {}) {
 
 module.exports = {
   updateMasterOrders,
+  invokeRpcWithRetry,
+  isRetryableRpcError,
+  refreshReportFactsChunk,
+  REPORT_REFRESH_BATCH_SIZE,
   __test__: {
     isRetryableRpcError,
     resolveUpdateScope,
     uniqueOrderIds,
+    refreshReportFactsChunk,
   }
 };
 

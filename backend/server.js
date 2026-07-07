@@ -33,6 +33,7 @@ const {
   extractNumericMarker,
   loadSyncStatuses,
 } = require("./services/syncService");
+const founderMetrics = require("./services/founderMetrics");
 
 const app = express();
 const PORT = process.env.PORT || 5000;
@@ -4138,6 +4139,9 @@ function applyReportCache(req, res) {
 const REPORT_CACHE_TTL_MS = 2 * 60 * 1000;
 const REPORT_CACHE_MAX = 25;
 const reportCache = new Map();
+const pnlCache = new Map();
+const PNL_CACHE_TTL_MS = 2 * 60 * 1000;
+const PNL_CACHE_MAX = 25;
 
 function buildReportCacheKey(reportName, { fromDate, toDate, agentMode, agentUserId, factsVersion = "" }) {
   return [reportName, fromDate, toDate, agentMode, agentUserId || "", factsVersion || ""].join("|");
@@ -4166,6 +4170,35 @@ function writeReportCache(key, value) {
 
 function clearReportCache() {
   reportCache.clear();
+}
+
+function buildPnlCacheKey(monthKey, factsVersion = "") {
+  return [monthKey, factsVersion || ""].join("|");
+}
+
+function readPnlCache(key) {
+  const entry = pnlCache.get(key);
+  if (!entry) return null;
+  if (entry.expiresAt <= Date.now()) {
+    pnlCache.delete(key);
+    return null;
+  }
+  return entry.value;
+}
+
+function writePnlCache(key, value) {
+  pnlCache.set(key, {
+    value,
+    expiresAt: Date.now() + PNL_CACHE_TTL_MS
+  });
+
+  if (pnlCache.size <= PNL_CACHE_MAX) return;
+  const oldestKey = pnlCache.keys().next().value;
+  if (oldestKey) pnlCache.delete(oldestKey);
+}
+
+function clearPnlCache() {
+  pnlCache.clear();
 }
 
 function isStatementTimeoutError(error) {
@@ -4269,6 +4302,100 @@ function normalizeFounderMonthlyInputsRow(row) {
   };
 }
 
+async function loadFounderMonthlyInputs(monthKey) {
+  const { monthStart } = parseFounderMonthKey(monthKey);
+  const { data, error } = await supabase
+    .from("founder_monthly_inputs")
+    .select("*")
+    .eq("period_month", monthStart)
+    .maybeSingle();
+  if (error) throw error;
+  return normalizeFounderMonthlyInputsRow(data);
+}
+
+async function loadFounderCustomersDashboardSnapshot({ fromDate, toDate, refresh = false, factsVersion = null } = {}) {
+  const resolvedFactsVersion = factsVersion || await getReportFactsVersion();
+  const cacheKey = buildReportCacheKey("founder-customers", {
+    fromDate,
+    toDate,
+    agentMode: "ALL",
+    agentUserId: null,
+    factsVersion: resolvedFactsVersion
+  });
+  const canUseCache = !refresh;
+  const cached = canUseCache ? readReportCache(cacheKey) : null;
+  if (cached) {
+    return {
+      cacheKey,
+      cacheHit: true,
+      responseBody: cached,
+      dashboard: cached.dashboard || {}
+    };
+  }
+
+  const { data, error } = await supabase.rpc("get_founder_customers_dashboard", {
+    p_start_date: fromDate,
+    p_end_date: toDate
+  });
+  if (error) throw error;
+
+  const dashboard = typeof data === "string" ? JSON.parse(data) : (data || {});
+  const responseBody = {
+    success: true,
+    range: { from: fromDate, to: toDate },
+    dashboard
+  };
+  if (canUseCache) writeReportCache(cacheKey, responseBody);
+  return {
+    cacheKey,
+    cacheHit: false,
+    responseBody,
+    dashboard
+  };
+}
+
+async function loadFounderPnlSnapshot({ monthKey, startDate, endDate, refresh = false, factsVersion = null } = {}) {
+  const resolvedFactsVersion = factsVersion || await getReportFactsVersion();
+  const cacheKey = buildPnlCacheKey(monthKey, resolvedFactsVersion);
+  const canUseCache = !refresh;
+  const cachedMetrics = canUseCache ? readPnlCache(cacheKey) : null;
+  if (cachedMetrics) {
+    return {
+      cacheKey,
+      cacheHit: true,
+      responseBody: {
+        success: true,
+        month: monthKey,
+        range: { from: startDate, to: endDate },
+        metrics: cachedMetrics,
+        summary: founderMetrics.derivePnlSummary(cachedMetrics, null)
+      },
+      metrics: cachedMetrics
+    };
+  }
+
+  const { data, error } = await supabase.rpc("get_founder_pnl_dashboard", {
+    p_start_date: startDate,
+    p_end_date: endDate
+  });
+  if (error) throw error;
+
+  const metrics = typeof data === "string" ? JSON.parse(data) : (data || {});
+  if (canUseCache) writePnlCache(cacheKey, metrics);
+  return {
+    cacheKey,
+    cacheHit: false,
+    responseBody: {
+      success: true,
+      month: monthKey,
+      range: { from: startDate, to: endDate },
+      metrics,
+      summary: founderMetrics.derivePnlSummary(metrics, null)
+    },
+    metrics
+  };
+}
+
 function buildFounderTargetHistory(rows) {
   const versions = new Map();
   for (const row of rows || []) {
@@ -4328,6 +4455,7 @@ async function refreshReportFacts({ orderIds = null, fromDate = null, toDate = n
   });
   if (error) throw error;
   clearReportCache();
+  clearPnlCache();
 }
 
 function scheduleReportFactsRefresh(scope, options = {}) {
@@ -5082,59 +5210,56 @@ app.get("/api/founder/customers", requireAuth, requireAdmin, async (req, res) =>
   let rowCount = 0;
   try {
     const { fromDate, toDate } = resolveReportRange(req.query);
+    const refresh = String(req.query.refresh || "") === "1";
     const factsVersion = await getReportFactsVersion();
-    const cacheKey = buildReportCacheKey("founder-customers", {
-      fromDate,
-      toDate,
-      agentMode: "ALL",
-      agentUserId: null,
-      factsVersion
-    });
-    const canUseCache = String(req.query.refresh || "") !== "1";
-
-    if (canUseCache) {
-      const cached = readReportCache(cacheKey);
-      if (cached) {
-        rowCount = Number(cached?.dashboard?.totals?.totalCustomers || 0);
-        applyReportCache(req, res);
-        res.setHeader("X-Report-Cache", "HIT");
-        return res.json(cached);
-      }
-    }
-
     const queryStartedAt = Date.now();
-    const { data, error } = await supabase.rpc("get_founder_customers_dashboard", {
-      p_start_date: fromDate,
-      p_end_date: toDate
-    });
+    const [snapshot, pnlSnapshot] = await Promise.all([
+      loadFounderCustomersDashboardSnapshot({
+        fromDate,
+        toDate,
+        refresh,
+        factsVersion
+      }),
+      loadFounderPnlSnapshot({
+        monthKey: `range:${fromDate}:${toDate}`,
+        startDate: fromDate,
+        endDate: toDate,
+        refresh,
+        factsVersion
+      })
+    ]);
     queryMs = Date.now() - queryStartedAt;
-
-    if (error) {
-      console.error("get_founder_customers_dashboard failed", error);
-      return res.status(isStatementTimeoutError(error) ? 504 : 500).json({
-        success: false,
-        error: isStatementTimeoutError(error)
-          ? "Founder customers query timed out for this range."
-          : (error.message || "Failed to load founder customers dashboard"),
-        supabase_error: error
-      });
-    }
-
-    const dashboard = typeof data === "string" ? JSON.parse(data) : (data || {});
-    rowCount = Number(dashboard?.totals?.totalCustomers || 0);
-    applyReportCache(req, res);
+    const summary = founderMetrics.derivePnlSummary(pnlSnapshot?.metrics || {}, null);
+    const aovExcludingCancelled = summary?.calculations?.aovExcludingCancelled;
+    const dashboard = {
+      ...(snapshot?.dashboard || {}),
+      totals: {
+        ...((snapshot?.dashboard && snapshot.dashboard.totals) || {}),
+        avgOrderValue: Number.isFinite(aovExcludingCancelled)
+          ? Number(aovExcludingCancelled.toFixed(2))
+          : null
+      },
+      reconciliation: {
+        ...((snapshot?.dashboard && snapshot.dashboard.reconciliation) || {}),
+        aovSource: "pnl"
+      }
+    };
     const responseBody = {
-      success: true,
-      range: { from: fromDate, to: toDate },
+      ...(snapshot?.responseBody || {}),
       dashboard
     };
-    if (canUseCache) {
-      writeReportCache(cacheKey, responseBody);
-      res.setHeader("X-Report-Cache", "MISS");
-    }
+    rowCount = Number(dashboard?.totals?.totalCustomers || 0);
+    applyReportCache(req, res);
+    res.setHeader("X-Report-Cache", snapshot.cacheHit ? "HIT" : "MISS");
     res.json(responseBody);
   } catch (err) {
-    res.status(err.statusCode || 500).json({ success: false, error: err.message });
+    res.status(isStatementTimeoutError(err) ? 504 : (err.statusCode || 500)).json({
+      success: false,
+      error: isStatementTimeoutError(err)
+        ? "Founder customers query timed out for this range."
+        : err.message,
+      supabase_error: err
+    });
   } finally {
     logReportTiming("founder-customers", startedAt, queryMs, rowCount);
   }
@@ -5163,27 +5288,91 @@ app.get("/api/founder/monthly-inputs", requireAuth, requireAdmin, async (req, re
 
 app.get("/api/founder/pnl", requireAuth, requireAdmin, async (req, res) => {
   try {
-    const { monthKey, monthStart } = parseFounderMonthKey(req.query.month || reportEngine.todayIst().slice(0, 7));
+    const { monthKey } = parseFounderMonthKey(req.query.month || reportEngine.todayIst().slice(0, 7));
     const { startDate, endDate } = resolveFounderMonthRange(monthKey);
-
-    const [metricsResult, inputsResult] = await Promise.all([
-      supabase.rpc("get_founder_pnl_dashboard", {
-        p_start_date: startDate,
-        p_end_date: endDate
+    const [pnlSnapshot, inputs] = await Promise.all([
+      loadFounderPnlSnapshot({
+        monthKey,
+        startDate,
+        endDate,
+        refresh: String(req.query.refresh || "") === "1"
       }),
-      supabase
-        .from("founder_monthly_inputs")
-        .select("*")
-        .eq("period_month", monthStart)
-        .maybeSingle()
+      loadFounderMonthlyInputs(monthKey)
     ]);
+    const metrics = pnlSnapshot.metrics || {};
+    const summary = founderMetrics.derivePnlSummary(metrics, inputs);
+    const responseBody = {
+      success: true,
+      month: monthKey,
+      range: { from: startDate, to: endDate },
+      metrics,
+      summary,
+      inputs
+    };
+    res.setHeader("Cache-Control", "no-store, no-cache, must-revalidate, proxy-revalidate");
+    res.setHeader("Pragma", "no-cache");
+    res.json(responseBody);
+  } catch (err) {
+    res.status(err.statusCode || 500).json({ success: false, error: err.message });
+  }
+});
 
-    if (metricsResult.error) {
-      throw metricsResult.error;
-    }
-    if (inputsResult.error) {
-      throw inputsResult.error;
-    }
+app.get("/api/founder/marketing", requireAuth, requireAdmin, async (req, res) => {
+  const startedAt = Date.now();
+  let queryMs = 0;
+  let rowCount = 0;
+  try {
+    const { monthKey } = parseFounderMonthKey(req.query.month || reportEngine.todayIst().slice(0, 7));
+    const { startDate, endDate } = resolveFounderMonthRange(monthKey);
+    const refresh = String(req.query.refresh || "") === "1";
+    const factsVersion = await getReportFactsVersion();
+    const queryStartedAt = Date.now();
+    const [pnlResult, customersResult, inputsResult] = await Promise.allSettled([
+      loadFounderPnlSnapshot({
+        monthKey,
+        startDate,
+        endDate,
+        refresh,
+        factsVersion
+      }),
+      loadFounderCustomersDashboardSnapshot({
+        fromDate: startDate,
+        toDate: endDate,
+        refresh,
+        factsVersion
+      }),
+      loadFounderMonthlyInputs(monthKey)
+    ]);
+    queryMs = Date.now() - queryStartedAt;
+
+    const pnlSnapshot = pnlResult.status === "fulfilled" ? pnlResult.value : null;
+    const customersSnapshot = customersResult.status === "fulfilled" ? customersResult.value : null;
+    const inputs = inputsResult.status === "fulfilled" ? inputsResult.value : null;
+    const todayIstDateKey = reportEngine.todayIst();
+    const summary = founderMetrics.derivePnlSummary(pnlSnapshot?.metrics || {}, inputs);
+    const overview = founderMetrics.deriveMarketingOverview({
+      inputs,
+      customersDashboard: customersSnapshot?.dashboard || null,
+      pnlMetrics: pnlSnapshot?.metrics || {},
+      pnlSummary: summary,
+      monthKey,
+      todayIstDateKey
+    });
+    const failedParts = [];
+    if (pnlResult.status === "rejected") failedParts.push("pnl");
+    if (customersResult.status === "rejected") failedParts.push("customers");
+    if (inputsResult.status === "rejected") failedParts.push("spend");
+    overview.hasError = failedParts.length > 0;
+    overview.failedParts = failedParts;
+    overview.queryState = failedParts.length ? "Partial data" : "Up to date";
+    overview.statusText = failedParts.length
+      ? `Partial data: failed to load ${failedParts.join(" and ")} for ${monthKey}`
+      : !inputs
+        ? `No Monthly Inputs row saved for ${monthKey}. Spend-derived metrics are unavailable until values are saved.`
+        : overview.spendBasis?.prorated
+        ? `ROAS/CAC use spend prorated to ${overview.spendBasis.daysElapsed} of ${overview.spendBasis.daysInMonth} days.`
+        : `Month: ${monthKey}`;
+    rowCount = Number(customersSnapshot?.dashboard?.totals?.totalCustomers || 0);
 
     res.setHeader("Cache-Control", "no-store, no-cache, must-revalidate, proxy-revalidate");
     res.setHeader("Pragma", "no-cache");
@@ -5191,11 +5380,12 @@ app.get("/api/founder/pnl", requireAuth, requireAdmin, async (req, res) => {
       success: true,
       month: monthKey,
       range: { from: startDate, to: endDate },
-      metrics: typeof metricsResult.data === "string" ? JSON.parse(metricsResult.data) : (metricsResult.data || {}),
-      inputs: normalizeFounderMonthlyInputsRow(inputsResult.data)
+      overview
     });
   } catch (err) {
     res.status(err.statusCode || 500).json({ success: false, error: err.message });
+  } finally {
+    logReportTiming("founder-marketing", startedAt, queryMs, rowCount);
   }
 });
 
