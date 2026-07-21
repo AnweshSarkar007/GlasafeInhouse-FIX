@@ -46,12 +46,6 @@ with params as (
     'Asia/Kolkata'::text as applied_timezone,
     now() as last_refreshed_at
 ),
-ist_bounds as (
-  select
-    (p.start_date::timestamp at time zone 'Asia/Kolkata') as ts_start,
-    ((p.end_date + 1)::timestamp at time zone 'Asia/Kolkata') as ts_end_exclusive
-  from params p
-),
 base_orders as (
   select
     f.order_id_clean,
@@ -65,9 +59,8 @@ base_orders as (
     coalesce(f.is_c2p, false) as is_c2p,
     coalesce(f.refreshed_at, now()) as refreshed_at
   from public.report_order_facts f
-  cross join ist_bounds b
-  where f.order_date >= b.ts_start
-    and f.order_date < b.ts_end_exclusive
+  cross join params p
+  where f.order_date_ist between p.start_date and p.end_date
 ),
 classified as (
   select
@@ -83,9 +76,9 @@ classified as (
 cohorts as (
   select
     c.*,
-    (c.raw_is_cancelled and not c.is_rto and not c.is_c2p) as actual_is_cancelled,
+    (c.raw_is_cancelled and not c.is_rto) as actual_is_cancelled,
     case
-      when c.raw_is_cancelled and not c.is_rto and not c.is_c2p then 'CANCELLED'
+      when c.raw_is_cancelled and not c.is_rto then 'CANCELLED'
       when c.is_rto then 'RTO'
       when c.is_delivered then 'DELIVERED'
       else 'DELIVERED'
@@ -103,9 +96,9 @@ metrics as (
 
     count(*) filter (where raw_is_cancelled)::int as overall_raw_cancelled,
     count(*) filter (where raw_is_cancelled and is_rto)::int as overall_cancelled_excluded_rto,
-    count(*) filter (where raw_is_cancelled and is_c2p)::int as overall_cancelled_excluded_c2p,
-    count(*) filter (where raw_is_cancelled and is_rto and is_c2p)::int as overall_cancelled_excluded_both,
-    count(*) filter (where raw_is_cancelled and (is_rto or is_c2p))::int as overall_cancelled_excluded_total,
+    0::int as overall_cancelled_excluded_c2p,
+    0::int as overall_cancelled_excluded_both,
+    count(*) filter (where raw_is_cancelled and is_rto)::int as overall_cancelled_excluded_total,
     count(*) filter (where actual_is_cancelled)::int as overall_cancelled,
     count(*) filter (where final_status = 'DELIVERED')::int as overall_delivered,
     count(*) filter (where final_status = 'RTO')::int as overall_rto,

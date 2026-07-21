@@ -749,6 +749,8 @@
 
   let currentUser = null;
   let currentRows = [];
+  let codLoadRequestId = 0;
+  let codLoadAbortController = null;
   let selectedRow = null;
   let page = 1;
   let pageSize = 50;
@@ -1116,11 +1118,17 @@
   }
 
   async function loadOrders({ focusKey = "", fallbackIndex = -1, scrollTop = null } = {}) {
+    const requestId = ++codLoadRequestId;
+    if (codLoadAbortController) codLoadAbortController.abort();
+    const abortController = new AbortController();
+    codLoadAbortController = abortController;
+
     PremiumUX.setSectionLoading(orderList, true, "Loading orders...");
     orderList.innerHTML = '<div class="list-empty">Loading orders...</div>';
     try {
-      const res = await apiFetch(`/api/cod-confirmation/orders?${buildQuery()}`);
+      const res = await apiFetch(`/api/cod-confirmation/orders?${buildQuery()}`, { signal: abortController.signal });
       const result = await res.json();
+      if (requestId !== codLoadRequestId) return;
       if (!res.ok || !result.success) throw new Error(result.error || "Failed to load orders");
       currentRows = result.data || [];
       totalCount = result.totalCount || 0;
@@ -1151,10 +1159,14 @@
         selectedRow = null;
       }
     } catch (err) {
+      if (err?.name === "AbortError" || requestId !== codLoadRequestId) return;
       orderList.innerHTML = `<div class="list-empty">${escapeHtml(err.message)}</div>`;
       PremiumUX.toast(err.message, "error");
     } finally {
-      PremiumUX.setSectionLoading(orderList, false);
+      if (codLoadAbortController === abortController) {
+        codLoadAbortController = null;
+        PremiumUX.setSectionLoading(orderList, false);
+      }
     }
   }
 

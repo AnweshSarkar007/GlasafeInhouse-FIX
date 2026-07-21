@@ -77,9 +77,12 @@ function derivePnlSummary(metrics = {}, inputs = null) {
   const denominatorForMer = adSpends + totalIndirectExp;
   const bleedOnSalesPct = basicSales > 0 ? (platformLevelPerformance / basicSales) * 100 : null;
   const mer = denominatorForMer > 0 ? basicSales / denominatorForMer : null;
-  const nonCancelledOrders = toNumericOrZero(orders.netOrders);
-  const aovExcludingCancelled = nonCancelledOrders > 0
-    ? toNumericOrZero(sales.totalSalesNet) / nonCancelledOrders
+  const totalSalesAfterCancellations = toNumericOrZero(
+    sales.totalSalesAfterCancellations ?? sales.totalSalesNet
+  );
+  const deliveredOrders = toNumericOrZero(orders.delivered);
+  const aov = deliveredOrders > 0
+    ? toNumericOrZero(sales.deliveredSales) / deliveredOrders
     : null;
 
   return {
@@ -91,7 +94,8 @@ function derivePnlSummary(metrics = {}, inputs = null) {
       netOrders: toNumericOrZero(orders.netOrders)
     },
     sales: {
-      totalSalesNet: toNumericOrZero(sales.totalSalesNet),
+      totalSalesAfterCancellations,
+      totalSalesNet: totalSalesAfterCancellations,
       deliveredSales: toNumericOrZero(sales.deliveredSales),
       deliveredGst: toNumericOrZero(sales.deliveredGst),
       basicSales
@@ -127,7 +131,7 @@ function derivePnlSummary(metrics = {}, inputs = null) {
       finalPerformance,
       bleedOnSalesPct,
       mer,
-      aovExcludingCancelled
+      aov
     }
   };
 }

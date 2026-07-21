@@ -12,6 +12,150 @@ Append-only, newest entry first. Per `CLAUDE.md`'s Worklog protocol: after each 
 
 ---
 
+## 2026-07-21 - Scope workspace Done badges to the active queue
+- What: Changed NDR/OFD/RTO completion detection to use today's `order_logs.queue_type` membership, exposed the queue-scoped flag through the RPC and mapper, and updated the workspace badge to consume it. Kept SEARCH on its existing `last_action_at` behavior and brought the undeployed RPC fallback into parity.
+- Files: `backend/sql/get_workspace_orders_paginated.sql`, `backend/server.js`, `frontend/work.html`, `docs/WORKLOG.md`
+- Verification: `npm.cmd test` from `backend` (44 passed); `node scripts/test-work-ui.js` (54 passed); `git diff --check`; read-only Supabase snapshot queried for the four supplied IDs (current state has today-dated OFD logs for all four, so complaint-time state is not independently confirmable)
+- Commit(s): (pending commit in this working tree)
+
+## 2026-07-20 - Verify live June AOV formula mismatch
+- What: Compared live June P&L RPC values against both AOV formulas. Confirmed delivered sales of ₹15,095,610.82 divided by 9,365 delivered orders gives ₹1,611.92, while the dashboard's ₹1,567.83 exactly matches the old total-sales-net divided by net-orders formula, indicating the updated backend calculation is not yet deployed.
+- Files: `backend/services/founderMetrics.js`, `backend/sql/founder_dashboard_pnl.sql`, `docs/WORKLOG.md`
+- Verification: Read-only live `get_founder_pnl_dashboard` call for 2026-06-01 through 2026-06-30 and direct calculation of old and corrected formulas
+- Commit(s): (pending commit in this working tree)
+
+## 2026-07-20 - Use delivered sales and orders for AOV
+- What: Corrected the Founder AOV definition to `delivered sales / delivered orders` in the shared P&L summary and both P&L and Customer Analytics displays. Added a Customer RPC AOV rollup directly from strict delivered `report_order_facts` and null-guarded periods with no delivered orders.
+- Files: `backend/services/founderMetrics.js`, `backend/sql/founder_dashboard_customers.sql`, `frontend/founder-dashboard.html`, `backend/test/founderMetrics.test.js`, `docs/WORKLOG.md`
+- Verification: `npm.cmd test` from `backend` (44 passed); static AOV formula/wording search; `git diff --check` on changed files
+- Commit(s): (pending commit in this working tree)
+
+## 2026-07-20 - Align report AOV with Shopify basis
+- What: Corrected Founder P&L and Customer Analytics AOV to use cancellation-adjusted order-total sales divided by all distinct orders, including cancelled orders in the denominator. Added an explicit sales field, kept the legacy sales payload alias for compatibility, included cancelled C2P orders in P&L cancellation counts, and updated report labels and tests.
+- Files: `backend/sql/founder_dashboard_pnl.sql`, `backend/sql/founder_dashboard_customers.sql`, `backend/services/founderMetrics.js`, `backend/server.js`, `frontend/founder-dashboard.html`, `backend/test/founderMetrics.test.js`, `docs/WORKLOG.md`
+- Verification: `npm.cmd test` from `backend` (43 passed); static search for obsolete AOV field names and formula wording; `git diff --check` on changed files
+- Commit(s): (pending commit in this working tree)
+
+## 2026-07-17 - Trace raw Cancelled status order sample
+- What: Checked 11 supplied June order IDs across live Shopify, master orders, and report facts. Confirmed every Shopify `cancelled_at` is null while Delhivery supplies `master_orders.current_status = 'CANCELLED'`, so the detail query displays `CANCELLED` through its raw-status fallback rather than its Shopify-cancellation branch.
+- Files: `backend/sql/update_master_orders.sql`, `backend/sql/report/report_order_facts.sql`, `docs/WORKLOG.md`
+- Verification: Read-only live Supabase queries for all 11 IDs across `shopify`, `master_orders`, and `report_order_facts`
+- Commit(s): (pending commit in this working tree)
+
+## 2026-07-17 - Build June order outcome detail query
+- What: Mapped Shopify order fields to the merged `master_orders` courier status and prepared a one-row-per-order June IST SQL query with mutually exclusive RTO, Cancelled, Delivered, and raw-status fallback classification.
+- Files: `backend/shopify/orders/orderSync.js`, `backend/sql/update_master_orders.sql`, `backend/sql/report/report_order_facts.sql`, `docs/WORKLOG.md`
+- Verification: Static schema/mapping trace against Shopify sync row construction, master-order merge precedence, and Founder report status rules
+- Commit(s): (pending commit in this working tree)
+
+## 2026-07-17 - Reconcile June Founder outcome buckets
+- What: Compared the live June Founder Delivered, Cancelled, and RTO buckets with mutually exclusive outcomes derived from report facts. Confirmed 271 raw cancellation/RTO overlaps explain the cancellation difference, 42 `RTO IN TRANSIT` rows explain an RTO-only filter difference, and 31 open-status rows are currently defaulted into Delivered.
+- Files: `backend/sql/founder_dashboard_orders.sql`, `backend/sql/report/report_order_facts.sql`, `docs/WORKLOG.md`
+- Verification: Read-only full June fact reconciliation against `get_founder_orders_dashboard`, plus live RTO status and cancellation-overlap breakdown
+- Commit(s): (pending commit in this working tree)
+
+## 2026-07-17 - Reconcile June Founder order quantity
+- What: Reconciled the June 2026 Shopify UTC date window against live Founder facts and the Founder Orders RPC. Confirmed 28,759 raw Shopify line-item rows collapse to 10,454 distinct normalized orders, exactly matching both `report_order_facts` and the portal; the apparent 18,305-row mismatch comes from counting repeated line-item rows instead of unique orders.
+- Files: `backend/sql/report/report_order_facts.sql`, `backend/sql/founder_dashboard_orders.sql`, `docs/WORKLOG.md`
+- Verification: Read-only paginated live queries over the full Shopify June window, distinct normalized-order reconciliation, fact count, and `get_founder_orders_dashboard` result
+- Commit(s): (pending commit in this working tree)
+
+## 2026-07-17 - Verify Founder outcome for order 53132
+- What: Traced live Supabase data for order `53132` from `master_orders` through `report_order_facts` and compared the June 6 Founder RPC aggregate with strict-delivered versus fallback-delivered calculations. Confirmed the facts row is not delivered, but the Founder RPC counts it as delivered because it defaults every non-cancelled, non-RTO order to Delivered.
+- Files: `backend/sql/founder_dashboard_orders.sql`, `backend/sql/report/report_order_facts.sql`, `docs/WORKLOG.md`
+- Verification: Read-only live queries of `master_orders`, `report_order_facts`, and `get_founder_orders_dashboard` for 2026-06-06; RPC delivered count matched the fallback calculation
+- Commit(s): (pending commit in this working tree)
+
+## 2026-07-17 - Count cancelled C2P orders as cancelled
+- What: Changed Founder Orders cancellation logic so COD-to-prepaid orders with `cancelled_at` remain cancelled in the original-COD cohort; only RTO overlaps are excluded. Updated the COD section note and data-quality warning to describe the revised rule while retaining zero-valued legacy C2P exclusion fields for response compatibility.
+- Files: `backend/sql/founder_dashboard_orders.sql`, `frontend/founder-dashboard.html`, `docs/WORKLOG.md`
+- Verification: `npm.cmd test` from `backend` (43 passed); `git diff --check` on changed files; static search confirmed the old C2P cancellation predicate and wording were removed
+- Commit(s): (pending commit in this working tree)
+
+## 2026-07-17 - Trace founder cancellation, RTO, and payment logic
+- What: Audited the Founder Orders dashboard from its API/RPC through `report_order_facts` and the Shopify payment classifier, documenting the exact cancellation, RTO, COD, prepaid, partially-paid, C2P, count, and percentage rules plus current implementation quirks.
+- Files: `backend/sql/founder_dashboard_orders.sql`, `backend/sql/report/report_order_facts.sql`, `backend/services/paymentMethod.js`, `frontend/founder-dashboard.html`, `docs/WORKLOG.md`
+- Verification: Static trace of the Founder API route, facts refresh SQL, dashboard aggregation SQL, payment classifier, and frontend KPI rendering
+- Commit(s): (pending commit in this working tree)
+
+## 2026-07-16 - Trace COD ID visibility rule
+- What: Traced the COD Confirmation page and its paginated RPC to determine when an order ID remains visible in the COD Confirmation tab. The list shows `order_id` if present, otherwise `#order_id_clean`, and the row drops out of the COD Confirmation view once it no longer matches the backend query filters, especially when `awb` is populated.
+- Files: `frontend/cod-confirmation.html`, `backend/sql/get_cod_confirmation_orders_paginated.sql`, `docs/WORKLOG.md`
+- Verification: Reviewed the frontend `displayOrderId()` logic and the SQL `p.view = 'CONFIRMATION'` predicates
+- Commit(s): (pending commit in this working tree)
+
+## 2026-07-10 - Split OFD outcome buckets
+- What: Reworked the Team Performance OFD / NDR / RTO dashboard RPC so OFD Delivered, RTO, NDR, and the new OFD Pending bucket are mutually exclusive and always sum to 100%. Mirrored the new pending percentage in the report page's live and print Team Performance tables so the frontend matches the backend payload shape.
+- Files: `backend/sql/get_team_performance_dashboard.sql`, `frontend/report.html`, `docs/WORKLOG.md`
+- Verification: pending `npm.cmd test` from `backend`; manual SQL review; frontend table config updated to include the new `OFD Pending %` column
+- Commit(s): (pending commit in this working tree)
+
+## 2026-07-09 - Fix OPS AWB and mark filters
+- What: Added the AWB Generated filter option to the OPS workspace and widened both OPS API allow-lists so the backend accepts it. Reworked the OPS mark SQL predicate so selected marks are combined with AND semantics instead of OR, which makes multi-select behavior match the filter labels and fixes the downstream counts.
+- Files: `frontend/ops-workspace.html`, `backend/server.js`, `backend/sql/get_ops_workspace_orders_paginated.sql`, `docs/WORKLOG.md`
+- Verification: Pending `npm test` from `backend`; SQL change still needs to be run manually in Supabase
+- Commit(s): (pending commit in this working tree)
+
+## 2026-07-07 - Remove P&L bleed and website rows
+- What: Removed the `Bleed on Sales %` and `Website Team Cost` rows from the founder P&L results block so the section now shows only the remaining operating KPIs. This is a frontend cleanup only; the stored monthly inputs and backend summary math stay intact, so no database column or refill/backfill step is needed.
+- Files: `frontend/founder-dashboard.html`, `docs/WORKLOG.md`
+- Verification: `npm.cmd test` from `backend`; confirmed the P&L results block no longer renders those rows
+- Commit(s): (pending commit in this working tree)
+
+## 2026-07-07 - Reorder founder Products index to match access path
+- What: Swapped the founder Products Shopify support index from a created-at-first layout to an order-key-first layout because the live plan was still driving the scan from the normalized order expression. The index still keeps the same date filter and partial row set, but now aligns with the planner's observed join direction instead of fighting it.
+- Files: `backend/sql/founder_dashboard_products.sql`, `docs/WORKLOG.md`
+- Verification: `npm.cmd test` from `backend`; `git diff --check -- backend/sql/founder_dashboard_products.sql docs/WORKLOG.md`
+- Commit(s): (pending commit in this working tree)
+
+## 2026-07-07 - Add founder Products range index
+- What: Added a partial `shopify` index for the founder Products RPC that leads with `created_at`, keeps the normalized order key, and only covers rows that can actually produce product sales. This is meant to steer the planner away from the broad legacy Shopify index path that was scanning far too many irrelevant rows before the SKU split/parsing work.
+- Files: `backend/sql/founder_dashboard_products.sql`, `docs/WORKLOG.md`
+- Verification: `npm.cmd test` from `backend`; `git diff --check -- backend/sql/founder_dashboard_products.sql docs/WORKLOG.md`
+- Commit(s): (pending commit in this working tree)
+
+## 2026-07-07 - Rework founder customer history aggregates
+- What: Replaced the founder Customers lifetime dedup sorts with grouped history aggregates so the customer-id and email branches can hash-aggregate first-seen dates and repeat counts instead of sorting the same history rows twice. This keeps the earlier indexed join shape intact while reducing the extra sort pressure that was making the dashboard feel slower.
+- Files: `backend/sql/founder_dashboard_customers.sql`, `docs/WORKLOG.md`
+- Verification: `npm.cmd test` from `backend`; `git diff --check -- backend/sql/founder_dashboard_customers.sql docs/WORKLOG.md`
+- Commit(s): (pending commit in this working tree)
+
+## 2026-07-07 - Revert founder customer history overreach
+- What: Backed out the one-pass Shopify history rewrite for founder Customers after it made the query heavier and reintroduced timeout risk. Restored the prior index-friendly customer-history and email-history passes so the RPC can use the existing customer_id/email lookup indexes again.
+- Files: `backend/sql/founder_dashboard_customers.sql`, `docs/WORKLOG.md`
+- Verification: `npm.cmd test` from `backend`; `git diff --check -- backend/sql/founder_dashboard_customers.sql docs/WORKLOG.md`
+- Commit(s): (pending commit in this working tree)
+
+## 2026-07-07 - Trim report summary and OPS team scans
+- What: Reworked `get_report_summary` so the journey universe is derived once and reused instead of re-scanning `order_journey_logs` via a correlated `exists`, and switched the OPS team report to `order_date_ist` with a narrow `report_order_facts` projection. Both functions keep the same JSON shape but should do less unnecessary row work on large date ranges.
+- Files: `backend/sql/get_report_summary.sql`, `backend/sql/report/get_ops_team_report.sql`, `docs/WORKLOG.md`
+- Verification: `npm.cmd test` from `backend`; `git diff --check -- backend/sql/get_report_summary.sql backend/sql/report/get_ops_team_report.sql docs/WORKLOG.md`
+- Commit(s): (pending commit in this working tree)
+
+## 2026-07-07 - Collapse founder customer history scans
+- What: Reworked the founder Customers RPC so lifetime classification is driven by one Shopify history pass instead of separate customer-history and email-history scans. The range identity resolution and output shape stayed the same, but the query now has fewer full-table passes to chew through on large month ranges.
+- Files: `backend/sql/founder_dashboard_customers.sql`, `docs/WORKLOG.md`
+- Verification: `npm.cmd test` from `backend`; `git diff --check -- backend/sql/founder_dashboard_customers.sql docs/WORKLOG.md`
+- Commit(s): (pending commit in this working tree)
+
+## 2026-07-07 - Tighten remaining founder and NDR report scans
+- What: Narrowed the OFD/NDR/RTO and daily NDR work reports to read only the columns they actually use, and switched founder Orders and P&L back to the `order_date_ist` path so they can lean on the existing report-facts date index. This keeps the dashboard/report JSON shapes unchanged while reducing unnecessary row width and avoiding timestamp-bound scans.
+- Files: `backend/sql/report/get_ofd_ndr_rto_report.sql`, `backend/sql/get_daily_ndr_work_report.sql`, `backend/sql/founder_dashboard_orders.sql`, `backend/sql/founder_dashboard_pnl.sql`, `docs/WORKLOG.md`
+- Verification: `npm.cmd test` from `backend`; `git diff --check -- backend/sql/founder_dashboard_orders.sql backend/sql/founder_dashboard_pnl.sql backend/sql/get_daily_ndr_work_report.sql backend/sql/report/get_ofd_ndr_rto_report.sql docs/WORKLOG.md`
+- Commit(s): (pending commit in this working tree)
+
+## 2026-07-07 - Tighten report RPCs and prune legacy report bundle
+- What: Removed the duplicated combined report RPC file, added a legacy-drop SQL script for the old non-v2 report functions, and tightened the COD/ABC/team performance SQL so the COD agent filters can use the existing GIN array indexes while the team dashboard reuses a single COD scope scan. Also added a partial `order_logs` index for the daily NDR work report path.
+- Files: `backend/sql/get_team_performance_dashboard.sql`, `backend/sql/report/get_cod_team_report.sql`, `backend/sql/report/get_abc_team_report.sql`, `backend/sql/report_performance_indexes.sql`, `backend/sql/drop_legacy_report_rpcs.sql`, `docs/WORKLOG.md`
+- Verification: `npm.cmd test` from `backend`; `git diff --check -- backend/sql backend/server.js docs/WORKLOG.md`
+- Commit(s): (pending commit in this working tree)
+
+## 2026-07-07 - Make founder month chips jump or range-select
+- What: Changed the founder dashboard month chips so a plain click always jumps to a single month, while Shift/Ctrl/Cmd-click deliberately extends the active range. Added small modifier-key hints beside the Orders, Products, and Customers month rows and kept the shared range state behavior intact across tabs.
+- Files: `frontend/founder-dashboard.html`, `docs/WORKLOG.md`
+- Verification: `npm.cmd test` from `backend`
+- Commit(s): (pending commit in this working tree)
+
 ## 2026-07-07 - Speed up founder Products and Customers
 - What: Reworked the founder Products RPC to filter on `order_date_ist` and use narrower indexes, and rewrote the founder Customers RPC to bulk-load identity history instead of running correlated lifetime probes per order. This keeps the existing metrics and JSON shape intact while reducing first-load query work.
 - Files: `backend/sql/founder_dashboard_products.sql`, `backend/sql/founder_dashboard_customers.sql`, `docs/WORKLOG.md`
@@ -328,6 +472,12 @@ Append-only, newest entry first. Per `CLAUDE.md`'s Worklog protocol: after each 
 - What: Reworked the OFD / NDR / RTO Team Performance layout so `Total Productive Hours` stays per-agent in its own Productivity block instead of feeling merged into the outcome summary. Kept the same `productive_seconds` source and left the other team sections unchanged.
 - Files: `frontend/report.html`, `docs/WORKLOG.md`
 - Verification: `node -e` inline-script compile check against `frontend/report.html`; grep confirmation that the Team Performance configs still include `productive_seconds`
+- Commit(s): (pending commit in this working tree)
+
+## 2026-07-08 - Reduce workspace/report load amplification
+- What: Added short-lived caching and in-flight dedupe for ABC workspace list fetches, invalidated that cache on ABC mutations, and made report-fact refreshes queue/debounce instead of firing synchronously from every write path. Also scoped partial master-order refresh work to the touched courier rows and added abort/stale-request protection to the ABC, COD, OPS, and Work workspace loaders.
+- Files: `backend/server.js`, `backend/sql/update_master_orders.sql`, `backend/sql/report/report_order_facts.sql`, `frontend/abc-workspace.html`, `frontend/ops-workspace.html`, `frontend/cod-confirmation.html`, `frontend/work.html`, `docs/WORKLOG.md`
+- Verification: `node --check backend/server.js`; `git diff --check`
 - Commit(s): (pending commit in this working tree)
 
 ## 2026-07-03 - Add productive hours to team performance report

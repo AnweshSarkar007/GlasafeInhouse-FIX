@@ -111,7 +111,7 @@ kwik as (
   where nullif(trim(coalesce(k.agent_name, '')), '') is not null
   group by 1
 ),
-cod_base_orders as (
+cod_scope_orders as (
   select
     u.agent_user_id,
     f.order_id_clean,
@@ -120,23 +120,39 @@ cod_base_orders as (
     f.payment_method,
     f.shopify_status,
     f.cancelled_at,
-    f.current_status
+    f.current_status,
+    coalesce(f.is_c2p, false) as is_c2p,
+    coalesce(f.journey_rto_recovery, false) as journey_rto_recovery
   from public.report_order_facts f
   cross join lateral unnest(coalesce(f.cod_agent_user_ids, '{}'::uuid[])) as u(agent_user_id)
   where f.order_date >= (select ts_start from ist_bounds)
     and f.order_date < (select ts_end_exclusive from ist_bounds)
-    and upper(trim(coalesce(f.payment_method, ''))) = 'COD'
+    and (
+      upper(trim(coalesce(f.payment_method, ''))) = 'COD'
+      or upper(trim(coalesce(f.payment_group, ''))) = 'COD'
+      or coalesce(f.is_c2p, false)
+    )
+),
+cod_base_orders as (
+  select
+    sco.agent_user_id,
+    sco.order_id_clean,
+    sco.order_id,
+    sco.order_date,
+    sco.payment_method,
+    sco.shopify_status,
+    sco.cancelled_at,
+    sco.current_status
+  from cod_scope_orders sco
+  where upper(trim(coalesce(sco.payment_method, ''))) = 'COD'
 ),
 cod_c2p_orders as (
   select
-    u.agent_user_id,
-    f.order_id_clean,
-    f.order_date
-  from public.report_order_facts f
-  cross join lateral unnest(coalesce(f.cod_agent_user_ids, '{}'::uuid[])) as u(agent_user_id)
-  where f.order_date >= (select ts_start from ist_bounds)
-    and f.order_date < (select ts_end_exclusive from ist_bounds)
-    and coalesce(f.is_c2p, false)
+    sco.agent_user_id,
+    sco.order_id_clean,
+    sco.order_date
+  from cod_scope_orders sco
+  where sco.is_c2p
 ),
 cod_final_data as (
   select
@@ -165,14 +181,10 @@ cod_final_data as (
 ),
 cod_recovery_facts as (
   select
-    u.agent_user_id,
+    f.agent_user_id,
     count(*) filter (where f.journey_rto_recovery)::int as cod_recovered
-  from public.report_order_facts f
-  cross join lateral unnest(coalesce(f.cod_agent_user_ids, '{}'::uuid[])) as u(agent_user_id)
-  where f.order_date >= (select ts_start from ist_bounds)
-    and f.order_date < (select ts_end_exclusive from ist_bounds)
-    and (f.payment_group = 'COD' or f.is_c2p)
-  group by 1
+  from cod_scope_orders f
+  group by f.agent_user_id
 ),
 cod_c2p_facts as (
   select
@@ -332,13 +344,17 @@ ofd_team_summary as (
     count(*)::int as ofd_orders,
     count(*) filter (where f.journey_delivered)::int as ofd_to_delivered_orders,
     count(*) filter (
-      where f.journey_ndr1
-         or f.journey_ndr2
-         or f.journey_ndr3
-         or f.journey_ndr4
-         or f.journey_ofd_to_ndr
+      where not f.journey_delivered
+        and not f.journey_rto
+        and (
+          f.journey_ndr1
+          or f.journey_ndr2
+          or f.journey_ndr3
+          or f.journey_ndr4
+          or f.journey_ofd_to_ndr
+        )
     )::int as ofd_to_ndr_orders,
-    count(*) filter (where f.journey_rto)::int as ofd_to_rto_orders,
+    count(*) filter (where f.journey_rto and not f.journey_delivered)::int as ofd_to_rto_orders,
     count(*) filter (
       where f.journey_ndr1
          or f.journey_ndr2
@@ -346,6 +362,17 @@ ofd_team_summary as (
          or f.journey_ndr4
          or f.journey_ofd_to_ndr
     )::int as ndr_base_orders,
+    count(*) filter (
+      where not f.journey_delivered
+        and not f.journey_rto
+        and not (
+          f.journey_ndr1
+          or f.journey_ndr2
+          or f.journey_ndr3
+          or f.journey_ndr4
+          or f.journey_ofd_to_ndr
+        )
+    )::int as ofd_pending_orders,
     count(*) filter (
       where (f.journey_ndr1 or f.journey_ndr2 or f.journey_ndr3 or f.journey_ndr4 or f.journey_ofd_to_ndr)
         and f.journey_delivered
@@ -361,20 +388,39 @@ ofd_team_summary as (
     ) as ofd_to_delivered_pct,
     round(
       100.0 * count(*) filter (
-        where f.journey_ndr1
-           or f.journey_ndr2
-           or f.journey_ndr3
-           or f.journey_ndr4
-           or f.journey_ofd_to_ndr
+        where not f.journey_delivered
+          and not f.journey_rto
+          and (
+            f.journey_ndr1
+            or f.journey_ndr2
+            or f.journey_ndr3
+            or f.journey_ndr4
+            or f.journey_ofd_to_ndr
+          )
       )::numeric
       / nullif(count(*), 0),
       2
     ) as ofd_to_ndr_pct,
     round(
-      100.0 * count(*) filter (where f.journey_rto)::numeric
+      100.0 * count(*) filter (where f.journey_rto and not f.journey_delivered)::numeric
       / nullif(count(*), 0),
       2
     ) as ofd_to_rto_pct,
+    round(
+      100.0 * count(*) filter (
+        where not f.journey_delivered
+          and not f.journey_rto
+          and not (
+            f.journey_ndr1
+            or f.journey_ndr2
+            or f.journey_ndr3
+            or f.journey_ndr4
+            or f.journey_ofd_to_ndr
+          )
+      )::numeric
+      / nullif(count(*), 0),
+      2
+    ) as ofd_pending_pct,
     round(
       100.0 * count(*) filter (
         where (f.journey_ndr1 or f.journey_ndr2 or f.journey_ndr3 or f.journey_ndr4 or f.journey_ofd_to_ndr)
@@ -411,13 +457,17 @@ ofd_facts as (
     ae.id as agent_user_id,
     count(*)::int as ofd_orders,
     count(*) filter (
-      where f.journey_ndr1
-         or f.journey_ndr2
-         or f.journey_ndr3
-         or f.journey_ndr4
-         or f.journey_ofd_to_ndr
+      where not f.journey_delivered
+        and not f.journey_rto
+        and (
+          f.journey_ndr1
+          or f.journey_ndr2
+          or f.journey_ndr3
+          or f.journey_ndr4
+          or f.journey_ofd_to_ndr
+        )
     )::int as ofd_to_ndr_orders,
-    count(*) filter (where f.journey_rto)::int as ofd_to_rto_orders,
+    count(*) filter (where f.journey_rto and not f.journey_delivered)::int as ofd_to_rto_orders,
     count(*) filter (
       where f.journey_ndr1
          or f.journey_ndr2
@@ -426,6 +476,17 @@ ofd_facts as (
          or f.journey_ofd_to_ndr
     )::int as ndr_base_orders,
     count(*) filter (where f.journey_delivered)::int as ofd_delivered_orders,
+    count(*) filter (
+      where not f.journey_delivered
+        and not f.journey_rto
+        and not (
+          f.journey_ndr1
+          or f.journey_ndr2
+          or f.journey_ndr3
+          or f.journey_ndr4
+          or f.journey_ofd_to_ndr
+        )
+    )::int as ofd_pending_orders,
     count(*) filter (
       where (f.journey_ndr1 or f.journey_ndr2 or f.journey_ndr3 or f.journey_ndr4 or f.journey_ofd_to_ndr)
         and f.journey_delivered
@@ -441,20 +502,39 @@ ofd_facts as (
     ) as ofd_to_delivered_pct,
     round(
       100.0 * count(*) filter (
-        where f.journey_ndr1
-           or f.journey_ndr2
-           or f.journey_ndr3
-           or f.journey_ndr4
-           or f.journey_ofd_to_ndr
+        where not f.journey_delivered
+          and not f.journey_rto
+          and (
+            f.journey_ndr1
+            or f.journey_ndr2
+            or f.journey_ndr3
+            or f.journey_ndr4
+            or f.journey_ofd_to_ndr
+          )
       )::numeric
       / nullif(count(*), 0),
       2
     ) as ofd_to_ndr_pct,
     round(
-      100.0 * count(*) filter (where f.journey_rto)::numeric
+      100.0 * count(*) filter (where f.journey_rto and not f.journey_delivered)::numeric
       / nullif(count(*), 0),
       2
     ) as ofd_to_rto_pct,
+    round(
+      100.0 * count(*) filter (
+        where not f.journey_delivered
+          and not f.journey_rto
+          and not (
+            f.journey_ndr1
+            or f.journey_ndr2
+            or f.journey_ndr3
+            or f.journey_ndr4
+            or f.journey_ofd_to_ndr
+          )
+      )::numeric
+      / nullif(count(*), 0),
+      2
+    ) as ofd_pending_pct,
     round(
       100.0 * count(*) filter (
         where (f.journey_ndr1 or f.journey_ndr2 or f.journey_ndr3 or f.journey_ndr4 or f.journey_ofd_to_ndr)
@@ -561,6 +641,8 @@ agent_metrics as (
     coalesce(ofd.ofd_to_delivered_pct, 0) as ofd_to_delivered_pct,
     coalesce(ofd.ofd_to_ndr_pct, 0) as ofd_to_ndr_pct,
     coalesce(ofd.ofd_to_rto_pct, 0) as ofd_to_rto_pct,
+    coalesce(ofd.ofd_pending_orders, 0) as ofd_pending_orders,
+    coalesce(ofd.ofd_pending_pct, 0) as ofd_pending_pct,
     coalesce(ofd.ndr_to_delivered_pct, 0) as ndr_to_delivered_pct,
     coalesce(ofd.ndr_to_rto_pct, 0) as ndr_to_rto_pct,
     coalesce(ops.ops_net_orders, 0) as ops_net_orders,
@@ -619,6 +701,8 @@ team_rows as (
           'ofd_to_delivered_pct', am.ofd_to_delivered_pct,
           'ofd_to_ndr_pct', am.ofd_to_ndr_pct,
           'ofd_to_rto_pct', am.ofd_to_rto_pct,
+          'ofd_pending_orders', am.ofd_pending_orders,
+          'ofd_pending_pct', am.ofd_pending_pct,
           'ndr_to_delivered_pct', am.ndr_to_delivered_pct,
           'ndr_to_rto_pct', am.ndr_to_rto_pct,
           'ops_net_orders', am.ops_net_orders,
@@ -665,6 +749,8 @@ team_rows as (
       'ofd_to_delivered_pct', round(avg(am.ofd_to_delivered_pct)::numeric, 2),
       'ofd_to_ndr_pct', round(avg(am.ofd_to_ndr_pct)::numeric, 2),
       'ofd_to_rto_pct', round(avg(am.ofd_to_rto_pct)::numeric, 2),
+      'ofd_pending_orders', sum(am.ofd_pending_orders)::int,
+      'ofd_pending_pct', round(avg(am.ofd_pending_pct)::numeric, 2),
       'ndr_to_delivered_pct', round(avg(am.ndr_to_delivered_pct)::numeric, 2),
       'ndr_to_rto_pct', round(avg(am.ndr_to_rto_pct)::numeric, 2),
       'ops_net_orders', sum(am.ops_net_orders)::int,
@@ -714,12 +800,14 @@ select jsonb_build_object(
       'ofd_to_delivered_orders', s.ofd_to_delivered_orders,
       'ofd_to_ndr_orders', s.ofd_to_ndr_orders,
       'ofd_to_rto_orders', s.ofd_to_rto_orders,
+      'ofd_pending_orders', s.ofd_pending_orders,
       'ndr_base_orders', s.ndr_base_orders,
       'ndr_to_delivered_orders', s.ndr_to_delivered_orders,
       'ndr_to_rto_orders', s.ndr_to_rto_orders,
       'ofd_to_delivered_pct', s.ofd_to_delivered_pct,
       'ofd_to_ndr_pct', s.ofd_to_ndr_pct,
       'ofd_to_rto_pct', s.ofd_to_rto_pct,
+      'ofd_pending_pct', s.ofd_pending_pct,
       'ndr_to_delivered_pct', s.ndr_to_delivered_pct,
       'ndr_to_rto_pct', s.ndr_to_rto_pct
     )

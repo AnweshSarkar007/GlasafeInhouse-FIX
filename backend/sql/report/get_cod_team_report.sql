@@ -54,10 +54,11 @@ base_orders as (
   where f.order_date >= b.ts_start
     and f.order_date < b.ts_end_exclusive
     and upper(trim(coalesce(f.payment_method, ''))) = 'COD'
-    and (
-      (p.agent_mode = 'ALL' and coalesce(cardinality(f.cod_agent_user_ids), 0) > 0)
-      or p.agent_user_id = any(f.cod_agent_user_ids)
-    )
+    and case
+      when p.agent_mode = 'ALL' then coalesce(cardinality(f.cod_agent_user_ids), 0) > 0
+      when p.agent_mode = 'AGENT' then f.cod_agent_user_ids @> array[p.agent_user_id]
+      else false
+    end
 ),
 c2p_orders as (
   select
@@ -70,10 +71,11 @@ c2p_orders as (
     and f.order_date < b.ts_end_exclusive
     and coalesce(f.is_c2p, false)
     and coalesce(cardinality(f.cod_agent_user_ids), 0) > 0
-    and (
-      p.agent_mode = 'ALL'
-      or p.agent_user_id = any(f.cod_agent_user_ids)
-    )
+    and case
+      when p.agent_mode = 'ALL' then true
+      when p.agent_mode = 'AGENT' then f.cod_agent_user_ids @> array[p.agent_user_id]
+      else false
+    end
 ),
 final_data as (
   select

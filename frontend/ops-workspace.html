@@ -740,6 +740,7 @@
         <select id="awbFilter">
           <option value="ALL">All</option>
           <option value="AWB_NOT_GENERATED">AWB Not Generated</option>
+          <option value="AWB_GENERATED">AWB Generated</option>
         </select>
       </div>
       <div class="field">
@@ -889,6 +890,8 @@
 
   let currentUser = null;
   let currentRows = [];
+  let opsLoadRequestId = 0;
+  let opsLoadAbortController = null;
   let page = 1;
   let pageSize = 50;
   let totalCount = 0;
@@ -1233,11 +1236,17 @@
   }
 
   async function loadOrders({ focusKey = "", fallbackIndex = -1, scrollTop = null } = {}) {
+    const requestId = ++opsLoadRequestId;
+    if (opsLoadAbortController) opsLoadAbortController.abort();
+    const abortController = new AbortController();
+    opsLoadAbortController = abortController;
+
     PremiumUX.setSectionLoading(orderList, true, "Loading orders...");
     orderList.innerHTML = `<div class="list-empty">Loading orders...</div>`;
     try {
-      const res = await apiFetch(`/api/ops-workspace/orders?${buildQuery()}`);
+      const res = await apiFetch(`/api/ops-workspace/orders?${buildQuery()}`, { signal: abortController.signal });
       const result = await res.json();
+      if (requestId !== opsLoadRequestId) return;
       if (!res.ok || !result.success) throw new Error(result.error || "Failed to load orders");
 
       currentRows = result.data || [];
@@ -1284,10 +1293,14 @@
         selectedKey = null;
       }
     } catch (err) {
+      if (err?.name === "AbortError" || requestId !== opsLoadRequestId) return;
       orderList.innerHTML = `<div class="list-empty">Error: ${escapeHtml(err.message)}</div>`;
       PremiumUX.toast(err.message, "error");
     } finally {
-      PremiumUX.setSectionLoading(orderList, false);
+      if (opsLoadAbortController === abortController) {
+        opsLoadAbortController = null;
+        PremiumUX.setSectionLoading(orderList, false);
+      }
     }
   }
 

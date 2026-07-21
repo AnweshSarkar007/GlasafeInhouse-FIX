@@ -56,10 +56,11 @@ base_orders as (
   cross join params p
   where f.order_date >= b.ts_start
     and f.order_date < b.ts_end_exclusive
-    and (
-      (p.agent_mode = 'ALL' and coalesce(cardinality(f.abc_agent_user_ids), 0) > 0)
-      or p.agent_user_id = any(f.abc_agent_user_ids)
-    )
+    and case
+      when p.agent_mode = 'ALL' then coalesce(cardinality(f.abc_agent_user_ids), 0) > 0
+      when p.agent_mode = 'AGENT' then f.abc_agent_user_ids @> array[p.agent_user_id]
+      else false
+    end
 ),
 marked_orders as (
   select

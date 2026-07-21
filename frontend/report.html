@@ -2266,7 +2266,8 @@
             ? [
                 { key: "ofd_to_delivered_pct", formatter: formatTpPercent },
                 { key: "ofd_to_ndr_pct", formatter: formatTpPercent },
-                { key: "ofd_to_rto_pct", formatter: formatTpPercent }
+                { key: "ofd_to_rto_pct", formatter: formatTpPercent },
+                { key: "ofd_pending_pct", formatter: formatTpPercent }
               ].map(metric => `<td class="team-value" rowspan="${teamRowSpan}">${escapeHtml(buildTpPrintCellValue(ofdSummary[metric.key], metric.formatter))}</td>`).join("")
             : "";
 
@@ -2291,6 +2292,7 @@
               <td class="team-value">${escapeHtml(buildTpPrintCellValue(ofdSummary.ofd_to_delivered_pct, formatTpPercent))}</td>
               <td class="team-value">${escapeHtml(buildTpPrintCellValue(ofdSummary.ofd_to_ndr_pct, formatTpPercent))}</td>
               <td class="team-value">${escapeHtml(buildTpPrintCellValue(ofdSummary.ofd_to_rto_pct, formatTpPercent))}</td>
+              <td class="team-value">${escapeHtml(buildTpPrintCellValue(ofdSummary.ofd_pending_pct, formatTpPercent))}</td>
             </tr>
           `);
         }
@@ -2325,7 +2327,7 @@
             <th rowspan="2">Agent Name</th>
             <th colspan="3">Outbound</th>
             <th colspan="1">Productivity</th>
-            <th colspan="3">Outcome</th>
+            <th colspan="4">Outcome</th>
           </tr>
           <tr>
             <th>Total</th>
@@ -2335,6 +2337,7 @@
             <th>OFD to Delivered %</th>
             <th>OFD to NDR %</th>
             <th>OFD to RTO %</th>
+            <th>OFD Pending %</th>
           </tr>
         `
         : config.groups.length
@@ -2420,6 +2423,7 @@
         "ofd_to_delivered_pct",
         "ofd_to_ndr_pct",
         "ofd_to_rto_pct",
+        "ofd_pending_pct",
         "ndr_to_rto_pct",
         "ops_orders_picked_up",
         "cod_confirmed",
@@ -2503,13 +2507,15 @@
             metrics: [
               { key: "ofd_to_delivered_pct", label: "OFD to Delivered %", formatter: formatTpPercent },
               { key: "ofd_to_ndr_pct", label: "OFD to NDR %", formatter: formatTpPercent },
-              { key: "ofd_to_rto_pct", label: "OFD to RTO %", formatter: formatTpPercent }
+              { key: "ofd_to_rto_pct", label: "OFD to RTO %", formatter: formatTpPercent },
+              { key: "ofd_pending_pct", label: "OFD Pending %", formatter: formatTpPercent }
             ]
           },
           singles: [
             { key: "ofd_to_delivered_pct", label: "OFD to Delivered %", className: "num", formatter: formatTpPercent },
             { key: "ofd_to_ndr_pct", label: "OFD to NDR %", className: "num", formatter: formatTpPercent },
             { key: "ofd_to_rto_pct", label: "OFD to RTO %", className: "num", formatter: formatTpPercent },
+            { key: "ofd_pending_pct", label: "OFD Pending %", className: "num", formatter: formatTpPercent },
             { key: "productive_seconds", label: "Total Productive Hours", className: "num", formatter: formatDuration }
           ]
         },
@@ -2596,7 +2602,7 @@
             }).join("")
           : "";
         const mergedSummaryCells = isMergedOutcomeDeck && config.teamSummary && teamSummary && agent === agents[0]
-          ? config.teamSummary.metrics.filter(metric => metric.key !== "ndr_to_rto_pct").map(metric => {
+          ? config.teamSummary.metrics.map(metric => {
               const value = formatTpSummaryMetric(teamSummary[metric.key], metric.formatter);
               return `<td class="num tp-merged-summary-cell" rowspan="${mergedOutcomeCount}">${escapeHtml(value)}</td>`;
             }).join("")
@@ -2619,7 +2625,7 @@
       const hasGroups = config.groups.length > 0;
       const productiveColumn = singleColumns.find(column => column.key === "productive_seconds") || null;
       const outcomeColumns = isMergedOutcomeDeck && config.teamSummary
-        ? config.teamSummary.metrics.filter(metric => metric.key !== "ndr_to_rto_pct")
+        ? config.teamSummary.metrics
         : [];
       const topHeaderCells = isMergedOutcomeDeck
           ? [

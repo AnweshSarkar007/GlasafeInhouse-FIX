@@ -8,6 +8,11 @@ with active_users as (
   from public.employee_users
   where is_active = true
 ),
+universe as (
+  select distinct order_id_clean
+  from public.order_journey_logs
+  where event_date between p_from_date and p_to_date
+),
 events as (
   select
     jl.id,
@@ -22,12 +27,7 @@ events as (
       order by coalesce(jl.transition_at, jl.created_at, jl.event_date::timestamp), jl.id
     ) as prev_event_type
   from public.order_journey_logs jl
-  where exists (
-    select 1
-    from public.order_journey_logs in_range
-    where in_range.order_id_clean = jl.order_id_clean
-      and in_range.event_date between p_from_date and p_to_date
-  )
+  join universe u on u.order_id_clean = jl.order_id_clean
 ),
 attributed as (
   select

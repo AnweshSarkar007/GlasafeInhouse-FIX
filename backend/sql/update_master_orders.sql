@@ -36,6 +36,10 @@ begin
     from public.delhivery d
     where d.reference_no is not null
       and trim(d.reference_no) <> ''
+      and (
+        p_order_ids is null
+        or d.reference_no = any (p_order_ids)
+      )
     order by
       d.reference_no,
       d.synced_at desc nulls last,
@@ -50,6 +54,10 @@ begin
     from public.shiprocket sr
     where sr.order_id_clean is not null
       and trim(sr.order_id_clean) <> ''
+      and (
+        p_order_ids is null
+        or sr.order_id_clean = any (p_order_ids)
+      )
     order by
       sr.order_id_clean,
       sr.synced_at desc nulls last,

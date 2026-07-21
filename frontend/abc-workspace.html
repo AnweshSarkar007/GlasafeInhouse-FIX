@@ -678,6 +678,8 @@
 
   let currentUser = null;
   let currentRows = [];
+  let abcLoadRequestId = 0;
+  let abcLoadAbortController = null;
   let totalCount = 0;
   let totalPages = 1;
   let selectedIndex = -1;
@@ -1054,11 +1056,17 @@
   }
 
   async function loadOrders({ preserveSelection = false, focusKey = "", fallbackIndex = -1, scrollTop = null } = {}) {
+    const requestId = ++abcLoadRequestId;
+    if (abcLoadAbortController) abcLoadAbortController.abort();
+    const abortController = new AbortController();
+    abcLoadAbortController = abortController;
+
     PremiumUX.setSectionLoading(orderList, true, "Loading leads...");
     orderList.innerHTML = '<div class="list-empty">Loading leads...</div>';
     try {
-      const res = await apiFetch(`/api/abc/orders?${buildQuery()}`);
+      const res = await apiFetch(`/api/abc/orders?${buildQuery()}`, { signal: abortController.signal });
       const result = await res.json();
+      if (requestId !== abcLoadRequestId) return;
       if (!res.ok || !result.success) throw new Error(result.error || "Failed to load ABC leads");
 
       currentRows = result.data || [];
@@ -1194,11 +1202,15 @@
 
       setSelectionUi();
     } catch (err) {
+      if (err?.name === "AbortError" || requestId !== abcLoadRequestId) return;
       orderList.innerHTML = `<div class="list-empty">${escapeHtml(err.message)}</div>`;
       clearDetails();
       PremiumUX.toast(err.message, "error");
     } finally {
-      PremiumUX.setSectionLoading(orderList, false);
+      if (abcLoadAbortController === abortController) {
+        abcLoadAbortController = null;
+        PremiumUX.setSectionLoading(orderList, false);
+      }
     }
   }
 

@@ -16,12 +16,6 @@ with params as (
     upper(trim(coalesce(p_agent_mode, 'ALL'))) as agent_mode,
     p_agent_user_id as agent_user_id
 ),
-ist_bounds as (
-  select
-    (p.from_date::timestamp at time zone 'Asia/Kolkata') as ts_start,
-    ((p.to_date + 1)::timestamp at time zone 'Asia/Kolkata') as ts_end_exclusive
-  from params p
-),
 employee_targets as (
   select
     eu.id,
@@ -38,12 +32,21 @@ active_targets as (
      or (p.agent_mode = 'AGENT' and et.id = p.agent_user_id)
 ),
 base_orders as (
-  select f.*
+  select
+    f.order_id_clean,
+    f.order_id,
+    f.order_date_ist,
+    f.current_is_cancelled,
+    f.punched_at,
+    f.punched_by_name,
+    f.punched_date,
+    f.punched_isodow,
+    f.quick_dispatch_days,
+    f.pickup_date_gap_days,
+    f.punched_by_user_id
   from public.report_order_facts f
   cross join params p
-  cross join ist_bounds b
-  where f.order_date >= b.ts_start
-    and f.order_date < b.ts_end_exclusive
+  where f.order_date_ist between p.from_date and p.to_date
     and (
       p.agent_mode = 'ALL'
       or (

@@ -55,6 +55,10 @@ const supabase = createClient(
   process.env.SUPABASE_SERVICE_ROLE_KEY
 );
 
+const ABC_ORDERS_CACHE_TTL_MS = Math.max(Number(process.env.ABC_ORDERS_CACHE_TTL_MS || 10000), 1000);
+const ABC_ORDERS_CACHE_MAX_ENTRIES = Math.max(Number(process.env.ABC_ORDERS_CACHE_MAX_ENTRIES || 100), 10);
+const REPORT_FACTS_REFRESH_DEBOUNCE_MS = Math.max(Number(process.env.REPORT_FACTS_REFRESH_DEBOUNCE_MS || 1500), 250);
+
 function logServerError(scope, err, extra = {}) {
   const details = {
     scope,
@@ -490,6 +494,20 @@ function requireCronAuth(req, res, next) {
 }
 
 let activeShopifyCustomerSync = null;
+let activeShopifyOrderSync = null;
+
+const abcOrdersCache = new Map();
+const abcOrdersInFlight = new Map();
+
+const reportFactsRefreshState = {
+  timer: null,
+  inFlight: false,
+  fullRefresh: false,
+  orderIds: new Set(),
+  fromDate: null,
+  toDate: null,
+  reason: ""
+};
 
 async function handleLogin(req, res) {
   let stage = "start";
@@ -822,6 +840,15 @@ function getShopifyBackfillConfig(body) {
 }
 
 app.post("/api/sync-shopify", requireAuth, requireUploadAccess, async (req, res) => {
+  if (activeShopifyOrderSync) {
+    return res.status(409).json({
+      success: false,
+      error: "Shopify order sync already running",
+      pid: activeShopifyOrderSync.pid,
+      startedAt: activeShopifyOrderSync.startedAt
+    });
+  }
+
   let backfill;
   try {
     backfill = getShopifyBackfillConfig(req.body);
@@ -829,7 +856,54 @@ app.post("/api/sync-shopify", requireAuth, requireUploadAccess, async (req, res)
     const args = backfill.backfillMode === "custom"
       ? [`--mode=custom`, `--start=${backfill.backfillStart}`, `--end=${backfill.backfillEnd}`]
       : [`--days=${backfill.backfillDays}`];
-    const result = await runNodeScriptDetailed(scriptPath, args);
+    const child = startNodeScript(scriptPath, args, { scope: "SHOPIFY_SYNC" });
+    activeShopifyOrderSync = {
+      pid: child.pid,
+      startedAt: new Date().toISOString(),
+      args
+    };
+
+    const result = await new Promise((resolve, reject) => {
+      let output = "";
+      let error = "";
+
+      child.stdout.on("data", data => {
+        const text = data.toString();
+        output += text;
+        console.log(text);
+      });
+
+      child.stderr.on("data", data => {
+        const text = data.toString();
+        error += text;
+        console.error(text);
+      });
+
+      child.on("close", code => {
+        activeShopifyOrderSync = null;
+        if (code === 0) {
+          resolve({
+            stdout: output,
+            stderr: error,
+            combined: [output, error].filter(Boolean).join("\n"),
+            code
+          });
+          return;
+        }
+
+        const failure = new Error(error || output || `Script failed with code ${code}`);
+        failure.stdout = output;
+        failure.stderr = error;
+        failure.combined = [output, error].filter(Boolean).join("\n");
+        failure.code = code;
+        reject(failure);
+      });
+
+      child.on("error", err => {
+        activeShopifyOrderSync = null;
+        reject(err);
+      });
+    });
 
     clearReportCache();
 
@@ -1002,6 +1076,7 @@ function mapOrder(row) {
 
     lastActionBy: row.last_action_by || "",
     lastActionAt: row.last_action_at || "",
+    doneToday: row.done_today === true,
     hadPreviousNdr: row.had_previous_ndr === true || row.hadPreviousNdr === true,
     transitionTags,
     ndrToRto: transitionTags.includes("NDR_TO_RTO") || row.ndrToRto === true
@@ -1150,6 +1225,15 @@ function isDoneToday(row) {
   return Boolean(date && getIndiaDateKey(date) === getIndiaDateKey(new Date()));
 }
 
+function getIndiaTodayRange() {
+  const [year, month, day] = getIndiaDateKey(new Date()).split("-").map(Number);
+  const start = new Date(Date.UTC(year, month - 1, day) - (5.5 * 60 * 60 * 1000));
+  return {
+    start: start.toISOString(),
+    end: new Date(start.getTime() + 24 * 60 * 60 * 1000).toISOString()
+  };
+}
+
 function getLatestDecision(row) {
   const csRemark = String(row.cs_remarks || "").trim();
   const opsRemark = String(row.ops_remarks || "").trim();
@@ -1276,6 +1360,29 @@ async function getPreviousNdrSet(orderIds) {
   return previousNdr;
 }
 
+async function getDoneTodaySet(orderIds, queueType) {
+  const ids = [...new Set(orderIds.filter(Boolean))];
+  const doneToday = new Set();
+  const { start, end } = getIndiaTodayRange();
+  const chunkSize = 500;
+
+  for (let i = 0; i < ids.length; i += chunkSize) {
+    const chunk = ids.slice(i, i + chunkSize);
+    const { data, error } = await supabase
+      .from("order_logs")
+      .select("order_id_clean")
+      .eq("queue_type", queueType)
+      .gte("created_at", start)
+      .lt("created_at", end)
+      .in("order_id_clean", chunk);
+
+    if (error) throw error;
+    (data || []).forEach(row => doneToday.add(row.order_id_clean));
+  }
+
+  return doneToday;
+}
+
 async function getWorkspaceOrdersFallback(params) {
   const {
     type,
@@ -1393,11 +1500,20 @@ async function getWorkspaceOrdersFallback(params) {
     });
   }
 
-  const visibleRows = rows.filter(row =>
+  const queueScopedDone = ["NDR", "OFD", "RTO"].includes(type);
+  const doneTodaySet = queueScopedDone
+    ? await getDoneTodaySet(rows.map(row => row.order_id_clean), type)
+    : new Set();
+  rows = rows.map(row => ({
+    ...row,
+    done_today: queueScopedDone
+      ? doneTodaySet.has(row.order_id_clean)
+      : isDoneToday(row)
+  }));
+
+  let finalVisibleRows = rows.filter(row =>
     !row.assigned_to_user_id || !currentUserId || row.assigned_to_user_id === currentUserId
   );
-
-  let finalVisibleRows = visibleRows;
   if (["NDR", "OFD"].includes(type)) {
     const previousNdrSet = await getPreviousNdrSet(finalVisibleRows.map(row => row.order_id_clean));
     finalVisibleRows = finalVisibleRows.map(row => ({
@@ -1413,14 +1529,14 @@ async function getWorkspaceOrdersFallback(params) {
     teamVisibleCount: rows.length,
     codCount: rows.filter(row => String(row.payment_method || "").trim().toUpperCase() === "COD").length,
     prepaidCount: rows.filter(row => String(row.payment_method || "").trim().toUpperCase() === "PREPAID").length,
-    completedCount: rows.filter(isDoneToday).length
+    completedCount: rows.filter(row => row.done_today === true).length
   };
 
   // Mirror the SQL ordering: done-today rows sink, then by order date in the
   // requested direction (oldest first by default), with id as a stable tiebreaker.
   const dir = sortDir === "desc" ? -1 : 1;
   finalVisibleRows.sort((a, b) => {
-    const doneCompare = Number(isDoneToday(a)) - Number(isDoneToday(b));
+    const doneCompare = Number(a.done_today === true) - Number(b.done_today === true);
     if (doneCompare !== 0) return doneCompare;
 
     const aDate = parseDbTimestamp(a.order_date)?.getTime() || 0;
@@ -2033,6 +2149,67 @@ function normalizeAbcLeadIdList(body) {
   return [...new Set(raw.map(value => String(value || "").trim()).filter(Boolean))];
 }
 
+function buildAbcOrdersCacheKey(user, params) {
+  return JSON.stringify({
+    userId: user?.id || null,
+    userRole: user?.userRole || null,
+    workspacePermission: user?.workspacePermission || null,
+    params
+  });
+}
+
+function readAbcOrdersCache(key) {
+  const entry = abcOrdersCache.get(key);
+  if (!entry) return null;
+  if (Date.now() - entry.cachedAt > ABC_ORDERS_CACHE_TTL_MS) {
+    abcOrdersCache.delete(key);
+    return null;
+  }
+  return entry.value;
+}
+
+function writeAbcOrdersCache(key, value) {
+  abcOrdersCache.set(key, {
+    cachedAt: Date.now(),
+    value
+  });
+  while (abcOrdersCache.size > ABC_ORDERS_CACHE_MAX_ENTRIES) {
+    const oldestKey = abcOrdersCache.keys().next().value;
+    if (oldestKey === undefined) break;
+    abcOrdersCache.delete(oldestKey);
+  }
+}
+
+function clearAbcOrdersCache() {
+  abcOrdersCache.clear();
+  abcOrdersInFlight.clear();
+}
+
+async function getCachedAbcOrdersResponse({ cacheKey, canUseCache, loader }) {
+  if (canUseCache) {
+    const cached = readAbcOrdersCache(cacheKey);
+    if (cached) return cached;
+    const inFlight = abcOrdersInFlight.get(cacheKey);
+    if (inFlight) return inFlight;
+  }
+
+  const promise = (async () => {
+    const value = await loader();
+    if (canUseCache) writeAbcOrdersCache(cacheKey, value);
+    return value;
+  })();
+
+  if (canUseCache) {
+    abcOrdersInFlight.set(cacheKey, promise);
+  }
+
+  try {
+    return await promise;
+  } finally {
+    if (canUseCache) abcOrdersInFlight.delete(cacheKey);
+  }
+}
+
 async function fetchAbcAssignmentRows(leadIds) {
   if (!leadIds.length) return [];
   const { data, error } = await supabase
@@ -2081,9 +2258,17 @@ async function clearAbcAssignment({ leadIds, req }) {
 app.get("/api/abc/orders", requireAuth, requireWorkspaceView, async (req, res) => {
   try {
     const params = abcQueryParams(req.query, req.user);
-    const { data, error } = await supabase.rpc("get_abc_workspace_orders_paginated", params);
-    if (error) throw new Error(`${error.message}. Ensure sql/get_abc_workspace_orders_paginated.sql has been run in Supabase.`);
-    const payload = normalizeRpcPayload(data);
+    const cacheKey = buildAbcOrdersCacheKey(req.user, params);
+    const canUseCache = String(req.query.refresh || "") !== "1";
+    const payload = await getCachedAbcOrdersResponse({
+      cacheKey,
+      canUseCache,
+      loader: async () => {
+        const { data, error } = await supabase.rpc("get_abc_workspace_orders_paginated", params);
+        if (error) throw new Error(`${error.message}. Ensure sql/get_abc_workspace_orders_paginated.sql has been run in Supabase.`);
+        return normalizeRpcPayload(data);
+      }
+    });
     res.json({
       success: true,
       page: Number(payload.page ?? params.p_page),
@@ -2110,6 +2295,7 @@ app.post("/api/abc/assign-ticket", requireAuth, async (req, res) => {
     if (data.length !== leadIds.length) {
       return res.status(409).json({ success: false, error: "One or more tickets were already assigned." });
     }
+    clearAbcOrdersCache();
     res.json({ success: true, updated: data.length, data });
   } catch (err) {
     logServerError("abc/assign-ticket", err);
@@ -2127,6 +2313,7 @@ app.post("/api/abc/unassign-ticket", requireAuth, async (req, res) => {
     if (data.length !== leadIds.length && !isAdminUser(req)) {
       return res.status(409).json({ success: false, error: "One or more tickets are not assigned to you." });
     }
+    clearAbcOrdersCache();
     res.json({ success: true, updated: data.length, data });
   } catch (err) {
     logServerError("abc/unassign-ticket", err);
@@ -2200,6 +2387,7 @@ app.post("/api/abc/save", requireAuth, async (req, res) => {
     });
 
     if (error) throw error;
+    clearAbcOrdersCache();
     res.json({ success: true, data });
   } catch (err) {
     logServerError("abc/save", err);
@@ -2221,6 +2409,7 @@ app.post("/api/abc/delete", requireAuth, requireAdminRemarkDeleteAccess, async (
     });
 
     if (error) throw error;
+    clearAbcOrdersCache();
     res.json({ success: true, data });
   } catch (err) {
     logServerError("abc/delete", err);
@@ -2525,9 +2714,7 @@ app.post("/api/cod-confirmation/delete", requireAuth, requireAdminRemarkDeleteAc
       req,
       queueType: workspaceView
     });
-    await refreshReportFacts({ orderIds: [orderId] }).catch(err => {
-      logServerError("report-facts/refresh", err);
-    });
+    scheduleReportFactsRefresh("cod-delete", { orderIds: [orderId] });
     res.json({ success: true, ...result });
   } catch (err) {
     logServerError("cod-confirmation/delete", err);
@@ -2547,7 +2734,7 @@ app.get("/api/ops-workspace/orders", requireAuth, requireWorkspaceView, async (r
     const p_action_marks = actionMarkRaw
       ? actionMarkRaw.map(v => v.toUpperCase()).filter(v => allowedActionMarks.includes(v))
       : null;
-    const awbFilter = normalizeAllowed(req.query.awbFilter, ["ALL", "AWB_NOT_GENERATED"], "ALL");
+    const awbFilter = normalizeAllowed(req.query.awbFilter, ["ALL", "AWB_NOT_GENERATED", "AWB_GENERATED"], "ALL");
     const fulfillmentFilter = normalizeAllowed(req.query.fulfillmentFilter, ["ALL", "UNFULFILLED", "FULFILLED"], "ALL");
 
     const rpcParams = {
@@ -2671,7 +2858,7 @@ app.get("/api/ops-workspace/export", requireAuth, requireWorkspaceView, async (r
     const p_action_marks = actionMarkRaw
       ? actionMarkRaw.map(v => v.toUpperCase()).filter(v => allowedActionMarks.includes(v))
       : null;
-    const awbFilter = normalizeAllowed(req.query.awbFilter, ["ALL", "AWB_NOT_GENERATED"], "ALL");
+    const awbFilter = normalizeAllowed(req.query.awbFilter, ["ALL", "AWB_NOT_GENERATED", "AWB_GENERATED"], "ALL");
     const fulfillmentFilter = normalizeAllowed(req.query.fulfillmentFilter, ["ALL", "UNFULFILLED", "FULFILLED"], "ALL");
     const pageSize = 100;
     let pageNo = 1;
@@ -2973,9 +3160,7 @@ app.post("/api/ops-workspace/import", requireAuth, upload.single("csvFile"), asy
     }
 
     const updatedOrderIds = [...new Set(patches.map(row => row.order_id_clean).filter(Boolean))];
-    await refreshReportFacts({ orderIds: updatedOrderIds }).catch(err => {
-      logServerError("report-facts/refresh", err);
-    });
+    scheduleReportFactsRefresh("ops-import", { orderIds: updatedOrderIds });
 
     res.json({
       success: true,
@@ -3102,9 +3287,7 @@ app.post("/api/ops-workspace/bulk-action", requireAuth, async (req, res) => {
       .in("order_id_clean", orderIds);
     if (error) throw error;
 
-    await refreshReportFacts({ orderIds }).catch(err => {
-      logServerError("report-facts/refresh", err);
-    });
+    scheduleReportFactsRefresh("ops-bulk-action", { orderIds });
 
     res.json({ success: true, updated: orderIds.length, action, value });
   } catch (err) {
@@ -3774,9 +3957,7 @@ app.post("/api/workspace/save", requireAuth, requireWorkspaceEdit, async (req, r
       if (journeyError) journeyWarning = journeyError.message;
     }
 
-    await refreshReportFacts({ orderIds: [order_id_clean] }).catch(err => {
-      logServerError("report-facts/refresh", err);
-    });
+    scheduleReportFactsRefresh("workspace-save", { orderIds: [order_id_clean] });
 
     res.json({
       success: true,
@@ -4054,9 +4235,7 @@ app.delete("/api/workspace/actions/:actionId", requireAuth, requireAdminRemarkDe
 
     if (error) throw error;
 
-    await refreshReportFacts({ orderIds: [orderId] }).catch(err => {
-      logServerError("report-facts/refresh", err);
-    });
+    scheduleReportFactsRefresh("workspace-delete", { orderIds: [orderId] });
 
     res.json({
       success: true,
@@ -4199,6 +4378,89 @@ function writePnlCache(key, value) {
 
 function clearPnlCache() {
   pnlCache.clear();
+}
+
+function normalizeRefreshReportOptions(options = {}) {
+  const normalizedOrderIds = Array.isArray(options.orderIds) && options.orderIds.length
+    ? [...new Set(options.orderIds.map(value => String(value || "").trim()).filter(Boolean))]
+    : null;
+  const fromDate = options.fromDate || null;
+  const toDate = options.toDate || null;
+  return {
+    orderIds: normalizedOrderIds,
+    fromDate,
+    toDate,
+    fullRefresh: !normalizedOrderIds && !fromDate && !toDate
+  };
+}
+
+function snapshotPendingReportRefresh() {
+  const orderIds = reportFactsRefreshState.fullRefresh ? null : [...reportFactsRefreshState.orderIds];
+  const fromDate = reportFactsRefreshState.fullRefresh ? null : reportFactsRefreshState.fromDate;
+  const toDate = reportFactsRefreshState.fullRefresh ? null : reportFactsRefreshState.toDate;
+  const reason = reportFactsRefreshState.reason || "";
+  reportFactsRefreshState.fullRefresh = false;
+  reportFactsRefreshState.orderIds.clear();
+  reportFactsRefreshState.fromDate = null;
+  reportFactsRefreshState.toDate = null;
+  reportFactsRefreshState.reason = "";
+  return { orderIds, fromDate, toDate, reason };
+}
+
+async function flushQueuedReportFactsRefresh() {
+  if (reportFactsRefreshState.inFlight) return;
+  if (reportFactsRefreshState.timer) {
+    clearTimeout(reportFactsRefreshState.timer);
+    reportFactsRefreshState.timer = null;
+  }
+  if (!reportFactsRefreshState.fullRefresh && !reportFactsRefreshState.orderIds.size && !reportFactsRefreshState.fromDate && !reportFactsRefreshState.toDate) {
+    return;
+  }
+
+  reportFactsRefreshState.inFlight = true;
+  const { orderIds, fromDate, toDate, reason } = snapshotPendingReportRefresh();
+  try {
+    await refreshReportFacts({ orderIds, fromDate, toDate });
+  } catch (err) {
+    logServerError("report-facts/refresh:queued", err, {
+      refresh_scope: orderIds && orderIds.length ? "orderIds" : "full",
+      reason
+    });
+  } finally {
+    reportFactsRefreshState.inFlight = false;
+    if (reportFactsRefreshState.fullRefresh || reportFactsRefreshState.orderIds.size || reportFactsRefreshState.fromDate || reportFactsRefreshState.toDate) {
+      reportFactsRefreshState.timer = setTimeout(() => {
+        reportFactsRefreshState.timer = null;
+        void flushQueuedReportFactsRefresh();
+      }, REPORT_FACTS_REFRESH_DEBOUNCE_MS);
+    }
+  }
+}
+
+function scheduleReportFactsRefresh(scope, options = {}) {
+  const normalized = normalizeRefreshReportOptions(options);
+  clearReportCache();
+  clearPnlCache();
+
+  if (normalized.fullRefresh) {
+    reportFactsRefreshState.fullRefresh = true;
+    reportFactsRefreshState.orderIds.clear();
+    reportFactsRefreshState.fromDate = null;
+    reportFactsRefreshState.toDate = null;
+  } else if (!reportFactsRefreshState.fullRefresh) {
+    if (normalized.orderIds) {
+      normalized.orderIds.forEach(id => reportFactsRefreshState.orderIds.add(id));
+    }
+    if (normalized.fromDate) reportFactsRefreshState.fromDate = normalized.fromDate;
+    if (normalized.toDate) reportFactsRefreshState.toDate = normalized.toDate;
+  }
+
+  reportFactsRefreshState.reason = scope || reportFactsRefreshState.reason || "";
+  if (reportFactsRefreshState.timer) clearTimeout(reportFactsRefreshState.timer);
+  reportFactsRefreshState.timer = setTimeout(() => {
+    reportFactsRefreshState.timer = null;
+    void flushQueuedReportFactsRefresh();
+  }, REPORT_FACTS_REFRESH_DEBOUNCE_MS);
 }
 
 function isStatementTimeoutError(error) {
@@ -4456,15 +4718,6 @@ async function refreshReportFacts({ orderIds = null, fromDate = null, toDate = n
   if (error) throw error;
   clearReportCache();
   clearPnlCache();
-}
-
-function scheduleReportFactsRefresh(scope, options = {}) {
-  clearReportCache();
-  void refreshReportFacts(options).catch(err => {
-    logServerError(`report-facts/refresh:${scope}`, err, {
-      refresh_scope: options.orderIds?.length ? "orderIds" : "full"
-    });
-  });
 }
 
 app.get("/api/reports/agents", requireAuth, requireReportView, async (req, res) => {
@@ -5230,13 +5483,13 @@ app.get("/api/founder/customers", requireAuth, requireAdmin, async (req, res) =>
     ]);
     queryMs = Date.now() - queryStartedAt;
     const summary = founderMetrics.derivePnlSummary(pnlSnapshot?.metrics || {}, null);
-    const aovExcludingCancelled = summary?.calculations?.aovExcludingCancelled;
+    const aov = summary?.calculations?.aov;
     const dashboard = {
       ...(snapshot?.dashboard || {}),
       totals: {
         ...((snapshot?.dashboard && snapshot.dashboard.totals) || {}),
-        avgOrderValue: Number.isFinite(aovExcludingCancelled)
-          ? Number(aovExcludingCancelled.toFixed(2))
+        avgOrderValue: Number.isFinite(aov)
+          ? Number(aov.toFixed(2))
           : null
       },
       reconciliation: {

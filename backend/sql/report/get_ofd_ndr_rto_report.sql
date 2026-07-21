@@ -38,7 +38,30 @@ active_targets as (
      or p.agent_mode = 'UNASSIGNED'
 ),
 base_rows as (
-  select f.*
+  select
+    f.order_id_clean,
+    f.order_id,
+    f.order_date_ist,
+    f.ofd_date,
+    f.ofd_ts,
+    f.ofd_agent_name,
+    f.customer_name,
+    f.phone,
+    f.payment_method,
+    f.order_total,
+    f.courier_service,
+    f.awb,
+    f.current_status,
+    f.shopify_status,
+    f.cancelled_at,
+    f.journey_delivered,
+    f.journey_rto,
+    f.journey_ndr1,
+    f.journey_ndr2,
+    f.journey_ndr3,
+    f.journey_ndr4,
+    f.journey_ofd_to_ndr,
+    f.journey_rto_recovery
   from public.report_order_facts f
   cross join params p
   where f.ofd_date between p.from_date and p.to_date

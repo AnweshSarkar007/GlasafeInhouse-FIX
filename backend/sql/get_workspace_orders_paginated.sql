@@ -55,6 +55,14 @@ previous_ndr_orders as (
   where ojl.event_type = 'NDR'
     and ojl.event_date::date < p.today_india
 ),
+done_today_orders as (
+  select distinct ol.order_id_clean
+  from public.order_logs ol
+  cross join params p
+  where ol.queue_type = p.type
+    and ol.created_at >= (p.today_india::timestamp at time zone 'Asia/Kolkata')
+    and ol.created_at < ((p.today_india + 1)::timestamp at time zone 'Asia/Kolkata')
+),
 base as (
   select
     mo.*,
@@ -103,13 +111,17 @@ base as (
         then mo.cs_updated_at
       else null
     end as latest_remark_at,
-    (
-      mo.last_action_at is not null
-      and mo.last_action_at::date = (select today_india from params)
-    ) as done_today
+    case
+      when p.type = 'SEARCH' then (
+        mo.last_action_at is not null
+        and mo.last_action_at::date = p.today_india
+      )
+      else dt.order_id_clean is not null
+    end as done_today
   from public.master_orders mo
   cross join params p
   left join previous_ndr_orders pn on pn.order_id_clean = mo.order_id_clean
+  left join done_today_orders dt on dt.order_id_clean = mo.order_id_clean
   where
     true
 ),
@@ -347,6 +359,7 @@ select jsonb_build_object(
           'rto_updated_at', p.rto_updated_at,
           'last_action_by', p.last_action_by,
           'last_action_at', p.last_action_at,
+          'done_today', p.done_today,
           'created_at', p.created_at,
           'updated_at', p.updated_at,
           'transition_tags', coalesce(p.transition_tags, '{}'::text[]),

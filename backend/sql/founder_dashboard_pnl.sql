@@ -16,12 +16,6 @@ with params as (
     'Asia/Kolkata'::text as applied_timezone,
     now() as fallback_last_refreshed_at
 ),
-ist_bounds as (
-  select
-    (p.start_date::timestamp at time zone 'Asia/Kolkata') as ts_start,
-    ((p.end_date + 1)::timestamp at time zone 'Asia/Kolkata') as ts_end_exclusive
-  from params p
-),
 base_orders as (
   select
     f.order_id_clean,
@@ -34,9 +28,8 @@ base_orders as (
     coalesce(f.is_c2p, false) as is_c2p,
     coalesce(f.refreshed_at, now()) as refreshed_at
   from public.report_order_facts f
-  cross join ist_bounds b
-  where f.order_date >= b.ts_start
-    and f.order_date < b.ts_end_exclusive
+  cross join params p
+  where f.order_date_ist between p.start_date and p.end_date
 ),
 classified_orders as (
   select
@@ -48,7 +41,7 @@ classified_orders as (
     bo.is_rto,
     bo.raw_is_delivered,
     bo.is_c2p,
-    (bo.raw_is_cancelled and not bo.is_rto and not bo.is_c2p) as actual_is_cancelled,
+    (bo.raw_is_cancelled and not bo.is_rto) as actual_is_cancelled,
     (bo.raw_is_delivered and not bo.is_rto and not bo.raw_is_cancelled) as is_delivered,
     bo.refreshed_at
   from base_orders bo
@@ -60,7 +53,7 @@ order_metrics as (
     count(*) filter (where is_delivered)::int as delivered_orders,
     count(*) filter (where is_rto)::int as rto_orders,
     count(*) filter (where not actual_is_cancelled)::int as net_orders,
-    coalesce(sum(order_total) filter (where not actual_is_cancelled), 0)::numeric(14, 2) as total_sales_net,
+    coalesce(sum(order_total) filter (where not raw_is_cancelled), 0)::numeric(14, 2) as total_sales_after_cancellations,
     coalesce(sum(order_total) filter (where is_delivered), 0)::numeric(14, 2) as delivered_sales,
     round(coalesce(sum(order_total) filter (where is_delivered), 0) * 18 / 118, 2)::numeric(14, 2) as delivered_gst,
     max(refreshed_at) as last_refreshed_at
@@ -141,7 +134,8 @@ select jsonb_build_object(
     'netOrders', om.net_orders
   ),
   'sales', jsonb_build_object(
-    'totalSalesNet', om.total_sales_net,
+    'totalSalesAfterCancellations', om.total_sales_after_cancellations,
+    'totalSalesNet', om.total_sales_after_cancellations,
     'deliveredSales', om.delivered_sales,
     'deliveredGst', om.delivered_gst,
     'basicSales', (om.delivered_sales - om.delivered_gst)

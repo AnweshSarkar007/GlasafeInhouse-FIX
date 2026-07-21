@@ -520,10 +520,21 @@
       grid-template-columns: repeat(6, minmax(0, 1fr));
       width: 100%;
     }
+    .month-range-row {
+      display: flex;
+      align-items: center;
+      gap: 10px;
+      flex-wrap: wrap;
+    }
     .month-tabs button {
       min-height: 32px;
       padding: 0 10px;
       font-size: 12px;
+    }
+    .month-range-hint {
+      color: var(--muted);
+      font-size: 12px;
+      line-height: 1.4;
     }
     .toolbar-meta {
       display: flex;
@@ -1453,25 +1464,28 @@
             </div>
             <div class="field">
               <label for="monthTabs">Months</label>
-              <div class="segmented month-tabs" id="monthTabs" role="group" aria-label="Month range">
-                <button type="button" data-month="1" aria-pressed="false">Jan</button>
-                <button type="button" data-month="2" aria-pressed="false">Feb</button>
-                <button type="button" data-month="3" aria-pressed="false">Mar</button>
-                <button type="button" data-month="4" aria-pressed="false">Apr</button>
-                <button type="button" data-month="5" aria-pressed="false">May</button>
-                <button type="button" data-month="6" aria-pressed="false">Jun</button>
-                <button type="button" data-month="7" aria-pressed="false">Jul</button>
-                <button type="button" data-month="8" aria-pressed="false">Aug</button>
-                <button type="button" data-month="9" aria-pressed="false">Sep</button>
-                <button type="button" data-month="10" aria-pressed="false">Oct</button>
-                <button type="button" data-month="11" aria-pressed="false">Nov</button>
-                <button type="button" data-month="12" aria-pressed="false">Dec</button>
+              <div class="month-range-row">
+                <div class="segmented month-tabs" id="monthTabs" role="group" aria-label="Month range">
+                  <button type="button" data-month="1" aria-pressed="false">Jan</button>
+                  <button type="button" data-month="2" aria-pressed="false">Feb</button>
+                  <button type="button" data-month="3" aria-pressed="false">Mar</button>
+                  <button type="button" data-month="4" aria-pressed="false">Apr</button>
+                  <button type="button" data-month="5" aria-pressed="false">May</button>
+                  <button type="button" data-month="6" aria-pressed="false">Jun</button>
+                  <button type="button" data-month="7" aria-pressed="false">Jul</button>
+                  <button type="button" data-month="8" aria-pressed="false">Aug</button>
+                  <button type="button" data-month="9" aria-pressed="false">Sep</button>
+                  <button type="button" data-month="10" aria-pressed="false">Oct</button>
+                  <button type="button" data-month="11" aria-pressed="false">Nov</button>
+                  <button type="button" data-month="12" aria-pressed="false">Dec</button>
+                </div>
+                <span class="month-range-hint">Shift+click to select a range</span>
               </div>
             </div>
           </div>
         </div>
         <div class="field-inline">
-          <div class="footer-note" id="filterHint">Click a month to view it. Click a second month to extend the range. Click inside a range to collapse to that month.</div>
+          <div class="footer-note" id="filterHint">Click a month to jump to it. Shift/Ctrl/Cmd-click to extend the range. Click inside a range to collapse to that month.</div>
           <div class="actions">
             <button type="button" class="btn btn-ghost" id="thisMonthBtn">This Month</button>
             <button type="button" class="btn btn-refresh" id="refreshBtn">Refresh</button>
@@ -1528,7 +1542,7 @@
         <section class="section">
           <div>
             <h2>COD Performance</h2>
-            <div class="section-note">Confirmation and post-order COD outcomes on original COD orders, with actual cancellations excluding RTO and valid C2P overlaps.</div>
+            <div class="section-note">Confirmation and post-order COD outcomes on original COD orders. RTO overlaps are excluded from cancellations; cancelled C2P orders remain in the original-COD cohort and count as cancelled.</div>
           </div>
           <div class="kpi-grid" id="rowCod"></div>
           <div class="chart-panel">
@@ -1644,25 +1658,28 @@
               </div>
               <div class="field">
                 <label for="productsMonthTabs">Months</label>
-                <div class="segmented month-tabs" id="productsMonthTabs" role="group" aria-label="Products month range">
-                  <button type="button" data-month="1" aria-pressed="false">Jan</button>
-                  <button type="button" data-month="2" aria-pressed="false">Feb</button>
-                  <button type="button" data-month="3" aria-pressed="false">Mar</button>
-                  <button type="button" data-month="4" aria-pressed="false">Apr</button>
-                  <button type="button" data-month="5" aria-pressed="false">May</button>
-                  <button type="button" data-month="6" aria-pressed="false">Jun</button>
-                  <button type="button" data-month="7" aria-pressed="false">Jul</button>
-                  <button type="button" data-month="8" aria-pressed="false">Aug</button>
-                  <button type="button" data-month="9" aria-pressed="false">Sep</button>
-                  <button type="button" data-month="10" aria-pressed="false">Oct</button>
-                  <button type="button" data-month="11" aria-pressed="false">Nov</button>
-                  <button type="button" data-month="12" aria-pressed="false">Dec</button>
+                <div class="month-range-row">
+                  <div class="segmented month-tabs" id="productsMonthTabs" role="group" aria-label="Products month range">
+                    <button type="button" data-month="1" aria-pressed="false">Jan</button>
+                    <button type="button" data-month="2" aria-pressed="false">Feb</button>
+                    <button type="button" data-month="3" aria-pressed="false">Mar</button>
+                    <button type="button" data-month="4" aria-pressed="false">Apr</button>
+                    <button type="button" data-month="5" aria-pressed="false">May</button>
+                    <button type="button" data-month="6" aria-pressed="false">Jun</button>
+                    <button type="button" data-month="7" aria-pressed="false">Jul</button>
+                    <button type="button" data-month="8" aria-pressed="false">Aug</button>
+                    <button type="button" data-month="9" aria-pressed="false">Sep</button>
+                    <button type="button" data-month="10" aria-pressed="false">Oct</button>
+                    <button type="button" data-month="11" aria-pressed="false">Nov</button>
+                    <button type="button" data-month="12" aria-pressed="false">Dec</button>
+                  </div>
+                  <span class="month-range-hint">Shift+click to select a range</span>
                 </div>
               </div>
             </div>
           </div>
           <div class="field-inline">
-            <div class="footer-note">Click a month to view it. Click a second month to extend the range. Click inside a range to collapse to that month.</div>
+            <div class="footer-note">Click a month to jump to it. Shift/Ctrl/Cmd-click to extend the range. Click inside a range to collapse to that month.</div>
             <div class="actions">
               <button type="button" class="btn btn-ghost" id="productsThisMonthBtn">This Month</button>
               <button type="button" class="btn btn-refresh" id="productsRefreshBtn">Refresh</button>
@@ -1761,25 +1778,28 @@
               </div>
               <div class="field">
                 <label for="customersMonthTabs">Months</label>
-                <div class="segmented month-tabs" id="customersMonthTabs" role="group" aria-label="Customers month range">
-                  <button type="button" data-month="1" aria-pressed="false">Jan</button>
-                  <button type="button" data-month="2" aria-pressed="false">Feb</button>
-                  <button type="button" data-month="3" aria-pressed="false">Mar</button>
-                  <button type="button" data-month="4" aria-pressed="false">Apr</button>
-                  <button type="button" data-month="5" aria-pressed="false">May</button>
-                  <button type="button" data-month="6" aria-pressed="false">Jun</button>
-                  <button type="button" data-month="7" aria-pressed="false">Jul</button>
-                  <button type="button" data-month="8" aria-pressed="false">Aug</button>
-                  <button type="button" data-month="9" aria-pressed="false">Sep</button>
-                  <button type="button" data-month="10" aria-pressed="false">Oct</button>
-                  <button type="button" data-month="11" aria-pressed="false">Nov</button>
-                  <button type="button" data-month="12" aria-pressed="false">Dec</button>
+                <div class="month-range-row">
+                  <div class="segmented month-tabs" id="customersMonthTabs" role="group" aria-label="Customers month range">
+                    <button type="button" data-month="1" aria-pressed="false">Jan</button>
+                    <button type="button" data-month="2" aria-pressed="false">Feb</button>
+                    <button type="button" data-month="3" aria-pressed="false">Mar</button>
+                    <button type="button" data-month="4" aria-pressed="false">Apr</button>
+                    <button type="button" data-month="5" aria-pressed="false">May</button>
+                    <button type="button" data-month="6" aria-pressed="false">Jun</button>
+                    <button type="button" data-month="7" aria-pressed="false">Jul</button>
+                    <button type="button" data-month="8" aria-pressed="false">Aug</button>
+                    <button type="button" data-month="9" aria-pressed="false">Sep</button>
+                    <button type="button" data-month="10" aria-pressed="false">Oct</button>
+                    <button type="button" data-month="11" aria-pressed="false">Nov</button>
+                    <button type="button" data-month="12" aria-pressed="false">Dec</button>
+                  </div>
+                  <span class="month-range-hint">Shift+click to select a range</span>
                 </div>
               </div>
             </div>
           </div>
           <div class="field-inline">
-            <div class="footer-note">Click a month to view it. Click a second month to extend the range. Click inside a range to collapse to that month.</div>
+            <div class="footer-note">Click a month to jump to it. Shift/Ctrl/Cmd-click to extend the range. Click inside a range to collapse to that month.</div>
             <div class="actions">
               <button type="button" class="btn btn-ghost" id="customersThisMonthBtn">This Month</button>
               <button type="button" class="btn btn-refresh" id="customersRefreshBtn">Refresh</button>
@@ -1798,7 +1818,7 @@
       <div class="surface-head">
         <div>
           <div class="surface-title">Customer Analytics</div>
-          <div class="surface-sub">Range activity is windowed on Shopify order creation in IST. New vs Returning is classified per order using the customer&apos;s prior Shopify order history at purchase time, with guest orders matched by email. AOV now follows the P&amp;L net-sales basis for the same selected range.</div>
+          <div class="surface-sub">Range activity is windowed on Shopify order creation in IST. New vs Returning is classified per order using the customer&apos;s prior Shopify order history at purchase time, with guest orders matched by email. AOV uses delivered sales divided by delivered orders in the same selected range.</div>
         </div>
       </div>
       <div class="surface-body">
@@ -1807,7 +1827,7 @@
           <section class="section">
             <div>
               <h2>Customer KPIs</h2>
-              <div class="section-note">Total Customers is unique customers in range. New Customers and Returning Customers can overlap when a customer places both their first-ever order and a later repeat order inside the same selected range. AOV uses the P&amp;L net-sales basis for this range.</div>
+              <div class="section-note">Total Customers is unique customers in range. New Customers and Returning Customers can overlap when a customer places both their first-ever order and a later repeat order inside the same selected range. AOV is delivered sales divided by delivered orders.</div>
             </div>
             <div class="kpi-grid" id="rowCustomerKpis"></div>
           </section>
@@ -2064,7 +2084,7 @@
     },
     customers: {
       title: "Founder Dashboard - Customers",
-      subtitle: "Customer counts for the selected IST range, classified from prior Shopify order history at purchase time, with AOV aligned to the P&L net-sales basis.",
+      subtitle: "Customer counts for the selected IST range, classified from prior Shopify order history at purchase time, with AOV calculated from delivered sales and delivered orders.",
       metaLabel: "Selected Range"
     },
     pnl: {
@@ -3107,7 +3127,7 @@
         count: Number(totals.avgOrderValue || 0),
         displayCount: formatMoney(totals.avgOrderValue || 0),
         percent: null,
-        sub: "P&L net sales / P&L net orders for the same selected range",
+        sub: "Delivered sales / delivered orders in the selected range",
         accent: "rgba(15, 118, 110, 0.12)"
       }
     ].forEach(card => renderCard(el.rowCustomerKpis, card));
@@ -3164,6 +3184,7 @@
         netOrders: 0
       },
       sales: {
+        totalSalesAfterCancellations: 0,
         totalSalesNet: 0,
         deliveredSales: 0,
         deliveredGst: 0,
@@ -3200,7 +3221,7 @@
         finalPerformance: 0,
         bleedOnSalesPct: null,
         mer: null,
-        aovExcludingCancelled: null
+        aov: null
       }
     };
   }
@@ -3608,15 +3629,13 @@
     const warnings = [];
     const undefinedPaymentCount = Number(state.dashboard?.orderVolume?.undefinedPaymentOrders || 0);
     const cancelledExcludedRto = Number(state.dashboard?.overall?.cancelledExcludedRto || 0);
-    const cancelledExcludedC2p = Number(state.dashboard?.overall?.cancelledExcludedC2p || 0);
-    const cancelledExcludedBoth = Number(state.dashboard?.overall?.cancelledExcludedBoth || 0);
     const cancelledExcludedTotal = Number(state.dashboard?.overall?.cancelledExcludedTotal || 0);
 
     if (undefinedPaymentCount > 0) {
       warnings.push(`${formatCount(undefinedPaymentCount)} order(s) have undefined payment method classification. They are excluded from prepaid and COD metrics and remain visible here as a data-quality warning.`);
     }
-    if (cancelledExcludedRto > 0 || cancelledExcludedC2p > 0) {
-      warnings.push(`Actual cancelled excludes ${formatCount(cancelledExcludedRto)} RTO overlap order(s), ${formatCount(cancelledExcludedC2p)} COD-to-prepaid overlap order(s), and ${formatCount(cancelledExcludedBoth)} order(s) that appear in both overlap groups. Unique orders removed from cancelled: ${formatCount(cancelledExcludedTotal)}.`);
+    if (cancelledExcludedRto > 0) {
+      warnings.push(`Actual cancelled excludes ${formatCount(cancelledExcludedRto)} RTO overlap order(s). Unique orders removed from cancelled: ${formatCount(cancelledExcludedTotal)}. Cancelled COD-to-prepaid orders remain counted as cancelled in the original-COD cohort.`);
     }
 
     if (!warnings.length) {
@@ -3933,11 +3952,11 @@
         <h3 class="pnl-group-title">Sales</h3>
         ${renderPnlRow({ label: "Total Orders", note: "All orders in the applied order-date window.", value: summary.orders.total, formatter: value => formatCount(value), className: "is-highlight" })}
         ${renderPnlRow({ label: "Delivered Orders", note: "Delivered and not marked RTO or cancelled in report facts. Side percentage is of total orders.", value: summary.orders.delivered, formatter: value => formatCount(value), sidePct: deliveredPct })}
-        ${renderPnlRow({ label: "Cancelled Orders", note: "Actual cancelled only: cancelled and not RTO/C2P. Side percentage is of total orders.", value: summary.orders.cancelled, formatter: value => formatCount(value), sidePct: percentOf(summary.orders.cancelled, summary.orders.total) })}
+        ${renderPnlRow({ label: "Cancelled Orders", note: "Actual cancelled only: cancelled and not RTO. Cancelled C2P orders remain included. Side percentage is of total orders.", value: summary.orders.cancelled, formatter: value => formatCount(value), sidePct: percentOf(summary.orders.cancelled, summary.orders.total) })}
         ${renderPnlRow({ label: "RTO Orders", note: "Shown as a share of total orders in the applied window.", value: summary.orders.rto, formatter: value => formatCount(value), sidePct: rtoPct })}
         ${renderPnlRow({ label: "No of Pcs Sold", note: "Parsed raw line-item quantities on non-cancelled, non-RTO orders.", value: summary.pieces.totalPiecesSold, formatter: value => formatCount(value) })}
-        ${renderPnlRow({ label: "Total Sales - Cancelled Sales", note: "Sum of order totals excluding actual-cancelled orders.", value: summary.sales.totalSalesNet })}
-        ${renderPnlRow({ label: "AOV (Total Sales - Cancellation)", note: "Non-cancelled sales divided by non-cancelled order count.", value: summary.calculations.aovExcludingCancelled })}
+        ${renderPnlRow({ label: "Total Sales - Cancelled Sales", note: "Sum of order totals excluding every order with a cancellation timestamp.", value: summary.sales.totalSalesAfterCancellations })}
+        ${renderPnlRow({ label: "AOV", note: "Delivered sales divided by delivered orders.", value: summary.calculations.aov })}
         ${renderPnlRow({ label: "Delivered Sales", value: summary.sales.deliveredSales })}
         ${renderPnlRow({ label: "GST on Delivered", note: "Flat 18% GST estimated from delivered sales.", value: summary.sales.deliveredGst })}
         ${renderPnlRow({ label: "Basic Sales (less GST)", value: summary.sales.basicSales, className: "is-total" })}
@@ -3983,9 +4002,7 @@
       <section class="pnl-group">
         <h3 class="pnl-group-title">Results</h3>
         ${renderPnlRow({ label: "Platform-level Performance", value: summary.calculations.platformLevelPerformance, className: "is-highlight" })}
-        ${renderPnlRow({ label: "Bleed on Sales %", note: "Platform-level Performance (Basic Sales - Cost of Product - Ad Spends - Shipping - Total Indirect Exp) divided by Basic Sales.", value: summary.calculations.bleedOnSalesPct, formatter: value => Number.isFinite(value) ? `${Number(value).toLocaleString("en-IN", { minimumFractionDigits: 2, maximumFractionDigits: 2 })}%` : "-" })}
         ${renderPnlRow({ label: "MER", note: "Basic Sales / (Ad Spends + Total Indirect Exp).", value: summary.calculations.mer, formatter: formatRatioOrDash })}
-        ${renderPnlRow({ label: "Website Team Cost", value: summary.calculations.websiteTeamCost })}
         ${renderPnlRow({ label: "Final Performance", value: summary.calculations.finalPerformance, className: "is-total" })}
       </section>
     `;
@@ -4242,20 +4259,26 @@
     syncPnlControls();
   }
 
-  function applyMonthSelection(month) {
-    if (month < 1 || month > 12) return;
+  function applyMonthSelection(month, extendRange) {
+    if (month < 1 || month > 12) return false;
     const start = state.ordersMonthStart;
     const end = state.ordersMonthEnd;
-    if (start === month && end === month) return false;
-    if (start === end) {
-      state.ordersMonthStart = Math.min(start, month);
-      state.ordersMonthEnd = Math.max(end, month);
-    } else if (month >= start && month <= end) {
+    if (!extendRange) {
+      if (start === month && end === month) return false;
       state.ordersMonthStart = month;
       state.ordersMonthEnd = month;
     } else {
-      state.ordersMonthStart = Math.min(start, month);
-      state.ordersMonthEnd = Math.max(end, month);
+      if (start === end && start === month) return false;
+      if (start === end) {
+        state.ordersMonthStart = Math.min(start, month);
+        state.ordersMonthEnd = Math.max(end, month);
+      } else if (month >= start && month <= end) {
+        state.ordersMonthStart = month;
+        state.ordersMonthEnd = month;
+      } else {
+        state.ordersMonthStart = Math.min(start, month);
+        state.ordersMonthEnd = Math.max(end, month);
+      }
     }
     return true;
   }
@@ -4307,7 +4330,8 @@
     const button = event.target.closest("button[data-month]");
     if (!button) return;
     if (button.disabled) return;
-    const changed = applyMonthSelection(Number(button.dataset.month));
+    const extendRange = event.shiftKey || event.ctrlKey || event.metaKey;
+    const changed = applyMonthSelection(Number(button.dataset.month), extendRange);
     if (!changed) return;
     syncOrdersControls();
     syncProductsControls();
@@ -4345,7 +4369,8 @@
     const button = event.target.closest("button[data-month]");
     if (!button) return;
     if (button.disabled) return;
-    const changed = applyMonthSelection(Number(button.dataset.month));
+    const extendRange = event.shiftKey || event.ctrlKey || event.metaKey;
+    const changed = applyMonthSelection(Number(button.dataset.month), extendRange);
     if (!changed) return;
     syncOrdersControls();
     syncProductsControls();
@@ -4378,7 +4403,8 @@
     const button = event.target.closest("button[data-month]");
     if (!button) return;
     if (button.disabled) return;
-    const changed = applyMonthSelection(Number(button.dataset.month));
+    const extendRange = event.shiftKey || event.ctrlKey || event.metaKey;
+    const changed = applyMonthSelection(Number(button.dataset.month), extendRange);
     if (!changed) return;
     syncOrdersControls();
     syncProductsControls();

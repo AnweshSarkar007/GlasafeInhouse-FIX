@@ -152,6 +152,7 @@ team_base as (
     and (
       p.awb_filter = 'ALL'
       or (p.awb_filter = 'AWB_NOT_GENERATED' and nullif(trim(coalesce(mo.awb, '')), '') is null)
+      or (p.awb_filter = 'AWB_GENERATED' and nullif(trim(coalesce(mo.awb, '')), '') is not null)
     )
 ),
 team_filter_scoped as (
@@ -196,14 +197,11 @@ team_filtered as (
   from team_filter_scoped f
   cross join params p
   where
-    (
-      coalesce(array_length(p.action_marks, 1), 0) = 0
-      or ('QUICK_DISPATCHED' = any(p.action_marks) and f.is_quick_dispatched = true)
-      or ('NOT_QUICK_DISPATCHED' = any(p.action_marks) and f.is_quick_dispatched = false)
-      or ('PUNCH' = any(p.action_marks) and f.is_punched = true)
-      or ('NOT_PUNCH' = any(p.action_marks) and f.is_punched = false)
-      or ('MANUALLY_CANCELLED' = any(p.action_marks) and f.is_manually_cancelled = true)
-    )
+    (not ('QUICK_DISPATCHED' = any(p.action_marks)) or f.is_quick_dispatched = true)
+    and (not ('NOT_QUICK_DISPATCHED' = any(p.action_marks)) or f.is_quick_dispatched = false)
+    and (not ('PUNCH' = any(p.action_marks)) or f.is_punched = true)
+    and (not ('NOT_PUNCH' = any(p.action_marks)) or f.is_punched = false)
+    and (not ('MANUALLY_CANCELLED' = any(p.action_marks)) or f.is_manually_cancelled = true)
 ),
 filtered as (
   select tf.*

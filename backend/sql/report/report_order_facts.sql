@@ -242,29 +242,43 @@ begin
         or mo.order_date < (select end_at from ist_bounds)
       )
   ),
-  shopify_order_rollup as (
+  master_order_keys as (
+    select distinct
+      order_id_clean
+    from master_scope
+  ),
+  shopify_scope as (
     select
-      ms.order_id_clean,
-      min(s.created_at) as shopify_created_at,
-      coalesce(max(coalesce(nullif(trim(s.taxes::text), ''), '0')::numeric(14,2)), 0)::numeric(14,2) as shopify_taxes_total,
-      coalesce(sum(parsed.ordered_qty), 0)::numeric(14,2) as shopify_lineitem_qty_total,
-      count(parsed.ordered_qty)::int as shopify_lineitem_qty_parsed_count
-    from master_scope ms
-    join public.shopify s
-      on coalesce(
+      s.*,
+      coalesce(
         nullif(trim(s.order_id_clean), ''),
         replace(replace(trim(coalesce(s.name, '')), '#', ''), ' ', '')
-      ) = ms.order_id_clean
+      ) as normalized_order_id_clean
+    from public.shopify s
+    join master_order_keys mok
+      on mok.order_id_clean = coalesce(
+        nullif(trim(s.order_id_clean), ''),
+        replace(replace(trim(coalesce(s.name, '')), '#', ''), ' ', '')
+      )
+  ),
+  shopify_order_rollup as (
+    select
+      ss.normalized_order_id_clean as order_id_clean,
+      min(ss.created_at) as shopify_created_at,
+      coalesce(max(coalesce(nullif(trim(ss.taxes::text), ''), '0')::numeric(14,2)), 0)::numeric(14,2) as shopify_taxes_total,
+      coalesce(sum(parsed.ordered_qty), 0)::numeric(14,2) as shopify_lineitem_qty_total,
+      count(parsed.ordered_qty)::int as shopify_lineitem_qty_parsed_count
+    from shopify_scope ss
     left join lateral (
       select (m[2])::numeric(14,2) as ordered_qty
-      from regexp_split_to_table(coalesce(s.lineitem_sku_details, ''), '\s*,\s*') as x(line_item_text)
+      from regexp_split_to_table(coalesce(ss.lineitem_sku_details, ''), '\s*,\s*') as x(line_item_text)
       cross join lateral regexp_match(
         replace(replace(trim(x.line_item_text), chr(215), 'x'), 'X', 'x'),
         '^\s*(.*?)\s*x\s*([0-9]+(?:\.[0-9]+)?)\s*$'
       ) as m
     ) parsed on true
-    where s.created_at is not null
-    group by ms.order_id_clean
+    where ss.created_at is not null
+    group by ss.normalized_order_id_clean
   ),
   candidate_orders as (
     select distinct on (ms.order_id_clean)
@@ -408,25 +422,19 @@ begin
       string_agg(x.tag, ', ' order by x.tag) as tags
     from (
       select distinct
-        s.order_id_clean,
+        ss.normalized_order_id_clean as order_id_clean,
         t.tag
-      from public.shopify s
-      join candidate_orders co
-        on co.order_id_clean = s.order_id_clean
-      cross join lateral unnest(public.shopify_tag_tokens(coalesce(s.tags, ''))) as t(tag)
-      where s.order_id_clean is not null
+      from shopify_scope ss
+      cross join lateral unnest(public.shopify_tag_tokens(coalesce(ss.tags, ''))) as t(tag)
     ) x
     group by x.order_id_clean
   ),
   payment_rollup as (
     select
-      s.order_id_clean,
-      max(nullif(trim(coalesce(s.payment_method, '')), '')) as shopify_payment_method
-    from public.shopify s
-    join candidate_orders co
-      on co.order_id_clean = s.order_id_clean
-    where s.order_id_clean is not null
-    group by s.order_id_clean
+      ss.normalized_order_id_clean as order_id_clean,
+      max(nullif(trim(coalesce(ss.payment_method, '')), '')) as shopify_payment_method
+    from shopify_scope ss
+    group by ss.normalized_order_id_clean
   ),
   shopify_rollup as (
     select

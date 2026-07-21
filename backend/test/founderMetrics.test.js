@@ -6,11 +6,11 @@ const {
   derivePnlSummary
 } = require("../services/founderMetrics");
 
-test("derivePnlSummary computes packaging, bleed, and MER from backend inputs", () => {
+test("derivePnlSummary computes packaging, bleed, MER, and delivered-order AOV", () => {
   const summary = derivePnlSummary(
     {
       orders: { total: 5, cancelled: 1, delivered: 3, rto: 1, netOrders: 4 },
-      sales: { totalSalesNet: 400, deliveredSales: 300, deliveredGst: 54, basicSales: 246 },
+      sales: { totalSalesAfterCancellations: 400, totalSalesNet: 450, deliveredSales: 300, deliveredGst: 54, basicSales: 246 },
       pieces: { totalPiecesSold: 6 },
       qtyBuckets: [
         { bucket: "1", orders: 2, pieces: 2 },
@@ -45,9 +45,20 @@ test("derivePnlSummary computes packaging, bleed, and MER from backend inputs", 
   assert.equal(summary.calculations.contribution, 156);
   assert.equal(summary.calculations.platformLevelPerformance, 49);
   assert.equal(summary.calculations.finalPerformance, 37);
-  assert.equal(summary.calculations.aovExcludingCancelled, 100);
+  assert.equal(summary.sales.totalSalesAfterCancellations, 400);
+  assert.equal(summary.sales.totalSalesNet, 400);
+  assert.equal(summary.calculations.aov, 100);
   assert.ok(Math.abs(summary.calculations.bleedOnSalesPct - 19.91869918699187) < 1e-12);
   assert.ok(Math.abs(summary.calculations.mer - 1.7956204379562044) < 1e-12);
+});
+
+test("derivePnlSummary leaves AOV empty when there are no delivered orders", () => {
+  const summary = derivePnlSummary({
+    orders: { total: 2, delivered: 0 },
+    sales: { deliveredSales: 0 }
+  });
+
+  assert.equal(summary.calculations.aov, null);
 });
 
 test("deriveMarketingOverview prorates current-month spend and keeps return pct on customers", () => {

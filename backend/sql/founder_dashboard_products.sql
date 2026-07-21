@@ -1,6 +1,8 @@
 drop function if exists public.get_founder_products_dashboard(date, date);
 drop index if exists public.idx_report_order_facts_founder_products;
 drop index if exists public.idx_shopify_founder_products_lookup;
+drop index if exists public.idx_shopify_founder_products_range_lookup;
+drop index if exists public.idx_shopify_founder_products_order_lookup;
 
 create index if not exists idx_product_map_items_sku_code
   on public.product_map_items (sku_code);
@@ -11,8 +13,20 @@ create index if not exists idx_report_order_facts_founder_products
     and current_is_rto = false
     and current_is_cancelled = false;
 
-create index if not exists idx_shopify_founder_products_created_at
-  on public.shopify (created_at);
+create index if not exists idx_shopify_founder_products_order_lookup
+  on public.shopify (
+    (
+      coalesce(
+        nullif(trim(order_id_clean), ''),
+        replace(replace(name, '#', ''), ' ', '')
+      )
+    ),
+    created_at
+  )
+  include (lineitem_sku_details)
+  where cancelled_at is null
+    and coalesce(trim(name), '') !~* '^EX-'
+    and nullif(trim(coalesce(lineitem_sku_details, '')), '') is not null;
 
 create or replace function public.get_founder_products_dashboard(
   p_start_date date,

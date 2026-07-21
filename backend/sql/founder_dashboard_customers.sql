@@ -150,7 +150,7 @@ selected_emails as (
   where resolved_customer_id is null
     and normalized_email is not null
 ),
-customer_history_orders as (
+history_orders as (
   select
     s.customer_id,
     coalesce(nullif(trim(s.order_id_clean), ''), replace(replace(s.name, '#', ''), ' ', '')) as order_key,
@@ -161,27 +161,28 @@ customer_history_orders as (
   where s.customer_id is not null
     and coalesce(nullif(trim(s.order_id_clean), ''), replace(replace(s.name, '#', ''), ' ', '')) is not null
 ),
-customer_history_dedup as (
-  select distinct on (customer_id, order_key)
+customer_history_stats as (
+  select
     customer_id,
     order_key,
-    created_at
-  from customer_history_orders
-  order by customer_id, order_key, created_at asc
+    min(created_at) as first_created_at,
+    count(*)::int as order_count
+  from history_orders
+  group by customer_id, order_key
 ),
 customer_first_order as (
   select distinct on (customer_id)
     customer_id,
-    created_at as first_created_at,
+    first_created_at,
     order_key as first_order_key
-  from customer_history_dedup
-  order by customer_id, created_at asc, order_key asc
+  from customer_history_stats
+  order by customer_id, first_created_at asc, order_key asc
 ),
 customer_repeat_stats as (
   select
     customer_id,
-    count(*) > 1 as is_repeat_lifetime
-  from customer_history_dedup
+    sum(case when order_count > 1 then 1 else 0 end) > 0 as is_repeat_lifetime
+  from customer_history_stats
   group by customer_id
 ),
 email_history_orders as (
@@ -195,27 +196,28 @@ email_history_orders as (
   where nullif(trim(coalesce(s.email, '')), '') is not null
     and coalesce(nullif(trim(s.order_id_clean), ''), replace(replace(s.name, '#', ''), ' ', '')) is not null
 ),
-email_history_dedup as (
-  select distinct on (normalized_email, order_key)
+email_history_stats as (
+  select
     normalized_email,
     order_key,
-    created_at
+    min(created_at) as first_created_at,
+    count(*)::int as order_count
   from email_history_orders
-  order by normalized_email, order_key, created_at asc
+  group by normalized_email, order_key
 ),
 email_first_order as (
   select distinct on (normalized_email)
     normalized_email,
-    created_at as first_created_at,
+    first_created_at,
     order_key as first_order_key
-  from email_history_dedup
-  order by normalized_email, created_at asc, order_key asc
+  from email_history_stats
+  order by normalized_email, first_created_at asc, order_key asc
 ),
 email_repeat_stats as (
   select
     normalized_email,
-    count(*) > 1 as is_repeat_lifetime
-  from email_history_dedup
+    sum(case when order_count > 1 then 1 else 0 end) > 0 as is_repeat_lifetime
+  from email_history_stats
   group by normalized_email
 ),
 classified_orders as (
@@ -261,13 +263,28 @@ summary as (
     count(distinct co.identity_key) filter (where co.is_returning_order)::int as returning_customers,
     count(distinct co.identity_key) filter (where co.is_repeat_lifetime)::int as repeat_lifetime_customers,
     count(*)::int as range_orders,
-    count(*) filter (where not co.is_cancelled and not co.is_rto)::int as range_revenue_orders,
-    coalesce(sum(co.order_total) filter (where not co.is_cancelled and not co.is_rto), 0)::numeric(14, 2) as range_revenue,
+    coalesce(sum(co.order_total) filter (where not co.is_cancelled), 0)::numeric(14, 2) as range_revenue,
     count(*) filter (where not co.is_returning_order)::int as new_orders,
     count(*) filter (where co.is_returning_order)::int as returning_orders,
     coalesce(sum(co.order_total) filter (where not co.is_returning_order and not co.is_cancelled and not co.is_rto), 0)::numeric(14, 2) as new_revenue,
     coalesce(sum(co.order_total) filter (where co.is_returning_order and not co.is_cancelled and not co.is_rto), 0)::numeric(14, 2) as returning_revenue
   from classified_orders co
+),
+aov_metrics as (
+  select
+    count(*) filter (
+      where coalesce(f.current_is_delivered, false)
+        and not coalesce(f.current_is_cancelled, false)
+        and not coalesce(f.current_is_rto, false)
+    )::int as delivered_orders,
+    coalesce(sum(coalesce(f.order_total, 0)) filter (
+      where coalesce(f.current_is_delivered, false)
+        and not coalesce(f.current_is_cancelled, false)
+        and not coalesce(f.current_is_rto, false)
+    ), 0)::numeric(14, 2) as delivered_sales
+  from public.report_order_facts f
+  cross join params p
+  where f.order_date_ist between p.start_date and p.end_date
 ),
 alltime as (
   select
@@ -305,7 +322,7 @@ select jsonb_build_object(
     'repeatRatePct', round((s.returning_orders::numeric * 100) / nullif(s.range_orders::numeric, 0), 2),
     'repeatLifetimeCustomers', s.repeat_lifetime_customers,
     'repeatLifetimePct', round((s.repeat_lifetime_customers::numeric * 100) / nullif(s.total_customers::numeric, 0), 2),
-    'avgOrderValue', round(s.range_revenue / nullif(s.range_revenue_orders::numeric, 0), 2)
+    'avgOrderValue', round(am.delivered_sales / nullif(am.delivered_orders::numeric, 0), 2)
   ),
   'rawAggregates', jsonb_build_object(
     'rangeOrders', s.range_orders,
@@ -324,6 +341,7 @@ select jsonb_build_object(
 )
 from params p
 cross join summary s
+cross join aov_metrics am
 cross join alltime a
 cross join excluded_unknown_identity eui
 cross join new_vs_returning_json nvr;

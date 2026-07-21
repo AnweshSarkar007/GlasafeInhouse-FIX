@@ -35,6 +35,13 @@ create index if not exists idx_order_logs_ndr_created
   on public.order_logs (created_at, agent_user_id, order_id_clean)
   where queue_type = 'NDR' or action_section = 'NDR';
 
+create index if not exists idx_order_logs_ndr_daily_report
+  on public.order_logs (created_at, order_id_clean, id desc)
+  include (agent_user_id, agent_name, awb_at_action, status_at_action, field_name, new_value)
+  where queue_type = 'NDR'
+     or action_section = 'NDR'
+     or upper(coalesce(status_at_action, '')) like 'NDR%';
+
 create index if not exists idx_master_orders_order_id_clean
   on public.master_orders (order_id_clean);
 

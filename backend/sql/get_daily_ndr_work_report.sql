@@ -31,7 +31,17 @@ as $$
   ),
   base as (
     select
-      ol.*,
+      ol.id,
+      ol.order_id_clean,
+      ol.field_name,
+      ol.new_value,
+      ol.agent_name,
+      ol.agent_user_id,
+      ol.created_at,
+      ol.status_at_action,
+      ol.awb_at_action,
+      ol.queue_type,
+      ol.action_section,
       coalesce(ol.queue_type,
         case when ol.action_section in ('NDR','OFD','RTO','SEARCH') then ol.action_section end) as q
     from public.order_logs ol

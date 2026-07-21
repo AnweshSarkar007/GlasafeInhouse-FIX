@@ -1931,6 +1931,8 @@
   let totalPages = 1;
   let totalCount = 0;
   let isLoadingRows = false;
+  let loadRowsRequestId = 0;
+  let loadRowsAbortController = null;
   let currentUser = null;
   let currentJourneyRows = [];
   let pendingDeleteGroup = null;
@@ -2054,9 +2056,7 @@
   }
 
   function isWorked(row) {
-    const lastActionDate = parseTimestamp(row?.lastActionAt);
-    if (!lastActionDate) return false;
-    return getIndiaDateKey(lastActionDate) === getIndiaDateKey(new Date());
+    return row?.doneToday === true;
   }
 
   function formatDateTime(value) {
@@ -2373,7 +2373,10 @@
   }
 
   async function loadRows({ focusOrderId = "", fallbackIndex = -1, scrollTop = null } = {}) {
-    if (isLoadingRows) return;
+    const requestId = ++loadRowsRequestId;
+    if (loadRowsAbortController) loadRowsAbortController.abort();
+    const abortController = new AbortController();
+    loadRowsAbortController = abortController;
 
     const hadRows = currentRows.length > 0;
     isLoadingRows = true;
@@ -2390,8 +2393,9 @@
       updateFilterVisibility();
       const params = buildWorkspaceQueryParams({ includePaging: true });
 
-      const res = await apiFetch(`/api/workspace/orders?${params.toString()}`);
+      const res = await apiFetch(`/api/workspace/orders?${params.toString()}`, { signal: abortController.signal });
       const result = await res.json();
+      if (requestId !== loadRowsRequestId) return;
 
       if (!res.ok || !result.success) {
         throw new Error(result.error || "Failed to load data");
@@ -2407,9 +2411,7 @@
 
       if (!currentRows.length && currentPage > 1) {
         currentPage--;
-        isLoadingRows = false;
-        await loadRows({ focusOrderId, fallbackIndex, scrollTop });
-        return;
+        return await loadRows({ focusOrderId, fallbackIndex, scrollTop });
       }
 
       renderOrderList();
@@ -2446,6 +2448,12 @@
       updatePaginationControls();
       orderList.innerHTML = `<div class="error-state-card">${escapeHtml(err.message)}</div>`;
       orderList.innerHTML = `<div class="history-empty">❌ ${escapeHtml(err.message)}</div>`;
+    } finally {
+      if (loadRowsAbortController === abortController) {
+        loadRowsAbortController = null;
+        isLoadingRows = false;
+        PremiumUX.setSectionLoading(orderList, false);
+      }
     }
   }
 
