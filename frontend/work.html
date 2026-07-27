@@ -4,8 +4,8 @@
   <meta charset="UTF-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1.0" />
   <title>NDR-OFD-RTO Workspace</title>
-  <link rel="stylesheet" href="./css/premium-ux.css?v=20260703">
-  <link rel="stylesheet" href="./css/workspace-theme.css?v=20260703">
+  <link rel="stylesheet" href="./css/premium-ux.css?v=20260727">
+  <link rel="stylesheet" href="./css/workspace-theme.css?v=20260727">
 
   <style>
     * { box-sizing: border-box; margin: 0; padding: 0; }
@@ -1822,10 +1822,10 @@
   </div>
 </div>
 
-<script src="./js/premium-ux.js?v=20260703"></script>
-<script src="./js/helpers.js?v=20260703"></script>
+<script src="./js/premium-ux.js?v=20260727"></script>
+<script src="./js/helpers.js?v=20260727"></script>
 <script>
-  const { escapeHtml, debounce } = window.WorkspaceUtils;
+  const { escapeHtml, debounce, meetsSearchThreshold } = window.WorkspaceUtils;
   const parseTimestamp = window.WorkspaceUtils.parseDbTimestamp;
 
   const commonRemarks = [
@@ -3231,7 +3231,10 @@
     });
   });
 
-  searchInput.addEventListener("input", debounce(applyListFilters, 450));
+  searchInput.addEventListener("input", debounce(() => {
+    if (!meetsSearchThreshold(searchInput.value)) return;
+    applyListFilters();
+  }, 450));
   paymentFilter.addEventListener("change", () => {
     paymentFilterState[currentView] = paymentFilter.value;
     applyListFilters();

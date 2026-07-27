@@ -4,8 +4,8 @@
   <meta charset="UTF-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1.0" />
   <title>ABC Workspace</title>
-  <link rel="stylesheet" href="./css/premium-ux.css?v=20260703">
-  <link rel="stylesheet" href="./css/workspace-theme.css?v=20260703">
+  <link rel="stylesheet" href="./css/premium-ux.css?v=20260727">
+  <link rel="stylesheet" href="./css/workspace-theme.css?v=20260727">
   <style>
     * { box-sizing: border-box; margin: 0; padding: 0; }
     :root {
@@ -647,10 +647,10 @@
   </div>
 </div>
 
-<script src="./js/premium-ux.js?v=20260703"></script>
-<script src="./js/helpers.js?v=20260703"></script>
+<script src="./js/premium-ux.js?v=20260727"></script>
+<script src="./js/helpers.js?v=20260727"></script>
 <script>
-  const { escapeHtml, formatMoney, debounce } = window.WorkspaceUtils;
+  const { escapeHtml, formatMoney, debounce, meetsSearchThreshold } = window.WorkspaceUtils;
 
   const REMARKS = [
     { value: "CONFIRM", label: "CONFIRM" },
@@ -1452,6 +1452,7 @@
 
   refreshBtn.addEventListener("click", () => { clearAbcPageCache(); loadOrders({ preserveSelection: true, source: "refresh", forceFresh: true }); });
   searchInput.addEventListener("input", debounce(() => {
+    if (!meetsSearchThreshold(searchInput.value)) return;
     state.search = searchInput.value.trim();
     state.page = 1;
     loadOrders({ source: "search" });

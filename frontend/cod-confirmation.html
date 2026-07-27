@@ -4,8 +4,8 @@
   <meta charset="UTF-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1.0" />
   <title>COD Confirmation</title>
-  <link rel="stylesheet" href="./css/premium-ux.css?v=20260703">
-  <link rel="stylesheet" href="./css/workspace-theme.css?v=20260703">
+  <link rel="stylesheet" href="./css/premium-ux.css?v=20260727">
+  <link rel="stylesheet" href="./css/workspace-theme.css?v=20260727">
   <style>
     * { box-sizing: border-box; margin: 0; padding: 0; }
     :root {
@@ -686,8 +686,8 @@
   </div>
 </div>
 
-<script src="./js/premium-ux.js?v=20260703"></script>
-<script src="./js/helpers.js?v=20260703"></script>
+<script src="./js/premium-ux.js?v=20260727"></script>
+<script src="./js/helpers.js?v=20260727"></script>
 <script>
   const orderList = document.getElementById("orderList");
   const detailsPanel = document.getElementById("detailsPanel");
@@ -1425,10 +1425,26 @@
     loadOrders({ source });
   }
 
-  searchInput.addEventListener("input", debounce(() => {
-    state.search = searchInput.value.trim();
-    applyFilters("search");
-  }, 500));
+  const COD_SEARCH_MIN_CHARS = 3;
+  const normalizeCodSearch = raw => String(raw ?? "").trim().toLowerCase();
+  const runCodSearch = debounce(source => {
+    const normalized = normalizeCodSearch(searchInput.value);
+    if (normalized.length > 0 && normalized.length < COD_SEARCH_MIN_CHARS) return;
+    if (normalized === state.search) return;
+    state.search = normalized;
+    applyFilters(source);
+  }, 600);
+  searchInput.addEventListener("input", () => runCodSearch("live-search"));
+  searchInput.addEventListener("keydown", event => {
+    if (event.key !== "Enter") return;
+    event.preventDefault();
+    runCodSearch.cancel();
+    const normalized = normalizeCodSearch(searchInput.value);
+    if (normalized.length > 0 && normalized.length < COD_SEARCH_MIN_CHARS) return;
+    if (normalized === state.search) return;
+    state.search = normalized;
+    applyFilters("enter-search");
+  });
   dateFromInput.addEventListener("change", () => {
     state.dateFrom = dateFromInput.value;
     applyFilters("filter:date");
@@ -1483,6 +1499,7 @@
     });
   });
   document.getElementById("resetFilters").addEventListener("click", () => {
+    runCodSearch.cancel();
     state.search = "";
     state.dateFrom = "";
     state.dateTo = "";

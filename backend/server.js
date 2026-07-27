@@ -2350,9 +2350,15 @@ function writeCodOrdersCache(key, value) {
 }
 
 function clearCodOrdersCache() {
+  const entriesCleared = codOrdersCache.size;
   codOrdersCache.clear();
   for (const entry of codOrdersInFlight.values()) entry.controller.abort();
   codOrdersInFlight.clear();
+  logCodEvent({
+    event: "cod_cache_invalidated",
+    timestamp: new Date().toISOString(),
+    entries_cleared: entriesCleared
+  });
 }
 
 async function getCachedCodOrdersResponse({ cacheKey, canUseCache, req, loader }) {
@@ -2697,7 +2703,7 @@ app.post("/api/abc/delete", requireAuth, requireAdminRemarkDeleteAccess, async (
 
 app.get("/api/cod-confirmation/orders", requireAuth, requireWorkspaceView, async (req, res) => {
   const rawRequestSource = String(req.get("x-cod-request-source") || req.query.requestSource || "unknown").slice(0, 80);
-  const requestSource = /^(initial|search|pagination|refresh|save|retry-save|delete|assignment|bulk-assignment|filter:[a-z-]+|sort|empty-page-fallback)$/.test(rawRequestSource)
+  const requestSource = /^(initial|search|live-search|enter-search|pagination|refresh|save|retry-save|delete|assignment|bulk-assignment|filter:[a-z-]+|sort|empty-page-fallback)$/.test(rawRequestSource)
     ? rawRequestSource
     : "other";
   try {

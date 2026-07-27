@@ -12,6 +12,18 @@ Append-only, newest entry first. Per `CLAUDE.md`'s Worklog protocol: after each 
 
 ---
 
+## 2026-07-27 - Gate short searches across workspaces
+- What: Added shared `meetsSearchThreshold` logic and applied the existing three-character minimum to live search on Work, Ops, CS, and ABC workspace pages. Empty searches still pass through to restore unfiltered results; debounce delays and COD behavior remain unchanged.
+- Files: `frontend/js/helpers.js`, `frontend/work.html`, `frontend/ops-workspace.html`, `frontend/cs-workspace.html`, `frontend/abc-workspace.html`, `docs/WORKLOG.md`
+- Verification: `npm.cmd test`; `node scripts/test-work-ui.js`; inline-script syntax checks for all four pages; `git diff --check`.
+- Commit(s): pending commit in this working tree
+
+## 2026-07-27 - Reduce excessive COD search API calls
+- What: Added a cancellable shared debounce, three-character COD search gating, 600 ms live-search debounce, Enter-to-search-now handling, normalized search deduplication, and cache-invalidation logging. Added `live-search`/`enter-search` request-source allowlist entries and bumped shared frontend cache stamps; ABC behavior remains unchanged pending Render log evidence.
+- Files: `frontend/js/helpers.js`, `frontend/cod-confirmation.html`, `backend/server.js`, `frontend/*.html`, `docs/WORKLOG.md`
+- Verification: `npm.cmd test`; `node --check backend/server.js`; COD inline-script syntax check; confirmed no `20260703` cache stamps remain; `git diff --check`.
+- Commit(s): pending commit in this working tree
+
 ## 2026-07-27 - Extend 24-hour monitoring to CS
 - What: Added aggregate and per-query pg_stat_statements monitoring for `get_cs_workspace_orders_paginated_v2`, included Shopify/Shopify-customer index and table statistics, and renamed the monitoring SQL to `abc_cod_ops_cs_24_hours_monitoring.sql`.
 - Files: `backend/sql/abc_cod_ops_cs_24_hours_monitoring.sql`, `docs/WORKLOG.md`

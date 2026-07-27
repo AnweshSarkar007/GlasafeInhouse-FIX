@@ -44,10 +44,20 @@
   // Debounce a function; default matches the workspace pages' most common delay.
   function debounce(fn, delay = 350) {
     let timer;
-    return (...args) => {
+    const debounced = (...args) => {
       clearTimeout(timer);
       timer = setTimeout(() => fn(...args), delay);
     };
+    debounced.cancel = () => {
+      clearTimeout(timer);
+      timer = undefined;
+    };
+    return debounced;
+  }
+
+  function meetsSearchThreshold(value, minChars = 3) {
+    const normalized = String(value ?? "").trim();
+    return normalized.length === 0 || normalized.length >= minChars;
   }
 
   function normalizeBoolean(value) {
@@ -101,6 +111,7 @@
     formatMoney,
     formatDate,
     debounce,
+    meetsSearchThreshold,
     normalizeBoolean,
     SORT_DIR_KEY,
     getSortDir,
