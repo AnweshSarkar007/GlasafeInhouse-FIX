@@ -665,6 +665,9 @@
   let totalPages = 0;
   let totalCount = 0;
   let isLoading = false;
+  let activeOrdersController = null;
+  let ordersRequestSeq = 0;
+  let lastOrdersQueryKey = "";
 
   const state = {
     search: "",
@@ -926,23 +929,29 @@
     return params;
   }
 
-  async function loadRows({ focusKey = "", fallbackIndex = -1, scrollTop = null } = {}) {
-    if (isLoading) return;
+  async function loadRows({ focusKey = "", fallbackIndex = -1, scrollTop = null, force = false } = {}) {
+    const queryKey = buildQuery({ includePaging: true }).toString();
+    if (!force && queryKey === lastOrdersQueryKey) return;
+    if (activeOrdersController) activeOrdersController.abort();
+    const controller = new AbortController();
+    activeOrdersController = controller;
+    const requestSeq = ++ordersRequestSeq;
     isLoading = true;
     updatePageUi();
     orderList.innerHTML = `<div class="history-empty">Loading...</div>`;
     try {
-      const res = await apiFetch(`/api/cs-workspace/orders?${buildQuery({ includePaging: true }).toString()}`);
+      const res = await apiFetch(`/api/cs-workspace/orders?${queryKey}`, { signal: controller.signal });
       const result = await res.json();
       if (!res.ok || !result.success) throw new Error(result.error || "Failed to load orders");
+      if (requestSeq !== ordersRequestSeq) return;
+      lastOrdersQueryKey = queryKey;
       currentRows = result.data || [];
       totalCount = Number(result.totalCount || 0);
       totalPages = Number(result.totalPages || 0);
       currentPage = Number(result.page || currentPage);
       if (!currentRows.length && currentPage > 1) {
         currentPage--;
-        isLoading = false;
-        return await loadRows({ focusKey, fallbackIndex, scrollTop });
+        return await loadRows({ focusKey, fallbackIndex, scrollTop, force: true });
       }
       if (!currentRows.length) {
         currentRow = null;
@@ -968,10 +977,14 @@
       }
       else historyList.innerHTML = `<div class="history-empty">Select an order to view history.</div>`;
     } catch (err) {
+      if (err?.name === "AbortError") return;
       orderList.innerHTML = `<div class="history-empty">❌ ${escapeHtml(err.message)}</div>`;
     } finally {
-      isLoading = false;
-      updatePageUi();
+      if (requestSeq === ordersRequestSeq) {
+        activeOrdersController = null;
+        isLoading = false;
+        updatePageUi();
+      }
     }
   }
 
@@ -1092,7 +1105,7 @@
           const result = await res.json();
           if (!res.ok || !result.success) throw new Error(result.error || "Delete failed");
           PremiumUX.toast("History entry deleted.", "success");
-          await loadRows({ focusKey: previousKey, fallbackIndex: previousIndex, scrollTop: previousScrollTop });
+          await loadRows({ focusKey: previousKey, fallbackIndex: previousIndex, scrollTop: previousScrollTop, force: true });
         } catch (err) {
           PremiumUX.toast(err.message, "error");
         }
@@ -1143,7 +1156,7 @@
       if (!res.ok || !result.success) throw new Error(result.error || "Save failed");
       PremiumUX.toast(`Saved ${ACTION_LABELS[type] || "CS action"}.`, "success");
       clearCurrentActionValues();
-      await loadRows({ focusKey: previousKey, fallbackIndex: previousIndex, scrollTop: previousScrollTop });
+      await loadRows({ focusKey: previousKey, fallbackIndex: previousIndex, scrollTop: previousScrollTop, force: true });
     } catch (err) {
       PremiumUX.toast(err.message, "error");
     } finally {
@@ -1163,7 +1176,7 @@
       const result = await res.json();
       if (!res.ok || !result.success) throw new Error(result.error || "Assign failed");
       PremiumUX.toast("Ticket assigned.", "success");
-      await loadRows();
+      await loadRows({ force: true });
     } catch (err) {
       PremiumUX.toast(err.message, "error");
     }
@@ -1181,7 +1194,7 @@
       const result = await res.json();
       if (!res.ok || !result.success) throw new Error(result.error || "Unassign failed");
       PremiumUX.toast("Ticket released.", "success");
-      await loadRows();
+      await loadRows({ force: true });
     } catch (err) {
       PremiumUX.toast(err.message, "error");
     }

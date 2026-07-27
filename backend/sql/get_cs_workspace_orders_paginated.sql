@@ -25,6 +25,7 @@ create or replace function public.get_cs_workspace_orders_paginated_v2(
 returns jsonb
 language sql
 stable
+set search_path to 'public', 'pg_temp'
 as $$
 with params as (
   select
@@ -39,11 +40,21 @@ with params as (
     least(greatest(coalesce(p_page_size, 50), 1), 1000) as page_size,
     case when lower(trim(coalesce(p_sort_dir, 'desc'))) = 'asc' then 'asc' else 'desc' end as sort_dir
 ),
-base as (
+candidate as (
   select
-    mo.*,
-    ls.customer_id,
-    sc.store_credit,
+    mo.id,
+    mo.order_id_clean,
+    mo.order_id,
+    mo.order_date,
+    mo.customer_name,
+    mo.phone,
+    mo.payment_method,
+    mo.awb,
+    mo.cs_assigned_to_user_id,
+    mo.cs_lead_replacement_at,
+    mo.cs_warehouse_debit_note_at,
+    mo.cs_store_credit_issued_at,
+    mo.cs_refund_issued_at,
     greatest(
       coalesce(mo.cs_lead_replacement_at, 'epoch'::timestamptz),
       coalesce(mo.cs_warehouse_debit_note_at, 'epoch'::timestamptz),
@@ -87,11 +98,61 @@ base as (
       else 'Refund Issued'
     end as cs_latest_action_label
   from public.master_orders mo
+  cross join params p
+  where
+    (
+      p.search = ''
+      or mo.order_id_clean ilike '%' || p.search || '%'
+      or mo.order_id ilike '%' || p.search || '%'
+      or coalesce(mo.customer_name, '') ilike '%' || p.search || '%'
+      or coalesce(mo.phone, '') ilike '%' || p.search || '%'
+      or coalesce(mo.awb, '') ilike '%' || p.search || '%'
+    )
+    and (
+      p.payment = 'ALL'
+      or upper(trim(coalesce(mo.payment_method, ''))) = p.payment
+      or (p.payment = 'UNDEFINED' and upper(trim(coalesce(mo.payment_method, ''))) not in ('COD', 'PREPAID'))
+    )
+    and (
+      p.assignment = 'ALL'
+      or (p.assignment = 'MINE' and mo.cs_assigned_to_user_id = p.current_user_id)
+      or (p.assignment = 'UNASSIGNED' and mo.cs_assigned_to_user_id is null)
+      or (p.assignment = 'OTHERS' and mo.cs_assigned_to_user_id is not null and mo.cs_assigned_to_user_id <> p.current_user_id)
+    )
+),
+pre_filtered as (
+  select
+    c.id,
+    c.order_id_clean,
+    c.order_date,
+    c.cs_latest_at,
+    c.cs_latest_action_type,
+    c.cs_latest_action_label
+  from candidate c
+  cross join params p
+  where
+    (
+      p.action_type = 'ALL'
+      or c.cs_latest_action_type = p.action_type
+    )
+    and (
+      p.work_status = 'ALL'
+      or (p.work_status = 'WORKED' and c.cs_latest_action_type <> '')
+      or (p.work_status = 'UNWORKED' and c.cs_latest_action_type = '')
+    )
+),
+credit_filtered as (
+  select
+    pf.*,
+    ls.customer_id,
+    sc.store_credit
+  from pre_filtered pf
+  cross join params p
   left join lateral (
     select distinct on (s.order_id_clean)
       s.customer_id
     from public.shopify s
-    where s.order_id_clean = mo.order_id_clean
+    where s.order_id_clean = pf.order_id_clean
       and s.order_id_clean is not null
       and trim(s.order_id_clean) <> ''
     order by
@@ -102,51 +163,38 @@ base as (
   ) ls on true
   left join public.shopify_customers sc
     on sc.customer_id = ls.customer_id
+  where
+    p.store_credit_filter <> 'ALL'
+    and (
+      (p.store_credit_filter = 'HAS_STORE_CREDIT' and coalesce(sc.store_credit, 0) > 0)
+      or (p.store_credit_filter = 'NO_STORE_CREDIT' and coalesce(sc.store_credit, 0) <= 0)
+    )
 ),
 filtered as (
-  select b.*
-  from base b
+  select
+    pf.*,
+    null::bigint as customer_id,
+    null::numeric as store_credit
+  from pre_filtered pf
   cross join params p
-  where
-    (
-      p.search = ''
-      or b.order_id_clean ilike '%' || p.search || '%'
-      or b.order_id ilike '%' || p.search || '%'
-      or coalesce(b.customer_name, '') ilike '%' || p.search || '%'
-      or coalesce(b.phone, '') ilike '%' || p.search || '%'
-      or coalesce(b.awb, '') ilike '%' || p.search || '%'
-    )
-    and (
-      p.payment = 'ALL'
-      or upper(trim(coalesce(b.payment_method, ''))) = p.payment
-      or (p.payment = 'UNDEFINED' and upper(trim(coalesce(b.payment_method, ''))) not in ('COD', 'PREPAID'))
-    )
-    and (
-      p.action_type = 'ALL'
-      or b.cs_latest_action_type = p.action_type
-    )
-    and (
-      p.work_status = 'ALL'
-      or (p.work_status = 'WORKED' and b.cs_latest_action_type <> '')
-      or (p.work_status = 'UNWORKED' and b.cs_latest_action_type = '')
-    )
-    and (
-      p.store_credit_filter = 'ALL'
-      or (p.store_credit_filter = 'HAS_STORE_CREDIT' and coalesce(b.store_credit, 0) > 0)
-      or (p.store_credit_filter = 'NO_STORE_CREDIT' and coalesce(b.store_credit, 0) <= 0)
-    )
-    and (
-      p.assignment = 'ALL'
-      or (p.assignment = 'MINE' and b.cs_assigned_to_user_id = p.current_user_id)
-      or (p.assignment = 'UNASSIGNED' and b.cs_assigned_to_user_id is null)
-      or (p.assignment = 'OTHERS' and b.cs_assigned_to_user_id is not null and b.cs_assigned_to_user_id <> p.current_user_id)
-    )
+  where p.store_credit_filter = 'ALL'
+  union all
+  select cf.*
+  from credit_filtered cf
 ),
 total as (
   select count(*)::integer as total_count from filtered
 ),
-ordered as (
-  select f.*
+sorted as (
+  select
+    f.id,
+    f.order_date,
+    f.order_id_clean,
+    f.cs_latest_at,
+    f.cs_latest_action_type,
+    f.cs_latest_action_label,
+    f.customer_id,
+    f.store_credit
   from filtered f, params p
   order by
     case when p.sort_dir = 'asc' then f.order_date end asc nulls last,
@@ -154,6 +202,34 @@ ordered as (
     f.order_id_clean asc
   offset (select (page - 1) * page_size from params)
   limit (select page_size from params)
+),
+ordered as (
+  select
+    mo.*,
+    s.cs_latest_at,
+    s.cs_latest_action_type,
+    s.cs_latest_action_label,
+    coalesce(s.customer_id, ls.customer_id) as page_customer_id,
+    coalesce(s.store_credit, sc.store_credit) as page_store_credit
+  from sorted s
+  join public.master_orders mo
+    on mo.id = s.id
+  left join lateral (
+    select distinct on (sh.order_id_clean)
+      sh.customer_id
+    from public.shopify sh
+    where s.customer_id is null
+      and sh.order_id_clean = s.order_id_clean
+      and sh.order_id_clean is not null
+      and trim(sh.order_id_clean) <> ''
+    order by
+      sh.order_id_clean,
+      sh.updated_at desc nulls last,
+      sh.created_at desc nulls last,
+      sh.auto_id desc
+  ) ls on true
+  left join public.shopify_customers sc
+    on sc.customer_id = coalesce(s.customer_id, ls.customer_id)
 )
 select jsonb_build_object(
   'totalCount', (select total_count from total),
@@ -177,8 +253,8 @@ select jsonb_build_object(
           'awb', o.awb,
           'courier_service', o.courier_service,
           'tracking_link', o.tracking_link,
-          'customer_id', o.customer_id,
-          'store_credit', o.store_credit,
+          'customer_id', o.page_customer_id,
+          'store_credit', o.page_store_credit,
           'cs_assigned_to_user_id', o.cs_assigned_to_user_id,
           'cs_assigned_to_name', o.cs_assigned_to_name,
           'cs_assigned_at', o.cs_assigned_at,

@@ -31,6 +31,7 @@ create or replace function public.get_abc_workspace_orders_paginated(
 returns jsonb
 language sql
 stable
+set search_path to public, extensions, pg_temp
 as $$
 with params as (
   select
@@ -251,38 +252,8 @@ conversion_counts as (
     c.abc_lead_id,
     count(*)::int as conversion_count,
     bool_or(c.order_not_found) as any_order_not_found,
-    bool_or(
-      not c.order_not_found
-      and not exists (
-        select 1
-        from unnest(
-          string_to_array(
-            regexp_replace(
-              replace(replace(replace(upper(coalesce(c.matched_shopify_tags::text, '')), '{', ''), '}', ''), '"', ''),
-              '\s+', '', 'g'
-            ),
-            ','
-          )
-        ) as tag_value
-        where tag_value like 'ABC\_%' escape '\'
-      )
-    ) as any_tag_missing,
-    bool_or(
-      not c.order_not_found
-      and exists (
-        select 1
-        from unnest(
-          string_to_array(
-            regexp_replace(
-              replace(replace(replace(upper(coalesce(c.matched_shopify_tags::text, '')), '{', ''), '}', ''), '"', ''),
-              '\s+', '', 'g'
-            ),
-            ','
-          )
-        ) as tag_value
-        where tag_value like 'ABC\_%' escape '\'
-      )
-    ) as any_abc_tagged
+    bool_or(not c.order_not_found and coalesce(c.tag_missing, false)) as any_tag_missing,
+    bool_or(not c.order_not_found and not coalesce(c.tag_missing, false)) as any_abc_tagged
   from public.abc_converted_orders c
   group by c.abc_lead_id
 ),
@@ -452,72 +423,12 @@ paged_conversions as (
     c.abc_lead_id,
     count(*)::int as conversion_count,
     bool_or(c.order_not_found) as any_order_not_found,
-    bool_or(
-      not c.order_not_found
-      and not exists (
-        select 1
-        from unnest(
-          string_to_array(
-            regexp_replace(
-              replace(replace(replace(upper(coalesce(c.matched_shopify_tags::text, '')), '{', ''), '}', ''), '"', ''),
-              '\s+', '', 'g'
-            ),
-            ','
-          )
-        ) as tag_value
-        where tag_value like 'ABC\_%' escape '\'
-      )
-    ) as any_tag_missing,
-    bool_or(
-      not c.order_not_found
-      and exists (
-        select 1
-        from unnest(
-          string_to_array(
-            regexp_replace(
-              replace(replace(replace(upper(coalesce(c.matched_shopify_tags::text, '')), '{', ''), '}', ''), '"', ''),
-              '\s+', '', 'g'
-            ),
-            ','
-          )
-        ) as tag_value
-        where tag_value like 'ABC\_%' escape '\'
-      )
-    ) as any_abc_tagged,
+    bool_or(not c.order_not_found and coalesce(c.tag_missing, false)) as any_tag_missing,
+    bool_or(not c.order_not_found and not coalesce(c.tag_missing, false)) as any_abc_tagged,
     case
       when bool_or(c.order_not_found) then 'SHOPIFY_MISMATCH'
-      when bool_or(
-        not c.order_not_found
-        and not exists (
-          select 1
-          from unnest(
-            string_to_array(
-              regexp_replace(
-                replace(replace(replace(upper(coalesce(c.matched_shopify_tags::text, '')), '{', ''), '}', ''), '"', ''),
-                '\s+', '', 'g'
-              ),
-              ','
-            )
-          ) as tag_value
-          where tag_value like 'ABC\_%' escape '\'
-        )
-      ) then 'TAG_MISSING'
-      when bool_or(
-        not c.order_not_found
-        and exists (
-          select 1
-          from unnest(
-            string_to_array(
-              regexp_replace(
-                replace(replace(replace(upper(coalesce(c.matched_shopify_tags::text, '')), '{', ''), '}', ''), '"', ''),
-                '\s+', '', 'g'
-              ),
-              ','
-            )
-          ) as tag_value
-          where tag_value like 'ABC\_%' escape '\'
-        )
-      ) then 'ABC_TAGGED'
+      when bool_or(not c.order_not_found and coalesce(c.tag_missing, false)) then 'TAG_MISSING'
+      when bool_or(not c.order_not_found and not coalesce(c.tag_missing, false)) then 'ABC_TAGGED'
       else null
     end as tag_status,
     jsonb_agg(
@@ -535,22 +446,7 @@ paged_conversions as (
         'matched_current_status', c.matched_current_status,
         'matched_cancelled_at', c.matched_cancelled_at,
         'matched_master_order_id_clean', c.matched_master_order_id_clean,
-        'tag_missing', (
-          not c.order_not_found
-          and not exists (
-            select 1
-            from unnest(
-              string_to_array(
-                regexp_replace(
-                  replace(replace(replace(upper(coalesce(c.matched_shopify_tags::text, '')), '{', ''), '}', ''), '"', ''),
-                  '\s+', '', 'g'
-                ),
-                ','
-              )
-            ) as tag_value
-            where tag_value like 'ABC\_%' escape '\'
-          )
-        ),
+        'tag_missing', (not c.order_not_found and coalesce(c.tag_missing, false)),
         'order_not_found', c.order_not_found
       )
       order by c.sort_order asc, c.id asc
@@ -683,6 +579,7 @@ create or replace function public.get_abc_workspace_orders_paginated(
 returns jsonb
 language sql
 stable
+set search_path to public, extensions, pg_temp
 as $$
   select public.get_abc_workspace_orders_paginated(
     p_search,

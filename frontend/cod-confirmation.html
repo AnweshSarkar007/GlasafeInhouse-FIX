@@ -751,6 +751,7 @@
   let currentRows = [];
   let codLoadRequestId = 0;
   let codLoadAbortController = null;
+  let codLastLoadedQuery = "";
   let selectedRow = null;
   let page = 1;
   let pageSize = 50;
@@ -758,6 +759,32 @@
   let totalPages = 1;
   let summary = {};
   const selectedOrders = new Set();
+  const codPageCache = new Map();
+  const COD_PAGE_CACHE_TTL_MS = 15000;
+
+  function clearCodPageCache() {
+    codPageCache.clear();
+    codLastLoadedQuery = "";
+  }
+
+  function readCodPageCache(query) {
+    const entry = codPageCache.get(query);
+    if (!entry) return null;
+    if (Date.now() - entry.cachedAt > COD_PAGE_CACHE_TTL_MS) {
+      codPageCache.delete(query);
+      return null;
+    }
+    return entry.value;
+  }
+
+  function writeCodPageCache(query, value) {
+    codPageCache.set(query, { cachedAt: Date.now(), value });
+    while (codPageCache.size > 20) {
+      const oldestKey = codPageCache.keys().next().value;
+      if (oldestKey === undefined) break;
+      codPageCache.delete(oldestKey);
+    }
+  }
   const state = {
     search: "",
     dateFrom: "",
@@ -930,7 +957,8 @@
       if (!res.ok || !result.success) throw new Error(result.error || `${label} failed`);
       PremiumUX.toast(`${label}ed ${result.updated || orderIds.length} ticket(s).`, "success");
       clearSelectedOrders();
-      await loadOrders();
+      clearCodPageCache();
+      await loadOrders({ source: "bulk-assignment", forceFresh: true });
     } catch (err) {
       PremiumUX.setButtonLoading(kind === "assign" ? bulkAssignBtn : bulkUnassignBtn, false);
       PremiumUX.toast(err.message, "error");
@@ -1117,7 +1145,50 @@
     return true;
   }
 
-  async function loadOrders({ focusKey = "", fallbackIndex = -1, scrollTop = null } = {}) {
+  function applyCodOrdersResult(result, { focusKey = "", fallbackIndex = -1, scrollTop = null } = {}) {
+    currentRows = result.data || [];
+    totalCount = result.totalCount || 0;
+    totalPages = result.totalPages || (totalCount > 0 ? Math.ceil(totalCount / pageSize) : 1);
+    page = result.page || page;
+    summary = result.summary || {};
+    if (!currentRows.length && page > 1) {
+      page--;
+      return false;
+    }
+    renderOrders();
+    renderStats();
+    updateViewLabels();
+    if (currentRows.length) {
+      let nextIndex = -1;
+      if (focusKey) {
+        nextIndex = currentRows.findIndex(row => String(row.order_id_clean || row.order_id || "") === String(focusKey));
+      }
+      if (nextIndex === -1 && selectedRow) {
+        nextIndex = currentRows.findIndex(row => row.order_id_clean === selectedRow.order_id_clean);
+      }
+      if (nextIndex === -1 && fallbackIndex >= 0) {
+        nextIndex = Math.min(fallbackIndex, currentRows.length - 1);
+      }
+      selectOrder(nextIndex >= 0 ? nextIndex : 0);
+      if (typeof scrollTop === "number") orderList.scrollTop = scrollTop;
+    } else {
+      selectedRow = null;
+    }
+    return true;
+  }
+
+  async function loadOrders({ focusKey = "", fallbackIndex = -1, scrollTop = null, source = "unknown", forceFresh = false } = {}) {
+    const query = buildQuery();
+    if (!forceFresh && query === codLastLoadedQuery && currentRows.length) return;
+    if (!forceFresh) {
+      const cached = readCodPageCache(query);
+      if (cached) {
+        const applied = applyCodOrdersResult(cached, { focusKey, fallbackIndex, scrollTop });
+        codLastLoadedQuery = query;
+        if (!applied) return loadOrders({ focusKey, fallbackIndex, scrollTop, source: "empty-page-fallback", forceFresh: true });
+        return;
+      }
+    }
     const requestId = ++codLoadRequestId;
     if (codLoadAbortController) codLoadAbortController.abort();
     const abortController = new AbortController();
@@ -1126,37 +1197,18 @@
     PremiumUX.setSectionLoading(orderList, true, "Loading orders...");
     orderList.innerHTML = '<div class="list-empty">Loading orders...</div>';
     try {
-      const res = await apiFetch(`/api/cod-confirmation/orders?${buildQuery()}`, { signal: abortController.signal });
+      const res = await apiFetch(`/api/cod-confirmation/orders?${query}`, {
+        signal: abortController.signal,
+        headers: { "X-COD-Request-Source": source }
+      });
       const result = await res.json();
       if (requestId !== codLoadRequestId) return;
       if (!res.ok || !result.success) throw new Error(result.error || "Failed to load orders");
-      currentRows = result.data || [];
-      totalCount = result.totalCount || 0;
-      totalPages = result.totalPages || (totalCount > 0 ? Math.ceil(totalCount / pageSize) : 1);
-      page = result.page || page;
-      summary = result.summary || {};
-      if (!currentRows.length && page > 1) {
-        page--;
-        return await loadOrders({ focusKey, fallbackIndex, scrollTop });
-      }
-      renderOrders();
-      renderStats();
-      updateViewLabels();
-      if (currentRows.length) {
-        let nextIndex = -1;
-        if (focusKey) {
-          nextIndex = currentRows.findIndex(row => String(row.order_id_clean || row.order_id || "") === String(focusKey));
-        }
-        if (nextIndex === -1 && selectedRow) {
-          nextIndex = currentRows.findIndex(row => row.order_id_clean === selectedRow.order_id_clean);
-        }
-        if (nextIndex === -1 && fallbackIndex >= 0) {
-          nextIndex = Math.min(fallbackIndex, currentRows.length - 1);
-        }
-        selectOrder(nextIndex >= 0 ? nextIndex : 0);
-        if (typeof scrollTop === "number") orderList.scrollTop = scrollTop;
-      } else {
-        selectedRow = null;
+      writeCodPageCache(query, result);
+      codLastLoadedQuery = query;
+      const applied = applyCodOrdersResult(result, { focusKey, fallbackIndex, scrollTop });
+      if (!applied) {
+        return await loadOrders({ focusKey, fallbackIndex, scrollTop, source: "empty-page-fallback", forceFresh: true });
       }
     } catch (err) {
       if (err?.name === "AbortError" || requestId !== codLoadRequestId) return;
@@ -1245,7 +1297,8 @@
           const result = await res.json();
           if (!res.ok || !result.success) throw new Error(result.error || "Assign failed");
           PremiumUX.toast("Ticket assigned.", "success");
-          await loadOrders();
+          clearCodPageCache();
+          await loadOrders({ source: "assignment", forceFresh: true });
         } catch (err) {
           PremiumUX.setButtonLoading(btn, false);
           PremiumUX.toast(err.message, "error");
@@ -1268,7 +1321,8 @@
           const result = await res.json();
           if (!res.ok || !result.success) throw new Error(result.error || "Unassign failed");
           PremiumUX.toast("Ticket unassigned.", "success");
-          await loadOrders();
+          clearCodPageCache();
+          await loadOrders({ source: "assignment", forceFresh: true });
         } catch (err) {
           PremiumUX.setButtonLoading(btn, false);
           PremiumUX.toast(err.message, "error");
@@ -1291,7 +1345,8 @@
           const result = await res.json();
           if (!res.ok || !result.success) throw new Error(result.error || "Release failed");
           PremiumUX.toast("Ticket released.", "success");
-          await loadOrders();
+          clearCodPageCache();
+          await loadOrders({ source: "assignment", forceFresh: true });
         } catch (err) {
           PremiumUX.setButtonLoading(btn, false);
           PremiumUX.toast(err.message, "error");
@@ -1363,55 +1418,55 @@
     retryOrderField.style.display = retryConverted.value === "YES" ? "flex" : "none";
   }
 
-  function applyFilters() {
+  function applyFilters(source = "filter") {
     page = 1;
     selectedRow = null;
     selectedOrders.clear();
-    loadOrders();
+    loadOrders({ source });
   }
 
   searchInput.addEventListener("input", debounce(() => {
     state.search = searchInput.value.trim();
-    applyFilters();
-  }, 350));
+    applyFilters("search");
+  }, 500));
   dateFromInput.addEventListener("change", () => {
     state.dateFrom = dateFromInput.value;
-    applyFilters();
+    applyFilters("filter:date");
   });
   dateToInput.addEventListener("change", () => {
     state.dateTo = dateToInput.value;
-    applyFilters();
+    applyFilters("filter:date");
   });
   paymentFilter.addEventListener("change", () => {
     state.paymentFilter = paymentFilter.value;
-    applyFilters();
+    applyFilters("filter:payment");
   });
   fulfillmentFilter.addEventListener("change", () => {
     state.fulfillmentFilter = fulfillmentFilter.value;
-    applyFilters();
+    applyFilters("filter:fulfillment");
   });
   activeToggleOn.addEventListener("click", () => {
     if (state.view === "RETRY") return;
     setActiveFilterState("ACTIVE");
-    applyFilters();
+    applyFilters("filter:active");
   });
   activeToggleOff.addEventListener("click", () => {
     if (state.view === "RETRY") return;
     setActiveFilterState("ALL");
-    applyFilters();
+    applyFilters("filter:active");
   });
   activeToggleCancelled.addEventListener("click", () => {
     if (state.view === "RETRY") return;
     setActiveFilterState("CANCELLED");
-    applyFilters();
+    applyFilters("filter:active");
   });
   confirmStatusFilter.addEventListener("change", () => {
     state.confirmStatus = confirmStatusFilter.value;
-    applyFilters();
+    applyFilters("filter:status");
   });
   remarkFilter.addEventListener("change", () => {
     state.remark = remarkFilter.value;
-    applyFilters();
+    applyFilters("filter:remark");
   });
   codModeButtons.forEach(btn => {
     btn.addEventListener("click", () => {
@@ -1424,7 +1479,7 @@
         c2pNewOrderCreated.value = "";
         document.getElementById("c2pOrderId").value = "";
       }
-      applyFilters();
+      applyFilters("filter:view");
     });
   });
   document.getElementById("resetFilters").addEventListener("click", () => {
@@ -1439,22 +1494,25 @@
     dateToInput.value = "";
     confirmStatusFilter.value = "ALL";
     remarkFilter.value = "ALL";
-    applyFilters();
+    applyFilters("filter:reset");
   });
-  document.getElementById("refreshBtn").addEventListener("click", () => loadOrders());
+  document.getElementById("refreshBtn").addEventListener("click", () => {
+    clearCodPageCache();
+    loadOrders({ source: "refresh", forceFresh: true });
+  });
   document.getElementById("exportCsv").addEventListener("click", () => {
     window.location.href = `/api/cod-confirmation/export?${buildQuery(true)}`;
   });
   document.getElementById("prevPageBtn").addEventListener("click", () => {
     if (page > 1) {
       page--;
-      loadOrders();
+      loadOrders({ source: "pagination" });
     }
   });
   document.getElementById("nextPageBtn").addEventListener("click", () => {
     if (page < totalPages) {
       page++;
-      loadOrders();
+      loadOrders({ source: "pagination" });
     }
   });
 
@@ -1463,7 +1521,7 @@
     page = 1;
     document.querySelectorAll(".page-size-controls button").forEach(b => b.classList.remove("active"));
     btn.classList.add("active");
-    loadOrders();
+    loadOrders({ source: "pagination" });
   }
 
   document.getElementById("pageSize50Btn").addEventListener("click", e => setPageSize(50, e.currentTarget));
@@ -1518,7 +1576,8 @@
       PremiumUX.toast(state.view === "CONVERSION" ? "Conversion saved." : "COD confirmation saved.", "success");
       const nextRow = currentRows[previousIndex + 1] || currentRows[previousIndex - 1] || null;
       const nextFocusKey = nextRow ? (nextRow.order_id_clean || nextRow.order_id || "") : "";
-      await loadOrders({ focusKey: nextFocusKey, fallbackIndex: previousIndex, scrollTop: previousScrollTop });
+      clearCodPageCache();
+      await loadOrders({ focusKey: nextFocusKey, fallbackIndex: previousIndex, scrollTop: previousScrollTop, source: "save", forceFresh: true });
     } catch (err) {
       PremiumUX.toast(err.message, "error");
       document.getElementById("confirmStatus").textContent = err.message;
@@ -1554,7 +1613,8 @@
       PremiumUX.toast("Cancelled retry saved.", "success");
       const nextRow = currentRows[previousIndex + 1] || currentRows[previousIndex - 1] || null;
       const nextFocusKey = nextRow ? (nextRow.order_id_clean || nextRow.order_id || "") : "";
-      await loadOrders({ focusKey: nextFocusKey, fallbackIndex: previousIndex, scrollTop: previousScrollTop });
+      clearCodPageCache();
+      await loadOrders({ focusKey: nextFocusKey, fallbackIndex: previousIndex, scrollTop: previousScrollTop, source: "retry-save", forceFresh: true });
     } catch (err) {
       PremiumUX.toast(err.message, "error");
       document.getElementById("retryStatus").textContent = err.message;
@@ -1593,7 +1653,8 @@
       const result = await res.json();
       if (!res.ok || !result.success) throw new Error(result.error || "Delete failed");
       PremiumUX.toast("Saved data deleted.", "success");
-      await loadOrders({ focusKey: previousKey, fallbackIndex: previousIndex, scrollTop: previousScrollTop });
+      clearCodPageCache();
+      await loadOrders({ focusKey: previousKey, fallbackIndex: previousIndex, scrollTop: previousScrollTop, source: "delete", forceFresh: true });
     } catch (err) {
       PremiumUX.toast(err.message, "error");
       const statusId = state.view === "RETRY" ? "retryStatus" : "confirmStatus";
@@ -1601,14 +1662,14 @@
     }
   });
 
-  WorkspaceUtils.initSortToggle(() => { page = 1; loadOrders(); });
+  WorkspaceUtils.initSortToggle(() => { page = 1; loadOrders({ source: "sort" }); });
 
   (async () => {
     const ok = await loadCurrentUser();
     if (ok) {
       setCodMode("CONFIRMATION");
       updateViewLabels();
-      loadOrders();
+      loadOrders({ source: "initial" });
     }
   })();
 </script>

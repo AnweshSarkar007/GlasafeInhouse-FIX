@@ -2130,7 +2130,10 @@
   function isDeliveredStatus(status) {
     const normalized = String(status || "").trim().toUpperCase().replaceAll("_", " ");
     if (!normalized || normalized.includes("UNDELIVERED")) return false;
-    return normalized === "DELIVERED" || normalized === "RETURN DELIVERED" || normalized === "RTO DELIVERED";
+    return normalized === "DELIVERED"
+      || normalized === "RETURN DELIVERED"
+      || normalized === "RTO DELIVERED"
+      || normalized === "RTO";
   }
 
   function getTransitDays(row) {
@@ -2589,7 +2592,12 @@
 
     orderList.innerHTML = currentRows.map((row, index) => {
       const transitDays = getTransitDays(row);
-      const transitText = transitDays === null ? "Transit days missing" : `In transit for ${transitDays} day${transitDays === 1 ? "" : "s"}`;
+      const normStatus = String(row.status || "").trim().toUpperCase().replaceAll("_", " ");
+      const transitText = isDeliveredStatus(row.status)
+        ? (normStatus === "RTO" ? "RTO Delivered" : "Delivered")
+        : transitDays === null
+          ? "Transit days missing"
+          : `In transit for ${transitDays} day${transitDays === 1 ? "" : "s"}`;
       const workedChip = isWorked(row) ? `<span class="done-chip">Done</span>` : "";
       const actionTakenChip = currentView === "NDR" && row.isActionTakenNdr === true
         ? `<span class="previous-ndr-chip">Action Taken</span>`

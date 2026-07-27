@@ -680,6 +680,9 @@
   let currentRows = [];
   let abcLoadRequestId = 0;
   let abcLoadAbortController = null;
+  let abcLastLoadedQuery = "";
+  const abcPageCache = new Map();
+  const ABC_PAGE_CACHE_TTL_MS = 15000;
   let totalCount = 0;
   let totalPages = 1;
   let selectedIndex = -1;
@@ -1055,7 +1058,28 @@
     return params.toString();
   }
 
-  async function loadOrders({ preserveSelection = false, focusKey = "", fallbackIndex = -1, scrollTop = null } = {}) {
+  function clearAbcPageCache() {
+    abcPageCache.clear();
+    abcLastLoadedQuery = "";
+  }
+
+  function readAbcPageCache(query) {
+    const entry = abcPageCache.get(query);
+    if (!entry || Date.now() - entry.cachedAt > ABC_PAGE_CACHE_TTL_MS) {
+      if (entry) abcPageCache.delete(query);
+      return null;
+    }
+    return entry.result;
+  }
+
+  function writeAbcPageCache(query, result) {
+    abcPageCache.set(query, { cachedAt: Date.now(), result });
+    while (abcPageCache.size > 20) abcPageCache.delete(abcPageCache.keys().next().value);
+  }
+
+  async function loadOrders({ preserveSelection = false, focusKey = "", fallbackIndex = -1, scrollTop = null, source = "unknown", forceFresh = false } = {}) {
+    const query = buildQuery();
+    if (!forceFresh && query === abcLastLoadedQuery) return;
     const requestId = ++abcLoadRequestId;
     if (abcLoadAbortController) abcLoadAbortController.abort();
     const abortController = new AbortController();
@@ -1064,10 +1088,18 @@
     PremiumUX.setSectionLoading(orderList, true, "Loading leads...");
     orderList.innerHTML = '<div class="list-empty">Loading leads...</div>';
     try {
-      const res = await apiFetch(`/api/abc/orders?${buildQuery()}`, { signal: abortController.signal });
-      const result = await res.json();
+      let result = forceFresh ? null : readAbcPageCache(query);
+      if (!result) {
+        const res = await apiFetch(`/api/abc/orders?${query}`, {
+          signal: abortController.signal,
+          headers: { "X-ABC-Request-Source": source }
+        });
+        result = await res.json();
+        if (!res.ok || !result.success) throw new Error(result.error || "Failed to load ABC leads");
+        writeAbcPageCache(query, result);
+      }
       if (requestId !== abcLoadRequestId) return;
-      if (!res.ok || !result.success) throw new Error(result.error || "Failed to load ABC leads");
+      abcLastLoadedQuery = query;
 
       currentRows = result.data || [];
       totalCount = result.totalCount || 0;
@@ -1080,7 +1112,7 @@
 
       if (!currentRows.length && state.page > 1) {
         state.page--;
-        return await loadOrders({ preserveSelection, focusKey, fallbackIndex, scrollTop });
+        return await loadOrders({ preserveSelection, focusKey, fallbackIndex, scrollTop, source: "empty-page-fallback", forceFresh: true });
       }
 
       if (!currentRows.length) {
@@ -1154,7 +1186,8 @@
             const result = await res.json();
             if (!res.ok || !result.success) throw new Error(result.error || "Assign failed");
             PremiumUX.toast("Ticket assigned.", "success");
-            await loadOrders({ preserveSelection: true });
+            clearAbcPageCache();
+            await loadOrders({ preserveSelection: true, source: "assignment", forceFresh: true });
           } catch (err) {
             PremiumUX.toast(err.message, "error");
           } finally {
@@ -1178,7 +1211,8 @@
             const result = await res.json();
             if (!res.ok || !result.success) throw new Error(result.error || "Unassign failed");
             PremiumUX.toast("Ticket unassigned.", "success");
-            await loadOrders({ preserveSelection: true });
+            clearAbcPageCache();
+            await loadOrders({ preserveSelection: true, source: "assignment", forceFresh: true });
           } catch (err) {
             PremiumUX.toast(err.message, "error");
           } finally {
@@ -1271,7 +1305,8 @@
       PremiumUX.toast(`${label}ed ${result.updated || leadIds.length} ticket(s).`, "success");
       selectedLeadIds.clear();
       setSelectionUi();
-      await loadOrders({ preserveSelection: false });
+      clearAbcPageCache();
+      await loadOrders({ preserveSelection: false, source: "bulk-assignment", forceFresh: true });
     } catch (err) {
       PremiumUX.toast(err.message, "error");
     } finally {
@@ -1327,7 +1362,8 @@
       PremiumUX.toast("Outcome saved.", "success");
       const nextRow = currentRows[previousIndex + 1] || currentRows[previousIndex - 1] || null;
       const nextFocusKey = nextRow ? getLeadKey(nextRow) : "";
-      await loadOrders({ focusKey: nextFocusKey, fallbackIndex: previousIndex, scrollTop: previousScrollTop });
+      clearAbcPageCache();
+      await loadOrders({ focusKey: nextFocusKey, fallbackIndex: previousIndex, scrollTop: previousScrollTop, source: "save", forceFresh: true });
     } catch (err) {
       PremiumUX.toast(err.message, "error");
     } finally {
@@ -1361,7 +1397,8 @@
       PremiumUX.toast("Outcome deleted.", "success");
       const nextRow = currentRows[previousIndex + 1] || currentRows[previousIndex - 1] || null;
       const nextFocusKey = nextRow ? getLeadKey(nextRow) : "";
-      await loadOrders({ focusKey: nextFocusKey, fallbackIndex: previousIndex, scrollTop: previousScrollTop });
+      clearAbcPageCache();
+      await loadOrders({ focusKey: nextFocusKey, fallbackIndex: previousIndex, scrollTop: previousScrollTop, source: "delete", forceFresh: true });
     } catch (err) {
       PremiumUX.toast(err.message, "error");
     } finally {
@@ -1413,16 +1450,16 @@
 
   PremiumUX.initLogout();
 
-  refreshBtn.addEventListener("click", () => loadOrders({ preserveSelection: true }));
+  refreshBtn.addEventListener("click", () => { clearAbcPageCache(); loadOrders({ preserveSelection: true, source: "refresh", forceFresh: true }); });
   searchInput.addEventListener("input", debounce(() => {
     state.search = searchInput.value.trim();
     state.page = 1;
-    loadOrders();
-  }, 350));
+    loadOrders({ source: "search" });
+  }, 500));
   agentFilter.addEventListener("change", () => {
     state.agent = agentFilter.value;
     state.page = 1;
-    loadOrders();
+    loadOrders({ source: "filter:agent" });
   });
   dateMode.addEventListener("change", () => {
     state.dateMode = dateMode.value;
@@ -1434,36 +1471,36 @@
     }
     syncDateInputs();
     state.page = 1;
-    loadOrders();
+    loadOrders({ source: "filter:date-mode" });
   });
   workDateFromInput.addEventListener("change", () => {
     state.dateFrom = workDateFromInput.value;
     state.workDateFrom = workDateFromInput.value;
     state.page = 1;
-    loadOrders();
+    loadOrders({ source: "filter:date-from" });
   });
   workDateToInput.addEventListener("change", () => {
     state.dateTo = workDateToInput.value;
     state.workDateTo = workDateToInput.value;
     state.page = 1;
-    loadOrders();
+    loadOrders({ source: "filter:date-to" });
   });
   statusFilter.addEventListener("change", () => {
     state.status = statusFilter.value;
     state.page = 1;
-    loadOrders();
+    loadOrders({ source: "filter:status" });
   });
-  remarkFilter.addEventListener("change", () => { state.remark = remarkFilter.value; state.page = 1; loadOrders(); });
+  remarkFilter.addEventListener("change", () => { state.remark = remarkFilter.value; state.page = 1; loadOrders({ source: "filter:remark" }); });
   prevPageBtn.addEventListener("click", () => {
     if (state.page > 1) {
       state.page--;
-      loadOrders({ preserveSelection: true });
+      loadOrders({ preserveSelection: true, source: "pagination" });
     }
   });
   nextPageBtn.addEventListener("click", () => {
     if (state.page < totalPages) {
       state.page++;
-      loadOrders({ preserveSelection: true });
+      loadOrders({ preserveSelection: true, source: "pagination" });
     }
   });
 
@@ -1502,7 +1539,8 @@
       const result = await res.json();
       if (!res.ok || !result.success) throw new Error(result.error || "Assign failed");
       PremiumUX.toast("Ticket assigned.", "success");
-      await loadOrders({ preserveSelection: true });
+      clearAbcPageCache();
+      await loadOrders({ preserveSelection: true, source: "assignment", forceFresh: true });
     } catch (err) {
       PremiumUX.toast(err.message, "error");
     } finally {
@@ -1523,7 +1561,8 @@
       const result = await res.json();
       if (!res.ok || !result.success) throw new Error(result.error || "Unassign failed");
       PremiumUX.toast("Ticket unassigned.", "success");
-      await loadOrders({ preserveSelection: true });
+      clearAbcPageCache();
+      await loadOrders({ preserveSelection: true, source: "assignment", forceFresh: true });
     } catch (err) {
       PremiumUX.toast(err.message, "error");
     } finally {
@@ -1539,7 +1578,7 @@
     if (row) updateDetailButtons(row);
   });
 
-  WorkspaceUtils.initSortToggle(() => { state.page = 1; loadOrders(); });
+  WorkspaceUtils.initSortToggle(() => { state.page = 1; loadOrders({ source: "filter:sort" }); });
 
   (async () => {
     const ok = await loadCurrentUser();
@@ -1556,7 +1595,7 @@
     statusFilter.value = "PENDING";
     searchInput.value = "";
     syncDateInputs();
-    await loadOrders();
+    await loadOrders({ source: "initial" });
   })();
 </script>
 </body>

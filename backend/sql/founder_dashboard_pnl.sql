@@ -53,7 +53,7 @@ order_metrics as (
     count(*) filter (where is_delivered)::int as delivered_orders,
     count(*) filter (where is_rto)::int as rto_orders,
     count(*) filter (where not actual_is_cancelled)::int as net_orders,
-    coalesce(sum(order_total) filter (where not raw_is_cancelled), 0)::numeric(14, 2) as total_sales_after_cancellations,
+    coalesce(sum(order_total) filter (where not actual_is_cancelled), 0)::numeric(14, 2) as total_sales_after_cancellations,
     coalesce(sum(order_total) filter (where is_delivered), 0)::numeric(14, 2) as delivered_sales,
     round(coalesce(sum(order_total) filter (where is_delivered), 0) * 18 / 118, 2)::numeric(14, 2) as delivered_gst,
     max(refreshed_at) as last_refreshed_at

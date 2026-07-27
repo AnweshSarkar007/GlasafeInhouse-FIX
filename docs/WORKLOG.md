@@ -12,9 +12,87 @@ Append-only, newest entry first. Per `CLAUDE.md`'s Worklog protocol: after each 
 
 ---
 
+## 2026-07-27 - Extend 24-hour monitoring to CS
+- What: Added aggregate and per-query pg_stat_statements monitoring for `get_cs_workspace_orders_paginated_v2`, included Shopify/Shopify-customer index and table statistics, and renamed the monitoring SQL to `abc_cod_ops_cs_24_hours_monitoring.sql`.
+- Files: `backend/sql/abc_cod_ops_cs_24_hours_monitoring.sql`, `docs/WORKLOG.md`
+- Verification: SQL inspection; `git diff --check`.
+- Commit(s): pending commit in this working tree
+
+## 2026-07-27 - Optimize CS workspace pagination and request freshness
+- What: Pushed non-store-credit CS filters ahead of Shopify enrichment, reduced the materialized candidate to pagination/filter keys, deferred customer/store-credit lookups to the paged result for unfiltered requests, and added read-only CS RPC monitoring baselines. Added abort/sequence protection and unchanged-query suppression to the CS workspace list loader.
+- Files: `backend/sql/get_cs_workspace_orders_paginated.sql`, `backend/sql/explain_cs_workspace_orders.sql`, `frontend/cs-workspace.html`, `docs/WORKLOG.md`
+- Verification: `npm.cmd test` (44 passed); `node scripts/test-work-ui.js` (56 passed); CS inline-script syntax check; `git diff --check`; live EXPLAIN baseline now ~220-232 ms with 317 temp blocks read and 634 written per call.
+- Commit(s): pending commit in this working tree
+
+## 2026-07-27 - Expand 24-hour monitoring to ABC, COD, and OPS
+- What: Renamed the read-only monitoring SQL to `abc_cod_ops.sql` and added OPS RPC aggregates and per-query pg_stat_statements rows alongside ABC and COD. Added reset-window metadata so the report clearly shows the interval represented by the statistics.
+- Files: `backend/sql/abc_cod_ops.sql`, `docs/WORKLOG.md`
+- Verification: SQL inspection; `git diff --check`.
+- Commit(s): pending commit in this working tree
+
+## 2026-07-27 - Add ABC and COD 24-hour monitoring SQL
+- What: Added a read-only monitoring script for aggregate and per-query RPC performance, temporary I/O, index usage, table statistics, and relevant settings. The script intentionally does not reset statistics or modify database state.
+- Files: `backend/sql/abc_cod_24h_monitoring.sql`, `docs/WORKLOG.md`
+- Verification: SQL file inspection; `git diff --check`.
+- Commit(s): pending commit in this working tree
+
+## 2026-07-27 - Optimise COD confirmation workspace RPC
+- What: Refactored the COD confirmation RPC to carry narrow scope rows through summaries and pagination, added abort-aware backend caching/coalescing and rate-limited diagnostics, and added 500 ms frontend search debounce with mutation cache invalidation. Prepared manual diagnostic, candidate-index, and rollback SQL/docs; no production SQL was applied.
+- Files: `backend/server.js`, `frontend/cod-confirmation.html`, `backend/sql/get_cod_confirmation_orders_paginated.sql`, `backend/sql/cod_confirmation_diagnostics.sql`, `backend/sql/cod_confirmation_optimization_indexes.sql`, `docs/cod-confirmation-rollout.md`, `docs/WORKLOG.md`
+- Verification: `node --check backend/server.js`; `npm.cmd test` (44 passed); `node scripts/test-work-ui.js` (56 passed); COD/ABC inline-script syntax checks; JSON field parity check; `git diff --check`.
+- Commit(s): pending commit in this working tree
+
+## 2026-07-27 - Instrument and reduce ABC workspace RPC load
+- What: Added structured ABC RPC timing/source/cache/in-flight logging with request abort propagation, 500 ms search debounce, unchanged-filter suppression, short-lived browser caching, and forced invalidation after mutations. Reused persisted `abc_converted_orders.tag_missing` instead of reparsing Shopify tags repeatedly and added an additive manual index pack for contact/date and saved-action lookups.
+- Files: `backend/server.js`, `frontend/abc-workspace.html`, `backend/sql/get_abc_workspace_orders_paginated.sql`, `backend/sql/abc_workspace_optimization_indexes.sql`, `docs/WORKLOG.md`
+- Verification: `node --check backend/server.js`; `npm.cmd test` (44 passed); ABC inline-script syntax check; `git diff --check`.
+- Commit(s): pending commit in this working tree
+
+## 2026-07-27 - Clarify concurrent ABC index application
+- What: Documented that each `CREATE INDEX CONCURRENTLY` statement must be run separately in Supabase SQL Editor because multi-statement submissions run inside a transaction. Moved ANALYZE commands to an explicitly separate follow-up step.
+- Files: `backend/sql/abc_workspace_optimization_indexes.sql`, `docs/WORKLOG.md`
+- Verification: SQL file inspection; `git diff --check`.
+- Commit(s): pending commit in this working tree
+
+## 2026-07-27 - Complete ABC cache and logging acceptance checks
+- What: Added ABC cache invalidation after CSV lead imports, removed raw agent identifiers from diagnostic logs, allowlisted request-source labels, and rate-limited ABC diagnostic events to 120 per minute with one suppression marker.
+- Files: `backend/server.js`, `docs/WORKLOG.md`
+- Verification: `node --check backend/server.js`; `git diff --check`.
+- Commit(s): pending commit in this working tree
+
+## 2026-07-27 - Preserve ABC RPC search path configuration
+- What: Added the live `SET search_path TO public, extensions, pg_temp` function setting to both checked-in ABC RPC overloads before manual application.
+- Files: `backend/sql/get_abc_workspace_orders_paginated.sql`, `docs/WORKLOG.md`
+- Verification: SQL diff inspection; `git diff --check`.
+- Commit(s): pending commit in this working tree
+
+## 2026-07-23 - Include RTO sales in net sales
+- What: Updated Founder Dashboard P&L sales to exclude only pure cancellations, so RTO order totals remain included. Corrected the row note to describe the distinction.
+- Files: `backend/sql/founder_dashboard_pnl.sql`, `frontend/founder-dashboard.html`, `docs/WORKLOG.md`
+- Verification: `npm.cmd test` from `backend/`; SQL/frontend diff inspection.
+- Commit(s): (pending commit in this working tree)
+
+## 2026-07-22 - Remove unused RTO Delivered filter
+- What: Removed the unused RTO Delivered dropdown option and its request/RPC plumbing. RTO All Transit remains restricted to currently in-transit/returning orders, with payment filtering still applied in combination.
+- Files: `frontend/work.html`, `backend/sql/get_workspace_orders_paginated.sql`, `backend/server.js`, `backend/scripts/test-work-ui.js`, `docs/WORKLOG.md`
+- Verification: `node scripts/test-work-ui.js` (56 passed); `npm.cmd test` from `backend/` (44 passed); syntax checks; `git diff --check`.
+- Commit(s): (pending commit in this working tree)
+
+## 2026-07-22 - Preserve payment filtering with RTO Delivered
+- What: Added a combined-filter regression for COD plus RTO Delivered and verified that terminal-status filtering does not reintroduce prepaid or in-transit rows. The payment predicate remains applied before the RTO transit predicate in the RPC and fallback paths.
+- Files: `backend/scripts/test-work-ui.js`, `docs/WORKLOG.md`
+- Verification: `node scripts/test-work-ui.js` (57 passed); `npm.cmd test` from `backend/` (44 passed); syntax checks; `git diff --check`
+- Commit(s): (pending commit in this working tree)
+
+## 2026-07-22 - Add RTO Delivered transit filter
+- What: Changed the RTO All Transit view to show only currently returning orders and added an RTO Delivered option for terminal returned orders. Passed the new flag through the workspace RPC and fallback while keeping NDR/OFD transit filtering unchanged.
+- Files: `frontend/work.html`, `backend/sql/get_workspace_orders_paginated.sql`, `backend/server.js`, `backend/scripts/test-work-ui.js`, `docs/WORKLOG.md`
+- Verification: `node scripts/test-work-ui.js` (56 passed); `npm.cmd test` from `backend/` (44 passed); `node --check server.js`; `node --check scripts/test-work-ui.js`; `git diff --check`
+- Commit(s): (pending commit in this working tree)
+
 ## 2026-07-21 - Scope workspace Done badges to the active queue
 - What: Changed NDR/OFD/RTO completion detection to use today's `order_logs.queue_type` membership, exposed the queue-scoped flag through the RPC and mapper, and updated the workspace badge to consume it. Kept SEARCH on its existing `last_action_at` behavior and brought the undeployed RPC fallback into parity.
-- Files: `backend/sql/get_workspace_orders_paginated.sql`, `backend/server.js`, `frontend/work.html`, `docs/WORKLOG.md`
+- Files: `backend/sql/get_workspace_orders_paginated.sql`, `backend/server.js`, `frontend/work.html`, `backend/scripts/test-work-ui.js`, `docs/WORKLOG.md`
 - Verification: `npm.cmd test` from `backend` (44 passed); `node scripts/test-work-ui.js` (54 passed); `git diff --check`; read-only Supabase snapshot queried for the four supplied IDs (current state has today-dated OFD logs for all four, so complaint-time state is not independently confirmable)
 - Commit(s): (pending commit in this working tree)
 
@@ -480,6 +558,12 @@ Append-only, newest entry first. Per `CLAUDE.md`'s Worklog protocol: after each 
 - Verification: `node --check backend/server.js`; `git diff --check`
 - Commit(s): (pending commit in this working tree)
 
+## 2026-07-22 - Exclude terminal RTO orders from transit thresholds
+- What: Restricted RTO transit-day filtering to RTO orders whose normalized status is in transit or returning, while leaving All Transit visibility unchanged. Updated the workspace card display so canonical terminal RTO rows read “RTO Delivered” and no longer accrue transit-day messaging.
+- Files: `backend/sql/get_workspace_orders_paginated.sql`, `backend/server.js`, `frontend/work.html`, `backend/scripts/test-work-ui.js`, `docs/WORKLOG.md`
+- Verification: `node scripts/test-work-ui.js` (56 passed); `npm.cmd test` from `backend/` (44 passed); `git diff --check`.
+- Commit(s): (pending commit in this working tree)
+
 ## 2026-07-03 - Add productive hours to team performance report
 - What: Extended the Team Performance Report so ABC, COD, OFD / NDR / RTO, and DISPATCH OPS now show `Total Productive Hours` using the existing `productive_seconds` metric. Kept the CS calculation unchanged and mirrored the new column in both the on-screen table and print/PDF layout.
 - Files: `frontend/report.html`, `docs/WORKLOG.md`
@@ -559,3 +643,13 @@ Append-only, newest entry first. Per `CLAUDE.md`'s Worklog protocol: after each 
 ## 2026-06-10 - Initial commit + Render deployment (backfilled from git history)
 - What: Initial Express + Supabase app scaffolded (login/auth); Render deployment and login debugging fixed.
 - Commit(s): `50efa75` `Initial commit`; `740d476` `Fix login debugging and Render deployment`
+## 2026-07-27 - Optimize OPS workspace RPC
+- What: Reworked the OPS workspace pagination SQL around a narrow materialized candidate scope, early filtering/visibility, ID pagination, and page-only wide-row/JSON expansion. Consolidated the deployed array signature and added the missing AWB-generated and fulfillment-status filtering behavior.
+- Files: `backend/sql/get_ops_workspace_orders_paginated.sql`
+- Verification: `git diff --check`; live baseline and EXPLAIN results reviewed (781 ms broad request with temp spill, 97 ms filtered request without spill).
+- Commit(s): pending in working tree
+## 2026-07-27 - Optimize operational workspace RPC
+- What: Reworked `get_workspace_orders_paginated` around a narrow candidate scope, candidate-scoped journey/action lookups, early queue/filter evaluation, ID-first pagination, and page-only wide-row JSON expansion. Added request-abort propagation for workspace rows and export RPC calls.
+- Files: `backend/sql/get_workspace_orders_paginated.sql`, `backend/server.js`
+- Verification: `node --check backend/server.js`; `npm.cmd test` (44 passed); `node scripts/test-work-ui.js` (56 passed); `git diff --check`.
+- Commit(s): pending in working tree

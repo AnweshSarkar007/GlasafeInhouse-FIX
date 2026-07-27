@@ -133,7 +133,7 @@ function createCorsOptions(req, callback) {
       origin: requestOrigin || false,
       credentials: true,
       methods: ["GET", "POST", "PATCH", "DELETE", "OPTIONS"],
-      allowedHeaders: ["Content-Type", "Authorization"]
+      allowedHeaders: ["Content-Type", "Authorization", "X-ABC-Request-Source", "X-COD-Request-Source"]
     });
   }
 
@@ -142,7 +142,7 @@ function createCorsOptions(req, callback) {
       origin: requestOrigin || false,
       credentials: true,
       methods: ["GET", "POST", "PATCH", "DELETE", "OPTIONS"],
-      allowedHeaders: ["Content-Type", "Authorization"]
+      allowedHeaders: ["Content-Type", "Authorization", "X-ABC-Request-Source", "X-COD-Request-Source"]
     });
   }
 
@@ -498,6 +498,106 @@ let activeShopifyOrderSync = null;
 
 const abcOrdersCache = new Map();
 const abcOrdersInFlight = new Map();
+let abcRpcInFlightCount = 0;
+const ABC_LOG_MAX_PER_MINUTE = Math.max(Number(process.env.ABC_LOG_MAX_PER_MINUTE || 120), 10);
+const abcLogState = { windowStartedAt: 0, count: 0, suppressed: false };
+
+function logAbcEvent(event) {
+  const now = Date.now();
+  if (now - abcLogState.windowStartedAt >= 60000) {
+    abcLogState.windowStartedAt = now;
+    abcLogState.count = 0;
+    abcLogState.suppressed = false;
+  }
+  if (abcLogState.count >= ABC_LOG_MAX_PER_MINUTE) {
+    if (!abcLogState.suppressed) {
+      abcLogState.suppressed = true;
+      console.log(JSON.stringify({
+        event: "abc_logging_suppressed",
+        timestamp: new Date().toISOString(),
+        window_seconds: 60,
+        limit: ABC_LOG_MAX_PER_MINUTE
+      }));
+    }
+    return;
+  }
+  abcLogState.count += 1;
+  console.log(JSON.stringify(event));
+}
+
+function summarizeAbcRpcParams(params) {
+  const search = String(params?.p_search || "");
+  const workedByName = String(params?.p_worked_by_name || "");
+  return {
+    page: Number(params?.p_page || 1),
+    page_size: Number(params?.p_page_size || 50),
+    date_mode: params?.p_date_mode || "LEAD",
+    date_from: params?.p_date_from || null,
+    date_to: params?.p_date_to || null,
+    status: params?.p_status || "ALL",
+    remark: params?.p_remark || "ALL",
+    worked_by_selected: Boolean(params?.p_worked_by_user_id || workedByName),
+    worked_by_name_hash: workedByName
+      ? crypto.createHash("sha256").update(workedByName).digest("hex").slice(0, 12)
+      : null,
+    sort_dir: params?.p_sort_dir || "asc",
+    search_present: Boolean(search),
+    search_length: search.length,
+    search_hash: search ? crypto.createHash("sha256").update(search).digest("hex").slice(0, 12) : null
+  };
+}
+
+const COD_ORDERS_CACHE_TTL_MS = Math.max(Number(process.env.COD_ORDERS_CACHE_TTL_MS || 10000), 1000);
+const COD_ORDERS_CACHE_MAX_ENTRIES = Math.max(Number(process.env.COD_ORDERS_CACHE_MAX_ENTRIES || 100), 10);
+const codOrdersCache = new Map();
+const codOrdersInFlight = new Map();
+let codRpcInFlightCount = 0;
+const COD_LOG_MAX_PER_MINUTE = Math.max(Number(process.env.COD_LOG_MAX_PER_MINUTE || 120), 10);
+const codLogState = { windowStartedAt: 0, count: 0, suppressed: false };
+
+function logCodEvent(event) {
+  const now = Date.now();
+  if (now - codLogState.windowStartedAt >= 60000) {
+    codLogState.windowStartedAt = now;
+    codLogState.count = 0;
+    codLogState.suppressed = false;
+  }
+  if (codLogState.count >= COD_LOG_MAX_PER_MINUTE) {
+    if (!codLogState.suppressed) {
+      codLogState.suppressed = true;
+      console.log(JSON.stringify({
+        event: "cod_logging_suppressed",
+        timestamp: new Date().toISOString(),
+        window_seconds: 60,
+        limit: COD_LOG_MAX_PER_MINUTE
+      }));
+    }
+    return;
+  }
+  codLogState.count += 1;
+  console.log(JSON.stringify(event));
+}
+
+function summarizeCodRpcParams(params) {
+  const search = String(params?.p_search || "");
+  return {
+    page: Number(params?.p_page || 1),
+    page_size: Number(params?.p_page_size || 50),
+    date_from: params?.p_date_from || null,
+    date_to: params?.p_date_to || null,
+    payment_filter: params?.p_payment_filter || "ALL",
+    fulfillment_filter: params?.p_fulfillment_filter || "ALL",
+    active_filter: params?.p_active_filter || "ALL",
+    remark: params?.p_remark || "ALL",
+    view: params?.p_view || "CONFIRMATION",
+    confirm_status: params?.p_confirm_status || "ALL",
+    role: params?.p_current_user_role || null,
+    sort_dir: params?.p_sort_dir || "asc",
+    search_present: Boolean(search),
+    search_length: search.length,
+    search_hash: search ? crypto.createHash("sha256").update(search).digest("hex").slice(0, 12) : null
+  };
+}
 
 const reportFactsRefreshState = {
   timer: null,
@@ -791,6 +891,8 @@ app.post("/api/upload", requireAuth, requireUploadAccess, upload.single("csvFile
       summary.syncFailed = false;
     }
 
+    if (uploadType === "ABC") clearAbcOrdersCache();
+    clearCodOrdersCache();
     clearReportCache();
 
     res.json({
@@ -905,6 +1007,7 @@ app.post("/api/sync-shopify", requireAuth, requireUploadAccess, async (req, res)
       });
     });
 
+    clearCodOrdersCache();
     clearReportCache();
 
     res.json({
@@ -925,6 +1028,7 @@ app.post("/api/sync-shopify", requireAuth, requireUploadAccess, async (req, res)
     };
 
     if (summary.processingFailed) {
+      clearCodOrdersCache();
       clearReportCache();
       return res.json({
         success: true,
@@ -1436,10 +1540,15 @@ async function getWorkspaceOrdersFallback(params) {
     });
   }
 
-  if (transitDays !== null && ["NDR", "OFD", "RTO", "SEARCH"].includes(type)) {
+  if (["NDR", "OFD", "RTO", "SEARCH"].includes(type)) {
     rows = rows.filter(row => {
       const status = normalizeStatusValue(row.current_status);
       if (type === "SEARCH" && !isTransitEligibleStatus(status)) return false;
+      if (type === "RTO") {
+        const isReturning = status.includes("IN TRANSIT") || status.includes("RETURNING");
+        if (!isReturning) return false;
+      }
+      if (transitDays === null) return true;
       if (!["SEARCH"].includes(type) && !Number.isFinite(Number(row.transit_days))) return false;
       return Number(row.transit_days) > transitDays;
     });
@@ -1598,7 +1707,7 @@ function resolveWorkspaceOrderFilters(query) {
   return { type, search, payment, transitDays, ndrFilter, rtoJourney, remark, remarks, transitionTag, sortDir };
 }
 
-async function getWorkspaceOrdersPage(filters, page, pageSize, currentUserId) {
+async function getWorkspaceOrdersPage(filters, page, pageSize, currentUserId, signal = null) {
   const rpcParams = {
     p_type: filters.type,
     p_search: filters.search,
@@ -1615,7 +1724,9 @@ async function getWorkspaceOrdersPage(filters, page, pageSize, currentUserId) {
     p_sort_dir: filters.sortDir || "asc"
   };
 
-  const { data, error } = await supabase.rpc("get_workspace_orders_paginated", rpcParams);
+  let rpcQuery = supabase.rpc("get_workspace_orders_paginated", rpcParams);
+  if (signal) rpcQuery = rpcQuery.abortSignal(signal);
+  const { data, error } = await rpcQuery;
   if (error) {
     if (
       String(error.message || "").includes("Could not find the function")
@@ -2210,6 +2321,119 @@ async function getCachedAbcOrdersResponse({ cacheKey, canUseCache, loader }) {
   }
 }
 
+function buildCodOrdersCacheKey(user, params) {
+  return JSON.stringify({
+    userId: user?.id || null,
+    userRole: user?.userRole || null,
+    workspacePermission: user?.workspacePermission || null,
+    params
+  });
+}
+
+function readCodOrdersCache(key) {
+  const entry = codOrdersCache.get(key);
+  if (!entry) return null;
+  if (Date.now() - entry.cachedAt > COD_ORDERS_CACHE_TTL_MS) {
+    codOrdersCache.delete(key);
+    return null;
+  }
+  return entry.value;
+}
+
+function writeCodOrdersCache(key, value) {
+  codOrdersCache.set(key, { cachedAt: Date.now(), value });
+  while (codOrdersCache.size > COD_ORDERS_CACHE_MAX_ENTRIES) {
+    const oldestKey = codOrdersCache.keys().next().value;
+    if (oldestKey === undefined) break;
+    codOrdersCache.delete(oldestKey);
+  }
+}
+
+function clearCodOrdersCache() {
+  codOrdersCache.clear();
+  for (const entry of codOrdersInFlight.values()) entry.controller.abort();
+  codOrdersInFlight.clear();
+}
+
+async function getCachedCodOrdersResponse({ cacheKey, canUseCache, req, loader }) {
+  if (canUseCache) {
+    const cached = readCodOrdersCache(cacheKey);
+    if (cached) return { value: cached, cacheHit: true, coalesced: false };
+  }
+
+  let record = canUseCache ? codOrdersInFlight.get(cacheKey) : null;
+  const coalesced = Boolean(record);
+  if (!record) {
+    const controller = new AbortController();
+    record = { controller, waiters: 0, promise: null };
+    record.promise = (async () => {
+      const value = await loader(controller.signal);
+      if (canUseCache) writeCodOrdersCache(cacheKey, value);
+      return value;
+    })().finally(() => {
+      if (canUseCache && codOrdersInFlight.get(cacheKey) === record) codOrdersInFlight.delete(cacheKey);
+    });
+    if (canUseCache) codOrdersInFlight.set(cacheKey, record);
+  }
+
+  record.waiters += 1;
+  let released = false;
+  const release = () => {
+    if (released) return;
+    released = true;
+    req.off("aborted", release);
+    record.waiters = Math.max(record.waiters - 1, 0);
+    if (record.waiters === 0 && (!canUseCache || codOrdersInFlight.get(cacheKey) === record)) record.controller.abort();
+  };
+  req.once("aborted", release);
+  try {
+    return { value: await record.promise, cacheHit: false, coalesced };
+  } finally {
+    release();
+  }
+}
+
+async function executeCodRpc(params, { req, source, signal }) {
+  const startedAt = Date.now();
+  codRpcInFlightCount += 1;
+  logCodEvent({
+    event: "cod_rpc_start",
+    timestamp: new Date().toISOString(),
+    source,
+    in_flight_before: codRpcInFlightCount - 1,
+    params: summarizeCodRpcParams(params)
+  });
+  try {
+    const { data, error } = await supabase
+      .rpc("get_cod_confirmation_orders_paginated", params)
+      .abortSignal(signal);
+    if (error) throw new Error(`${error.message}. Ensure sql/get_cod_confirmation_orders_paginated.sql has been run in Supabase.`);
+    const payload = normalizeRpcPayload(data);
+    logCodEvent({
+      event: "cod_rpc_finish",
+      timestamp: new Date().toISOString(),
+      source,
+      duration_ms: Date.now() - startedAt,
+      rows: Array.isArray(payload?.data) ? payload.data.length : 0,
+      total_count: Number(payload?.totalCount || 0),
+      in_flight_after: Math.max(codRpcInFlightCount - 1, 0)
+    });
+    return payload;
+  } catch (error) {
+    logCodEvent({
+      event: "cod_rpc_error",
+      timestamp: new Date().toISOString(),
+      source,
+      duration_ms: Date.now() - startedAt,
+      aborted: Boolean(req?.aborted || error?.name === "AbortError"),
+      message: error?.message || String(error)
+    });
+    throw error;
+  } finally {
+    codRpcInFlightCount = Math.max(codRpcInFlightCount - 1, 0);
+  }
+}
+
 async function fetchAbcAssignmentRows(leadIds) {
   if (!leadIds.length) return [];
   const { data, error } = await supabase
@@ -2260,14 +2484,67 @@ app.get("/api/abc/orders", requireAuth, requireWorkspaceView, async (req, res) =
     const params = abcQueryParams(req.query, req.user);
     const cacheKey = buildAbcOrdersCacheKey(req.user, params);
     const canUseCache = String(req.query.refresh || "") !== "1";
+    const cacheHit = canUseCache && Boolean(readAbcOrdersCache(cacheKey));
+    const inFlight = canUseCache && abcOrdersInFlight.has(cacheKey);
+    const rawRequestSource = String(req.get("x-abc-request-source") || req.query.requestSource || "unknown").slice(0, 80);
+    const requestSource = /^(initial|search|pagination|refresh|assignment|bulk-assignment|save|delete|empty-page-fallback|filter:[a-z-]+)$/.test(rawRequestSource)
+      ? rawRequestSource
+      : "other";
     const payload = await getCachedAbcOrdersResponse({
       cacheKey,
       canUseCache,
       loader: async () => {
-        const { data, error } = await supabase.rpc("get_abc_workspace_orders_paginated", params);
-        if (error) throw new Error(`${error.message}. Ensure sql/get_abc_workspace_orders_paginated.sql has been run in Supabase.`);
-        return normalizeRpcPayload(data);
+        const startedAt = Date.now();
+        const rpcAbortController = new AbortController();
+        const abortRpc = () => rpcAbortController.abort();
+        req.once("aborted", abortRpc);
+        abcRpcInFlightCount += 1;
+        logAbcEvent({
+          event: "abc_rpc_start",
+          timestamp: new Date().toISOString(),
+          source: requestSource,
+          in_flight_before: abcRpcInFlightCount - 1,
+          params: summarizeAbcRpcParams(params)
+        });
+        try {
+          const { data, error } = await supabase
+            .rpc("get_abc_workspace_orders_paginated", params)
+            .abortSignal(rpcAbortController.signal);
+          if (error) throw new Error(`${error.message}. Ensure sql/get_abc_workspace_orders_paginated.sql has been run in Supabase.`);
+          const payload = normalizeRpcPayload(data);
+          logAbcEvent({
+            event: "abc_rpc_finish",
+            timestamp: new Date().toISOString(),
+            source: requestSource,
+            duration_ms: Date.now() - startedAt,
+            rows: Array.isArray(payload?.data) ? payload.data.length : 0,
+            total_count: Number(payload?.totalCount || 0),
+            in_flight_after: Math.max(abcRpcInFlightCount - 1, 0)
+          });
+          return payload;
+        } catch (error) {
+          logAbcEvent({
+            event: "abc_rpc_error",
+            timestamp: new Date().toISOString(),
+            source: requestSource,
+            duration_ms: Date.now() - startedAt,
+            aborted: Boolean(req.aborted || error?.name === "AbortError"),
+            message: error?.message || String(error)
+          });
+          throw error;
+        } finally {
+          abcRpcInFlightCount = Math.max(abcRpcInFlightCount - 1, 0);
+          req.off("aborted", abortRpc);
+        }
       }
+    });
+    logAbcEvent({
+      event: "abc_request_finish",
+      timestamp: new Date().toISOString(),
+      source: requestSource,
+      cache_hit: cacheHit,
+      coalesced_in_flight: Boolean(inFlight),
+      params: summarizeAbcRpcParams(params)
     });
     res.json({
       success: true,
@@ -2280,6 +2557,7 @@ app.get("/api/abc/orders", requireAuth, requireWorkspaceView, async (req, res) =
       data: Array.isArray(payload.data) ? payload.data : []
     });
   } catch (err) {
+    if (req.aborted) return;
     logServerError("abc/orders", err);
     res.status(500).json({ success: false, error: err.message });
   }
@@ -2418,11 +2696,30 @@ app.post("/api/abc/delete", requireAuth, requireAdminRemarkDeleteAccess, async (
 });
 
 app.get("/api/cod-confirmation/orders", requireAuth, requireWorkspaceView, async (req, res) => {
+  const rawRequestSource = String(req.get("x-cod-request-source") || req.query.requestSource || "unknown").slice(0, 80);
+  const requestSource = /^(initial|search|pagination|refresh|save|retry-save|delete|assignment|bulk-assignment|filter:[a-z-]+|sort|empty-page-fallback)$/.test(rawRequestSource)
+    ? rawRequestSource
+    : "other";
   try {
     const params = codQueryParams(req.query, undefined, req.user);
-    const { data, error } = await supabase.rpc("get_cod_confirmation_orders_paginated", params);
-    if (error) throw new Error(`${error.message}. Ensure sql/get_cod_confirmation_orders_paginated.sql has been run in Supabase.`);
-    const payload = normalizeRpcPayload(data);
+    const cacheKey = buildCodOrdersCacheKey(req.user, params);
+    const canUseCache = String(req.query.refresh || "") !== "1";
+    const result = await getCachedCodOrdersResponse({
+      cacheKey,
+      canUseCache,
+      req,
+      loader: signal => executeCodRpc(params, { req, source: requestSource, signal })
+    });
+    if (req.aborted) return;
+    const payload = result.value;
+    logCodEvent({
+      event: "cod_request_finish",
+      timestamp: new Date().toISOString(),
+      source: requestSource,
+      cache_hit: result.cacheHit,
+      coalesced_in_flight: result.coalesced,
+      params: summarizeCodRpcParams(params)
+    });
     res.json({
       success: true,
       page: Number(payload.page ?? params.p_page),
@@ -2433,6 +2730,7 @@ app.get("/api/cod-confirmation/orders", requireAuth, requireWorkspaceView, async
       data: Array.isArray(payload.data) ? payload.data : []
     });
   } catch (err) {
+    if (req.aborted || err?.name === "AbortError") return;
     logServerError("cod-confirmation/orders", err);
     res.status(500).json({ success: false, error: err.message });
   }
@@ -2440,6 +2738,9 @@ app.get("/api/cod-confirmation/orders", requireAuth, requireWorkspaceView, async
 
 app.get("/api/cod-confirmation/export", requireAuth, requireWorkspaceView, async (req, res) => {
   const view = normalizeAllowed(req.query.view, ["CONFIRMATION", "RETRY", "CONVERSION"], "CONFIRMATION");
+  const rpcAbortController = new AbortController();
+  const abortRpc = () => rpcAbortController.abort();
+  req.once("aborted", abortRpc);
   try {
     const stamp = new Date().toISOString().slice(0, 10);
     const pageSize = 1000;
@@ -2456,9 +2757,11 @@ app.get("/api/cod-confirmation/export", requireAuth, requireWorkspaceView, async
 
     while (pageNo <= 1000) {
       const params = codQueryParams({ ...req.query, page: pageNo }, pageSize, req.user);
-      const { data, error } = await supabase.rpc("get_cod_confirmation_orders_paginated", params);
-      if (error) throw error;
-      const payload = normalizeRpcPayload(data);
+      const payload = await executeCodRpc(params, {
+        req,
+        source: "export",
+        signal: rpcAbortController.signal
+      });
       const rows = Array.isArray(payload.data) ? payload.data : [];
       for (const row of rows) res.write(codCsvLine(row, view));
       if (rows.length < pageSize) break;
@@ -2466,9 +2769,12 @@ app.get("/api/cod-confirmation/export", requireAuth, requireWorkspaceView, async
     }
     res.end();
   } catch (err) {
+    if (req.aborted || err?.name === "AbortError") return;
     logServerError("cod-confirmation/export", err);
     if (!res.headersSent) res.status(500).json({ success: false, error: err.message });
     else res.end();
+  } finally {
+    req.off("aborted", abortRpc);
   }
 });
 
@@ -2483,6 +2789,7 @@ app.post("/api/cod-confirmation/assign-ticket", requireAuth, async (req, res) =>
     if (data.length !== orderIds.length) {
       return res.status(409).json({ success: false, error: "One or more tickets were already assigned." });
     }
+    clearCodOrdersCache();
     res.json({ success: true, updated: data.length, data });
   } catch (err) {
     logServerError("cod-confirmation/assign-ticket", err);
@@ -2500,6 +2807,7 @@ app.post("/api/cod-confirmation/unassign-ticket", requireAuth, async (req, res) 
     if (data.length !== orderIds.length && !isAdminUser(req)) {
       return res.status(409).json({ success: false, error: "One or more tickets are not assigned to you." });
     }
+    clearCodOrdersCache();
     res.json({ success: true, updated: data.length, data });
   } catch (err) {
     logServerError("cod-confirmation/unassign-ticket", err);
@@ -2579,6 +2887,7 @@ app.post("/api/cod-confirmation/save", requireAuth, async (req, res) => {
       req,
       queueType: workspaceView
     });
+    clearCodOrdersCache();
     res.json({ success: true, ...result });
   } catch (err) {
     logServerError("cod-confirmation/save", err);
@@ -2620,6 +2929,7 @@ app.post("/api/cod-confirmation/retry-save", requireAuth, async (req, res) => {
       req,
       queueType: "COD_CONFIRMATION"
     });
+    clearCodOrdersCache();
     res.json({ success: true, ...result });
   } catch (err) {
     logServerError("cod-confirmation/retry-save", err);
@@ -2715,6 +3025,7 @@ app.post("/api/cod-confirmation/delete", requireAuth, requireAdminRemarkDeleteAc
       queueType: workspaceView
     });
     scheduleReportFactsRefresh("cod-delete", { orderIds: [orderId] });
+    clearCodOrdersCache();
     res.json({ success: true, ...result });
   } catch (err) {
     logServerError("cod-confirmation/delete", err);
@@ -3446,6 +3757,9 @@ app.post("/api/ops-workspace/remark", requireAuth, async (req, res) => {
 });
 
 app.get("/api/workspace/orders", requireAuth, async (req, res) => {
+  const rpcAbortController = new AbortController();
+  const abortRpc = () => rpcAbortController.abort();
+  req.once("aborted", abortRpc);
   try {
     const filters = resolveWorkspaceOrderFilters(req.query);
     const { type } = filters;
@@ -3453,7 +3767,8 @@ app.get("/api/workspace/orders", requireAuth, async (req, res) => {
     const requestedPageSize = parseInt(req.query.pageSize, 10) || 50;
     const pageSize = [50, 100].includes(requestedPageSize) ? requestedPageSize : 50;
 
-    const payload = await getWorkspaceOrdersPage(filters, page, pageSize, req.user.id);
+    const payload = await getWorkspaceOrdersPage(filters, page, pageSize, req.user.id, rpcAbortController.signal);
+    if (req.aborted) return;
 
     const rows = Array.isArray(payload.data) ? payload.data : [];
     const totalCount = Number(payload.totalCount ?? payload.total_count ?? 0);
@@ -3488,14 +3803,20 @@ app.get("/api/workspace/orders", requireAuth, async (req, res) => {
     });
 
   } catch (err) {
+    if (req.aborted || err?.name === "AbortError") return;
     res.status(500).json({
       success: false,
       error: err.message
     });
+  } finally {
+    req.off("aborted", abortRpc);
   }
 });
 
 app.get("/api/workspace/export", requireAuth, async (req, res) => {
+  const rpcAbortController = new AbortController();
+  const abortRpc = () => rpcAbortController.abort();
+  req.once("aborted", abortRpc);
   try {
     const filters = resolveWorkspaceOrderFilters(req.query);
     const safeType = filters.type.toLowerCase();
@@ -3509,7 +3830,7 @@ app.get("/api/workspace/export", requireAuth, async (req, res) => {
 
     let page = 1;
     while (true) {
-      const payload = await getWorkspaceOrdersPage(filters, page, exportPageSize, req.user.id);
+      const payload = await getWorkspaceOrdersPage(filters, page, exportPageSize, req.user.id, rpcAbortController.signal);
       const rows = Array.isArray(payload.data) ? payload.data : [];
       if (!rows.length) break;
 
@@ -3523,11 +3844,14 @@ app.get("/api/workspace/export", requireAuth, async (req, res) => {
 
     res.end();
   } catch (err) {
+    if (req.aborted || err?.name === "AbortError") return;
     if (res.headersSent) {
       console.error("workspace export failed after headers sent", err);
       return res.end();
     }
     res.status(500).json({ success: false, error: err.message });
+  } finally {
+    req.off("aborted", abortRpc);
   }
 });
 

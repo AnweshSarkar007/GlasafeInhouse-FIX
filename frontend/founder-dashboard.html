@@ -3955,7 +3955,7 @@
         ${renderPnlRow({ label: "Cancelled Orders", note: "Actual cancelled only: cancelled and not RTO. Cancelled C2P orders remain included. Side percentage is of total orders.", value: summary.orders.cancelled, formatter: value => formatCount(value), sidePct: percentOf(summary.orders.cancelled, summary.orders.total) })}
         ${renderPnlRow({ label: "RTO Orders", note: "Shown as a share of total orders in the applied window.", value: summary.orders.rto, formatter: value => formatCount(value), sidePct: rtoPct })}
         ${renderPnlRow({ label: "No of Pcs Sold", note: "Parsed raw line-item quantities on non-cancelled, non-RTO orders.", value: summary.pieces.totalPiecesSold, formatter: value => formatCount(value) })}
-        ${renderPnlRow({ label: "Total Sales - Cancelled Sales", note: "Sum of order totals excluding every order with a cancellation timestamp.", value: summary.sales.totalSalesAfterCancellations })}
+        ${renderPnlRow({ label: "Total Sales - Cancelled Sales", note: "Sum of order totals excluding only pure cancellations (RTO orders are included).", value: summary.sales.totalSalesAfterCancellations })}
         ${renderPnlRow({ label: "AOV", note: "Delivered sales divided by delivered orders.", value: summary.calculations.aov })}
         ${renderPnlRow({ label: "Delivered Sales", value: summary.sales.deliveredSales })}
         ${renderPnlRow({ label: "GST on Delivered", note: "Flat 18% GST estimated from delivered sales.", value: summary.sales.deliveredGst })}

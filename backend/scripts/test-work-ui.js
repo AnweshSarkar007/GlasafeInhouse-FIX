@@ -34,7 +34,7 @@ async function waitFor(fn, timeout = 2000) {
 
 const ACTION_ID = "11111111-2222-3333-4444-555555555555";
 
-function makeRow() {
+function makeRow(overrides = {}) {
   return {
     order: "52055", order_id_clean: "52055", name: "Test Customer", phone: "9990001112",
     status: "NDR 2", awb: "ABC123", courier: "DELHIVERY", city: "HYDERABAD", state: "Telangana",
@@ -43,7 +43,8 @@ function makeRow() {
     csRemarks: "REATTEMPT", csNote: "sds", opsRemarks: "", opsNote: "",
     csUpdatedAt: "2026-06-08T07:54:41", opsUpdatedAt: null,
     rtoAwb: "", rtoManualDispatchDate: "", rtoCourierPartner: "",
-    hadPreviousNdr: false, ndrToRto: false
+    hadPreviousNdr: false, ndrToRto: false,
+    ...overrides
   };
 }
 
@@ -64,14 +65,29 @@ function makeJourney() {
   ];
 }
 
-function buildDom(user, { captureDelete } = {}) {
+function buildDom(user, { captureDelete, rows = [makeRow()] } = {}) {
   const deleteCalls = [];
   const fetchStub = async (url, opts = {}) => {
     const u = String(url);
     const method = (opts.method || "GET").toUpperCase();
     let body;
     if (u.includes("/api/auth/me")) body = { success: true, user };
-    else if (u.includes("/api/workspace/orders")) body = { success: true, data: [makeRow()], page: 1, pageSize: 50, totalPages: 1, totalCount: 1, stats: {} };
+    else if (u.includes("/api/workspace/orders")) {
+      const request = new URL(u, "http://localhost");
+      let responseRows = rows;
+      const payment = request.searchParams.get("payment") || "ALL";
+      if (payment !== "ALL") {
+        responseRows = responseRows.filter(row => String(row.payment || "").toUpperCase() === payment);
+      }
+      if (request.searchParams.get("type") === "RTO") {
+        responseRows = rows.filter(row => {
+          const status = String(row.status || "").toUpperCase().replaceAll("_", " ");
+          const isReturning = status.includes("IN TRANSIT") || status.includes("RETURNING");
+          return isReturning;
+        });
+      }
+      body = { success: true, data: responseRows, page: 1, pageSize: 50, totalPages: 1, totalCount: responseRows.length, stats: {} };
+    }
     else if (u.includes("/api/workspace/logs/")) body = { success: true, data: makeLogs(), journey: makeJourney() };
     else if (u.includes("/api/workspace/actions/") && method === "DELETE") {
       deleteCalls.push({ url: u, body: JSON.parse(opts.body || "{}") });
@@ -255,6 +271,29 @@ async function run() {
       ![...dc.querySelectorAll("#remarkFilterPanel input[type='checkbox']")].some(input => input.value === "CLAIMED FROM COURIER")
     );
     await delay(50);
+    d.window.close();
+  }
+
+  // ===== RTO transit filter =====
+  console.log("\n[RTO] in-transit filter");
+  {
+    const rtoRows = [
+      makeRow({ order: "RTO-DELIVERED", order_id_clean: "RTO-DELIVERED", status: "RTO", transitDays: 99 }),
+      makeRow({ order: "RTO-IN-TRANSIT", order_id_clean: "RTO-IN-TRANSIT", status: "RTO In Transit", transitDays: 8 }),
+      makeRow({ order: "RTO-DELIVERED-PREPAID", order_id_clean: "RTO-DELIVERED-PREPAID", status: "RTO", payment: "PREPAID", transitDays: 99 })
+    ];
+    const { dom: d } = buildDom(adminUser, { rows: rtoRows });
+    const dc = d.window.document;
+    await waitFor(() => dc.querySelector(".order-card"));
+    dc.querySelector('.tab-btn[data-type="RTO"]').dispatchEvent(new d.window.Event("click", { bubbles: true }));
+    await waitFor(() => dc.querySelectorAll(".order-card").length === 1);
+    await delay(100);
+    const transitLabels = [...dc.querySelectorAll(".transit-line")].map(el => el.textContent.trim());
+    check("All Transit shows only RTO In Transit", transitLabels.length === 1 && transitLabels[0].includes("In transit for 8 days"), JSON.stringify(transitLabels));
+    dc.querySelector("#paymentFilter").value = "COD";
+    dc.querySelector("#paymentFilter").dispatchEvent(new d.window.Event("change", { bubbles: true }));
+    await delay(100);
+    check("COD + All Transit stays payment-filtered", dc.querySelector(".order-top strong")?.textContent.includes("RTO-IN-TRANSIT"));
     d.window.close();
   }
 
