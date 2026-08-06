@@ -30,6 +30,10 @@ as $$
 with params as (
   select
     trim(coalesce(p_search, '')) as search,
+    case when trim(coalesce(p_search, '')) ~ '^#?[0-9]+([[:space:],]+#?[0-9]+)+$'
+      then regexp_split_to_array(regexp_replace(trim(coalesce(p_search, '')), '#', '', 'g'), '[[:space:],]+')
+      else null
+    end as search_order_ids,
     upper(trim(coalesce(p_payment, 'ALL'))) as payment,
     upper(trim(coalesce(p_action_type, 'ALL'))) as action_type,
     upper(trim(coalesce(p_work_status, 'ALL'))) as work_status,
@@ -102,11 +106,14 @@ candidate as (
   where
     (
       p.search = ''
-      or mo.order_id_clean ilike '%' || p.search || '%'
-      or mo.order_id ilike '%' || p.search || '%'
-      or coalesce(mo.customer_name, '') ilike '%' || p.search || '%'
-      or coalesce(mo.phone, '') ilike '%' || p.search || '%'
-      or coalesce(mo.awb, '') ilike '%' || p.search || '%'
+      or (p.search_order_ids is not null and regexp_replace(coalesce(mo.order_id_clean, ''), '^#', '') = any(p.search_order_ids))
+      or (p.search_order_ids is null and (
+        mo.order_id_clean ilike '%' || p.search || '%'
+        or mo.order_id ilike '%' || p.search || '%'
+        or coalesce(mo.customer_name, '') ilike '%' || p.search || '%'
+        or coalesce(mo.phone, '') ilike '%' || p.search || '%'
+        or coalesce(mo.awb, '') ilike '%' || p.search || '%'
+      ))
     )
     and (
       p.payment = 'ALL'

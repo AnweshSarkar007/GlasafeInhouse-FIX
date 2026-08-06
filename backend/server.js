@@ -22,6 +22,10 @@ const {
   normalizeStatusValue
 } = require("./services/workspaceOrderFilters");
 const {
+  matchesMultiOrderId,
+  parseMultiOrderIds
+} = require("./services/orderSearch");
+const {
   CS_ACTIONS,
   buildCsActionPlan,
   cleanText: cleanCsText,
@@ -1504,6 +1508,7 @@ async function getWorkspaceOrdersFallback(params) {
     sortDir
   } = params;
   const searchValue = search.toLowerCase();
+  const multiOrderIds = parseMultiOrderIds(search);
   let rows = await fetchAllMasterOrders();
 
   rows = rows.filter(row =>
@@ -1523,13 +1528,15 @@ async function getWorkspaceOrdersFallback(params) {
   });
 
   if (searchValue) {
-    rows = rows.filter(row => [
-      row.order_id_clean,
-      row.order_id,
-      row.customer_name,
-      row.phone,
-      row.awb
-    ].some(value => String(value || "").toLowerCase().includes(searchValue)));
+    rows = multiOrderIds.length
+      ? rows.filter(row => matchesMultiOrderId(row, multiOrderIds))
+      : rows.filter(row => [
+        row.order_id_clean,
+        row.order_id,
+        row.customer_name,
+        row.phone,
+        row.awb
+      ].some(value => String(value || "").toLowerCase().includes(searchValue)));
   }
 
   if (payment !== "ALL") {
@@ -2697,6 +2704,189 @@ app.post("/api/abc/delete", requireAuth, requireAdminRemarkDeleteAccess, async (
     res.json({ success: true, data });
   } catch (err) {
     logServerError("abc/delete", err);
+    res.status(err.statusCode || 500).json({ success: false, error: err.message });
+  }
+});
+
+// Repeat Customers queue (ABC workspace tab): customers whose last order was
+// delivered exactly 60 IST-calendar days before the reference date. Runs on the
+// same assign/clear/save shape as ABC, but against master_orders rows (each
+// qualifying case maps to one specific anchor order).
+const REPEAT_CUSTOMER_ASSIGNMENT_CONFIG = {
+  table: "master_orders",
+  idCol: "order_id_clean",
+  userCol: "repeat_customer_assigned_to_user_id",
+  nameCol: "repeat_customer_assigned_to_name",
+  viewCol: "repeat_customer_assigned_view",
+  atCol: "repeat_customer_assigned_at",
+  canEdit: canEditAbcWorkspace,
+  missingMessage: "order_id_clean missing"
+};
+
+function repeatCustomerQueryParams(query, currentUser = null) {
+  const requestedPageSize = parseInt(query.pageSize, 10) || 50;
+  const pageSize = Math.min(Math.max(requestedPageSize, 1), 100);
+  return {
+    p_reference_date: parseIsoDateParam(query.referenceDate || query.date) || null,
+    p_search: cleanText(query.search),
+    p_remark_filter: normalizeAllowed(query.remarkFilter, ["ALL", "RECEIVED", "NOT_RECEIVED", "PENDING"], "ALL"),
+    p_order_status_filter: normalizeAllowed(query.orderStatusFilter, ["ALL", "ORDER_PLACED", "ORDER_NOT_PLACED"], "ALL"),
+    p_current_user_id: currentUser?.id || null,
+    p_current_user_role: currentUser?.userRole || null,
+    p_page: Math.max(parseInt(query.page, 10) || 1, 1),
+    p_page_size: pageSize,
+    p_sort_dir: parseSortDir(query.sortDir)
+  };
+}
+
+function normalizeRepeatOrderIdList(body) {
+  const raw = Array.isArray(body?.order_id_clean)
+    ? body.order_id_clean
+    : Array.isArray(body?.orderIdCleans)
+      ? body.orderIdCleans
+      : body?.orderIdClean
+        ? [body.orderIdClean]
+        : [];
+  return [...new Set(raw.map(value => String(value || "").trim()).filter(Boolean))];
+}
+
+app.get("/api/repeat-customers/orders", requireAuth, requireWorkspaceView, async (req, res) => {
+  try {
+    const params = repeatCustomerQueryParams(req.query, req.user);
+    const { data, error } = await supabase.rpc("get_repeat_customers_paginated", params);
+    if (error) throw new Error(`${error.message}. Ensure sql/get_repeat_customers_paginated.sql has been run in Supabase.`);
+    const payload = normalizeRpcPayload(data);
+    res.json({
+      success: true,
+      page: Number(payload.page ?? params.p_page),
+      pageSize: Number(payload.pageSize ?? params.p_page_size),
+      totalCount: Number(payload.totalCount ?? 0),
+      totalPages: Number(payload.totalPages ?? 0),
+      summary: payload.summary || {},
+      referenceDate: payload.referenceDate || null,
+      targetDate: payload.targetDate || null,
+      data: Array.isArray(payload.data) ? payload.data : []
+    });
+  } catch (err) {
+    if (req.aborted) return;
+    logServerError("repeat-customers/orders", err);
+    res.status(500).json({ success: false, error: err.message });
+  }
+});
+
+app.post("/api/repeat-customers/assign-ticket", requireAuth, async (req, res) => {
+  try {
+    const orderIds = normalizeRepeatOrderIdList(req.body);
+    const data = await assignTickets({ ...REPEAT_CUSTOMER_ASSIGNMENT_CONFIG, ids: orderIds, req, view: "REPEAT_CUSTOMERS" });
+    if (!data.length) {
+      return res.status(409).json({ success: false, error: "This ticket is already assigned to another agent." });
+    }
+    if (data.length !== orderIds.length) {
+      return res.status(409).json({ success: false, error: "One or more tickets were already assigned." });
+    }
+    res.json({ success: true, updated: data.length, data });
+  } catch (err) {
+    logServerError("repeat-customers/assign-ticket", err);
+    res.status(err.statusCode || 500).json({ success: false, error: err.message });
+  }
+});
+
+app.post("/api/repeat-customers/unassign-ticket", requireAuth, async (req, res) => {
+  try {
+    const orderIds = normalizeRepeatOrderIdList(req.body);
+    const data = await clearTickets({ ...REPEAT_CUSTOMER_ASSIGNMENT_CONFIG, ids: orderIds, req });
+    if (!data.length) {
+      return res.status(409).json({ success: false, error: "This ticket is not assigned to you." });
+    }
+    if (data.length !== orderIds.length && !isAdminUser(req)) {
+      return res.status(409).json({ success: false, error: "One or more tickets are not assigned to you." });
+    }
+    res.json({ success: true, updated: data.length, data });
+  } catch (err) {
+    logServerError("repeat-customers/unassign-ticket", err);
+    res.status(err.statusCode || 500).json({ success: false, error: err.message });
+  }
+});
+
+app.post("/api/repeat-customers/save", requireAuth, async (req, res) => {
+  try {
+    if (!canEditAbcWorkspace(req)) {
+      return res.status(403).json({ success: false, error: "Workspace edit access required" });
+    }
+
+    const orderIdClean = cleanText(req.body?.order_id_clean || req.body?.orderIdClean);
+    const remark = normalizeAllowed(req.body?.remark, ["", "RECEIVED", "NOT_RECEIVED"], "");
+    const orderStatus = normalizeAllowed(req.body?.order_status || req.body?.orderStatus, ["", "ORDER_PLACED", "ORDER_NOT_PLACED"], "");
+    const reason = cleanText(req.body?.reason);
+    const notes = cleanText(req.body?.notes);
+
+    if (!orderIdClean) {
+      return res.status(400).json({ success: false, error: "order_id_clean missing" });
+    }
+    if (!remark) {
+      return res.status(400).json({ success: false, error: "Valid call outcome is required (RECEIVED or NOT_RECEIVED)" });
+    }
+    if (remark === "RECEIVED" && !orderStatus) {
+      return res.status(400).json({ success: false, error: "Re-order status is required for RECEIVED" });
+    }
+    if (remark === "RECEIVED" && !reason) {
+      return res.status(400).json({ success: false, error: "Reason is required for RECEIVED" });
+    }
+    if (remark === "NOT_RECEIVED" && !notes) {
+      return res.status(400).json({ success: false, error: "Call notes are required for NOT_RECEIVED" });
+    }
+
+    // Claim-before-save ownership check (belt and braces — the RPC enforces it too).
+    const { data: row, error: fetchError } = await supabase
+      .from("master_orders")
+      .select("repeat_customer_assigned_to_user_id")
+      .eq("order_id_clean", orderIdClean)
+      .maybeSingle();
+    if (fetchError) throw fetchError;
+    if (!row?.repeat_customer_assigned_to_user_id) {
+      return res.status(409).json({ success: false, error: "Assign this ticket to yourself before saving." });
+    }
+    if (String(row.repeat_customer_assigned_to_user_id) !== String(req.user.id || "")) {
+      return res.status(409).json({ success: false, error: "This ticket is assigned to another agent." });
+    }
+
+    const { data, error } = await supabase.rpc("save_repeat_customer_case", {
+      p_order_id_clean: orderIdClean,
+      p_agent_name: req.user.employeeName || null,
+      p_agent_user_id: req.user.id || null,
+      p_agent_role: req.user.userRole || null,
+      p_remark: remark,
+      p_order_status: remark === "RECEIVED" ? orderStatus : null,
+      p_reason: remark === "RECEIVED" ? reason : null,
+      p_notes: remark === "NOT_RECEIVED" ? notes : null,
+      p_action_id: crypto.randomUUID()
+    });
+
+    if (error) throw error;
+    res.json({ success: true, data });
+  } catch (err) {
+    logServerError("repeat-customers/save", err);
+    res.status(err.statusCode || 500).json({ success: false, error: err.message });
+  }
+});
+
+app.post("/api/repeat-customers/delete", requireAuth, requireAdminRemarkDeleteAccess, async (req, res) => {
+  try {
+    const orderIdClean = cleanText(req.body?.order_id_clean || req.body?.orderIdClean);
+    if (!orderIdClean) {
+      return res.status(400).json({ success: false, error: "order_id_clean missing" });
+    }
+
+    const { data, error } = await supabase.rpc("delete_repeat_customer_case", {
+      p_order_id_clean: orderIdClean,
+      p_agent_user_id: req.user.id || null,
+      p_agent_name: req.user.employeeName || null
+    });
+
+    if (error) throw error;
+    res.json({ success: true, data });
+  } catch (err) {
+    logServerError("repeat-customers/delete", err);
     res.status(err.statusCode || 500).json({ success: false, error: err.message });
   }
 });

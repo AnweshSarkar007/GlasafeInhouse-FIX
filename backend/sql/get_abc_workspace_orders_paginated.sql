@@ -36,6 +36,10 @@ as $$
 with params as (
   select
     trim(coalesce(p_search, '')) as search,
+    case when trim(coalesce(p_search, '')) ~ '^#?[0-9]+([[:space:],]+#?[0-9]+)+$'
+      then regexp_split_to_array(regexp_replace(trim(coalesce(p_search, '')), '#', '', 'g'), '[[:space:],]+')
+      else null
+    end as search_order_ids,
     case when upper(trim(coalesce(p_date_mode, 'LEAD'))) = 'WORK' then 'WORK' else 'LEAD' end as date_mode,
     p_date_from as date_from,
     p_date_to as date_to,
@@ -337,23 +341,42 @@ team_base as (
     -- Search filter
     and (
       p.search = ''
-      or coalesce(l.customer_name, '') ilike '%' || p.search || '%'
-      or coalesce(l.customer_address, '') ilike '%' || p.search || '%'
-      or coalesce(l.abandoned_cart_link, '') ilike '%' || p.search || '%'
-      or coalesce(l.phone_number, '') ilike '%' || p.search || '%'
-      or coalesce(l.email_id, '') ilike '%' || p.search || '%'
-      or coalesce(l.drop_stage, '') ilike '%' || p.search || '%'
-      or coalesce(l.draft_order_id, '') ilike '%' || p.search || '%'
-      or coalesce(l.remark, '') ilike '%' || p.search || '%'
-      or coalesce(ws.worked_by_names, '') ilike '%' || p.search || '%'
-      or exists (
-        select 1
-        from public.abc_converted_orders c
-        where c.abc_lead_id = l.id
-          and (
-            coalesce(c.shopify_order_id, '') ilike '%' || p.search || '%'
-            or coalesce(c.shopify_order_id_clean, '') ilike '%' || p.search || '%'
+      or (
+        p.search_order_ids is not null
+        and (
+          regexp_replace(coalesce(l.draft_order_id, ''), '^#', '') = any(p.search_order_ids)
+          or exists (
+            select 1
+            from public.abc_converted_orders c
+            where c.abc_lead_id = l.id
+              and (
+                regexp_replace(coalesce(c.shopify_order_id, ''), '^#', '') = any(p.search_order_ids)
+                or regexp_replace(coalesce(c.shopify_order_id_clean, ''), '^#', '') = any(p.search_order_ids)
+              )
           )
+        )
+      )
+      or (
+        p.search_order_ids is null and (
+          coalesce(l.customer_name, '') ilike '%' || p.search || '%'
+          or coalesce(l.customer_address, '') ilike '%' || p.search || '%'
+          or coalesce(l.abandoned_cart_link, '') ilike '%' || p.search || '%'
+          or coalesce(l.phone_number, '') ilike '%' || p.search || '%'
+          or coalesce(l.email_id, '') ilike '%' || p.search || '%'
+          or coalesce(l.drop_stage, '') ilike '%' || p.search || '%'
+          or coalesce(l.draft_order_id, '') ilike '%' || p.search || '%'
+          or coalesce(l.remark, '') ilike '%' || p.search || '%'
+          or coalesce(ws.worked_by_names, '') ilike '%' || p.search || '%'
+          or exists (
+            select 1
+            from public.abc_converted_orders c
+            where c.abc_lead_id = l.id
+              and (
+                coalesce(c.shopify_order_id, '') ilike '%' || p.search || '%'
+                or coalesce(c.shopify_order_id_clean, '') ilike '%' || p.search || '%'
+              )
+          )
+        )
       )
     )
     -- Status filter

@@ -246,6 +246,21 @@ async function runCustomerSync({ argv = process.argv, logger = console, env = pr
     }
   }
 
+  try {
+    const { data, error } = await getSupabase().rpc(
+      "update_shopify_customers_last_order_date",
+      { p_customer_ids: null }
+    );
+    if (error) {
+      throw error;
+    }
+    logger.log(`shopify_customers last_order_date refreshed | Rows changed: ${data ?? 0}`);
+  } catch (error) {
+    logger.log(
+      `shopify_customers last_order_date refresh failed (non-fatal): ${error?.message || error}`
+    );
+  }
+
   logger.log(`SYNC_COUNT_JSON:${totalSyncedCustomers}`);
   logger.log(`Done. Shopify customers synced: ${totalSyncedCustomers}`);
 }

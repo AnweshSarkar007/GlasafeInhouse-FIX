@@ -47,6 +47,9 @@ base_orders as (
     f.shopify_status,
     f.cancelled_at,
     f.current_status,
+    f.cod_cancel_reason_offer_not_applied,
+    f.cod_cancel_reason_client_asked_to_cancel,
+    f.cod_cancel_reason_product_colour_change,
     null::text as tags
   from public.report_order_facts f
   cross join ist_bounds b
@@ -104,6 +107,9 @@ summary as (
     count(*)::int as total_cod_confirmed,
     sum(case when final_status = 'RTO' then 1 else 0 end)::int as total_rto,
     sum(case when final_status = 'Cancelled' then 1 else 0 end)::int as total_cancelled,
+    sum(case when final_status = 'Cancelled' and cod_cancel_reason_offer_not_applied then 1 else 0 end)::int as cancelled_offer_not_applied,
+    sum(case when final_status = 'Cancelled' and cod_cancel_reason_client_asked_to_cancel then 1 else 0 end)::int as cancelled_client_asked_to_cancel,
+    sum(case when final_status = 'Cancelled' and cod_cancel_reason_product_colour_change then 1 else 0 end)::int as cancelled_product_colour_change,
     (count(*) - sum(case when final_status = 'Cancelled' then 1 else 0 end))::int as net_orders,
     round(
       sum(case when final_status = 'RTO' then 1 else 0 end)::numeric * 100
@@ -150,6 +156,9 @@ select jsonb_build_object(
     'totalCodConfirmed', coalesce((select total_cod_confirmed from summary), 0),
     'rto', coalesce((select total_rto from summary), 0),
     'cancelled', coalesce((select total_cancelled from summary), 0),
+    'cancelledOfferNotApplied', coalesce((select cancelled_offer_not_applied from summary), 0),
+    'cancelledClientAskedToCancel', coalesce((select cancelled_client_asked_to_cancel from summary), 0),
+    'cancelledProductColourChange', coalesce((select cancelled_product_colour_change from summary), 0),
     'netDelivered', coalesce((select net_orders from summary), 0),
     'rtoPct', coalesce((select rto_pct from summary), 0),
     'c2p', coalesce((select total_c2p from c2p_summary), 0),

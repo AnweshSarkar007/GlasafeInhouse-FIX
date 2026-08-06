@@ -1,8 +1,8 @@
 # COD confirmation RPC rollout and rollback
 
-The optimized SQL is prepared in `backend/sql/get_cod_confirmation_orders_paginated.sql` and is not applied automatically. Capture the live function definition and baseline `pg_stat_statements` first using `backend/sql/cod_confirmation_diagnostics.sql`.
+The optimized SQL is prepared in `backend/sql/get_cod_confirmation_orders_paginated.sql` and is not applied automatically. The one-off diagnostic and index scripts that supported this rollout (`cod_confirmation_diagnostics.sql`, `cod_confirmation_optimization_indexes.sql`) have been removed from the repo after successful rollout; the optimized function definition itself remains in `backend/sql/`.
 
-Apply the function only after JSON parity checks against the saved live function. Apply each `CREATE INDEX CONCURRENTLY` statement in `backend/sql/cod_confirmation_optimization_indexes.sql` as a separate Supabase SQL Editor execution, followed by a separate `ANALYZE public.master_orders;`.
+Apply the function only after JSON parity checks against the saved live function. Apply each `CREATE INDEX CONCURRENTLY` statement as a separate Supabase SQL Editor execution, followed by a separate `ANALYZE public.master_orders;`.
 
 Rollback:
 

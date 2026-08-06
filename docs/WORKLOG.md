@@ -12,6 +12,42 @@ Append-only, newest entry first. Per `CLAUDE.md`'s Worklog protocol: after each 
 
 ---
 
+## 2026-08-06 - Remove one-off SQL maintenance files
+- What: Removed 29 already-applied one-off SQL scripts from `backend/sql/` and `backend/sql/report/` so the repo keeps only live schema definitions (one file per RPC/table/view plus shared helper functions). Deleted: add-column migrations (8), journey backfills + comment-only patch notes (5), diagnostics/explain/monitoring/repair scripts (6), index recommendation files (7), drop/cleanup scripts (2), and the cron setup script (1). Columns/objects created by the deleted migrations remain documented by the RPC/table files that reference them; `update_order_journey_logs` and `update_shopify_customers_last_order_date` were added to the CLAUDE.md RPC list for CLI structure awareness.
+- Files: `backend/sql/*.sql` (deletions), `CLAUDE.md`, `docs/cod-confirmation-rollout.md`, `docs/WORKLOG.md`
+- Verification: `rg` confirmed no JS/HTML references to any deleted file; rollout doc updated to note the removed diagnostics/index scripts; `git diff --check`.
+- Commit(s): pending in working tree
+
+## 2026-08-06 - Align cron job name with live deployment
+- What: Updated `schedule_shopify_customers_cron.sql` to create the job as `shopify-customers-12-hourly` (matching the live `cron.job` entry verified on 2026-08-06) and made the idempotency guard check both the current and the legacy `shopify-customers-12h` name, so re-running the file can never create a duplicate job.
+- Files: `backend/sql/schedule_shopify_customers_cron.sql`, `docs/WORKLOG.md`
+- Verification: `git diff --check`; live `cron.job` shows exactly one active job (`shopify-customers-12-hourly`, `0 */12 * * *`, jobid 2) with all `cron.job_run_details` runs succeeded and both `backend_url`/`cron_secret` vault secrets set.
+- Commit(s): pending in working tree
+
+## 2026-08-06 - Add Repeat Customers tab to ABC workspace
+- What: Added a Repeat Customers queue as an in-page tab on `abc-workspace.html` (the app's first in-page tab). The queue lists customers whose most recent order (`shopify_customers.last_order_date`) is exactly 60 IST-calendar days before the reference date and whose anchor order is delivered (not RTO/cancelled), resolved through `public.shopify` via the customer-id/email dual path. Added `repeat_customer_*` columns to `master_orders`, three RPCs (`get_repeat_customers_paginated`, `save_repeat_customer_case` with per-field `order_logs` audit and DB-level claim ownership, admin-gated `delete_repeat_customer_case`), and `/api/repeat-customers/{orders,assign-ticket,unassign-ticket,save,delete}` routes reusing the shared assign/clear helpers with a new `REPEAT_CUSTOMER_ASSIGNMENT_CONFIG`. New tab lazy-fetches on first open; one-day cohort, no carry-over.
+- Files: `backend/sql/add_repeat_customer_columns.sql`, `backend/sql/get_repeat_customers_paginated.sql`, `backend/sql/save_repeat_customer_case.sql`, `backend/sql/delete_repeat_customer_case.sql`, `backend/server.js`, `frontend/abc-workspace.html`, `docs/WORKLOG.md`
+- Verification: `npm test` (47 passing); `node scripts/test-work-ui.js` (56 passing); `node --check server.js`; inline-script syntax check; jsdom smoke test of the new tab (26 checks: lazy fetch, cohort label, cards/details, assign, form toggling, save validation/payload, tab switching); `git diff --check`. SQL still needs manual application in the Supabase SQL editor.
+- Commit(s): pending in working tree
+
+## 2026-08-06 - Restore Shopify customer last-order dates
+- What: Added a manually applied schema migration and database RPC that derives each customer's latest synced Shopify order from direct customer IDs plus normalized-email fallback matches. The RPC supports date-window backfills that only move dates forward; customer sync runs an exact full refresh after its upserts and logs any RPC failure without failing the sync.
+- Files: `backend/sql/add_shopify_customers_last_order_date.sql`, `backend/sql/update_shopify_customers_last_order_date.sql`, `backend/shopify/customers/customerSync.js`, `docs/WORKLOG.md`
+- Verification: `npm.cmd test` (47 passing); `node --check backend/shopify/customers/customerSync.js`; SQL reviewed against the existing founder customer email-normalization/index conventions; `git diff --check`.
+- Commit(s): pending in working tree
+
+## 2026-08-04 - Support multi-order ID search across workspaces
+- What: Added exact multi-ID matching for comma-, space-, and line-break-separated numeric order IDs while preserving normal text, phone, and AWB searches. Updated Delivery, OPS, COD, ABC, and CS workspace search hints and their corresponding SQL RPC definitions.
+- Files: `backend/services/orderSearch.js`, `backend/test/orderSearch.test.js`, `backend/server.js`, `backend/sql/get_*_workspace_orders_paginated.sql`, `backend/sql/get_cod_confirmation_orders_paginated.sql`, `frontend/{work,ops-workspace,cod-confirmation,abc-workspace,cs-workspace}.html`, `docs/WORKLOG.md`
+- Verification: `npm.cmd test` (47 passing); `node scripts/test-work-ui.js` (56 passing); `node --check server.js`; multi-ID SQL coverage check; `git diff --check`.
+- Commit(s): pending in working tree
+
+## 2026-08-03 - Fix COD cancelled-reason breakdown aggregation
+- What: Added cancellation-reason fact flags to the COD report RPC, aggregated each only for orders whose final status is `Cancelled`, and emitted the camelCase summary keys consumed by the COD report UI.
+- Files: `backend/sql/report/get_cod_team_report.sql`
+- Verification: Checked the RPC projection, aggregates, and JSON keys against the populated `report_order_facts` fields and `renderCodSummary` consumers; `git diff --check`.
+- Commit(s): pending in working tree
+
 ## 2026-07-27 - Gate short searches across workspaces
 - What: Added shared `meetsSearchThreshold` logic and applied the existing three-character minimum to live search on Work, Ops, CS, and ABC workspace pages. Empty searches still pass through to restore unfiltered results; debounce delays and COD behavior remain unchanged.
 - Files: `frontend/js/helpers.js`, `frontend/work.html`, `frontend/ops-workspace.html`, `frontend/cs-workspace.html`, `frontend/abc-workspace.html`, `docs/WORKLOG.md`
