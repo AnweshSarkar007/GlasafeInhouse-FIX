@@ -158,12 +158,14 @@ cohort as (
       or (p.remark_filter = 'PENDING' and nullif(trim(coalesce(m.repeat_customer_remark, '')), '') is null)
       or (p.remark_filter = 'RECEIVED' and upper(trim(coalesce(m.repeat_customer_remark, ''))) = 'RECEIVED')
       or (p.remark_filter = 'NOT_RECEIVED' and upper(trim(coalesce(m.repeat_customer_remark, ''))) = 'NOT_RECEIVED')
+      or (p.remark_filter = 'HOLD' and upper(trim(coalesce(m.repeat_customer_remark, ''))) = 'HOLD')
     )
-    -- Re-order status filter (only meaningful for RECEIVED rows)
+    -- Re-order status filter; HOLD matches cases held before a re-order decision.
     and (
       p.order_status_filter = 'ALL'
       or (p.order_status_filter = 'ORDER_PLACED' and upper(trim(coalesce(m.repeat_customer_order_status, ''))) = 'ORDER_PLACED')
       or (p.order_status_filter = 'ORDER_NOT_PLACED' and upper(trim(coalesce(m.repeat_customer_order_status, ''))) = 'ORDER_NOT_PLACED')
+      or (p.order_status_filter = 'HOLD' and upper(trim(coalesce(m.repeat_customer_remark, ''))) = 'HOLD')
     )
 ),
 -- Visibility filter: ADMIN sees all; agents see only unassigned or their own.

@@ -5,7 +5,7 @@ drop function if exists public.save_repeat_customer_case(
 -- Save a Repeat Customers call outcome. Mirrors save_cs_workspace_case.sql:
 -- locks the master_orders row, enforces claim-before-save ownership at the DB
 -- level, validates the branch (RECEIVED -> order status + reason required;
--- NOT_RECEIVED -> call notes required), writes per-field audit rows to
+-- NOT_RECEIVED / HOLD -> call notes required), writes per-field audit rows to
 -- order_logs, then auto-releases the assignment.
 --
 -- HAZARD: run this file manually in the Supabase SQL editor.
@@ -61,8 +61,8 @@ begin
   end if;
 
   -- Branch validation
-  if v_remark not in ('RECEIVED', 'NOT_RECEIVED') then
-    raise exception 'Call outcome is required (RECEIVED or NOT_RECEIVED)' using errcode = 'P0001';
+  if v_remark not in ('RECEIVED', 'NOT_RECEIVED', 'HOLD') then
+    raise exception 'Call outcome is required (RECEIVED, NOT_RECEIVED, or HOLD)' using errcode = 'P0001';
   end if;
 
   if v_remark = 'RECEIVED' then
@@ -74,7 +74,7 @@ begin
     end if;
   else
     if v_notes is null then
-      raise exception 'Call notes are required when the call was not received' using errcode = 'P0001';
+      raise exception 'Call notes are required when the call was not received or is on hold' using errcode = 'P0001';
     end if;
   end if;
 
@@ -224,7 +224,7 @@ begin
     repeat_customer_remark = v_remark,
     repeat_customer_order_status = case when v_remark = 'RECEIVED' then v_order_status else null end,
     repeat_customer_reason = case when v_remark = 'RECEIVED' then v_reason else null end,
-    repeat_customer_notes = case when v_remark = 'NOT_RECEIVED' then v_notes else null end,
+    repeat_customer_notes = case when v_remark in ('NOT_RECEIVED', 'HOLD') then v_notes else null end,
     repeat_customer_by = p_agent_name,
     repeat_customer_by_user_id = p_agent_user_id,
     repeat_customer_at = v_now,

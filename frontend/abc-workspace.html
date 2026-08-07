@@ -700,11 +700,13 @@
         <option value="PENDING">Pending</option>
         <option value="RECEIVED">Received</option>
         <option value="NOT_RECEIVED">Not Received</option>
+        <option value="HOLD">Hold</option>
       </select>
       <select id="rcOrderStatusFilter" aria-label="Re-order status filter">
         <option value="ALL" selected>All Re-Order Status</option>
         <option value="ORDER_PLACED">Order Placed</option>
         <option value="ORDER_NOT_PLACED">Order Not Placed</option>
+        <option value="HOLD">Hold</option>
       </select>
       <button type="button" class="btn btn-dark" id="rcRefreshBtn">Refresh</button>
     </div>
@@ -760,6 +762,7 @@
                 <option value="">Select outcome</option>
                 <option value="RECEIVED">Received</option>
                 <option value="NOT_RECEIVED">Not Received</option>
+                <option value="HOLD">Hold</option>
               </select>
             </div>
             <div class="field" id="rcOrderStatusField" hidden>
@@ -1788,7 +1791,7 @@
     const orderStatus = rcOrderStatusSelect.value;
     rcOrderStatusField.hidden = remark !== "RECEIVED";
     rcReasonField.hidden = !(remark === "RECEIVED" && orderStatus);
-    rcNotesField.hidden = remark !== "NOT_RECEIVED";
+    rcNotesField.hidden = !(remark === "NOT_RECEIVED" || remark === "HOLD");
   }
 
   function getRcCardTags(row) {
@@ -1796,7 +1799,8 @@
     const remark = String(row.repeat_customer_remark || "").trim().toUpperCase();
     if (!remark) tags.push('<span class="badge pending">Pending</span>');
     else if (remark === "RECEIVED") tags.push('<span class="badge confirm">Received</span>');
-    else tags.push('<span class="badge neutral">Not Received</span>');
+    else if (remark === "NOT_RECEIVED") tags.push('<span class="badge neutral">Not Received</span>');
+    else if (remark === "HOLD") tags.push('<span class="badge warn">Hold</span>');
     const orderStatus = String(row.repeat_customer_order_status || "").trim().toUpperCase();
     if (orderStatus === "ORDER_PLACED") tags.push('<span class="badge done">Order Placed</span>');
     else if (orderStatus === "ORDER_NOT_PLACED") tags.push('<span class="badge warn">Order Not Placed</span>');
@@ -2132,7 +2136,7 @@
         return;
       }
     } else if (!notes) {
-      PremiumUX.toast("Enter call notes for Not Received.", "error");
+      PremiumUX.toast(`Enter call notes for ${remark === "HOLD" ? "Hold" : "Not Received"}.`, "error");
       return;
     }
     const payload = {
@@ -2140,7 +2144,7 @@
       remark,
       order_status: remark === "RECEIVED" ? orderStatus : "",
       reason: remark === "RECEIVED" ? reason : "",
-      notes: remark === "NOT_RECEIVED" ? notes : ""
+      notes: remark === "NOT_RECEIVED" || remark === "HOLD" ? notes : ""
     };
     const previousKey = rcGetKey(row);
     const previousIndex = rcSelectedIndex;

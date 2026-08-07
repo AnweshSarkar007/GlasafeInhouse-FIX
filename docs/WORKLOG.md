@@ -12,6 +12,12 @@ Append-only, newest entry first. Per `CLAUDE.md`'s Worklog protocol: after each 
 
 ---
 
+## 2026-08-07 - Add Hold outcome to Repeat Customers
+- What: Added Hold as a Repeat Customers call outcome, requiring call notes and preserving the existing re-order decision flow for received calls. Hold is available in both the call-outcome filter and the existing All Re-Order Status filter, where it returns held cases.
+- Files: `frontend/abc-workspace.html`, `backend/server.js`, `backend/sql/get_repeat_customers_paginated.sql`, `backend/sql/save_repeat_customer_case.sql`, `docs/WORKLOG.md`
+- Verification: `node --check backend/server.js`; inline `abc-workspace.html` script syntax check; `npm.cmd test` (47 passing); `git diff --check`.
+- Commit(s): pending in working tree
+
 ## 2026-08-06 - Remove one-off SQL maintenance files
 - What: Removed 29 already-applied one-off SQL scripts from `backend/sql/` and `backend/sql/report/` so the repo keeps only live schema definitions (one file per RPC/table/view plus shared helper functions). Deleted: add-column migrations (8), journey backfills + comment-only patch notes (5), diagnostics/explain/monitoring/repair scripts (6), index recommendation files (7), drop/cleanup scripts (2), and the cron setup script (1). Columns/objects created by the deleted migrations remain documented by the RPC/table files that reference them; `update_order_journey_logs` and `update_shopify_customers_last_order_date` were added to the CLAUDE.md RPC list for CLI structure awareness.
 - Files: `backend/sql/*.sql` (deletions), `CLAUDE.md`, `docs/cod-confirmation-rollout.md`, `docs/WORKLOG.md`

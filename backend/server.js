@@ -2729,8 +2729,8 @@ function repeatCustomerQueryParams(query, currentUser = null) {
   return {
     p_reference_date: parseIsoDateParam(query.referenceDate || query.date) || null,
     p_search: cleanText(query.search),
-    p_remark_filter: normalizeAllowed(query.remarkFilter, ["ALL", "RECEIVED", "NOT_RECEIVED", "PENDING"], "ALL"),
-    p_order_status_filter: normalizeAllowed(query.orderStatusFilter, ["ALL", "ORDER_PLACED", "ORDER_NOT_PLACED"], "ALL"),
+    p_remark_filter: normalizeAllowed(query.remarkFilter, ["ALL", "RECEIVED", "NOT_RECEIVED", "HOLD", "PENDING"], "ALL"),
+    p_order_status_filter: normalizeAllowed(query.orderStatusFilter, ["ALL", "ORDER_PLACED", "ORDER_NOT_PLACED", "HOLD"], "ALL"),
     p_current_user_id: currentUser?.id || null,
     p_current_user_role: currentUser?.userRole || null,
     p_page: Math.max(parseInt(query.page, 10) || 1, 1),
@@ -2815,7 +2815,7 @@ app.post("/api/repeat-customers/save", requireAuth, async (req, res) => {
     }
 
     const orderIdClean = cleanText(req.body?.order_id_clean || req.body?.orderIdClean);
-    const remark = normalizeAllowed(req.body?.remark, ["", "RECEIVED", "NOT_RECEIVED"], "");
+    const remark = normalizeAllowed(req.body?.remark, ["", "RECEIVED", "NOT_RECEIVED", "HOLD"], "");
     const orderStatus = normalizeAllowed(req.body?.order_status || req.body?.orderStatus, ["", "ORDER_PLACED", "ORDER_NOT_PLACED"], "");
     const reason = cleanText(req.body?.reason);
     const notes = cleanText(req.body?.notes);
@@ -2824,7 +2824,7 @@ app.post("/api/repeat-customers/save", requireAuth, async (req, res) => {
       return res.status(400).json({ success: false, error: "order_id_clean missing" });
     }
     if (!remark) {
-      return res.status(400).json({ success: false, error: "Valid call outcome is required (RECEIVED or NOT_RECEIVED)" });
+      return res.status(400).json({ success: false, error: "Valid call outcome is required (RECEIVED, NOT_RECEIVED, or HOLD)" });
     }
     if (remark === "RECEIVED" && !orderStatus) {
       return res.status(400).json({ success: false, error: "Re-order status is required for RECEIVED" });
@@ -2832,8 +2832,8 @@ app.post("/api/repeat-customers/save", requireAuth, async (req, res) => {
     if (remark === "RECEIVED" && !reason) {
       return res.status(400).json({ success: false, error: "Reason is required for RECEIVED" });
     }
-    if (remark === "NOT_RECEIVED" && !notes) {
-      return res.status(400).json({ success: false, error: "Call notes are required for NOT_RECEIVED" });
+    if ((remark === "NOT_RECEIVED" || remark === "HOLD") && !notes) {
+      return res.status(400).json({ success: false, error: `Call notes are required for ${remark}` });
     }
 
     // Claim-before-save ownership check (belt and braces — the RPC enforces it too).
@@ -2858,7 +2858,7 @@ app.post("/api/repeat-customers/save", requireAuth, async (req, res) => {
       p_remark: remark,
       p_order_status: remark === "RECEIVED" ? orderStatus : null,
       p_reason: remark === "RECEIVED" ? reason : null,
-      p_notes: remark === "NOT_RECEIVED" ? notes : null,
+      p_notes: remark === "NOT_RECEIVED" || remark === "HOLD" ? notes : null,
       p_action_id: crypto.randomUUID()
     });
 
