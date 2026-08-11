@@ -31,9 +31,19 @@ with params as (
     upper(trim(coalesce(p_type, 'NDR'))) as type,
     trim(coalesce(p_search, '')) as search,
     case when trim(coalesce(p_search, '')) ~ '^#?[0-9]+([[:space:],]+#?[0-9]+)+$'
-      then regexp_split_to_array(regexp_replace(trim(coalesce(p_search, '')), '#', '', 'g'), '[[:space:],]+')
+      then (
+        select array_agg(t) filter (where length(t) <= 6)
+        from unnest(regexp_split_to_array(regexp_replace(trim(coalesce(p_search, '')), '#', '', 'g'), '[[:space:],]+')) as t
+      )
       else null
     end as search_order_ids,
+    case when trim(coalesce(p_search, '')) ~ '^#?[0-9]+([[:space:],]+#?[0-9]+)+$'
+      then (
+        select array_agg(t) filter (where length(t) > 6)
+        from unnest(regexp_split_to_array(regexp_replace(trim(coalesce(p_search, '')), '#', '', 'g'), '[[:space:],]+')) as t
+      )
+      else null
+    end as search_awbs,
     upper(trim(coalesce(p_payment, 'ALL'))) as payment,
     p_transit_days as transit_days,
     upper(trim(coalesce(p_previous_ndr, 'ALL'))) as previous_ndr,
@@ -114,7 +124,8 @@ candidate_scope as materialized (
     and (
       p.search = ''
       or (p.search_order_ids is not null and regexp_replace(coalesce(mo.order_id_clean, ''), '^#', '') = any(p.search_order_ids))
-      or (p.search_order_ids is null and (mo.order_id_clean ilike '%' || p.search || '%' or mo.order_id ilike '%' || p.search || '%' or mo.customer_name ilike '%' || p.search || '%' or mo.phone ilike '%' || p.search || '%' or mo.awb ilike '%' || p.search || '%'))
+      or (p.search_awbs is not null and coalesce(mo.awb, '') = any(p.search_awbs))
+      or (p.search_order_ids is null and p.search_awbs is null and (mo.order_id_clean ilike '%' || p.search || '%' or mo.order_id ilike '%' || p.search || '%' or mo.customer_name ilike '%' || p.search || '%' or mo.phone ilike '%' || p.search || '%' or mo.awb ilike '%' || p.search || '%'))
     )
     and (p.payment = 'ALL' or (p.payment = 'COD' and upper(trim(coalesce(mo.payment_method, ''))) = 'COD') or (p.payment = 'PREPAID' and upper(trim(coalesce(mo.payment_method, ''))) = 'PREPAID') or (p.payment = 'UNDEFINED' and upper(trim(coalesce(mo.payment_method, ''))) not in ('COD', 'PREPAID')))
     and ((p.transit_days is null and (p.type <> 'RTO' or upper(replace(trim(coalesce(mo.current_status, '')), '_', ' ')) like '%IN TRANSIT%' or upper(replace(trim(coalesce(mo.current_status, '')), '_', ' ')) like '%RETURNING%')) or (p.type in ('NDR', 'OFD') and mo.transit_days > p.transit_days) or (p.type = 'RTO' and mo.transit_days > p.transit_days and (upper(replace(trim(coalesce(mo.current_status, '')), '_', ' ')) like '%IN TRANSIT%' or upper(replace(trim(coalesce(mo.current_status, '')), '_', ' ')) like '%RETURNING%')) or (p.type = 'SEARCH' and upper(replace(trim(coalesce(mo.current_status, '')), '_', ' ')) in ('READY FOR PICKUP', 'READY TO SHIP', 'SHIPPED', 'IN TRANSIT', 'OUT FOR DELIVERY', 'OFD') and mo.transit_days > p.transit_days))
@@ -122,7 +133,7 @@ candidate_scope as materialized (
     and (p.type <> 'OFD' or p.previous_ndr = 'ALL' or (p.previous_ndr = 'PREVIOUS_NDR' and exists (select 1 from public.order_journey_logs x where x.order_id_clean = mo.order_id_clean and x.event_type = 'NDR' and x.event_date < (select today_india from params))) or (p.previous_ndr = 'FRESH_OFD' and not exists (select 1 from public.order_journey_logs x where x.order_id_clean = mo.order_id_clean and x.event_type = 'NDR' and x.event_date < (select today_india from params))))
     and (p.rto_journey = 'ALL' or (p.rto_journey = 'NDR_TO_RTO' and coalesce(mo.transition_tags, '{}') @> array['NDR_TO_RTO']::text[]) or (p.rto_journey = 'DIRECT_RTO' and not (coalesce(mo.transition_tags, '{}') @> array['NDR_TO_RTO']::text[])))
     and (p.transition_tag = 'ALL' or coalesce(mo.transition_tags, '{}') @> array[p.transition_tag]::text[])
-    and ((p.remark = '' and p.remarks is null) or (p.remark <> '' and (upper(trim(coalesce(mo.cs_remarks, ''))) = p.remark or upper(trim(coalesce(mo.ops_remarks, ''))) = p.remark or upper(trim(coalesce(mo.cs_notes, ''))) = p.remark or upper(trim(coalesce(mo.ops_notes, ''))) = p.remark)) or (p.remarks is not null and (upper(trim(coalesce(mo.cs_remarks, ''))) = any(p.remarks) or upper(trim(coalesce(mo.ops_remarks, ''))) = any(p.remarks) or upper(trim(coalesce(mo.cs_notes, ''))) = any(p.remarks) or upper(trim(coalesce(mo.ops_notes, ''))) = any(p.remarks)))
+    and ((p.remark = '' and p.remarks is null) or (p.remark <> '' and (upper(trim(coalesce(mo.cs_remarks, ''))) = p.remark or upper(trim(coalesce(mo.ops_remarks, ''))) = p.remark or upper(trim(coalesce(mo.cs_notes, ''))) = p.remark or upper(trim(coalesce(mo.ops_notes, ''))) = p.remark)) or (p.remarks is not null and (upper(trim(coalesce(mo.cs_remarks, ''))) = any(p.remarks) or upper(trim(coalesce(mo.ops_remarks, ''))) = any(p.remarks) or upper(trim(coalesce(mo.cs_notes, ''))) = any(p.remarks) or upper(trim(coalesce(mo.ops_notes, ''))) = any(p.remarks))))
 ),
 team_scope as materialized (
   select * from candidate_scope
@@ -155,5 +166,6 @@ select jsonb_build_object(
   ) order by p.done_today asc, case when (select sort_dir from params) = 'asc' then p.order_date end asc nulls last, case when (select sort_dir from params) = 'desc' then p.order_date end desc nulls last, p.id asc) from paged p), '[]'::jsonb)
 )
 from stats s;
+$function$;
 
 notify pgrst, 'reload schema';

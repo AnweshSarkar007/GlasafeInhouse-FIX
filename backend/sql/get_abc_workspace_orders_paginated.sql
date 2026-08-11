@@ -421,7 +421,7 @@ summary as (
     count(*) filter (where tag_status = 'NO_ID')::int as no_id_count,
     count(*) filter (where tag_status = 'SHOPIFY_MISMATCH')::int as mismatch_count,
     count(*) filter (where is_old_abc)::int as old_abc_count,
-    count(*) filter (where upper(trim(coalesce(remark, ''))) = 'CANCEL')::int as cancel_count
+    count(*) filter (where upper(trim(coalesce(remark, ''))) like 'CANCEL%')::int as cancel_count
   from team_base
 ),
 visible_total as (

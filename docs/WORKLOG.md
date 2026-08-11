@@ -12,6 +12,18 @@ Append-only, newest entry first. Per `CLAUDE.md`'s Worklog protocol: after each 
 
 ---
 
+## 2026-08-11 - Split ABC cancel remarks into sub-reasons
+- What: Replaced the generic ABC CANCEL outcome with six specific cancellation reasons across the save picker, remark filter, and backend allowlist. Updated cancel badge styling and the SQL cancel summary aggregate to recognize all CANCEL-prefixed values, including historical plain-CANCEL rows.
+- Files: `frontend/abc-workspace.html`, `backend/server.js`, `backend/sql/get_abc_workspace_orders_paginated.sql`, `docs/WORKLOG.md`
+- Verification: `node --check backend/server.js`; inline `abc-workspace.html` script syntax check; `npm.cmd test` (47 passing); `git diff --check`.
+- Commit(s): pending in working tree
+
+## 2026-08-10 - Match multi-search AWB numbers
+- What: Extended numeric multi-token search to bucket order IDs (up to 6 digits) and AWBs (more than 6 digits), returning exact matches from either bucket across all AWB-backed workspace RPCs. Updated the workspace RPC fallback to use the same matching behavior and repaired pre-existing missing closing syntax in the workspace RPC SQL definition.
+- Files: `backend/sql/get_workspace_orders_paginated.sql`, `backend/sql/get_ops_workspace_orders_paginated.sql`, `backend/sql/get_cs_workspace_orders_paginated.sql`, `backend/sql/get_cod_confirmation_orders_paginated.sql`, `backend/sql/get_repeat_customers_paginated.sql`, `backend/services/orderSearch.js`, `backend/server.js`, `backend/test/orderSearch.test.js`, `docs/WORKLOG.md`
+- Verification: `node --test test/orderSearch.test.js` (3 passing); `node scripts/test-work-ui.js` (56 passed); `npm.cmd test` (47 passing); `git diff --check`.
+- Commit(s): pending in working tree
+
 ## 2026-08-07 - Add Hold outcome to Repeat Customers
 - What: Added Hold as a Repeat Customers call outcome, requiring call notes and preserving the existing re-order decision flow for received calls. Hold is available in both the call-outcome filter and the existing All Re-Order Status filter, where it returns held cases.
 - Files: `frontend/abc-workspace.html`, `backend/server.js`, `backend/sql/get_repeat_customers_paginated.sql`, `backend/sql/save_repeat_customer_case.sql`, `docs/WORKLOG.md`

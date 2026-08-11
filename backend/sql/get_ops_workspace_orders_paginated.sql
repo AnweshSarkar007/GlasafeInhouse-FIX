@@ -41,9 +41,19 @@ with params as (
   select
     trim(coalesce(p_search, '')) as search,
     case when trim(coalesce(p_search, '')) ~ '^#?[0-9]+([[:space:],]+#?[0-9]+)+$'
-      then regexp_split_to_array(regexp_replace(trim(coalesce(p_search, '')), '#', '', 'g'), '[[:space:],]+')
+      then (
+        select array_agg(t) filter (where length(t) <= 6)
+        from unnest(regexp_split_to_array(regexp_replace(trim(coalesce(p_search, '')), '#', '', 'g'), '[[:space:],]+')) as t
+      )
       else null
     end as search_order_ids,
+    case when trim(coalesce(p_search, '')) ~ '^#?[0-9]+([[:space:],]+#?[0-9]+)+$'
+      then (
+        select array_agg(t) filter (where length(t) > 6)
+        from unnest(regexp_split_to_array(regexp_replace(trim(coalesce(p_search, '')), '#', '', 'g'), '[[:space:],]+')) as t
+      )
+      else null
+    end as search_awbs,
     case when p_date_from is not null then (p_date_from::timestamp at time zone 'Asia/Kolkata') end as start_at,
     case when p_date_to is not null then ((p_date_to + 1)::timestamp at time zone 'Asia/Kolkata') end as end_at,
     upper(trim(coalesce(p_awb_filter, 'ALL'))) as awb_filter,
@@ -87,7 +97,8 @@ base_scope as materialized (
     (
       p.search = ''
       or (p.search_order_ids is not null and regexp_replace(coalesce(mo.order_id_clean, ''), '^#', '') = any(p.search_order_ids))
-      or (p.search_order_ids is null and (
+      or (p.search_awbs is not null and coalesce(mo.awb, '') = any(p.search_awbs))
+      or (p.search_order_ids is null and p.search_awbs is null and (
         mo.order_id_clean ilike '%' || p.search || '%'
         or mo.order_id ilike '%' || p.search || '%'
         or coalesce(mo.awb, '') ilike '%' || p.search || '%'

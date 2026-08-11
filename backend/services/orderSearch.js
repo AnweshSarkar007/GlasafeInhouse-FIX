@@ -2,27 +2,36 @@ function cleanOrderId(value) {
   return String(value || "").trim().replace(/^#/, "");
 }
 
-// Multiple numeric values are deliberately treated as order IDs only. This
-// keeps ordinary searches such as "Ravi Kumar" and phone/AWB searches intact.
-function parseMultiOrderIds(value) {
+// Multiple numeric values are grouped into exact-match order-ID and AWB buckets.
+// Normal text and single-token searches retain their usual substring behavior.
+function classifyMultiSearchTokens(value) {
   const text = String(value || "").trim();
-  if (!text) return [];
+  if (!text) return null;
 
   const values = text.split(/[\s,]+/).filter(Boolean);
   if (values.length < 2 || !values.every(item => /^#?\d+$/.test(item))) {
-    return [];
+    return null;
   }
 
-  return [...new Set(values.map(cleanOrderId))];
+  const orderIds = [];
+  const awbs = [];
+  for (const value of values.map(cleanOrderId)) {
+    const bucket = value.length <= 6 ? orderIds : awbs;
+    if (!bucket.includes(value)) bucket.push(value);
+  }
+
+  return { orderIds, awbs };
 }
 
-function matchesMultiOrderId(row, orderIds) {
-  if (!orderIds.length) return false;
-  return orderIds.includes(cleanOrderId(row?.order_id_clean || row?.order_id));
+function matchesMultiSearchTokens(row, { orderIds = [], awbs = [] } = {}) {
+  return (
+    orderIds.includes(cleanOrderId(row?.order_id_clean || row?.order_id)) ||
+    awbs.includes(String(row?.awb || "").trim())
+  );
 }
 
 module.exports = {
+  classifyMultiSearchTokens,
   cleanOrderId,
-  matchesMultiOrderId,
-  parseMultiOrderIds
+  matchesMultiSearchTokens
 };

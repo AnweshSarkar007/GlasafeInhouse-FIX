@@ -22,8 +22,8 @@ const {
   normalizeStatusValue
 } = require("./services/workspaceOrderFilters");
 const {
-  matchesMultiOrderId,
-  parseMultiOrderIds
+  classifyMultiSearchTokens,
+  matchesMultiSearchTokens
 } = require("./services/orderSearch");
 const {
   CS_ACTIONS,
@@ -1508,7 +1508,7 @@ async function getWorkspaceOrdersFallback(params) {
     sortDir
   } = params;
   const searchValue = search.toLowerCase();
-  const multiOrderIds = parseMultiOrderIds(search);
+  const multiSearchTokens = classifyMultiSearchTokens(search);
   let rows = await fetchAllMasterOrders();
 
   rows = rows.filter(row =>
@@ -1528,8 +1528,8 @@ async function getWorkspaceOrdersFallback(params) {
   });
 
   if (searchValue) {
-    rows = multiOrderIds.length
-      ? rows.filter(row => matchesMultiOrderId(row, multiOrderIds))
+    rows = multiSearchTokens
+      ? rows.filter(row => matchesMultiSearchTokens(row, multiSearchTokens))
       : rows.filter(row => [
         row.order_id_clean,
         row.order_id,
@@ -2222,7 +2222,12 @@ async function clearCodAssignment({ orderIds, req }) {
 
 const ABC_REMARKS = [
   "CONFIRM",
-  "CANCEL",
+  "CANCEL (PRICE)",
+  "CANCEL (DELIVERY CONCERN)",
+  "CANCEL (NEED FAMILY APPROVAL)",
+  "CANCEL (COMPARING BRANDS)",
+  "CANCEL (PAYMENT ISSUES)",
+  "CANCEL (JUST BROWSING)",
   "HOLD",
   "ALREADY PLACED ORDER PREVIOUSLY",
   "NO RESPONSE/DISCONNECTED",

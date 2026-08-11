@@ -631,7 +631,12 @@
             <select id="remarkSelect">
               <option value="">Select remark</option>
               <option value="CONFIRM">CONFIRM</option>
-              <option value="CANCEL">CANCEL</option>
+              <option value="CANCEL (Price)">CANCEL (Price)</option>
+              <option value="CANCEL (Delivery Concern)">CANCEL (Delivery Concern)</option>
+              <option value="CANCEL (Need Family Approval)">CANCEL (Need Family Approval)</option>
+              <option value="CANCEL (Comparing Brands)">CANCEL (Comparing Brands)</option>
+              <option value="CANCEL (Payment Issues)">CANCEL (Payment Issues)</option>
+              <option value="CANCEL (Just Browsing)">CANCEL (Just Browsing)</option>
               <option value="HOLD">HOLD</option>
               <option value="ALREADY PLACED ORDER PREVIOUSLY">Already placed order previously</option>
               <option value="NO RESPONSE/DISCONNECTED">No Response/Disconnected</option>
@@ -807,7 +812,12 @@
 
   const REMARKS = [
     { value: "CONFIRM", label: "CONFIRM" },
-    { value: "CANCEL", label: "CANCEL" },
+    { value: "CANCEL (Price)", label: "CANCEL (Price)" },
+    { value: "CANCEL (Delivery Concern)", label: "CANCEL (Delivery Concern)" },
+    { value: "CANCEL (Need Family Approval)", label: "CANCEL (Need Family Approval)" },
+    { value: "CANCEL (Comparing Brands)", label: "CANCEL (Comparing Brands)" },
+    { value: "CANCEL (Payment Issues)", label: "CANCEL (Payment Issues)" },
+    { value: "CANCEL (Just Browsing)", label: "CANCEL (Just Browsing)" },
     { value: "HOLD", label: "HOLD" },
     { value: "ALREADY PLACED ORDER PREVIOUSLY", label: "Already placed order previously" },
     { value: "NO RESPONSE/DISCONNECTED", label: "No Response/Disconnected" },
@@ -999,7 +1009,7 @@
     const remark = String(row.remark || "").trim().toUpperCase();
     if (!remark) return "";
     if (remark === "CONFIRM") return '<span class="badge confirm">CONFIRM</span>';
-    if (remark === "CANCEL") return '<span class="badge cancel">CANCEL</span>';
+    if (remark.startsWith("CANCEL")) return `<span class="badge cancel">${escapeHtml(row.remark)}</span>`;
     if (remark === "HOLD") return '<span class="badge warn">HOLD</span>';
     return `<span class="badge neutral">${escapeHtml(row.remark)}</span>`;
   }
@@ -1037,7 +1047,7 @@
     }
     const canDelete = currentUser?.userRole === "ADMIN" && currentUser?.remarkDeleteAccess !== false;
     const parts = [
-      `<span class="badge ${row.remark === "CONFIRM" ? "confirm" : row.remark === "CANCEL" ? "cancel" : row.remark === "HOLD" ? "warn" : "neutral"}">Remark - ${escapeHtml(row.remark)}</span>`,
+      `<span class="badge ${row.remark === "CONFIRM" ? "confirm" : row.remark && row.remark.startsWith("CANCEL") ? "cancel" : row.remark === "HOLD" ? "warn" : "neutral"}">Remark - ${escapeHtml(row.remark)}</span>`,
       `<span class="summary-text">Notes (If Any) - ${escapeHtml(row.notes || "-")}</span>`,
       `<span class="summary-text">Draft Order ID - ${escapeHtml(row.draft_order_id || "-")}</span>`,
       `<span class="summary-text">Saved by - ${escapeHtml(row.called_by_name || "-")}</span>`,
