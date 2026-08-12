@@ -188,16 +188,21 @@ async function updateMasterOrders(orderIds = null, options = {}) {
 
   changedOrderIds = uniqueOrderIds(changedOrderIds);
   result.changedOrderIds = changedOrderIds;
+  // Report facts also depend on source-only fields such as Shopify tags. A
+  // scoped sync can therefore need a facts refresh even when master_orders
+  // itself did not change.
+  const reportRefreshOrderIds = uniqueOrderIds([
+    ...changedOrderIds,
+    ...(isFullRefresh ? [] : scopedOrderIds)
+  ]);
   console.log("updateMasterOrders completed");
   console.log(`CHANGED_ORDER_IDS_JSON:${JSON.stringify(changedOrderIds)}`);
 
   if (!changedOrderIds.length) {
     console.log("updateOrderJourneyLogs skipped (no changed master orders)");
-    perfLog("updateMasterOrders", "total", scopeStart, { success: true, changedOrderCount: 0 });
-    return result;
   }
 
-  if (!skipJourneyLogs) {
+  if (changedOrderIds.length && !skipJourneyLogs) {
     console.log(`updateOrderJourneyLogs started for ${changedOrderIds.length} changed order(s)`);
 
     for (let i = 0; i < changedOrderIds.length; i += MASTER_UPDATE_BATCH_SIZE) {
@@ -220,14 +225,14 @@ async function updateMasterOrders(orderIds = null, options = {}) {
     }
 
     console.log("updateOrderJourneyLogs completed");
-  } else {
+  } else if (changedOrderIds.length) {
     console.log(`updateOrderJourneyLogs skipped for ${changedOrderIds.length} changed order(s) because historical import mode is enabled`);
   }
 
   // Refresh facts in smaller batches - non-fatal so a timeout here never fails the upload.
   let refreshFailed = false;
-  for (let i = 0; i < changedOrderIds.length; i += REPORT_REFRESH_BATCH_SIZE) {
-    const batch = changedOrderIds.slice(i, i + REPORT_REFRESH_BATCH_SIZE);
+  for (let i = 0; i < reportRefreshOrderIds.length; i += REPORT_REFRESH_BATCH_SIZE) {
+    const batch = reportRefreshOrderIds.slice(i, i + REPORT_REFRESH_BATCH_SIZE);
     const batchStart = Date.now();
     const batchNo = Math.floor(i / REPORT_REFRESH_BATCH_SIZE) + 1;
     const batchFailed = await refreshReportFactsChunk(batch, {
@@ -244,13 +249,18 @@ async function updateMasterOrders(orderIds = null, options = {}) {
   }
 
   if (refreshFailed) {
-    console.warn(`report_order_facts refresh completed with errors for some batches (${changedOrderIds.length} total orders). Check [perf] logs above.`);
+    console.warn(`report_order_facts refresh completed with errors for some batches (${reportRefreshOrderIds.length} total orders). Check [perf] logs above.`);
   } else {
-    console.log(`report_order_facts refreshed for ${changedOrderIds.length} order(s)`);
+    console.log(`report_order_facts refreshed for ${reportRefreshOrderIds.length} order(s)`);
   }
 
   result.refreshFailed = refreshFailed;
-  perfLog("updateMasterOrders", "total", scopeStart, { success: true, changedOrderCount: changedOrderIds.length, refreshFailed });
+  perfLog("updateMasterOrders", "total", scopeStart, {
+    success: true,
+    changedOrderCount: changedOrderIds.length,
+    reportRefreshOrderCount: reportRefreshOrderIds.length,
+    refreshFailed
+  });
   return result;
 }
 

@@ -12,6 +12,18 @@ Append-only, newest entry first. Per `CLAUDE.md`'s Worklog protocol: after each 
 
 ---
 
+## 2026-08-12 - Merge CS and COD team performance roster
+- What: Combined CS and COD into one `CS & COD` Team Performance card, unioning and deduplicating agents from both team codes. Trimmed CS call columns and surfaced COD Confirmed/COD Converted To Prepaid in the merged screen and print tables; new assignments target canonical `CS`.
+- Files: `frontend/report.html`, `docs/WORKLOG.md`
+- Verification: inline `report.html` script syntax check; `git diff --check`
+- Commit(s): pending in working tree
+
+## 2026-08-12 - Refresh team facts for Shopify tag-only updates
+- What: Ensured scoped syncs refresh `report_order_facts` for every requested order, even when `master_orders` has no changed fields. This keeps late-added Shopify ABC tags available to the team report.
+- Files: `backend/services/updateMasterOrders.js`, `docs/WORKLOG.md`
+- Verification: `npm.cmd test` (47 passing)
+- Commit(s): pending in working tree
+
 ## 2026-08-11 - Split ABC cancel remarks into sub-reasons
 - What: Replaced the generic ABC CANCEL outcome with six specific cancellation reasons across the save picker, remark filter, and backend allowlist. Updated cancel badge styling and the SQL cancel summary aggregate to recognize all CANCEL-prefixed values, including historical plain-CANCEL rows.
 - Files: `frontend/abc-workspace.html`, `backend/server.js`, `backend/sql/get_abc_workspace_orders_paginated.sql`, `docs/WORKLOG.md`

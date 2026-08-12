@@ -2146,10 +2146,26 @@
     const TP_TEAM_DEFS = [
       { code: "DISPATCH_OPS", label: "DISPATCH OPS" },
       { code: "OFD_NDR_RTO",  label: "OFD / NDR / RTO" },
-      { code: "COD",          label: "COD" },
       { code: "ABC",          label: "ABC" },
-      { code: "CS",           label: "CS" }
+      { code: "CS",           label: "CS & COD", mergeCodes: ["CS", "COD"] }
     ];
+
+    function getTpTeamAgents(def, report = state.tpReport) {
+      const teams = report?.teams || [];
+      const codes = def.mergeCodes || [def.code];
+      const seen = new Set();
+      const agents = [];
+      for (const code of codes) {
+        const team = teams.find(item => item.team_code === code);
+        for (const agent of (team?.agents || [])) {
+          const agentId = String(agent.agent_user_id);
+          if (seen.has(agentId)) continue;
+          seen.add(agentId);
+          agents.push(agent);
+        }
+      }
+      return agents;
+    }
 
     function escapeAttr(value) {
       return String(value ?? "").replace(/"/g, "&quot;");
@@ -2213,13 +2229,14 @@
       });
     }
 
-    function buildTpStackOptions(teamCode, assignmentsByAgent) {
+    function buildTpStackOptions(teamCode, assignmentsByAgent, mergeCodes = null) {
       const options = ['<option value="">Choose agent</option>'];
+      const bucket = mergeCodes || [teamCode];
       for (const agent of (state.agents || [])) {
         const assigned = assignmentsByAgent.get(String(agent.id));
-        const disabled = assigned && assigned.teamCode === teamCode;
+        const disabled = assigned && bucket.includes(assigned.teamCode);
         const suffix = assigned
-          ? assigned.teamCode === teamCode
+          ? bucket.includes(assigned.teamCode)
             ? " (already in this stack)"
             : ` (in ${assigned.teamName})`
           : "";
@@ -2382,15 +2399,11 @@
       const heading = dateLabel
         ? `Team Performance Report — ${dateLabel}`
         : "Team Performance Report";
-      const teams = report.teams || [];
-      const orderedTeams = ["DISPATCH_OPS", "OFD_NDR_RTO", "COD", "ABC", "CS"];
-      const teamMap = new Map(teams.map(team => [team.team_code, team]));
-
       return `
         <div class="productivity-print-titlebar">
           <h1>${escapeHtml(heading)}</h1>
         </div>
-        ${orderedTeams.map(teamCode => buildTpPrintTable(teamCode, teamMap.get(teamCode) || { agents: [], totals: {} })).join("")}
+        ${TP_TEAM_DEFS.map(def => buildTpPrintTable(def.code, { agents: getTpTeamAgents(def, report), totals: {} })).join("")}
       `;
     }
 
@@ -2465,14 +2478,31 @@
         inboundGroup,
         outboundGroup
       ];
+      const inboundGroupCsOnly = {
+        label: "Inbound",
+        columns: [
+          { key: "inbound_answered", label: "Answered", className: "num" },
+          { key: "inbound_abandoned", label: "Abandoned", className: "num" }
+        ]
+      };
+      const outboundGroupCsOnly = {
+        label: "Outbound",
+        columns: [
+          { key: "outbound_answered", label: "Answered", className: "num" },
+          { key: "outbound_not_answered", label: "Unanswered", className: "num" }
+        ]
+      };
+      const callGroupsCsOnly = [inboundGroupCsOnly, outboundGroupCsOnly];
       const outboundOnlyGroups = [
         outboundGroup
       ];
 
       const configs = {
         CS: {
-          groups: callGroups,
+          groups: callGroupsCsOnly,
           singles: [
+            { key: "cod_confirmed", label: "COD Confirmed", className: "num" },
+            { key: "cod_c2p", label: "COD Converted To Prepaid", className: "num" },
             { key: "talk_time_seconds", label: "Total Talktime (HH:MM)", className: "num", formatter: formatDuration },
             { key: "kwik_assigned", label: "Assigned", className: "num" },
             { key: "kwik_resolved", label: "Resolved", className: "num" },
@@ -2488,15 +2518,6 @@
             { key: "abc_cod_orders", label: "COD Orders", className: "num" },
             { key: "abc_prepaid_orders", label: "Prepaid Orders", className: "num" },
             { key: "abc_total_order_value", label: "Total Order Value", className: "num", formatter: formatTpMoney },
-            { key: "talk_time_seconds", label: "Total Talktime (HH:MM)", className: "num", formatter: formatDuration },
-            { key: "productive_seconds", label: "Total Productive Hours", className: "num", formatter: formatDuration }
-          ]
-        },
-        COD: {
-          groups: outboundOnlyGroups,
-          singles: [
-            { key: "cod_confirmed", label: "COD Confirmed", className: "num" },
-            { key: "cod_c2p", label: "COD Converted To Prepaid", className: "num" },
             { key: "talk_time_seconds", label: "Total Talktime (HH:MM)", className: "num", formatter: formatDuration },
             { key: "productive_seconds", label: "Total Productive Hours", className: "num", formatter: formatDuration }
           ]
@@ -2682,12 +2703,10 @@
     function renderTpTeams() {
       if (!el.tpTeamGrid) return;
       const report = state.tpReport;
-      const teams = report?.teams || TP_TEAM_DEFS.map(d => ({ team_code: d.code, team_name: d.label, agents: [], totals: {} }));
       const editable = tpIsEditMode();
       const assignmentsByAgent = getTpAssignmentsByAgent(report);
       el.tpTeamGrid.innerHTML = TP_TEAM_DEFS.map(def => {
-        const teamData = teams.find(t => t.team_code === def.code) || { agents: [] };
-        const teamAgents = teamData.agents || [];
+        const teamAgents = getTpTeamAgents(def, report);
         const teamCount = teamAgents.length;
         return `
           <article class="productivity-team" data-tp-team="${escapeAttr(def.code)}"
@@ -2708,7 +2727,7 @@
                   <label class="field-group" style="gap:6px;">
                     <span class="field-label" style="margin:0;">Add Agent</span>
                     <select class="filter-input productivity-team-select" data-tp-stack-select="${escapeAttr(def.code)}">
-                      ${buildTpStackOptions(def.code, assignmentsByAgent)}
+                      ${buildTpStackOptions(def.code, assignmentsByAgent, def.mergeCodes)}
                     </select>
                   </label>
                   <button type="button" class="btn btn-ghost" data-tp-stack-add="${escapeAttr(def.code)}">Add</button>
@@ -2750,15 +2769,18 @@
       if (!agentUserId) return;
 
       const agent = (state.agents || []).find(item => String(item.id) === String(agentUserId));
-      const teamData = (state.tpReport?.teams || []).find(t => t.team_code === teamCode);
+      const teamDef = TP_TEAM_DEFS.find(def => def.code === teamCode);
+      const teamAgents = teamDef
+        ? getTpTeamAgents(teamDef, state.tpReport)
+        : ((state.tpReport?.teams || []).find(t => t.team_code === teamCode)?.agents || []);
       const agentName = agent?.name || "Agent";
-      if (teamData && (teamData.agents || []).some(a => String(a.agent_user_id) === String(agentUserId))) {
+      if (teamAgents.some(a => String(a.agent_user_id) === String(agentUserId))) {
         PremiumUX.toast(`${agentName} is already in ${teamCode}`, "warning");
         return;
       }
 
-      const nextPositionIndex = teamData
-        ? Math.max(0, ...(teamData.agents || []).map(agentItem => Number(agentItem.position_index || 0))) + 1
+      const nextPositionIndex = teamAgents.length
+        ? Math.max(0, ...teamAgents.map(agentItem => Number(agentItem.position_index || 0))) + 1
         : 1;
 
       try {
