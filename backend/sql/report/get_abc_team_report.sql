@@ -48,6 +48,7 @@ base_orders as (
     f.cancelled_at as cancelled_at,
     f.order_id_clean,
     f.current_status,
+    f.current_is_delivered,
     f.shopify_status,
     null::text as tags,
     f.payment_method
@@ -78,7 +79,8 @@ marked_orders as (
         'DESTROYED'
       )
       then 'RTO'
-      else 'Delivered'
+      when bo.current_is_delivered then 'Delivered'
+      else 'Open'
     end as order_status
   from base_orders bo
 ),

@@ -38,6 +38,7 @@ const {
   loadSyncStatuses,
 } = require("./services/syncService");
 const founderMetrics = require("./services/founderMetrics");
+const incentiveEngine = require("./services/incentiveEngine");
 
 const app = express();
 const PORT = process.env.PORT || 5000;
@@ -5069,6 +5070,28 @@ const FOUNDER_MONTHLY_INPUT_FIELDS = [
   ["websiteTeamCost", "website_team_cost"]
 ];
 
+const INCENTIVE_SETTING_FIELDS = Object.keys(incentiveEngine.DEFAULT_INCENTIVE_SETTINGS);
+
+function normalizeIncentiveSettings(row) {
+  const settings = { ...incentiveEngine.DEFAULT_INCENTIVE_SETTINGS };
+  for (const field of INCENTIVE_SETTING_FIELDS) {
+    if (row && row[field] !== null && row[field] !== undefined) settings[field] = Number(row[field]);
+  }
+  return {
+    ...settings,
+    notes: row?.notes || "",
+    isDefault: !row,
+    updatedByName: row?.updated_by_name || "",
+    updatedAt: row?.updated_at || null
+  };
+}
+
+async function loadIncentiveSettings(monthStart) {
+  const { data, error } = await supabase.from("incentive_engine_settings").select("*").eq("period_month", monthStart).maybeSingle();
+  if (error) throw error;
+  return normalizeIncentiveSettings(data);
+}
+
 function normalizeFounderMonthlyInputsRow(row) {
   if (!row) return null;
   const inputs = {};
@@ -5304,6 +5327,7 @@ app.post("/api/team-performance/assignments", requireAuth, requireAdmin, async (
     const assignmentDate = String(req.body?.assignment_date || "").trim();
     const agentUserId = String(req.body?.agent_user_id || "").trim();
     const teamCode = String(req.body?.team_code || "").trim();
+    const preserveHistory = req.body?.preserve_history === true;
     const positionIndex = Number.isFinite(Number(req.body?.position_index)) ? Number(req.body.position_index) : 0;
 
     if (!assignmentDate || !/^\d{4}-\d{2}-\d{2}$/.test(assignmentDate)) {
@@ -5323,11 +5347,13 @@ app.post("/api/team-performance/assignments", requireAuth, requireAdmin, async (
       return res.status(404).json({ success: false, error: "Agent not found" });
     }
 
-    const { data: existingRows, error: existingError } = await supabase
+    const assignmentQuery = supabase
       .from("daily_agent_team_assignments")
       .select("id, assignment_date, agent_user_id, agent_name, team_code, position_index, created_at")
-      .eq("agent_user_id", agentUserId)
-      .lte("assignment_date", assignmentDate)
+      .eq("agent_user_id", agentUserId);
+    const { data: existingRows, error: existingError } = (preserveHistory
+      ? assignmentQuery.eq("assignment_date", assignmentDate)
+      : assignmentQuery.lte("assignment_date", assignmentDate))
       .order("assignment_date", { ascending: false })
       .order("updated_at", { ascending: false })
       .order("id", { ascending: false })
@@ -5437,6 +5463,120 @@ app.delete("/api/team-performance/assignments/:id", requireAuth, requireAdmin, a
     res.json({ success: true });
   } catch (err) {
     logServerError("team-performance/assignments:delete", err);
+    res.status(err.statusCode || 500).json({ success: false, error: err.message });
+  }
+});
+
+app.get("/api/incentive-engine/settings", requireAuth, requireAdmin, async (req, res) => {
+  try {
+    const { monthKey, monthStart } = parseFounderMonthKey(req.query.month);
+    const settings = await loadIncentiveSettings(monthStart);
+    res.json({ success: true, month: monthKey, settings });
+  } catch (err) {
+    res.status(err.statusCode || 500).json({ success: false, error: err.message });
+  }
+});
+
+app.post("/api/incentive-engine/settings", requireAuth, requireAdmin, async (req, res) => {
+  try {
+    const { monthKey, monthStart } = parseFounderMonthKey(req.body?.month);
+    const now = new Date().toISOString();
+    const payload = {
+      period_month: monthStart,
+      notes: String(req.body?.notes || "").trim() || null,
+      created_by_user_id: req.user?.id || null,
+      created_by_name: req.user?.employeeName || null,
+      created_at: now,
+      updated_by_user_id: req.user?.id || null,
+      updated_by_name: req.user?.employeeName || null,
+      updated_at: now
+    };
+    for (const field of INCENTIVE_SETTING_FIELDS) {
+      if (Object.prototype.hasOwnProperty.call(req.body || {}, field)) payload[field] = parseFounderMoneyValue(req.body[field], field);
+    }
+    const { data, error } = await supabase.from("incentive_engine_settings").upsert(payload, { onConflict: "period_month" }).select("*").single();
+    if (error) throw error;
+    res.status(201).json({ success: true, month: monthKey, settings: normalizeIncentiveSettings(data) });
+  } catch (err) {
+    res.status(err.statusCode || 500).json({ success: false, error: err.message });
+  }
+});
+
+app.get("/api/incentive-engine/report", requireAuth, requireAdmin, async (req, res) => {
+  try {
+    const from = String(req.query.from_month || "").trim();
+    const to = String(req.query.to_month || "").trim();
+    const start = parseFounderMonthKey(from);
+    const end = parseFounderMonthKey(to);
+    const fromDate = new Date(`${from}-01T00:00:00Z`);
+    const toDate = new Date(`${to}-01T00:00:00Z`);
+    const monthCount = (toDate.getUTCFullYear() - fromDate.getUTCFullYear()) * 12 + toDate.getUTCMonth() - fromDate.getUTCMonth() + 1;
+    if (monthCount < 1 || monthCount > 6) return res.status(400).json({ success: false, error: "Month range must be 1 to 6 months" });
+    const months = [];
+    for (let index = 0; index < monthCount; index += 1) {
+      const date = new Date(Date.UTC(fromDate.getUTCFullYear(), fromDate.getUTCMonth() + index, 1));
+      const monthKey = `${date.getUTCFullYear()}-${String(date.getUTCMonth() + 1).padStart(2, "0")}`;
+      const { startDate, endDate } = resolveFounderMonthRange(monthKey);
+      const rpc = name => supabase.rpc(name, name === "get_ofd_ndr_rto_report"
+        ? { p_from_date: startDate, p_to_date: endDate, p_agent_user_id: null, p_agent_mode: "ALL", p_row_limit: 500 }
+        : { p_from_date: startDate, p_to_date: endDate, p_agent_user_id: null, p_agent_mode: "ALL" });
+      const [settings, dashboardResult, codResult, ofdResult, founderOrdersResult] = await Promise.all([
+        loadIncentiveSettings(`${monthKey}-01`),
+        supabase.rpc("get_team_performance_dashboard_v2", { p_start_date: startDate, p_end_date: endDate }),
+        rpc("get_cod_team_report_v2"),
+        rpc("get_ofd_ndr_rto_report"),
+        supabase.rpc("get_founder_orders_dashboard", { p_start_date: startDate, p_end_date: endDate })
+      ]);
+      for (const result of [dashboardResult, codResult, ofdResult, founderOrdersResult]) if (result.error) throw result.error;
+      const parse = result => typeof result.data === "string" ? JSON.parse(result.data) : (result.data || {});
+      const teamDashboard = parse(dashboardResult);
+      const founderOrders = parse(founderOrdersResult);
+
+      // Each ABC agent is judged against their own target, so fetch each roster agent's own
+      // totalNetValue (delivered orders only — cancelled/RTO are excluded by the RPC itself).
+      const abcRoster = (teamDashboard.teams || []).find(team => team.team_code === "ABC")?.agents || [];
+      const abcAgentNetValues = {};
+      if (abcRoster.length) {
+        const perAgentResults = await Promise.all(abcRoster.map(agent => supabase.rpc("get_abc_team_report_v2", {
+          p_from_date: startDate, p_to_date: endDate, p_agent_user_id: agent.agent_user_id, p_agent_mode: "AGENT"
+        })));
+        perAgentResults.forEach((result, index) => {
+          if (result.error) throw result.error;
+          abcAgentNetValues[abcRoster[index].agent_user_id] = parse(result)?.summary?.totalNetValue ?? 0;
+        });
+      }
+
+      // C2P is an individual agent metric. Sum only the C2P counts for agents
+      // assigned to the CS+COD incentive roster for this month.
+      const csCodRoster = incentiveEngine.unionAgents(teamDashboard.teams || [], ["CS", "COD"]);
+      const codAgentC2pCounts = {};
+      if (csCodRoster.length) {
+        const perAgentResults = await Promise.all(csCodRoster.map(agent => supabase.rpc("get_cod_team_report_v2", {
+          p_from_date: startDate,
+          p_to_date: endDate,
+          p_agent_user_id: agent.agent_user_id,
+          p_agent_mode: "AGENT"
+        })));
+        perAgentResults.forEach((result, index) => {
+          if (result.error) throw result.error;
+          codAgentC2pCounts[csCodRoster[index].agent_user_id] = parse(result)?.summary?.c2p ?? 0;
+        });
+      }
+
+      const computed = incentiveEngine.computeIncentiveMonth({
+        settings,
+        codReport: parse(codResult),
+        ofdNdrRtoReport: parse(ofdResult),
+        teamDashboard,
+        abcAgentNetValues,
+        codAgentC2pCounts,
+        founderOrders
+      });
+      months.push({ periodMonth: monthKey, isDefaultSettings: settings.isDefault, settings, ...computed });
+    }
+    res.setHeader("Cache-Control", "no-store, no-cache, must-revalidate, proxy-revalidate");
+    res.json({ success: true, months });
+  } catch (err) {
     res.status(err.statusCode || 500).json({ success: false, error: err.message });
   }
 });

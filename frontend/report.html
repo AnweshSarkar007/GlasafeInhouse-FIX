@@ -188,6 +188,89 @@
       font-weight: 700;
       backdrop-filter: blur(8px);
     }
+    .incentive-pill {
+      display: inline-flex;
+      align-items: center;
+      gap: 6px;
+      min-height: 30px;
+      padding: 0 14px;
+      border-radius: 999px;
+      background: rgba(37, 99, 235, 0.10);
+      border: 1px solid rgba(37, 99, 235, 0.22);
+      color: var(--blue);
+      font-size: 12px;
+      font-weight: 800;
+      white-space: nowrap;
+    }
+    .incentive-field {
+      display: flex;
+      flex-direction: column;
+      gap: 6px;
+      font-size: 12px;
+      font-weight: 700;
+    }
+    .incentive-formula {
+      padding: 10px 12px;
+      border-radius: 10px;
+      background: rgba(15, 23, 42, 0.035);
+      border: 1px dashed var(--border);
+      font-size: 12px;
+      color: var(--muted);
+      line-height: 1.7;
+    }
+    .incentive-formula strong { color: var(--ink); }
+    .incentive-settings-group {
+      border: 1px solid var(--border);
+      border-radius: 14px;
+      padding: 6px 16px 14px;
+      margin: 0 0 14px;
+    }
+    .incentive-settings-group legend {
+      padding: 0 6px;
+      font-size: 12px;
+      font-weight: 800;
+      color: var(--ink);
+    }
+    .incentive-settings-group .hint {
+      display: block;
+      margin: 0 0 8px;
+    }
+    .incentive-rule-row {
+      display: flex;
+      align-items: center;
+      gap: 8px;
+      flex-wrap: wrap;
+      font-size: 13px;
+      padding: 7px 0;
+      border-top: 1px solid rgba(148, 163, 184, 0.16);
+    }
+    .incentive-rule-row:first-of-type { border-top: none; }
+    .incentive-rule-row input {
+      width: 100px;
+      text-align: right;
+    }
+    .incentive-ladder {
+      list-style: none;
+      margin: 10px 0 0;
+      padding: 0;
+      display: flex;
+      flex-direction: column;
+      gap: 4px;
+      font-size: 12px;
+    }
+    .incentive-ladder li {
+      display: flex;
+      justify-content: space-between;
+      gap: 10px;
+      padding: 5px 8px;
+      border-radius: 8px;
+      color: var(--muted);
+    }
+    .incentive-ladder li.is-active {
+      background: rgba(37, 99, 235, 0.10);
+      color: var(--ink);
+      font-weight: 800;
+    }
     .hero-meta {
       display: grid;
       gap: 10px;
@@ -440,6 +523,11 @@
     }
     .report-table-wrap {
       overflow: hidden;
+    }
+    .incentive-agent-table-wrap {
+      max-width: 100%;
+      overflow-x: auto;
+      overflow-y: hidden;
     }
     .report-table {
       width: 100%;
@@ -1318,6 +1406,10 @@
           <strong>Team Performance</strong>
           <small>Drag people into teams and view the team report for the selected date or range.</small>
         </a>
+        <a class="sidebar-link tp-admin-only" data-report-link="incentive" href="?view=incentive">
+          <strong>Incentive Engine</strong>
+          <small>Monthly incentive pools, settings, and agent payouts.</small>
+        </a>
       </nav>
       <div class="sidebar-footer">
         <div class="hint" id="sidebarHint">Use the view buttons above to switch report context. Filters stay inside each report session.</div>
@@ -1908,6 +2000,22 @@
         </section>
       </section>
 
+      <section id="incentiveView" class="view-stack is-hidden">
+        <section class="panel">
+          <div class="panel-head"><div><div class="panel-title">Incentive Engine</div><div class="panel-sub">Review monthly pools and edit the rates used for each month.</div></div><div class="actions"><button type="button" class="btn btn-ghost" id="incentiveRefreshBtn">Refresh</button></div></div>
+          <div class="panel-body">
+            <div class="productivity-status-bar" style="display:flex;gap:14px;align-items:center;flex-wrap:wrap;">
+              <span class="incentive-field"><span style="font-size:11px;color:var(--muted);text-transform:uppercase;letter-spacing:.06em;">From month</span><input type="month" id="incentiveFromMonth" class="filter-input" style="width:160px;"></span>
+              <span class="incentive-field"><span style="font-size:11px;color:var(--muted);text-transform:uppercase;letter-spacing:.06em;">To month</span><input type="month" id="incentiveToMonth" class="filter-input" style="width:160px;"></span>
+              <button type="button" class="btn btn-primary" id="incentiveLoadBtn" style="align-self:flex-end;">Load</button>
+              <details style="margin-left:auto;align-self:flex-end;"><summary class="btn btn-ghost" style="cursor:pointer;">Edit settings</summary><div id="incentiveSettingsForm" style="margin-top:14px;min-width:min(640px,90vw);"></div><div style="display:flex;gap:12px;align-items:center;margin-top:6px;"><button type="button" class="btn btn-primary" id="incentiveSaveBtn">Save settings for selected month</button><span id="incentiveSettingsStatus" class="hint"></span></div></details>
+            </div>
+            <div id="incentiveStatus" class="productivity-status" style="margin:16px 0;">Choose a month range and click Load.</div>
+            <div id="incentiveMonths" style="display:grid;gap:20px;"></div>
+          </div>
+        </section>
+      </section>
+
       <section id="tpPrintReport" class="productivity-print-report" aria-hidden="true"></section>
 
       <div class="footer-note" id="dataNote">
@@ -1974,6 +2082,17 @@
         emptyMessage: "Select a date range and click Load.",
         filtersSubtitle: "Use the Team Performance date pickers below.",
         sidebarHint: "Single date allows edits. Date ranges are read-only."
+      },
+      incentive: {
+        title: "Incentive Engine",
+        subtitle: "Monthly incentive pools and equal per-agent shares for ABC, OPS + NDR/RTO, and CS + COD.",
+        prefix: "MONTHLY",
+        endpoint: "/api/incentive-engine/report",
+        heroTagLabel: "Period",
+        heroSource: "Source: existing team reports + Team Performance rosters",
+        emptyMessage: "Choose a month range and click Load.",
+        filtersSubtitle: "Use the month range controls below.",
+        sidebarHint: "Admin-only monthly incentive calculation and settings."
       }
     };
 
@@ -1997,6 +2116,7 @@
       tpDragAgentName: "",
       tpDragSourceTeam: null,
       tpDragAssignmentId: null
+      ,incentiveFromMonth: "", incentiveToMonth: "", incentiveReport: null
     };
 
     const el = {
@@ -2064,6 +2184,16 @@
       journeyNdrToRtoPct: document.getElementById("journeyNdrToRtoPct"),
       journeyNdrToRtoSub: document.getElementById("journeyNdrToRtoSub"),
       productivityView: document.getElementById("productivityView"),
+      incentiveView: document.getElementById("incentiveView"),
+      incentiveFromMonth: document.getElementById("incentiveFromMonth"),
+      incentiveToMonth: document.getElementById("incentiveToMonth"),
+      incentiveLoadBtn: document.getElementById("incentiveLoadBtn"),
+      incentiveRefreshBtn: document.getElementById("incentiveRefreshBtn"),
+      incentiveSaveBtn: document.getElementById("incentiveSaveBtn"),
+      incentiveSettingsForm: document.getElementById("incentiveSettingsForm"),
+      incentiveSettingsStatus: document.getElementById("incentiveSettingsStatus"),
+      incentiveStatus: document.getElementById("incentiveStatus"),
+      incentiveMonths: document.getElementById("incentiveMonths"),
       tpStatus: document.getElementById("tpStatus"),
       tpStartDate: document.getElementById("tpStartDate"),
       tpEndDate: document.getElementById("tpEndDate"),
@@ -2085,7 +2215,7 @@
 
     function getViewFromUrl() {
       const view = new URLSearchParams(window.location.search).get("view");
-      if (view === "abc" || view === "ops" || view === "journey" || view === "productivity") return view;
+      if (view === "abc" || view === "ops" || view === "journey" || view === "productivity" || view === "incentive") return view;
       return "cod";
     }
 
@@ -2386,6 +2516,15 @@
           </div>
         </section>
       `;
+      const opsBaseInput = document.getElementById(incentiveFieldKey("ops_ndr_per_agent_base"));
+      if (opsBaseInput?.parentElement?.firstElementChild) {
+        opsBaseInput.parentElement.firstElementChild.textContent = "Quarterly pool (₹)";
+      }
+      const opsFieldset = opsBaseInput?.closest("fieldset");
+      const opsHint = opsFieldset?.querySelector(".hint");
+      if (opsHint) {
+        opsHint.textContent = "The actual RTO% for the month selects the target band and payout factor. The quarterly pool is divided by 3 for the month, then split equally among the OPS + NDR/RTO agents assigned that month.";
+      }
     }
 
     function buildTpPrintReport() {
@@ -2980,7 +3119,7 @@
     }
 
     function setActiveView(view) {
-      state.view = view === "abc" ? "abc" : (view === "ops" ? "ops" : (view === "journey" ? "journey" : (view === "productivity" ? "productivity" : "cod")));
+      state.view = view === "abc" ? "abc" : (view === "ops" ? "ops" : (view === "journey" ? "journey" : (view === "productivity" ? "productivity" : (view === "incentive" ? "incentive" : "cod"))));
       const cfg = REPORT_CONFIG[state.view];
       document.title = cfg.title;
       el.heroTitle.textContent = cfg.title;
@@ -2997,7 +3136,8 @@
       el.journeyView.classList.toggle("is-hidden", state.view !== "journey");
       el.opsView.classList.toggle("is-hidden", state.view !== "ops");
       el.productivityView.classList.toggle("is-hidden", state.view !== "productivity");
-      document.getElementById("filtersPanel")?.classList.toggle("is-hidden", state.view === "productivity");
+      el.incentiveView.classList.toggle("is-hidden", state.view !== "incentive");
+      document.getElementById("filtersPanel")?.classList.toggle("is-hidden", state.view === "productivity" || state.view === "incentive");
       if (state.agentsLoaded) renderAgentOptions();
       syncLabels();
     }
@@ -3521,11 +3661,251 @@
       }
     }
 
+    const INCENTIVE_FIELDS = [
+      "abc_slab1_max", "abc_slab2_max", "abc_slab3_max",
+      "abc_slab_pct_1", "abc_slab_pct_2", "abc_slab_pct_3", "abc_slab_pct_4",
+      "ops_ndr_per_agent_base", "ops_ndr_rto_band2_max", "ops_ndr_rto_band3_max", "ops_ndr_rto_band4_max", "ops_ndr_rto_band5_max",
+      "ops_ndr_factor_band1", "ops_ndr_factor_band2", "ops_ndr_factor_band3", "ops_ndr_factor_band4", "ops_ndr_factor_band5",
+      "cod_rto_band1_max", "cod_rto_band2_max", "cod_rto_band3_max", "cod_rate_band1", "cod_rate_band2", "cod_rate_band3", "cod_rate_band4", "cod_c2p_rate",
+      "csat_band1_min", "csat_band2_min", "csat_band3_min", "csat_factor_band1", "csat_factor_band2", "csat_factor_band3", "csat_factor_band4"
+    ];
+
+    function incentiveFieldKey(key) { return `incentive-setting-${key}`; }
+    function renderIncentiveSettings(settings) {
+      const field = key => `<input type="number" step="any" id="${incentiveFieldKey(key)}" class="filter-input" value="${escapeAttr(settings?.[key] ?? "")}">`;
+      el.incentiveSettingsForm.innerHTML = `
+        <fieldset class="incentive-settings-group">
+          <legend>ABC — monthly net sales slabs</legend>
+          <span class="hint">Each ABC agent's own delivered sales value (cancelled/RTO excluded) picks one row below independently — one agent hitting a higher slab doesn't change what a teammate earns.</span>
+          <div class="incentive-rule-row"><span>Up to ₹</span>${field("abc_slab1_max")}<span>→</span>${field("abc_slab_pct_1")}<span>%</span></div>
+          <div class="incentive-rule-row"><span>Next, up to ₹</span>${field("abc_slab2_max")}<span>→</span>${field("abc_slab_pct_2")}<span>%</span></div>
+          <div class="incentive-rule-row"><span>Next, up to ₹</span>${field("abc_slab3_max")}<span>→</span>${field("abc_slab_pct_3")}<span>%</span></div>
+          <div class="incentive-rule-row"><span>Above that →</span>${field("abc_slab_pct_4")}<span>%</span></div>
+        </fieldset>
+        <fieldset class="incentive-settings-group">
+          <legend>OPS + NDR/RTO — company RTO% → per-agent payout</legend>
+          <span class="hint">The company-wide RTO% for the month picks one row below; the pool is that row's payout × however many agents are on the combined OPS + NDR/RTO team that month.</span>
+          <div class="incentive-rule-row"><span>Full payout per agent (₹)</span>${field("ops_ndr_per_agent_base")}</div>
+          <div class="incentive-rule-row"><span>RTO% up to</span>${field("ops_ndr_rto_band2_max")}<span>% →</span>${field("ops_ndr_factor_band1")}<span>% of full payout</span></div>
+          <div class="incentive-rule-row"><span>RTO% up to</span>${field("ops_ndr_rto_band3_max")}<span>% →</span>${field("ops_ndr_factor_band2")}<span>% of full payout</span></div>
+          <div class="incentive-rule-row"><span>RTO% up to</span>${field("ops_ndr_rto_band4_max")}<span>% →</span>${field("ops_ndr_factor_band3")}<span>% of full payout</span></div>
+          <div class="incentive-rule-row"><span>RTO% up to</span>${field("ops_ndr_rto_band5_max")}<span>% →</span>${field("ops_ndr_factor_band4")}<span>% of full payout</span></div>
+          <div class="incentive-rule-row"><span>RTO% above that →</span>${field("ops_ndr_factor_band5")}<span>% of full payout</span></div>
+        </fieldset>
+        <fieldset class="incentive-settings-group">
+          <legend>COD — RTO% → ₹ per confirmation, plus COD→Prepaid conversion</legend>
+          <span class="hint">The month's company-wide COD RTO% picks the ₹ rate paid per COD confirmation for the whole month.</span>
+          <div class="incentive-rule-row"><span>COD RTO% up to</span>${field("cod_rto_band1_max")}<span>% → ₹</span>${field("cod_rate_band1")}<span>per confirmation</span></div>
+          <div class="incentive-rule-row"><span>COD RTO% up to</span>${field("cod_rto_band2_max")}<span>% → ₹</span>${field("cod_rate_band2")}<span>per confirmation</span></div>
+          <div class="incentive-rule-row"><span>COD RTO% up to</span>${field("cod_rto_band3_max")}<span>% → ₹</span>${field("cod_rate_band3")}<span>per confirmation</span></div>
+          <div class="incentive-rule-row"><span>COD RTO% above that → ₹</span>${field("cod_rate_band4")}<span>per confirmation</span></div>
+          <div class="incentive-rule-row"><span>Each COD → Prepaid conversion → ₹</span>${field("cod_c2p_rate")}</div>
+        </fieldset>
+        <fieldset class="incentive-settings-group">
+          <legend>CSAT — % of the COD money actually paid out to CS + COD</legend>
+          <span class="hint">The CS team's average CSAT for the month picks one row below; that % of the COD-rate + conversion money above is what actually gets split among the CS + COD agents. Below the lowest CSAT row, nothing is paid out that month.</span>
+          <div class="incentive-rule-row"><span>CSAT at or above</span>${field("csat_band1_min")}<span>→</span>${field("csat_factor_band1")}<span>% of pool paid out</span></div>
+          <div class="incentive-rule-row"><span>CSAT at or above</span>${field("csat_band2_min")}<span>→</span>${field("csat_factor_band2")}<span>% of pool paid out</span></div>
+          <div class="incentive-rule-row"><span>CSAT at or above</span>${field("csat_band3_min")}<span>→</span>${field("csat_factor_band3")}<span>% of pool paid out</span></div>
+          <div class="incentive-rule-row"><span>CSAT below that →</span>${field("csat_factor_band4")}<span>% of pool paid out</span></div>
+        </fieldset>
+        <label class="incentive-field">Notes<input type="text" id="incentive-setting-notes" class="filter-input" value="${escapeAttr(settings?.notes || "")}"></label>
+      `;
+    }
+
+    function incentiveMoney(value) { return `₹${formatTpMoney(value)}`; }
+    function activeIndexSet(activeIndex) {
+      if (activeIndex instanceof Set) return activeIndex;
+      if (Array.isArray(activeIndex)) return new Set(activeIndex);
+      return new Set([activeIndex]);
+    }
+    function renderMaxBandLadder(bands, activeIndex, formatBoundary, formatValue) {
+      const active = activeIndexSet(activeIndex);
+      const rows = (bands || []).map((band, i) => {
+        const label = i === 0 ? `Up to ${formatBoundary(band.max)}`
+          : band.max == null ? `Above ${formatBoundary(bands[i - 1].max)}`
+            : `${formatBoundary(bands[i - 1].max)} – ${formatBoundary(band.max)}`;
+        return `<li class="${active.has(i) ? "is-active" : ""}"><span>${label}</span><strong>${formatValue(band.value)}</strong></li>`;
+      }).join("");
+      return `<ul class="incentive-ladder">${rows}</ul>`;
+    }
+    function renderMinBandLadder(bands, activeIndex, formatBoundary, formatValue) {
+      const active = activeIndexSet(activeIndex);
+      const rows = (bands || []).map((band, i) => {
+        const label = band.min == null ? `Below ${formatBoundary(bands[i - 1].min)}` : `${formatBoundary(band.min)} or above`;
+        return `<li class="${active.has(i) ? "is-active" : ""}"><span>${label}</span><strong>${formatValue(band.value)}</strong></li>`;
+      }).join("");
+      return `<ul class="incentive-ladder">${rows}</ul>`;
+    }
+    function incentiveCount(value) { return Number(value || 0).toLocaleString("en-IN"); }
+    function abcPoolFormula(pool) {
+      if (!pool.agentCount) return "No ABC agents assigned this month — no target to hit.";
+      const lines = (pool.agents || []).map(agent =>
+        `${escapeHtml(agent.agent_name)}: ${incentiveMoney(agent.individualValue)} × ${agent.slabPct}% = <strong>${incentiveMoney(agent.share)}</strong>`
+      ).join("<br>");
+      return `${lines}<br>Total pool = <strong>${incentiveMoney(pool.totalPool)}</strong>`;
+    }
+    function opsNdrLegacyPoolFormula(pool) {
+      return `${incentiveMoney(pool.baseRate)} base/agent × ${pool.factor}% RTO factor = ${incentiveMoney(pool.perAgent)}/agent × ${incentiveCount(pool.agentCount)} agent${pool.agentCount === 1 ? "" : "s"} = <strong>${incentiveMoney(pool.totalPool)}</strong> pool`;
+    }
+    function csCodPoolFormula(pool) {
+      return `(₹${pool.rate} × ${incentiveCount(pool.totalCodConfirmed)} confirmations) × ${pool.csatFactor}% CSAT factor = ${incentiveMoney(pool.confirmationPool)} confirmation pool<br>+ direct C2P payout (₹${pool.c2pRate} × ${incentiveCount(pool.c2pCount)}) = <strong>${incentiveMoney(pool.c2pGenerated)}</strong><br>Total payout pool = <strong>${incentiveMoney(pool.totalPool)}</strong>`;
+    }
+    function opsNdrPoolFormula(pool) {
+      const monthly = `${incentiveMoney(pool.quarterlyPool)} / 3 = ${incentiveMoney(pool.monthlyPool)}`;
+      const split = pool.agentCount
+        ? `${incentiveMoney(pool.totalPool)} / ${incentiveCount(pool.agentCount)} agents = <strong>${incentiveMoney(pool.perAgent)}</strong>/agent`
+        : "No agents assigned this month";
+      return `Quarterly pool ${monthly}<br>Monthly pool x ${pool.factor}% RTO factor = ${incentiveMoney(pool.totalPool)}<br>${split}`;
+    }
+    function incentiveTeamOptions(teamCode) {
+      const teams = teamCode === "OPS_NDR"
+        ? [{ code: "DISPATCH_OPS", label: "Dispatch OPS" }, { code: "OFD_NDR_RTO", label: "OFD / NDR / RTO" }]
+        : teamCode === "CS_COD"
+          ? [{ code: "CS", label: "CS" }, { code: "COD", label: "COD" }]
+          : [{ code: "ABC", label: "ABC" }];
+      return teams.map(team => `<option value="${team.code}">${team.label}</option>`).join("");
+    }
+    function incentiveAgentOptions(pool) {
+      const assigned = new Set((pool?.agents || []).map(agent => String(agent.agent_user_id)));
+      const agents = (state.agents || []).filter(agent => !assigned.has(String(agent.id)));
+      return agents.length
+        ? `<option value="">Choose agent</option>${agents.map(agent => `<option value="${escapeAttr(agent.id)}">${escapeHtml(agent.name)}</option>`).join("")}`
+        : `<option value="">No available agents</option>`;
+    }
+    function renderIncentivePool(title, pool, metricText, ladders, formula, showAgents = true, sectionCode = "ABC") {
+      const byIndividualTarget = pool?.splitMethod === "individual-target";
+      const renderedMetricText = sectionCode === "OPS_NDR"
+        ? `Actual RTO: ${formatTpPercent(pool.actualRtoPct)} (${incentiveCount(pool.rtoOrders)} RTO / ${incentiveCount(pool.ofdOrders)} orders) · Target: ${escapeHtml(pool.targetLabel)} · Factor: ${pool.factor}%`
+        : metricText;
+      let displayMetricText = sectionCode === "OPS_NDR"
+        ? `Actual RTO: ${formatTpPercent(pool.actualRtoPct)} (${incentiveCount(pool.rtoOrders)} RTO / ${incentiveCount(pool.metric?.totalOrders)} orders) · Target: ${escapeHtml(pool.targetLabel)} · Factor: ${pool.factor}%`
+        : sectionCode === "CS_COD"
+          ? `${metricText} · C2P conversion: ${formatTpPercent(pool.metric?.c2pConversionPercent)}`
+          : renderedMetricText;
+      if (sectionCode === "CS_COD") displayMetricText = metricText;
+      const ladderHtml = (ladders || []).map(l => `<div style="margin-top:12px;"><div style="font-size:11px;font-weight:800;color:var(--muted);text-transform:uppercase;letter-spacing:.05em;">${escapeHtml(l.title)}</div>${l.html}</div>`).join("");
+      const formulaHtml = formula ? `<div class="incentive-formula">${formula}</div>` : "";
+      let agentsHtml = "";
+      if (showAgents) {
+        const removeButton = agent => agent.assignment_id
+          ? `<button type="button" class="btn btn-ghost" data-incentive-remove="${escapeAttr(agent.assignment_id)}">Remove</button>`
+          : "";
+        const rows = (pool?.agents || []).map(agent => byIndividualTarget
+          ? `<tr><td>${escapeHtml(agent.agent_name)}</td><td class="num">${incentiveMoney(agent.individualValue)}</td><td class="num">${agent.slabPct}%</td><td class="num">${incentiveMoney(agent.share)}</td><td>${removeButton(agent)}</td></tr>`
+          : sectionCode === "CS_COD"
+            ? `<tr><td>${escapeHtml(agent.agent_name)}</td><td class="num">${incentiveMoney(agent.confirmationShare)}</td><td class="num">${incentiveCount(agent.c2pCount)}</td><td class="num">${incentiveMoney(agent.c2pShare)}</td><td class="num"><strong>${incentiveMoney(agent.share)}</strong></td><td>${removeButton(agent)}</td></tr>`
+            : `<tr><td>${escapeHtml(agent.agent_name)}</td><td class="num">${incentiveMoney(agent.share)}</td><td>${removeButton(agent)}</td></tr>`
+        ).join("");
+        const table = byIndividualTarget
+          ? `<table class="report-table"><thead><tr><th>Agent</th><th class="num">Own net sales</th><th class="num">Slab hit</th><th class="num">Share</th><th>Action</th></tr></thead><tbody>${rows}</tbody></table>`
+          : sectionCode === "CS_COD"
+            ? `<table class="report-table"><thead><tr><th>Agent</th><th class="num">Confirmation share</th><th class="num">C2P done</th><th class="num">C2P money</th><th class="num">Total payout</th><th>Action</th></tr></thead><tbody>${rows}</tbody></table>`
+          : `<table class="report-table"><thead><tr><th>Agent</th><th class="num">Share</th><th>Action</th></tr></thead><tbody>${rows}</tbody></table>`;
+        const splitStat = byIndividualTarget
+          ? `<span>Split: <strong>own sales × own slab</strong></span>`
+          : `<span>Per agent: <strong>${pool?.perAgent == null ? "--" : incentiveMoney(pool.perAgent)}</strong></span>`;
+        const teamSelector = sectionCode === "ABC" ? "" : `<select class="filter-input" data-incentive-team-select="${sectionCode}" aria-label="Team">${incentiveTeamOptions(sectionCode)}</select>`;
+        const addControl = `<div style="display:flex;gap:8px;align-items:flex-end;flex-wrap:wrap;margin-top:14px;"><label class="field-group" style="gap:6px;"><span class="field-label" style="margin:0;">Add Agent</span><select class="filter-input" data-incentive-agent-select="${sectionCode}" aria-label="Add agent">${incentiveAgentOptions(pool)}</select></label>${teamSelector}<button type="button" class="btn btn-ghost" data-incentive-add="${sectionCode}">Add</button></div>`;
+        agentsHtml = `<div style="display:flex;gap:20px;flex-wrap:wrap;margin-top:12px;"><span>Agents: <strong>${pool?.agentCount || 0}</strong></span>${splitStat}</div>${addControl}${pool?.agentCount ? `<div class="incentive-agent-table-wrap" style="margin-top:14px;">${table}</div>` : `<div class="hint" style="margin-top:14px;display:block;">No agents assigned this month.</div>`}`;
+      }
+      return `<article class="panel"><div class="panel-head"><div><div class="panel-title">${title}</div><div class="panel-sub">${displayMetricText}</div></div><div class="incentive-pill">Pool: ${incentiveMoney(pool?.totalPool || 0)}</div></div><div class="panel-body">${formulaHtml}${ladderHtml}${agentsHtml}</div></article>`;
+    }
+
+    async function incentiveAssignAgent(monthKey, sectionCode, agentUserId, buttonEl) {
+      if (!monthKey || !agentUserId) return PremiumUX.toast("Choose an agent first.", "warning");
+      const teamSelect = buttonEl?.closest("article.panel")?.querySelector(`[data-incentive-team-select="${sectionCode}"]`);
+      const teamCode = teamSelect?.value || "ABC";
+      try {
+        PremiumUX.setButtonLoading(buttonEl, true, "Adding...");
+        const res = await apiFetch("/api/team-performance/assignments", {
+          method: "POST",
+          headers: { "Content-Type": "application/json" },
+          body: JSON.stringify({ assignment_date: `${monthKey}-01`, agent_user_id: agentUserId, team_code: teamCode, position_index: 0, preserve_history: true })
+        });
+        const result = await res.json();
+        if (!res.ok || !result.success) throw new Error(result.error || "Failed to add agent");
+        await loadIncentiveReport();
+      } catch (err) {
+        PremiumUX.toast(err.message || "Failed to add agent", "error");
+      } finally {
+        PremiumUX.setButtonLoading(buttonEl, false);
+      }
+    }
+
+    async function incentiveRemoveAgent(assignmentId, buttonEl) {
+      if (!assignmentId) return;
+      try {
+        PremiumUX.setButtonLoading(buttonEl, true, "Removing...");
+        const res = await apiFetch(`/api/team-performance/assignments/${encodeURIComponent(assignmentId)}`, { method: "DELETE" });
+        const result = await res.json();
+        if (!res.ok || !result.success) throw new Error(result.error || "Failed to remove agent");
+        await loadIncentiveReport();
+      } catch (err) {
+        PremiumUX.toast(err.message || "Failed to remove agent", "error");
+      } finally {
+        PremiumUX.setButtonLoading(buttonEl, false);
+      }
+    }
+
+    function renderIncentiveReport(data) {
+      const months = data?.months || [];
+      el.incentiveStatus.textContent = months.length ? `${months.length} month${months.length === 1 ? "" : "s"} loaded.` : "No months found.";
+      el.incentiveMonths.innerHTML = months.map(month => `<section class="panel"><div class="panel-head"><div><div class="panel-title">${escapeHtml(month.periodMonth)}</div><div class="panel-sub">${month.isDefaultSettings ? "Using default settings — save this month to freeze the rates." : `Saved settings${month.settings?.updatedByName ? ` by ${escapeHtml(month.settings.updatedByName)}` : ""}`}</div></div></div><div class="panel-body" style="display:grid;grid-template-columns:repeat(auto-fit,minmax(280px,1fr));gap:16px;">${renderIncentivePool("ABC", month.abc, `Each agent is judged against their own monthly target, individually`, [{ title: "Target ladder (per agent)", html: renderMaxBandLadder(month.abc.bands, (month.abc.agents || []).map(a => a.activeIndex), incentiveMoney, v => `${v}%`) }], abcPoolFormula(month.abc), true, "ABC")}${renderIncentivePool("OPS + NDR / RTO", month.opsNdr, `Overall RTO achieved: ${formatTpPercent(month.opsNdr.metric)} · Factor: ${month.opsNdr.factor}%`, [{ title: "RTO% target ladder", html: renderMaxBandLadder(month.opsNdr.bands, month.opsNdr.activeIndex, formatTpPercent, v => `${v}%`) }], opsNdrPoolFormula(month.opsNdr), true, "OPS_NDR")}${renderIncentivePool("CS + COD", month.csCod, `COD RTO achieved: ${formatTpPercent(month.csCod.metric.codRtoPct)} · CSAT achieved: ${formatTpRating(month.csCod.metric.csAvgCsat)} · COD rate: ₹${month.csCod.rate}`, [{ title: "COD RTO% target ladder", html: renderMaxBandLadder(month.csCod.codRateBands, month.csCod.rateIndex, formatTpPercent, v => `₹${v}`) }, { title: "CSAT target ladder", html: renderMinBandLadder(month.csCod.csatBands, month.csCod.csatIndex, formatTpRating, v => `${v}%`) }], csCodPoolFormula(month.csCod), true, "CS_COD")}</div></section>`).join("");
+      el.incentiveMonths.querySelectorAll("[data-incentive-add]").forEach(button => {
+        button.addEventListener("click", () => {
+          const sectionCode = button.dataset.incentiveAdd;
+          const monthKey = button.closest("section.panel")?.querySelector(".panel-title")?.textContent?.trim();
+          const select = button.closest("article.panel")?.querySelector(`[data-incentive-agent-select="${sectionCode}"]`);
+          incentiveAssignAgent(monthKey, sectionCode, select?.value || "", button);
+        });
+      });
+      el.incentiveMonths.querySelectorAll("[data-incentive-remove]").forEach(button => {
+        button.addEventListener("click", () => incentiveRemoveAgent(button.dataset.incentiveRemove, button));
+      });
+      if (months[0]?.settings) renderIncentiveSettings(months[0].settings);
+      el.heroAgent.textContent = "Agent: All Agents";
+      el.heroRange.textContent = `Range: ${months[0]?.periodMonth || "-"} to ${months[months.length - 1]?.periodMonth || "-"}`;
+      el.heroTag.textContent = "Period: Monthly";
+      el.lastRefresh.textContent = formatLocalStamp();
+      el.queryState.textContent = "Loaded";
+    }
+
+    async function loadIncentiveReport() {
+      const fromMonth = el.incentiveFromMonth.value;
+      const toMonth = el.incentiveToMonth.value;
+      if (!fromMonth || !toMonth) return PremiumUX.toast("Select both months.", "error");
+      if (fromMonth > toMonth) return PremiumUX.toast("From month must be before To month.", "error");
+      el.incentiveStatus.textContent = "Loading...";
+      try {
+        const res = await apiFetch(`/api/incentive-engine/report?from_month=${encodeURIComponent(fromMonth)}&to_month=${encodeURIComponent(toMonth)}`);
+        const data = await res.json();
+        if (!res.ok || !data.success) throw new Error(data.error || "Failed to load incentive report");
+        state.incentiveReport = data;
+        renderIncentiveReport(data);
+      } catch (err) { el.incentiveStatus.textContent = err.message; PremiumUX.toast(err.message, "error"); }
+    }
+
+    async function saveIncentiveSettings() {
+      const month = el.incentiveFromMonth.value;
+      if (!month) return PremiumUX.toast("Select a month first.", "error");
+      const body = { month, notes: document.getElementById("incentive-setting-notes")?.value || "" };
+      for (const key of INCENTIVE_FIELDS) body[key] = document.getElementById(incentiveFieldKey(key))?.value;
+      try {
+        const res = await apiFetch("/api/incentive-engine/settings", { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify(body) });
+        const data = await res.json();
+        if (!res.ok || !data.success) throw new Error(data.error || "Failed to save settings");
+        el.incentiveSettingsStatus.textContent = "Saved.";
+        await loadIncentiveReport();
+      } catch (err) { el.incentiveSettingsStatus.textContent = err.message; PremiumUX.toast(err.message, "error"); }
+    }
+
     async function runReport(refresh = false) {
       if (state.view === "productivity") {
         await tpLoadDashboard();
         return;
       }
+      if (state.view === "incentive") { await loadIncentiveReport(); return; }
       if (state.range === "custom" && (!state.fromDate || !state.toDate)) {
         PremiumUX.toast("Select both from and to dates.", "error");
         return;
@@ -3613,6 +3993,9 @@
 
     el.applyBtn.addEventListener("click", () => runReport(false));
     el.refreshBtn.addEventListener("click", () => runReport(true));
+    el.incentiveLoadBtn.addEventListener("click", () => loadIncentiveReport());
+    el.incentiveRefreshBtn.addEventListener("click", () => loadIncentiveReport());
+    el.incentiveSaveBtn.addEventListener("click", () => saveIncentiveSettings());
     el.resetBtn.addEventListener("click", async () => {
       resetFilters();
       await runReport(true);
@@ -3648,7 +4031,7 @@
 
         if (isAdmin) {
           document.querySelectorAll(".tp-admin-only").forEach(el => el.classList.remove("tp-admin-only"));
-        } else if (state.view === "productivity") {
+        } else if (state.view === "productivity" || state.view === "incentive") {
           state.view = "cod";
         }
         document.querySelectorAll(".founder-link").forEach(link => link.style.display = isAdmin ? "" : "none");
@@ -3662,9 +4045,17 @@
         el.fromDateInput.value = today;
         el.toDateInput.value = today;
         setRange("today");
+        const currentMonth = getIstDateKey().slice(0, 7);
+        state.incentiveFromMonth = currentMonth;
+        state.incentiveToMonth = currentMonth;
+        el.incentiveFromMonth.value = currentMonth;
+        el.incentiveToMonth.value = currentMonth;
         if (state.view === "productivity") {
           await tpLoadDashboard();
           syncLabels();
+        } else if (state.view === "incentive") {
+          await loadAgents();
+          await loadIncentiveReport();
         } else {
           await loadAgents();
           syncLabels();

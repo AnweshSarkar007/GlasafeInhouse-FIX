@@ -12,6 +12,96 @@ Append-only, newest entry first. Per `CLAUDE.md`'s Worklog protocol: after each 
 
 ---
 
+## 2026-08-13 - Pay C2P directly to completing agents
+- What: Separated C2P from the CSAT-gated COD confirmation pool. Each assigned agent now receives `cod_c2p_rate × their own C2P count` directly, regardless of CSAT or other gates; only the confirmation portion remains subject to the CSAT factor and roster split. The Incentive Engine table now shows confirmation share, C2P count, direct C2P money, and total payout per agent.
+- Files: `backend/services/incentiveEngine.js`, `frontend/report.html`
+- Verification: Focused direct-C2P payout assertion; `node --check backend/server.js`; `npm test` (47 passing); inline report script syntax check
+- Commit(s): pending in working tree
+
+## 2026-08-13 - Scope Incentive Engine C2P to assigned agents
+- What: Corrected the Incentive Engine so C2P is summed from each assigned CS/COD agent's agent-scoped COD report, while team-wide COD confirmed counts remain unchanged. Removed the Founder Dashboard company-wide C2P percentage from the Incentive Engine display.
+- Files: `backend/server.js`, `backend/services/incentiveEngine.js`, `frontend/report.html`
+- Verification: Focused roster-scoped C2P calculation assertion; `node --check backend/server.js`; `npm test` (47 passing); inline report script parse check
+- Commit(s): pending in working tree
+
+## 2026-08-13 - Align Incentive Engine with Founder Dashboard metrics
+- What: Incentive Engine now fetches `get_founder_orders_dashboard` per month and uses its overall RTO% for OPS + NDR/RTO band selection, COD RTO% for CS + COD band selection, and COD C2P conversion percentage for display. OPS metadata now uses founder total/RTO counts, while agent-scoped COD confirmation/C2P payout counts remain unchanged. Updated the ABC report SQL so only `current_is_delivered` orders contribute to delivered/net value; open, OFD, and in-transit orders are no longer treated as delivered.
+- Files: `backend/server.js`, `backend/services/incentiveEngine.js`, `backend/sql/report/get_abc_team_report.sql`, `frontend/report.html`
+- Verification: Live Founder Dashboard RPC shape check for May 2026; founder-metric threading assertion; inline report script syntax check; `node --check backend/server.js`; `npm test` (47 passing)
+- Commit(s): pending in working tree
+
+## 2026-08-13 - Fix monthly OPS RTO cohort date
+- What: Incentive Engine OPS + NDR/RTO RTO% now uses `report_order_facts.order_date_ist` for the selected month and the canonical `journey_rto` flag, instead of borrowing the OFD report’s `ofd_date` cohort. This fixes months such as May that had no May OFD dates but did have May orders and RTO outcomes.
+- Files: `backend/server.js`, `frontend/report.html`
+- Verification: Live read-only May 2026 comparison (485 RTO / 9,407 orders = 5.15%); inline report script syntax check; `node --check backend/server.js`; `npm test` (47 passing)
+- Commit(s): pending in working tree
+
+## 2026-08-13 - Correct OPS + NDR/RTO quarterly incentive calculation
+- What: Changed the OPS + NDR/RTO base from a monthly per-agent amount to a shared ₹40,000 quarterly pool. The engine now divides it by 3 for the month, applies the actual month’s RTO target-band factor, and splits the resulting monthly pool across that month’s assigned agents. The card now shows actual RTO%, RTO/OFD counts, selected target band, factor, and calculation.
+- Files: `backend/services/incentiveEngine.js`, `frontend/report.html`
+- Verification: Quarterly/monthly/agent split and target-band assertion; inline report script syntax check; `node --check backend/server.js`; `npm test` (47 passing)
+- Commit(s): pending in working tree
+
+## 2026-08-13 - Fix Incentive Engine agent controls
+- What: Loaded the active employee roster before Incentive Engine rendering, restoring agents such as Sweta Thapa to the Add Agent dropdown. Made each per-agent table horizontally scrollable so the Remove action remains reachable on narrow cards.
+- Files: `frontend/report.html`
+- Verification: Read-only roster/report checks confirmed Sweta is active and assignment IDs are present; inline report script syntax check; `node --check backend/server.js`; `npm test` (47 passing)
+- Commit(s): pending in working tree
+
+## 2026-08-13 - Add Incentive Engine agent removal
+- What: Added Remove actions beside Incentive Engine agents, wired to the existing Team Performance assignment delete flow. Assignment IDs now pass through incentive calculations so removal targets the selected month’s assignment.
+- Files: `backend/services/incentiveEngine.js`, `frontend/report.html`
+- Verification: Inline report script syntax check; `node --check backend/server.js`; `npm test` (47 passing)
+- Commit(s): pending in working tree
+
+## 2026-08-13 - Add historical agent controls to Incentive Engine
+- What: Added per-section agent payout tables and Add Agent controls for ABC, OPS + NDR/RTO, and CS + COD in the Incentive Engine. Incentive additions are stored as month-start team assignments with history preserved, so employee changes remain visible by month.
+- Files: `frontend/report.html`, `backend/server.js`
+- Verification: Inline report script syntax check; `node --check backend/server.js`; `npm test` (47 passing)
+- Commit(s): pending in working tree
+
+## 2026-08-12 - Restore full breakup text, drop per-agent table for OPS+NDR/CS+COD
+- What: ABC's formula box now spells out each agent's own calculation line by line (e.g. "Riya: ₹8,20,000 × 5% = ₹41,000") instead of deferring to "see table below" — the per-agent table stays too since ABC is individually targeted. For OPS+NDR and CS+COD, removed the per-agent name/share table and the "Agents / Per agent" stat row entirely (per feedback that those two are pool-level, not individual, and don't need agent names) — the card now shows just the pool badge, the calculation formula, and the target ladder.
+- Files: `frontend/report.html`
+- Verification: `node -e` rendering of the ABC formula against a two-agent example; inline `<script>` extraction + `node --check`; `npm test` (47 passing); `node -e "require('./server.js')"` load check.
+- Commit(s): pending in working tree
+
+## 2026-08-12 - ABC incentive: each agent hits their own slab target, not a shared team total
+- What: Changed ABC from "one slab picked off the combined team total, then split by contribution" to each agent's own delivered net sales (cancelled/RTO excluded, unchanged) being checked against the slab thresholds independently — one agent's strong month no longer inflates or dilutes a teammate's slab. Removed the now-unused whole-company `get_abc_team_report_v2` call and `abcReport` plumbing since each agent's own RPC result is the only input needed. Report card now shows a 4-column table (agent, own net sales, slab hit, share) and a per-agent target ladder highlighting every slab actually reached that month.
+- Files: `backend/services/incentiveEngine.js`, `backend/server.js`, `frontend/report.html`
+- Verification: `node -e` checks confirming two agents on the same roster land in different slabs based purely on their own sales (e.g. ₹8.2L → 5% slab, ₹2.6L → 2% slab, same month); `npm test` (47 passing); inline `<script>` extraction + `node --check`; `node -e "require('./server.js')"` load check.
+- Commit(s): pending in working tree
+
+## 2026-08-12 - Add pool calculation breakdown to Incentive Engine cards
+- What: Added a visible "how this pool was calculated" formula line to every Incentive Engine card, e.g. ABC "₹6,00,000 net sales × 3% slab = ₹18,000 pool", OPS+NDR "₹10,000 base/agent × 90% RTO factor = ₹9,000/agent × 4 agents = ₹36,000 pool", and CS+COD's two-step "(₹10 × 1,000 confirmations) + (₹30 × 50 C2P) = ₹11,500 generated" then "× 75% CSAT factor = ₹8,625 pool" (making the ₹30/conversion explicit). Backend now returns the raw inputs (`baseRate`, `totalCodConfirmed`, `c2pCount`, `c2pRate`) needed to render the formula instead of only the final numbers.
+- Files: `backend/services/incentiveEngine.js`, `frontend/report.html`
+- Verification: `node -e` checks on the new `baseRate`/`totalCodConfirmed`/`c2pCount`/`c2pRate` fields and rendered formula strings; `npm test` (47 passing); inline `<script>` extraction + `node --check`; `node -e "require('./server.js')"` load check.
+- Commit(s): pending in working tree
+
+## 2026-08-12 - Split ABC incentive pool by individual net sales, not evenly
+- What: Changed the ABC incentive pool from an even per-head split to a proportional split by each agent's own net sales that month (whoever generated more gets more of the pool), while OPS+NDR/RTO and CS+COD stay equal-split as previously confirmed. The overall pool size is still based on the whole-company net sales value against the slab thresholds; only the pool's internal distribution changed. Backend fetches each ABC roster agent's individual `totalNetValue` via `get_abc_team_report_v2` (agent mode) alongside the existing whole-company call, so no new RPC/table is needed. Falls back to an even split only if every agent's individual value is 0, so the pool isn't stranded.
+- Files: `backend/services/incentiveEngine.js`, `backend/server.js`, `frontend/report.html`
+- Verification: `node -e` checks confirming proportional shares match each agent's contribution ratio across different headcounts (2 vs 3 agents) and the zero-value fallback; `npm test` (47 passing); inline `<script>` extraction + `node --check`; `node -e "require('./server.js')"` load check.
+- Commit(s): pending in working tree
+
+## 2026-08-12 - Fix Incentive Engine CSAT threshold and rebuild settings UI as plain-language rules
+- What: Found and fixed a real bug where the CSAT ≥4.5 → 100%-payout threshold was hardcoded in `computeCsCodIncentive` instead of read from settings (added `csat_band1_min` column/default/field so all four CSAT numbers are now genuinely editable). Rewrote the settings form from a flat grid of cryptic field names (`csat_band2_min`, `factor_band1`, ...) into grouped, plain-English rule rows ("CSAT at or above 4.5 → 100% of pool paid out"). Added a target-vs-achieved ladder to each report card (ABC sales slabs, OPS+NDR RTO% bands, COD RTO% rate bands, CSAT payout bands) so the current month's achieved metric and which threshold row it hit are both visible, highlighting the active row.
+- Files: `backend/services/incentiveEngine.js`, `backend/sql/incentive_engine_settings.sql`, `frontend/report.html`
+- Verification: `node -e` checks confirming `csat_band1_min` now drives the 100%/75% split from settings (previously always hardcoded true); `npm test` (47 passing); inline `<script>` extraction + `node --check` for syntax; `node -e "require('./server.js')"` load check.
+- Commit(s): pending in working tree
+
+## 2026-08-12 - Fix Incentive Engine readability and COD field mismatch
+- What: Fixed the "Pool: ₹..." badge rendering white-on-white (it reused `.pill`, which is styled for the dark hero banner, not light panel cards), added a `.incentive-pill`/`.incentive-field` style pair, applied `report-table` styling to the previously-unstyled per-agent share table, wrapped each month block in a `.panel` for visual consistency, and fixed cramped From/To month and settings-form labels to match the existing `tpCustomDates` label pattern. Also fixed a backend bug where `computeIncentiveMonth` read nonexistent field names (`codRtoPct`, `codConfirmed`, etc.) off `get_cod_team_report_v2`'s response instead of its actual `rtoPct`/`totalCodConfirmed`/`c2p` fields, which silently zeroed out COD-RTO-tier revenue in the CS+COD pool every month. Verified the equal per-agent split was already dynamic on actual roster headcount (tested 2-agent vs 4-agent OPS/NDR rosters) — no change needed there.
+- Files: `frontend/report.html`, `backend/services/incentiveEngine.js`
+- Verification: `node -e` boundary/headcount sanity checks against `incentiveEngine.js`; `npm test` (47 passing); `node -e "require('./server.js')"` load check.
+- Commit(s): pending in working tree
+
+## 2026-08-12 - Add Incentive Engine report
+- What: Added admin-only monthly Incentive Engine settings, computation service, report/settings APIs, and a month-range frontend view for ABC, combined OPS + NDR/RTO, and combined CS + COD pools with equal per-agent shares. Added the Supabase schema documentation for the per-month frozen settings table.
+- Files: `backend/services/incentiveEngine.js`, `backend/sql/incentive_engine_settings.sql`, `backend/server.js`, `frontend/report.html`, `CLAUDE.md`, `docs/WORKLOG.md`
+- Verification: `node --check` for backend files; inline `report.html` script syntax check; `npm.cmd test` (47 passing); focused slab/band boundary computation check; `git diff --check`.
+- Commit(s): pending in working tree
+
 ## 2026-08-12 - Merge CS and COD team performance roster
 - What: Combined CS and COD into one `CS & COD` Team Performance card, unioning and deduplicating agents from both team codes. Trimmed CS call columns and surfaced COD Confirmed/COD Converted To Prepaid in the merged screen and print tables; new assignments target canonical `CS`.
 - Files: `frontend/report.html`, `docs/WORKLOG.md`

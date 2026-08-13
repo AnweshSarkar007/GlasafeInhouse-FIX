@@ -8,6 +8,7 @@ Internal order-operations dashboard for Glasafe, a D2C e-commerce brand (India; 
 
 - `backend/server.js` - the entire app: CORS/auth/cookie middleware, ~81 route registrations (JSON API + per-page `sendFile` routes + `express.static(FRONTEND_DIR)` for css/js/assets), `module.exports = app` with a `require.main === module` guard so tests can import it without binding a port.
 - `backend/services/` - app/domain services that are not one-off operator scripts and are not specific to one external vendor. Current files: `courierStatus.js` (Delhivery/Shiprocket status -> canonical `final_status`), `reportEngine.js` (Node-side report fallback + journey-transition derivation), `csWorkspace.js` (CS action config/validation), `updateMasterOrders.js` (batched RPC writer with retry), `syncService.js` (sync-log summaries), `paymentMethod.js`, `workspaceOrderFilters.js`.
+- `backend/services/incentiveEngine.js` contains the pure monthly incentive slab and pool computation used by the admin Incentive Engine report.
 - `backend/scripts/` - operational entrypoints and harnesses only. These files answer "what command does a human or `server.js` run?" Current files: `sync.js` (CSV importer -> per-source tables -> `update_master_orders` RPC), thin wrappers `fetch-shopify.js` / `fetch-shopify-customers.js` (Shopify sync entrypoints), `manage-user.js`, plus 3 manual test harnesses (see [How to run & test](#how-to-run--test)).
 - `backend/shopify/` - Shopify integration code only, grouped by responsibility so the tree explains intent:
   - `client/` - authenticated Shopify transport, currently `graphqlClient.js`.
@@ -73,7 +74,7 @@ Internal order-operations dashboard for Glasafe, a D2C e-commerce brand (India; 
 | `cod-confirmation.html` | Confirm COD orders before dispatch, COD->prepaid conversion | CS / COD-confirmation agents |
 | `cs-workspace.html` | Post-delivery resolution: lead replacement, debit note, store credit, refund | Customer Service |
 | `abc-workspace.html` | Abandoned-cart calling queue | ABC/tele-sales agents |
-| `report.html` | Team + operational reports (COD/ABC/OPS team, OFD-NDR-RTO, agent, team performance) | team leads + admins |
+| `report.html` | Team + operational reports (COD/ABC/OPS team, OFD-NDR-RTO, agent, team performance, admin Incentive Engine) | team leads + admins |
 | `founder-dashboard.html` | Order KPIs, product sales analysis, customer analytics, monthly inputs, targets, trend charts - **ADMIN only** (server-enforced) | founder |
 | `users.html` | Employee CRUD, roles, permissions, report tags | user-management admins |
 
@@ -101,7 +102,7 @@ From `backend/`:
 
 ## Database (Supabase)
 
-Postgres, accessed via the service-role key (`@supabase/supabase-js`). Key tables: `employee_users`, `master_orders`, `order_journey_logs`, `order_logs`, `abc_leads`, `report_order_facts`, `daily_agent_team_assignments`, `founder_dashboard_targets`, `founder_monthly_inputs`, `deleted_journey_events`, `shopify`, `shopify_customers`, `delhivery`, `shiprocket`.
+Postgres, accessed via the service-role key (`@supabase/supabase-js`). Key tables: `employee_users`, `master_orders`, `order_journey_logs`, `order_logs`, `abc_leads`, `report_order_facts`, `daily_agent_team_assignments`, `founder_dashboard_targets`, `founder_monthly_inputs`, `incentive_engine_settings`, `deleted_journey_events`, `shopify`, `shopify_customers`, `delhivery`, `shiprocket`.
 
 RPCs (defined in `backend/sql/`, called via `.rpc()`): `get_workspace_orders_paginated`, `get_abc_workspace_orders_paginated`, `save_abc_workspace_case`, `delete_abc_workspace_case`, `get_cod_confirmation_orders_paginated`, `get_ops_workspace_orders_paginated`, `save_workspace_case`, `get_cs_workspace_orders_paginated_v2`, `save_cs_workspace_case`, `record_manual_rto_transition`, `delete_workspace_action`, `update_master_orders`, `update_order_journey_logs`, `update_shopify_customers_last_order_date`, `refresh_report_order_facts`, `get_team_performance_dashboard_v2`, `get_report_summary`, `get_agent_performance_report`, `get_recent_transitions_report`, `get_operations_report`, `get_cod_team_report_v2`, `get_abc_team_report_v2`, `get_ops_team_report`, `get_ofd_ndr_rto_report`, `get_founder_orders_dashboard`, `get_founder_products_dashboard`, `get_founder_customers_dashboard`, `get_founder_pnl_dashboard`, `save_founder_orders_targets`, `get_daily_ndr_work_report`, `get_repeat_customers_paginated`, `save_repeat_customer_case`, `delete_repeat_customer_case`.
 
