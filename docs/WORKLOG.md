@@ -12,6 +12,24 @@ Append-only, newest entry first. Per `CLAUDE.md`'s Worklog protocol: after each 
 
 ---
 
+## 2026-08-13 - Fix Incentive Engine settings buttons and range save
+- What: Changed Incentive Engine Load and Save buttons to the light ghost style. Settings saves now validate and upsert the identical settings payload across every month in the selected 1–6 month range, while preserving the single-month fallback payload.
+- Files: `backend/server.js`, `frontend/report.html`
+- Verification: `node --check backend/server.js`; `npm test` (54 passing); inline report script syntax check; static checks confirmed ghost buttons and range payloads
+- Commit(s): pending in working tree
+
+## 2026-08-13 - Switch OPS + NDR/RTO to fixed monthly pools
+- What: Replaced the quarterly-base × factor calculation with a six-band fixed monthly pool ladder: ₹15,000 / ₹12,000 / ₹9,000 / ₹6,000 / ₹3,000 / ₹0 for RTO thresholds ≤1.5% / ≤2% / ≤2.5% / ≤3% / ≤3.5% / above 3.5%. The selected pool is split equally among the assigned OPS + NDR/RTO agents; legacy base/factor keys remain for compatibility but are no longer used or shown.
+- Files: `backend/services/incentiveEngine.js`, `backend/sql/incentive_engine_settings.sql`, `frontend/report.html`, `backend/test/incentiveEngine.test.js`
+- Verification: `node --check backend/server.js`; `npm test` (54 passing); inline report script syntax check; OPS pool boundary and per-agent split tests
+- Commit(s): pending in working tree
+
+## 2026-08-13 - Add progressive ABC slabs and six-band COD ladder
+- What: ABC now removes configurable GST first and calculates each agent's own delivered sales progressively across ₹5L/₹7.5L/₹10L/₹13L marginal slabs at 0.5%/1%/2%/3%/5%. COD confirmation rates now use the six-band 3%/4%/6%/8%/10% RTO ladder with ₹12/₹10/₹7/₹4/₹2/₹0 rates; direct per-agent C2P payouts remain unchanged.
+- Files: `backend/services/incentiveEngine.js`, `backend/sql/incentive_engine_settings.sql`, `frontend/report.html`, `backend/test/incentiveEngine.test.js`
+- Verification: `node --check backend/server.js`; `npm test` (53 passing); inline report script syntax check; progressive/GST boundary tests and COD ladder tests
+- Commit(s): pending in working tree
+
 ## 2026-08-13 - Pay C2P directly to completing agents
 - What: Separated C2P from the CSAT-gated COD confirmation pool. Each assigned agent now receives `cod_c2p_rate × their own C2P count` directly, regardless of CSAT or other gates; only the confirmation portion remains subject to the CSAT factor and roster split. The Incentive Engine table now shows confirmation share, C2P count, direct C2P money, and total payout per agent.
 - Files: `backend/services/incentiveEngine.js`, `frontend/report.html`

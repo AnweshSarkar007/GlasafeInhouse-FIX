@@ -5033,6 +5033,28 @@ function parseFounderMonthKey(rawValue) {
   };
 }
 
+function expandMonthRange(fromRaw, toRaw) {
+  const from = String(fromRaw || "").trim();
+  const to = String(toRaw || "").trim();
+  parseFounderMonthKey(from);
+  parseFounderMonthKey(to);
+  const fromDate = new Date(`${from}-01T00:00:00Z`);
+  const toDate = new Date(`${to}-01T00:00:00Z`);
+  const monthCount = (toDate.getUTCFullYear() - fromDate.getUTCFullYear()) * 12
+    + toDate.getUTCMonth() - fromDate.getUTCMonth() + 1;
+  if (monthCount < 1 || monthCount > 6) {
+    const err = new Error("Month range must be 1 to 6 months");
+    err.statusCode = 400;
+    throw err;
+  }
+  const months = [];
+  for (let index = 0; index < monthCount; index += 1) {
+    const date = new Date(Date.UTC(fromDate.getUTCFullYear(), fromDate.getUTCMonth() + index, 1));
+    months.push(`${date.getUTCFullYear()}-${String(date.getUTCMonth() + 1).padStart(2, "0")}`);
+  }
+  return months;
+}
+
 function getMonthEndDateKey(year, month) {
   const date = new Date(Date.UTC(year, month, 0));
   return `${date.getUTCFullYear()}-${String(date.getUTCMonth() + 1).padStart(2, "0")}-${String(date.getUTCDate()).padStart(2, "0")}`;
@@ -5479,10 +5501,11 @@ app.get("/api/incentive-engine/settings", requireAuth, requireAdmin, async (req,
 
 app.post("/api/incentive-engine/settings", requireAuth, requireAdmin, async (req, res) => {
   try {
-    const { monthKey, monthStart } = parseFounderMonthKey(req.body?.month);
+    const fromRaw = req.body?.from_month || req.body?.month;
+    const toRaw = req.body?.to_month || req.body?.month;
+    const monthKeys = expandMonthRange(fromRaw, toRaw);
     const now = new Date().toISOString();
-    const payload = {
-      period_month: monthStart,
+    const basePayload = {
       notes: String(req.body?.notes || "").trim() || null,
       created_by_user_id: req.user?.id || null,
       created_by_name: req.user?.employeeName || null,
@@ -5492,11 +5515,12 @@ app.post("/api/incentive-engine/settings", requireAuth, requireAdmin, async (req
       updated_at: now
     };
     for (const field of INCENTIVE_SETTING_FIELDS) {
-      if (Object.prototype.hasOwnProperty.call(req.body || {}, field)) payload[field] = parseFounderMoneyValue(req.body[field], field);
+      if (Object.prototype.hasOwnProperty.call(req.body || {}, field)) basePayload[field] = parseFounderMoneyValue(req.body[field], field);
     }
-    const { data, error } = await supabase.from("incentive_engine_settings").upsert(payload, { onConflict: "period_month" }).select("*").single();
+    const payloads = monthKeys.map(monthKey => ({ ...basePayload, period_month: `${monthKey}-01` }));
+    const { data, error } = await supabase.from("incentive_engine_settings").upsert(payloads, { onConflict: "period_month" }).select("*");
     if (error) throw error;
-    res.status(201).json({ success: true, month: monthKey, settings: normalizeIncentiveSettings(data) });
+    res.status(201).json({ success: true, months: monthKeys, settings: normalizeIncentiveSettings(data?.[0]) });
   } catch (err) {
     res.status(err.statusCode || 500).json({ success: false, error: err.message });
   }
@@ -5504,18 +5528,9 @@ app.post("/api/incentive-engine/settings", requireAuth, requireAdmin, async (req
 
 app.get("/api/incentive-engine/report", requireAuth, requireAdmin, async (req, res) => {
   try {
-    const from = String(req.query.from_month || "").trim();
-    const to = String(req.query.to_month || "").trim();
-    const start = parseFounderMonthKey(from);
-    const end = parseFounderMonthKey(to);
-    const fromDate = new Date(`${from}-01T00:00:00Z`);
-    const toDate = new Date(`${to}-01T00:00:00Z`);
-    const monthCount = (toDate.getUTCFullYear() - fromDate.getUTCFullYear()) * 12 + toDate.getUTCMonth() - fromDate.getUTCMonth() + 1;
-    if (monthCount < 1 || monthCount > 6) return res.status(400).json({ success: false, error: "Month range must be 1 to 6 months" });
+    const monthKeys = expandMonthRange(req.query.from_month, req.query.to_month);
     const months = [];
-    for (let index = 0; index < monthCount; index += 1) {
-      const date = new Date(Date.UTC(fromDate.getUTCFullYear(), fromDate.getUTCMonth() + index, 1));
-      const monthKey = `${date.getUTCFullYear()}-${String(date.getUTCMonth() + 1).padStart(2, "0")}`;
+    for (const monthKey of monthKeys) {
       const { startDate, endDate } = resolveFounderMonthRange(monthKey);
       const rpc = name => supabase.rpc(name, name === "get_ofd_ndr_rto_report"
         ? { p_from_date: startDate, p_to_date: endDate, p_agent_user_id: null, p_agent_mode: "ALL", p_row_limit: 500 }

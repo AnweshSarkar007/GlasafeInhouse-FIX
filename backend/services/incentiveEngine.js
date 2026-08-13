@@ -1,30 +1,44 @@
 const DEFAULT_INCENTIVE_SETTINGS = {
-  abc_slab1_max: 250000,
-  abc_slab2_max: 500000,
-  abc_slab3_max: 750000,
-  abc_slab_pct_1: 1,
-  abc_slab_pct_2: 2,
-  abc_slab_pct_3: 3,
-  abc_slab_pct_4: 5,
-  // This is a shared quarterly pool. The monthly pool is this value / 3,
-  // then the applicable RTO factor is applied and the result is split equally.
+  abc_slab1_max: 500000,
+  abc_slab2_max: 750000,
+  abc_slab3_max: 1000000,
+  abc_slab4_max: 1300000,
+  abc_slab_pct_1: 0.5,
+  abc_slab_pct_2: 1,
+  abc_slab_pct_3: 2,
+  abc_slab_pct_4: 3,
+  abc_slab_pct_5: 5,
+  abc_gst_pct: 18,
+  // Legacy OPS settings remain for saved-row/API compatibility; the engine
+  // now uses the fixed monthly pool ladder below.
   ops_ndr_per_agent_base: 40000,
-  ops_ndr_rto_band2_max: 1.25,
-  ops_ndr_rto_band3_max: 1.5,
-  ops_ndr_rto_band4_max: 2,
-  ops_ndr_rto_band5_max: 2.25,
+  ops_ndr_rto_band2_max: 1.5,
+  ops_ndr_rto_band3_max: 2,
+  ops_ndr_rto_band4_max: 2.5,
+  ops_ndr_rto_band5_max: 3,
+  ops_ndr_rto_band6_max: 3.5,
+  ops_ndr_pool_band1: 15000,
+  ops_ndr_pool_band2: 12000,
+  ops_ndr_pool_band3: 9000,
+  ops_ndr_pool_band4: 6000,
+  ops_ndr_pool_band5: 3000,
+  ops_ndr_pool_band6: 0,
   ops_ndr_factor_band1: 100,
   ops_ndr_factor_band2: 95,
   ops_ndr_factor_band3: 90,
   ops_ndr_factor_band4: 80,
   ops_ndr_factor_band5: 0,
   cod_rto_band1_max: 3,
-  cod_rto_band2_max: 5,
-  cod_rto_band3_max: 7,
-  cod_rate_band1: 10,
-  cod_rate_band2: 6,
-  cod_rate_band3: 3,
-  cod_rate_band4: 0,
+  cod_rto_band2_max: 4,
+  cod_rto_band3_max: 6,
+  cod_rto_band4_max: 8,
+  cod_rto_band5_max: 10,
+  cod_rate_band1: 12,
+  cod_rate_band2: 10,
+  cod_rate_band3: 7,
+  cod_rate_band4: 4,
+  cod_rate_band5: 2,
+  cod_rate_band6: 0,
   cod_c2p_rate: 30,
   csat_band1_min: 4.5,
   csat_band2_min: 4.2,
@@ -44,6 +58,28 @@ function bandsWithMax(thresholds, values) {
 function pickBelow(amount, thresholds) {
   for (let i = 0; i < thresholds.length; i++) if (amount < thresholds[i]) return i;
   return thresholds.length;
+}
+
+// Progressive/marginal slab math: each band is priced at its own rate.
+function progressiveSlabAmount(amount, thresholds, rates) {
+  let remaining = num(amount);
+  let lowerBound = 0;
+  let total = 0;
+  const breakdown = [];
+  const touchedIndices = [];
+  for (let i = 0; i < rates.length && remaining > 0; i += 1) {
+    const upperBound = thresholds[i] ?? Infinity;
+    const amountInBand = Math.max(0, Math.min(remaining, upperBound - lowerBound));
+    if (amountInBand > 0) {
+      const earned = amountInBand * rates[i] / 100;
+      total += earned;
+      breakdown.push({ index: i, min: lowerBound, max: thresholds[i] ?? null, rate: rates[i], amountInBand, earned });
+      touchedIndices.push(i);
+      remaining -= amountInBand;
+    }
+    lowerBound = upperBound;
+  }
+  return { total, breakdown, touchedIndices };
 }
 function pickAtMost(amount, thresholds) {
   for (let i = 0; i < thresholds.length; i++) if (amount <= thresholds[i]) return i;
@@ -75,19 +111,21 @@ const distribute = (pool, agents) => {
 // cancelled/RTO) is checked against the slab thresholds independently, so a slow month for one
 // agent doesn't get propped up — or held back — by what the rest of the team sold.
 function computeAbcIncentive(settings, abcAgents) {
-  const thresholds = [num(settings.abc_slab1_max), num(settings.abc_slab2_max), num(settings.abc_slab3_max)];
-  const pcts = [num(settings.abc_slab_pct_1), num(settings.abc_slab_pct_2), num(settings.abc_slab_pct_3), num(settings.abc_slab_pct_4)];
+  const thresholds = [num(settings.abc_slab1_max), num(settings.abc_slab2_max), num(settings.abc_slab3_max), num(settings.abc_slab4_max)];
+  const pcts = [num(settings.abc_slab_pct_1), num(settings.abc_slab_pct_2), num(settings.abc_slab_pct_3), num(settings.abc_slab_pct_4), num(settings.abc_slab_pct_5)];
+  const gstPct = num(settings.abc_gst_pct);
   const bands = bandsWithMax(thresholds, pcts);
   const rows = roster(abcAgents);
   const agents = rows.map((row, i) => {
-    const individualValue = num((abcAgents || [])[i]?.netValue);
-    const activeIndex = pickBelow(individualValue, thresholds);
-    const slabPct = pcts[activeIndex];
-    return { ...row, individualValue, slabPct, activeIndex, share: individualValue * slabPct / 100 };
+    const individualValue = num((abcAgents || [])[i]?.netValue); // gross, GST-inclusive
+    const exGstValue = individualValue * 100 / (100 + gstPct);
+    const { total, breakdown, touchedIndices } = progressiveSlabAmount(exGstValue, thresholds, pcts);
+    return { ...row, individualValue, exGstValue, breakdown, activeIndices: touchedIndices, activeIndex: touchedIndices, share: total };
   });
   const totalPool = agents.reduce((sum, agent) => sum + agent.share, 0);
   return {
     bands,
+    gstPct,
     totalPool,
     splitMethod: "individual-target",
     agentCount: agents.length,
@@ -102,22 +140,19 @@ function computeOpsNdrIncentive(settings, { rtoOutcomePct, totalOrders = 0, ofdO
     num(settings.ops_ndr_rto_band2_max),
     num(settings.ops_ndr_rto_band3_max),
     num(settings.ops_ndr_rto_band4_max),
-    num(settings.ops_ndr_rto_band5_max)
+    num(settings.ops_ndr_rto_band5_max),
+    num(settings.ops_ndr_rto_band6_max)
   ];
-  const factors = [
-    num(settings.ops_ndr_factor_band1),
-    num(settings.ops_ndr_factor_band2),
-    num(settings.ops_ndr_factor_band3),
-    num(settings.ops_ndr_factor_band4),
-    num(settings.ops_ndr_factor_band5)
+  const pools = [
+    num(settings.ops_ndr_pool_band1),
+    num(settings.ops_ndr_pool_band2),
+    num(settings.ops_ndr_pool_band3),
+    num(settings.ops_ndr_pool_band4),
+    num(settings.ops_ndr_pool_band5),
+    num(settings.ops_ndr_pool_band6)
   ];
   const activeIndex = pickAtMost(rto, thresholds);
-  const factor = factors[activeIndex];
-  const agentCount = Array.isArray(opsNdrAgents) ? opsNdrAgents.length : 0;
-  const quarterlyPool = num(settings.ops_ndr_per_agent_base);
-  const monthlyPool = quarterlyPool / 3;
-  const totalPool = monthlyPool * factor / 100;
-  const perAgent = agentCount ? totalPool / agentCount : null;
+  const totalPool = pools[activeIndex];
   const targetMax = thresholds[activeIndex] ?? null;
   const targetLabel = targetMax == null
     ? `Above ${thresholds[thresholds.length - 1]}%`
@@ -129,11 +164,8 @@ function computeOpsNdrIncentive(settings, { rtoOutcomePct, totalOrders = 0, ofdO
     rtoOrders: num(rtoOrders),
     targetMax,
     targetLabel,
-    factor,
-    quarterlyPool,
-    monthlyPool,
     activeIndex,
-    bands: bandsWithMax(thresholds, factors),
+    bands: bandsWithMax(thresholds, pools),
     totalPool,
     ...distribute(totalPool, opsNdrAgents)
   };
@@ -141,8 +173,14 @@ function computeOpsNdrIncentive(settings, { rtoOutcomePct, totalOrders = 0, ofdO
 
 function computeCsCodIncentive(settings, { codRtoPct, totalCodConfirmed, c2pCount, c2pAgentCounts = {}, csAvgCsat }, csCodAgents) {
   const rto = num(codRtoPct);
-  const rateThresholds = [num(settings.cod_rto_band1_max), num(settings.cod_rto_band2_max), num(settings.cod_rto_band3_max)];
-  const rates = [num(settings.cod_rate_band1), num(settings.cod_rate_band2), num(settings.cod_rate_band3), num(settings.cod_rate_band4)];
+  const rateThresholds = [
+    num(settings.cod_rto_band1_max), num(settings.cod_rto_band2_max), num(settings.cod_rto_band3_max),
+    num(settings.cod_rto_band4_max), num(settings.cod_rto_band5_max)
+  ];
+  const rates = [
+    num(settings.cod_rate_band1), num(settings.cod_rate_band2), num(settings.cod_rate_band3),
+    num(settings.cod_rate_band4), num(settings.cod_rate_band5), num(settings.cod_rate_band6)
+  ];
   const rateIndex = pickAtMost(rto, rateThresholds);
   const rate = rates[rateIndex];
   const confirmedCount = num(totalCodConfirmed);
@@ -250,4 +288,4 @@ function computeIncentiveMonth({ settings, codReport = {}, ofdNdrRtoReport = {},
   };
 }
 
-module.exports = { DEFAULT_INCENTIVE_SETTINGS, computeAbcIncentive, computeOpsNdrIncentive, computeCsCodIncentive, computeIncentiveMonth, unionAgents };
+module.exports = { DEFAULT_INCENTIVE_SETTINGS, progressiveSlabAmount, computeAbcIncentive, computeOpsNdrIncentive, computeCsCodIncentive, computeIncentiveMonth, unionAgents };
