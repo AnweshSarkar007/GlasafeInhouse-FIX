@@ -105,6 +105,38 @@
     });
   }
 
+  const OPS_REMARK_OPTIONS = [
+    "CONFIRMED", "CHECKED", "RESCHEDULED", "REJECTED", "NOT PICKED UP", "DELIVERED",
+    "CALL AGAIN", "CUSTOMER DENIED", "REFUND", "REATTEMPT", "ADDRESS ISSUE", "WRONG NUMBER",
+    "NEW ORDER CREATED", "MANUALLY DISPATCHED", "DO NOT REDISPATCH", "HOLD", "CLAIMED FROM COURIER"
+  ];
+
+  function groupOrderLogsByAction(logs) {
+    const groups = new Map();
+    (logs || []).forEach(log => {
+      const key = log.action_id || `log-${log.id}`;
+      if (!groups.has(key)) groups.set(key, { action_id: log.action_id, created_at: log.created_at, agent: log.agent_name, section: log.action_section, changes: [] });
+      const group = groups.get(key);
+      group.created_at = group.created_at || log.created_at;
+      group.agent = group.agent || log.agent_name;
+      group.changes.push({ label: log.field_name, value: log.new_value });
+    });
+    return [...groups.values()].sort((a, b) => (parseDbTimestamp(b.created_at)?.getTime() || 0) - (parseDbTimestamp(a.created_at)?.getTime() || 0));
+  }
+
+  function formatHistoryTime(value) {
+    const date = parseDbTimestamp(value);
+    if (!date) return value ? String(value) : "-";
+    return new Intl.DateTimeFormat("en-IN", { timeZone: "Asia/Kolkata", day: "2-digit", month: "short", year: "numeric", hour: "2-digit", minute: "2-digit", hour12: true }).format(date);
+  }
+
+  function renderHistoryEntries(container, entries) {
+    if (!container) return;
+    const normalized = (entries || []).map(entry => ({ time: entry.time || entry.timestamp || entry.created_at, tag: entry.tag || entry.action || entry.section, agent: entry.agent || entry.actor || entry.agent_name, changes: entry.changes || [] }));
+    if (!normalized.length) { container.innerHTML = '<div class="history-empty">No remark history found.</div>'; return; }
+    container.innerHTML = normalized.map(entry => `<div class="workspace-history-entry"><span class="workspace-history-time">${escapeHtml(formatHistoryTime(entry.time))}</span><span class="workspace-history-tag">${escapeHtml(entry.tag || "-")}</span><span class="workspace-history-changes">${entry.changes.map(change => `<span class="workspace-history-change"><b>${escapeHtml(change.label || "Change")}</b><span>→</span>${escapeHtml(String(change.value ?? "-") || "-")}</span>`).join("")}</span><span class="workspace-history-agent">${escapeHtml(entry.agent || "-")}</span></div>`).join("");
+  }
+
   window.WorkspaceUtils = {
     escapeHtml,
     parseDbTimestamp,
@@ -117,5 +149,6 @@
     getSortDir,
     setSortDir,
     initSortToggle
+    ,OPS_REMARK_OPTIONS, groupOrderLogsByAction, formatHistoryTime, renderHistoryEntries
   };
 })();

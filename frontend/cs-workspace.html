@@ -4,8 +4,8 @@
   <meta charset="UTF-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1.0" />
   <title>CS Workspace</title>
-  <link rel="stylesheet" href="./css/premium-ux.css?v=20260727">
-  <link rel="stylesheet" href="./css/workspace-theme.css?v=20260727">
+  <link rel="stylesheet" href="./css/premium-ux.css?v=20260827">
+  <link rel="stylesheet" href="./css/workspace-theme.css?v=20260827">
   <style>
     * { box-sizing: border-box; margin: 0; padding: 0; }
     :root {
@@ -523,10 +523,11 @@
 
           <div class="detail-form" id="detailForm">
             <div class="action-shell">
+              <div class="identity-block" id="csIdentity"></div>
               <div class="action-card action-selector-card full">
                 <div class="action-section-head">
                   <div>
-                    <span class="action-eyebrow">CS Update</span>
+                  <span class="action-eyebrow">Update</span>
                     <h3>Action Details</h3>
                     <p>Select the work done on this order and capture the supporting details.</p>
                   </div>
@@ -616,7 +617,7 @@
           </div>
 
           <div class="history">
-            <h3>History</h3>
+            <h3>Remark History</h3>
             <div id="historyList"><div class="history-empty">Select an order to view history.</div></div>
           </div>
         </div>
@@ -627,8 +628,8 @@
 
 <div id="toast" class="toast">Saved</div>
 
-<script src="./js/premium-ux.js?v=20260727"></script>
-<script src="./js/helpers.js?v=20260727"></script>
+<script src="./js/premium-ux.js?v=20260827"></script>
+<script src="./js/helpers.js?v=20260827"></script>
 <script>
   const ACTION_LABELS = {
     LEAD_REPLACEMENT: "Lead Replacement",
@@ -909,6 +910,7 @@
 
   async function loadCurrentUser() {
     currentUser = await PremiumUX.requireAuth();
+    PremiumUX.renderIdentityChip(document.getElementById("csIdentity"), currentUser);
     if (!currentUser) return false;
     updateAccessUi();
     return true;

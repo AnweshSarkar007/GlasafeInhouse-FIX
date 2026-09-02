@@ -57,6 +57,9 @@ base_orders as (
     coalesce(f.current_is_rto, false) as is_rto,
     coalesce(f.current_is_delivered, false) as is_delivered,
     coalesce(f.is_c2p, false) as is_c2p,
+    coalesce(f.cod_cancel_reason_offer_not_applied, false) as cancel_offer_not_applied,
+    coalesce(f.cod_cancel_reason_customer_cancelled, false) as cancel_customer_cancelled,
+    coalesce(f.cod_cancel_reason_pincode_nonfunctional, false) as cancel_pincode_nonfunctional,
     coalesce(f.refreshed_at, now()) as refreshed_at
   from public.report_order_facts f
   cross join params p
@@ -77,6 +80,12 @@ cohorts as (
   select
     c.*,
     (c.raw_is_cancelled and not c.is_rto) as actual_is_cancelled,
+    case
+      when c.raw_is_cancelled and not c.is_rto and c.cancel_pincode_nonfunctional then 'Pincode_Nonfunctional'
+      when c.raw_is_cancelled and not c.is_rto and c.cancel_offer_not_applied then 'Offer_Not_Applied'
+      when c.raw_is_cancelled and not c.is_rto and c.cancel_customer_cancelled then 'Customer_Cancelled'
+      when c.raw_is_cancelled and not c.is_rto then 'Customer_Cancelled'
+    end as cancelled_bucket,
     case
       when c.raw_is_cancelled and not c.is_rto then 'CANCELLED'
       when c.is_rto then 'RTO'
@@ -100,16 +109,25 @@ metrics as (
     0::int as overall_cancelled_excluded_both,
     count(*) filter (where raw_is_cancelled and is_rto)::int as overall_cancelled_excluded_total,
     count(*) filter (where actual_is_cancelled)::int as overall_cancelled,
+    count(*) filter (where cancelled_bucket = 'Pincode_Nonfunctional')::int as cancelled_breakdown_pincode_nonfunctional,
+    count(*) filter (where cancelled_bucket = 'Offer_Not_Applied')::int as cancelled_breakdown_offer_not_applied,
+    count(*) filter (where cancelled_bucket = 'Customer_Cancelled')::int as cancelled_breakdown_customer_cancelled,
     count(*) filter (where final_status = 'DELIVERED')::int as overall_delivered,
     count(*) filter (where final_status = 'RTO')::int as overall_rto,
     count(*) filter (where final_status = 'OPEN')::int as open_orders,
 
     count(*) filter (where payment_cohort = 'PREPAID' and actual_is_cancelled)::int as prepaid_cancelled,
+    count(*) filter (where payment_cohort = 'PREPAID' and cancelled_bucket = 'Pincode_Nonfunctional')::int as prepaid_cancelled_breakdown_pincode_nonfunctional,
+    count(*) filter (where payment_cohort = 'PREPAID' and cancelled_bucket = 'Offer_Not_Applied')::int as prepaid_cancelled_breakdown_offer_not_applied,
+    count(*) filter (where payment_cohort = 'PREPAID' and cancelled_bucket = 'Customer_Cancelled')::int as prepaid_cancelled_breakdown_customer_cancelled,
     count(*) filter (where payment_cohort = 'PREPAID' and final_status = 'DELIVERED')::int as prepaid_delivered,
     count(*) filter (where payment_cohort = 'PREPAID' and final_status = 'RTO')::int as prepaid_rto,
     count(*) filter (where payment_cohort = 'PREPAID' and final_status = 'OPEN')::int as prepaid_open_orders,
 
     count(*) filter (where payment_cohort = 'PARTIALLY_PAID' and actual_is_cancelled)::int as partially_paid_cancelled,
+    count(*) filter (where payment_cohort = 'PARTIALLY_PAID' and cancelled_bucket = 'Pincode_Nonfunctional')::int as partially_paid_cancelled_breakdown_pincode_nonfunctional,
+    count(*) filter (where payment_cohort = 'PARTIALLY_PAID' and cancelled_bucket = 'Offer_Not_Applied')::int as partially_paid_cancelled_breakdown_offer_not_applied,
+    count(*) filter (where payment_cohort = 'PARTIALLY_PAID' and cancelled_bucket = 'Customer_Cancelled')::int as partially_paid_cancelled_breakdown_customer_cancelled,
     count(*) filter (where payment_cohort = 'PARTIALLY_PAID' and final_status = 'DELIVERED')::int as partially_paid_delivered,
     count(*) filter (where payment_cohort = 'PARTIALLY_PAID' and final_status = 'RTO')::int as partially_paid_rto,
     count(*) filter (where payment_cohort = 'PARTIALLY_PAID' and final_status = 'OPEN')::int as partially_paid_open_orders,
@@ -117,6 +135,9 @@ metrics as (
     count(*) filter (where payment_cohort = 'COD')::int as cod_confirmed,
     count(*) filter (where payment_cohort = 'COD' and is_c2p)::int as cod_c2p_converted,
     count(*) filter (where payment_cohort = 'COD' and actual_is_cancelled)::int as cod_cancelled,
+    count(*) filter (where payment_cohort = 'COD' and cancelled_bucket = 'Pincode_Nonfunctional')::int as cod_cancelled_breakdown_pincode_nonfunctional,
+    count(*) filter (where payment_cohort = 'COD' and cancelled_bucket = 'Offer_Not_Applied')::int as cod_cancelled_breakdown_offer_not_applied,
+    count(*) filter (where payment_cohort = 'COD' and cancelled_bucket = 'Customer_Cancelled')::int as cod_cancelled_breakdown_customer_cancelled,
     count(*) filter (where payment_cohort = 'COD' and final_status = 'DELIVERED')::int as cod_delivered,
     count(*) filter (where payment_cohort = 'COD' and final_status = 'RTO')::int as cod_rto,
     count(*) filter (where payment_cohort = 'COD' and final_status = 'OPEN')::int as cod_open_orders,
@@ -351,6 +372,11 @@ select jsonb_build_object(
     'orderPercent', fm.prepaid_order_percent,
     'cancelled', fm.prepaid_cancelled,
     'cancelledPercent', fm.prepaid_cancelled_percent,
+    'cancelledBreakdown', jsonb_build_object(
+      'pincodeNonfunctional', fm.prepaid_cancelled_breakdown_pincode_nonfunctional,
+      'offerNotApplied', fm.prepaid_cancelled_breakdown_offer_not_applied,
+      'customerCancelled', fm.prepaid_cancelled_breakdown_customer_cancelled
+    ),
     'netOrders', fm.prepaid_net_orders,
     'delivered', fm.prepaid_delivered,
     'deliveredPercent', fm.prepaid_delivered_percent,
@@ -367,6 +393,11 @@ select jsonb_build_object(
     'c2pConversionPercent', fm.cod_c2p_conversion_percent,
     'cancelled', fm.cod_cancelled,
     'cancelledPercent', fm.cod_cancelled_percent,
+    'cancelledBreakdown', jsonb_build_object(
+      'pincodeNonfunctional', fm.cod_cancelled_breakdown_pincode_nonfunctional,
+      'offerNotApplied', fm.cod_cancelled_breakdown_offer_not_applied,
+      'customerCancelled', fm.cod_cancelled_breakdown_customer_cancelled
+    ),
     'netOrders', fm.cod_net_orders,
     'delivered', fm.cod_delivered,
     'deliveredPercent', fm.cod_delivered_percent,
@@ -379,6 +410,11 @@ select jsonb_build_object(
     'orderPercent', fm.partially_paid_order_percent,
     'cancelled', fm.partially_paid_cancelled,
     'cancelledPercent', fm.partially_paid_cancelled_percent,
+    'cancelledBreakdown', jsonb_build_object(
+      'pincodeNonfunctional', fm.partially_paid_cancelled_breakdown_pincode_nonfunctional,
+      'offerNotApplied', fm.partially_paid_cancelled_breakdown_offer_not_applied,
+      'customerCancelled', fm.partially_paid_cancelled_breakdown_customer_cancelled
+    ),
     'netOrders', fm.partially_paid_net_orders,
     'delivered', fm.partially_paid_delivered,
     'deliveredPercent', fm.partially_paid_delivered_percent,
@@ -396,6 +432,11 @@ select jsonb_build_object(
     'deliveredPercent', fm.overall_delivered_percent,
     'cancelled', fm.overall_cancelled,
     'cancelledPercent', fm.overall_cancelled_percent,
+    'cancelledBreakdown', jsonb_build_object(
+      'pincodeNonfunctional', fm.cancelled_breakdown_pincode_nonfunctional,
+      'offerNotApplied', fm.cancelled_breakdown_offer_not_applied,
+      'customerCancelled', fm.cancelled_breakdown_customer_cancelled
+    ),
     'rto', fm.overall_rto,
     'rtoPercent', fm.overall_rto_percent,
     'openOrders', fm.open_orders

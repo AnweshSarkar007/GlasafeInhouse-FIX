@@ -9,16 +9,16 @@ const {
   computeOpsNdrIncentive
 } = require("../services/incentiveEngine");
 
-const thresholds = [500000, 750000, 1000000, 1300000];
-const rates = [0.5, 1, 2, 3, 5];
+const thresholds = [350000, 750000, 1000000, 1300000];
+const rates = [0, 1, 2, 3, 5];
 
 test("progressive ABC headline example applies each marginal band", () => {
   const result = progressiveSlabAmount(1300000, thresholds, rates);
-  assert.equal(result.total, 19000);
+  assert.equal(result.total, 18000);
   assert.deepEqual(result.touchedIndices, [0, 1, 2, 3]);
   assert.deepEqual(result.breakdown.map(band => [band.amountInBand, band.rate, band.earned]), [
-    [500000, 0.5, 2500],
-    [250000, 1, 2500],
+    [350000, 0, 0],
+    [400000, 1, 4000],
     [250000, 2, 5000],
     [300000, 3, 9000]
   ]);
@@ -29,14 +29,21 @@ test("ABC removes GST before progressive slab calculation", () => {
     { agent_user_id: "abc-1", agent_name: "ABC Agent", netValue: 1534000 }
   ]);
   assert.equal(result.agents[0].exGstValue, 1300000);
-  assert.equal(result.agents[0].share, 19000);
+  assert.equal(result.agents[0].share, 18000);
 });
 
-test("ABC exactly at first threshold stays entirely in band one", () => {
-  const result = progressiveSlabAmount(500000, thresholds, rates);
-  assert.equal(result.total, 2500);
+test("ABC has no incentive through the first threshold", () => {
+  const result = progressiveSlabAmount(350000, thresholds, rates);
+  assert.equal(result.total, 0);
   assert.equal(result.breakdown.length, 1);
   assert.deepEqual(result.touchedIndices, [0]);
+});
+
+test("ABC incentive starts at 3.5 lakh", () => {
+  const result = progressiveSlabAmount(350001, thresholds, rates);
+  assert.equal(result.total, 0.01);
+  assert.deepEqual(result.breakdown.map(band => [band.amountInBand, band.rate]), [[350000, 0], [1, 1]]);
+  assert.deepEqual(result.touchedIndices, [0, 1]);
 });
 
 test("progressive slab calculation returns no payout for zero value", () => {
@@ -49,7 +56,7 @@ test("progressive slab calculation returns no payout for zero value", () => {
 
 test("progressive ABC slabs apply the top rate above the final threshold", () => {
   const result = progressiveSlabAmount(2000000, thresholds, rates);
-  assert.equal(result.total, 54000);
+  assert.equal(result.total, 53000);
   assert.equal(result.breakdown.at(-1).amountInBand, 700000);
   assert.equal(result.breakdown.at(-1).rate, 5);
   assert.equal(result.breakdown.at(-1).earned, 35000);
@@ -77,16 +84,17 @@ test("OPS + NDR/RTO uses the fixed monthly pool ladder", () => {
     { agent_user_id: "ops-2", agent_name: "OPS Two" }
   ];
   const cases = [
-    [1, 15000], [1.5, 15000], [1.8, 12000], [2.3, 9000],
-    [2.8, 6000], [3.2, 3000], [3.5, 3000], [4, 0]
+    [1, 20000], [3, 20000], [3.5, 16000], [4, 16000],
+    [5, 12000], [6, 12000], [7, 8000], [8, 8000],
+    [9, 4000], [10, 4000], [10.01, 0]
   ];
   for (const [rtoOutcomePct, expectedPool] of cases) {
     const result = computeOpsNdrIncentive(DEFAULT_INCENTIVE_SETTINGS, { rtoOutcomePct }, agents);
     assert.equal(result.totalPool, expectedPool, `unexpected pool at ${rtoOutcomePct}% RTO`);
   }
-  const result = computeOpsNdrIncentive(DEFAULT_INCENTIVE_SETTINGS, { rtoOutcomePct: 1.8 }, agents);
-  assert.equal(result.perAgent, 6000);
-  assert.deepEqual(result.agents.map(agent => agent.share), [6000, 6000]);
-  assert.equal(result.bands[0].value, 15000);
+  const result = computeOpsNdrIncentive(DEFAULT_INCENTIVE_SETTINGS, { rtoOutcomePct: 3.5 }, agents);
+  assert.equal(result.perAgent, 8000);
+  assert.deepEqual(result.agents.map(agent => agent.share), [8000, 8000]);
+  assert.equal(result.bands[0].value, 20000);
   assert.equal(result.bands.at(-1).value, 0);
 });

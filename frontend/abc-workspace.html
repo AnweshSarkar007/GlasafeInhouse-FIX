@@ -4,8 +4,8 @@
   <meta charset="UTF-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1.0" />
   <title>ABC Workspace</title>
-  <link rel="stylesheet" href="./css/premium-ux.css?v=20260727">
-  <link rel="stylesheet" href="./css/workspace-theme.css?v=20260727">
+  <link rel="stylesheet" href="./css/premium-ux.css?v=20260827">
+  <link rel="stylesheet" href="./css/workspace-theme.css?v=20260827">
   <style>
     * { box-sizing: border-box; margin: 0; padding: 0; }
     /* Author rule so the hidden attribute wins over .field/.panel display rules. */
@@ -625,6 +625,7 @@
         </div>
 
         <div class="section-title">Call Outcome</div>
+        <div class="identity-block" id="abcIdentity"></div>
         <div class="form-grid">
           <div class="field">
             <label for="remarkSelect">Remark</label>
@@ -671,7 +672,7 @@
           </div>
         </div>
 
-        <div class="section-title">Saved Outcome</div>
+        <div class="section-title">Remark History</div>
         <div id="remarkSummary">
           <div class="history-empty">No saved outcome yet.</div>
         </div>
@@ -760,6 +761,7 @@
           </div>
 
           <div class="section-title">Call Outcome</div>
+          <div class="identity-block" id="rcIdentity"></div>
           <div class="form-grid">
             <div class="field">
               <label for="rcRemarkSelect">Was the call received?</label>
@@ -794,7 +796,7 @@
             </div>
           </div>
 
-          <div class="section-title">Saved Outcome</div>
+        <div class="section-title">Remark History</div>
           <div id="rcSavedOutcome">
             <div class="history-empty">No saved outcome yet.</div>
           </div>
@@ -805,8 +807,8 @@
   </div>
 </div>
 
-<script src="./js/premium-ux.js?v=20260727"></script>
-<script src="./js/helpers.js?v=20260727"></script>
+<script src="./js/premium-ux.js?v=20260827"></script>
+<script src="./js/helpers.js?v=20260827"></script>
 <script>
   const { escapeHtml, formatMoney, debounce, meetsSearchThreshold } = window.WorkspaceUtils;
 
@@ -1588,6 +1590,8 @@
       return false;
     }
     currentUser = user;
+    PremiumUX.renderIdentityChip(document.getElementById("abcIdentity"), currentUser);
+    PremiumUX.renderIdentityChip(document.getElementById("rcIdentity"), currentUser);
     if (!(currentUser.userRole === "ADMIN" || currentUser.userRole === "OPS" || ["VIEW", "EDIT"].includes(currentUser.workspacePermission))) {
       location.href = "/login.html";
       return false;
@@ -1852,8 +1856,19 @@
         ${canDelete ? '<button type="button" class="delete-action-btn" id="rcSavedDeleteBtn">Delete</button>' : ""}
       </div>
     `;
+    loadRepeatCustomerHistory(row.repeat_customer_lead_id || row.lead_id || row.id);
     const deleteBtn = document.getElementById("rcSavedDeleteBtn");
     if (deleteBtn) deleteBtn.addEventListener("click", deleteRcOutcome);
+  }
+
+  async function loadRepeatCustomerHistory(leadId) {
+    if (!leadId) return;
+    try {
+      const res = await apiFetch(`/api/workspace/logs/${encodeURIComponent(leadId)}`);
+      const result = await res.json();
+      if (!res.ok || !result.success) return;
+      WorkspaceUtils.renderHistoryEntries(rcSavedOutcome, WorkspaceUtils.groupOrderLogsByAction(result.data || []).map(group => ({ time: group.created_at, tag: group.section, agent: group.agent, changes: group.changes })));
+    } catch (_) {}
   }
 
   function updateRcDetailButtons(row) {

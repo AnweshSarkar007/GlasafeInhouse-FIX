@@ -30,6 +30,8 @@ create table if not exists public.report_order_facts (
   current_final_status text not null,
   is_c2p boolean not null default false,
   cod_cancel_reason_offer_not_applied boolean not null default false,
+  cod_cancel_reason_customer_cancelled boolean not null default false,
+  cod_cancel_reason_pincode_nonfunctional boolean not null default false,
   cod_cancel_reason_client_asked_to_cancel boolean not null default false,
   cod_cancel_reason_product_colour_change boolean not null default false,
   cod_agent_user_ids uuid[] not null default '{}'::uuid[],
@@ -75,6 +77,8 @@ create table if not exists public.report_order_facts (
 
 alter table public.report_order_facts
   add column if not exists cod_cancel_reason_offer_not_applied boolean not null default false,
+  add column if not exists cod_cancel_reason_customer_cancelled boolean not null default false,
+  add column if not exists cod_cancel_reason_pincode_nonfunctional boolean not null default false,
   add column if not exists cod_cancel_reason_client_asked_to_cancel boolean not null default false,
   add column if not exists cod_cancel_reason_product_colour_change boolean not null default false,
   add column if not exists cod_confirm_remark text,
@@ -172,6 +176,8 @@ begin
     current_final_status,
     is_c2p,
     cod_cancel_reason_offer_not_applied,
+    cod_cancel_reason_customer_cancelled,
+    cod_cancel_reason_pincode_nonfunctional,
     cod_cancel_reason_client_asked_to_cancel,
     cod_cancel_reason_product_colour_change,
     cod_agent_user_ids,
@@ -653,6 +659,8 @@ begin
         )
     ) as is_c2p,
     coalesce(cr.cod_cancel_reason_offer_not_applied, false) as cod_cancel_reason_offer_not_applied,
+    coalesce(cr.cod_cancel_reason_customer_cancelled, false) as cod_cancel_reason_customer_cancelled,
+    coalesce(cr.cod_cancel_reason_pincode_nonfunctional, false) as cod_cancel_reason_pincode_nonfunctional,
     coalesce(cr.cod_cancel_reason_client_asked_to_cancel, false) as cod_cancel_reason_client_asked_to_cancel,
     coalesce(cr.cod_cancel_reason_product_colour_change, false) as cod_cancel_reason_product_colour_change,
     coalesce(cod_match.agent_ids, '{}'::uuid[]) as cod_agent_user_ids,
@@ -703,6 +711,8 @@ begin
   left join lateral (
     select
       public.shopify_tags_contains_any(coalesce(sl.tags, ''), array['offer_not_applied']) as cod_cancel_reason_offer_not_applied,
+      public.shopify_tags_contains_any(coalesce(sl.tags, ''), array['Customer_Cancelled']) as cod_cancel_reason_customer_cancelled,
+      public.shopify_tags_contains_any(coalesce(sl.tags, ''), array['Pincode_Nonfunctional']) as cod_cancel_reason_pincode_nonfunctional,
       public.shopify_tags_contains_any(coalesce(sl.tags, ''), array['CX_asked_to_cancel']) as cod_cancel_reason_client_asked_to_cancel,
       public.shopify_tags_contains_any(coalesce(sl.tags, ''), array['prod/color_changeby_cx']) as cod_cancel_reason_product_colour_change
   ) cr on true
@@ -762,6 +772,8 @@ begin
     current_final_status = excluded.current_final_status,
     is_c2p = excluded.is_c2p,
     cod_cancel_reason_offer_not_applied = excluded.cod_cancel_reason_offer_not_applied,
+    cod_cancel_reason_customer_cancelled = excluded.cod_cancel_reason_customer_cancelled,
+    cod_cancel_reason_pincode_nonfunctional = excluded.cod_cancel_reason_pincode_nonfunctional,
     cod_cancel_reason_client_asked_to_cancel = excluded.cod_cancel_reason_client_asked_to_cancel,
     cod_cancel_reason_product_colour_change = excluded.cod_cancel_reason_product_colour_change,
     cod_agent_user_ids = excluded.cod_agent_user_ids,

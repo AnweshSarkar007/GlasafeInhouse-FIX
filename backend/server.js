@@ -198,8 +198,8 @@ async function requirePageAuth(req, res, next) {
   }
 }
 
-function requirePageAdmin(req, res, next) {
-  if (req.user?.userRole !== "ADMIN") {
+function requirePageFounderDashboardAccess(req, res, next) {
+  if (!req.user?.founderDashboardAccess) {
     return res.redirect("/report.html");
   }
   return next();
@@ -221,7 +221,7 @@ app.get("/cs-workspace.html", requirePageAuth, sendFrontendFile("cs-workspace.ht
 
 app.get("/report.html", requirePageAuth, sendFrontendFile("report.html"));
 
-app.get("/founder-dashboard.html", requirePageAuth, requirePageAdmin, sendFrontendFile("founder-dashboard.html"));
+app.get("/founder-dashboard.html", requirePageAuth, requirePageFounderDashboardAccess, sendFrontendFile("founder-dashboard.html"));
 
 app.get("/users.html", requirePageAuth, sendFrontendFile("users.html"));
 
@@ -270,6 +270,9 @@ function safeUser(row) {
     reportPermission: row.report_permission || "VIEW",
     userManagementAccess: row.user_management_access === true,
     remarkDeleteAccess: row.remark_delete_access === true,
+    teamPerformanceAccess: row.team_performance_access === true,
+    incentiveEngineAccess: row.incentive_engine_access === true,
+    founderDashboardAccess: row.founder_dashboard_access === true,
     isActive: row.is_active === true,
     codReportTags: Array.isArray(row.cod_report_tags) ? row.cod_report_tags : [],
     abcReportTags: Array.isArray(row.abc_report_tags) ? row.abc_report_tags : [],
@@ -291,6 +294,9 @@ function employeeListRow(row) {
     report_permission: row.report_permission || "VIEW",
     user_management_access: row.user_management_access === true,
     remark_delete_access: row.remark_delete_access === true,
+    team_performance_access: row.team_performance_access === true,
+    incentive_engine_access: row.incentive_engine_access === true,
+    founder_dashboard_access: row.founder_dashboard_access === true,
     is_active: row.is_active === true,
     cod_report_tags: Array.isArray(row.cod_report_tags) ? row.cod_report_tags : [],
     abc_report_tags: Array.isArray(row.abc_report_tags) ? row.abc_report_tags : [],
@@ -303,7 +309,7 @@ function employeeListRow(row) {
 async function loadEmployeeById(id) {
   const { data, error } = await supabase
     .from("employee_users")
-    .select("id, employee_name, email, designation, user_role, upload_portal_access, workspace_permission, report_permission, user_management_access, remark_delete_access, is_active, cod_report_tags, abc_report_tags, last_login_at, created_at, updated_at")
+    .select("id, employee_name, email, designation, user_role, upload_portal_access, workspace_permission, report_permission, user_management_access, remark_delete_access, team_performance_access, incentive_engine_access, founder_dashboard_access, is_active, cod_report_tags, abc_report_tags, last_login_at, created_at, updated_at")
     .eq("id", id)
     .single();
 
@@ -353,6 +359,21 @@ function requireWorkspaceView(req, res, next) {
 
 function requireUserManagementAccess(req, res, next) {
   if (!req.user?.userManagementAccess) return res.status(403).json({ success: false, error: "User management access required" });
+  next();
+}
+
+function requireTeamPerformanceAccess(req, res, next) {
+  if (!req.user?.teamPerformanceAccess) return res.status(403).json({ success: false, error: "Team Performance access required" });
+  next();
+}
+
+function requireIncentiveEngineAccess(req, res, next) {
+  if (!req.user?.incentiveEngineAccess) return res.status(403).json({ success: false, error: "Incentive Engine access required" });
+  next();
+}
+
+function requireFounderDashboardAccess(req, res, next) {
+  if (!req.user?.founderDashboardAccess) return res.status(403).json({ success: false, error: "Founder Dashboard access required" });
   next();
 }
 
@@ -696,7 +717,7 @@ app.get("/api/admin/employees", requireAuth, requireUserManagementAccess, async 
   try {
     const { data, error } = await supabase
       .from("employee_users")
-      .select("id, employee_name, email, designation, user_role, upload_portal_access, workspace_permission, report_permission, user_management_access, remark_delete_access, is_active, cod_report_tags, abc_report_tags, last_login_at, created_at, updated_at")
+      .select("id, employee_name, email, designation, user_role, upload_portal_access, workspace_permission, report_permission, user_management_access, remark_delete_access, team_performance_access, incentive_engine_access, founder_dashboard_access, is_active, cod_report_tags, abc_report_tags, last_login_at, created_at, updated_at")
       .order("created_at", { ascending: false });
 
     if (error) throw error;
@@ -736,6 +757,9 @@ function validateEmployeePayload(body, { requirePassword = false } = {}) {
     report_permission,
     user_management_access: normalizeBoolean(body.user_management_access),
     remark_delete_access: normalizeBoolean(body.remark_delete_access),
+    team_performance_access: normalizeBoolean(body.team_performance_access),
+    incentive_engine_access: normalizeBoolean(body.incentive_engine_access),
+    founder_dashboard_access: normalizeBoolean(body.founder_dashboard_access),
     is_active: body.is_active === undefined ? true : normalizeBoolean(body.is_active),
     cod_report_tags,
     abc_report_tags,
@@ -760,7 +784,7 @@ app.post("/api/admin/employees", requireAuth, requireUserManagementAccess, async
     const { data, error } = await supabase
       .from("employee_users")
       .insert({ ...payload, password_hash })
-      .select("id, employee_name, email, designation, user_role, upload_portal_access, workspace_permission, report_permission, user_management_access, remark_delete_access, is_active, cod_report_tags, abc_report_tags, last_login_at, created_at, updated_at")
+      .select("id, employee_name, email, designation, user_role, upload_portal_access, workspace_permission, report_permission, user_management_access, remark_delete_access, team_performance_access, incentive_engine_access, founder_dashboard_access, is_active, cod_report_tags, abc_report_tags, last_login_at, created_at, updated_at")
       .single();
 
     if (error) throw error;
@@ -791,7 +815,7 @@ app.patch("/api/admin/employees/:id", requireAuth, requireUserManagementAccess, 
       .from("employee_users")
       .update(payload)
       .eq("id", req.params.id)
-      .select("id, employee_name, email, designation, user_role, upload_portal_access, workspace_permission, report_permission, user_management_access, remark_delete_access, is_active, cod_report_tags, abc_report_tags, last_login_at, created_at, updated_at")
+      .select("id, employee_name, email, designation, user_role, upload_portal_access, workspace_permission, report_permission, user_management_access, remark_delete_access, team_performance_access, incentive_engine_access, founder_dashboard_access, is_active, cod_report_tags, abc_report_tags, last_login_at, created_at, updated_at")
       .single();
 
     if (error) throw error;
@@ -835,7 +859,7 @@ app.post("/api/admin/employees/:id/toggle-active", requireAuth, requireUserManag
       .from("employee_users")
       .update({ is_active, updated_at: new Date().toISOString() })
       .eq("id", req.params.id)
-      .select("id, employee_name, email, designation, user_role, upload_portal_access, workspace_permission, report_permission, user_management_access, remark_delete_access, is_active, cod_report_tags, abc_report_tags, last_login_at, created_at, updated_at")
+      .select("id, employee_name, email, designation, user_role, upload_portal_access, workspace_permission, report_permission, user_management_access, remark_delete_access, team_performance_access, incentive_engine_access, founder_dashboard_access, is_active, cod_report_tags, abc_report_tags, last_login_at, created_at, updated_at")
       .single();
 
     if (error) throw error;
@@ -1988,10 +2012,10 @@ function codCsvLine(row, view = "CONFIRMATION") {
   ].join(",") + "\r\n";
 }
 
-async function insertCodOrderLogs({ orderId, actionId, agentName, agentUserId, agentRole, queueType, statusAtAction, awbAtAction, changes }) {
+async function insertCodOrderLogs({ orderId, actionId, agentName, agentUserId, agentRole, queueType, statusAtAction, awbAtAction, changes, actionSection = "COD_CONFIRMATION" }) {
   const snapshotRows = changes.map(change => ({
     order_id_clean: orderId,
-    action_section: "COD_CONFIRMATION",
+    action_section: actionSection,
     field_name: change.field,
     old_value: change.oldValue,
     new_value: change.newValue,
@@ -3919,12 +3943,13 @@ app.post("/api/ops-workspace/remark", requireAuth, async (req, res) => {
 
     const orderId = String(req.body?.orderId || "").trim();
     const remark = String(req.body?.remark ?? "").trim();
+    const notes = String(req.body?.notes ?? "").trim();
     if (!orderId) return res.status(400).json({ success: false, error: "Order ID is required" });
-    if (remark.length > 2000) return res.status(400).json({ success: false, error: "Remark is too long (max 2000 characters)" });
+    if (remark.length > 2000 || notes.length > 2000) return res.status(400).json({ success: false, error: "Remark or notes is too long (max 2000 characters)" });
 
     const { data: masterRow, error: fetchError } = await supabase
       .from("master_orders")
-      .select("ops_assigned_to_user_id, shopify_status, awb")
+      .select("ops_assigned_to_user_id, shopify_status, current_status, awb, ops_remarks, ops_notes")
       .eq("order_id_clean", orderId)
       .single();
     if (fetchError) throw fetchError;
@@ -3932,7 +3957,8 @@ app.post("/api/ops-workspace/remark", requireAuth, async (req, res) => {
 
     const now = new Date().toISOString();
     const patch = {
-      ops_notes: remark || null,
+      ops_remarks: remark || null,
+      ops_notes: notes || null,
       ops_agent: req.user?.employeeName || null,
       ops_updated_at: now,
       ops_assigned_to_user_id: null,
@@ -3947,7 +3973,7 @@ app.post("/api/ops-workspace/remark", requireAuth, async (req, res) => {
       .from("master_orders")
       .update(patch)
       .eq("order_id_clean", orderId)
-      .select("order_id_clean, ops_notes")
+      .select("order_id_clean, ops_remarks, ops_notes")
       .single();
     if (error) throw error;
 
@@ -4161,6 +4187,20 @@ app.get("/api/workspace/logs/:orderId", requireAuth, async (req, res) => {
       success: false,
       error: err.message
     });
+  }
+});
+
+app.get("/api/abc-workspace/logs/:leadId", requireAuth, async (req, res) => {
+  try {
+    const { data, error } = await supabase
+      .from("abc_lead_actions")
+      .select("id, action_type, actor_name, remark, notes, draft_order_id, worked_at, created_at")
+      .eq("abc_lead_id", req.params.leadId)
+      .order("created_at", { ascending: false });
+    if (error) throw error;
+    res.json({ success: true, data: data || [] });
+  } catch (err) {
+    res.status(500).json({ success: false, error: err.message });
   }
 });
 
@@ -5314,7 +5354,7 @@ app.get("/api/reports/agents", requireAuth, requireReportView, async (req, res) 
 });
 
 // Team Performance: dashboard RPC
-app.get("/api/team-performance/dashboard", requireAuth, requireAdmin, async (req, res) => {
+app.get("/api/team-performance/dashboard", requireAuth, requireTeamPerformanceAccess, async (req, res) => {
   const startedAt = Date.now();
   try {
     const start = String(req.query.start_date || "").trim();
@@ -5344,7 +5384,7 @@ app.get("/api/team-performance/dashboard", requireAuth, requireAdmin, async (req
   }
 });
 
-app.post("/api/team-performance/assignments", requireAuth, requireAdmin, async (req, res) => {
+app.post("/api/team-performance/assignments", requireAuth, requireTeamPerformanceAccess, async (req, res) => {
   try {
     const assignmentDate = String(req.body?.assignment_date || "").trim();
     const agentUserId = String(req.body?.agent_user_id || "").trim();
@@ -5428,7 +5468,7 @@ app.post("/api/team-performance/assignments", requireAuth, requireAdmin, async (
   }
 });
 
-app.patch("/api/team-performance/assignments/:id", requireAuth, requireAdmin, async (req, res) => {
+app.patch("/api/team-performance/assignments/:id", requireAuth, requireTeamPerformanceAccess, async (req, res) => {
   try {
     const assignmentId = String(req.params.id || "").trim();
     const teamCode = String(req.body?.team_code || "").trim();
@@ -5469,7 +5509,7 @@ app.patch("/api/team-performance/assignments/:id", requireAuth, requireAdmin, as
   }
 });
 
-app.delete("/api/team-performance/assignments/:id", requireAuth, requireAdmin, async (req, res) => {
+app.delete("/api/team-performance/assignments/:id", requireAuth, requireTeamPerformanceAccess, async (req, res) => {
   try {
     const assignmentId = String(req.params.id || "").trim();
     if (!assignmentId) {
@@ -5489,7 +5529,7 @@ app.delete("/api/team-performance/assignments/:id", requireAuth, requireAdmin, a
   }
 });
 
-app.get("/api/incentive-engine/settings", requireAuth, requireAdmin, async (req, res) => {
+app.get("/api/incentive-engine/settings", requireAuth, requireIncentiveEngineAccess, async (req, res) => {
   try {
     const { monthKey, monthStart } = parseFounderMonthKey(req.query.month);
     const settings = await loadIncentiveSettings(monthStart);
@@ -5499,7 +5539,7 @@ app.get("/api/incentive-engine/settings", requireAuth, requireAdmin, async (req,
   }
 });
 
-app.post("/api/incentive-engine/settings", requireAuth, requireAdmin, async (req, res) => {
+app.post("/api/incentive-engine/settings", requireAuth, requireIncentiveEngineAccess, async (req, res) => {
   try {
     const fromRaw = req.body?.from_month || req.body?.month;
     const toRaw = req.body?.to_month || req.body?.month;
@@ -5520,13 +5560,18 @@ app.post("/api/incentive-engine/settings", requireAuth, requireAdmin, async (req
     const payloads = monthKeys.map(monthKey => ({ ...basePayload, period_month: `${monthKey}-01` }));
     const { data, error } = await supabase.from("incentive_engine_settings").upsert(payloads, { onConflict: "period_month" }).select("*");
     if (error) throw error;
+
+    const changes = [];
+    if (String(masterRow.ops_remarks || "") !== remark) changes.push({ field: "ops_remarks", oldValue: masterRow.ops_remarks, newValue: remark || null });
+    if (String(masterRow.ops_notes || "") !== notes) changes.push({ field: "ops_notes", oldValue: masterRow.ops_notes, newValue: notes || null });
+    if (changes.length) await insertCodOrderLogs({ orderId, actionId: crypto.randomUUID(), agentName: req.user?.employeeName || "", agentUserId: req.user?.id || null, agentRole: req.user?.userRole || null, queueType: "OPS", statusAtAction: masterRow.current_status || masterRow.shopify_status, awbAtAction: masterRow.awb, changes, actionSection: "OPS" });
     res.status(201).json({ success: true, months: monthKeys, settings: normalizeIncentiveSettings(data?.[0]) });
   } catch (err) {
     res.status(err.statusCode || 500).json({ success: false, error: err.message });
   }
 });
 
-app.get("/api/incentive-engine/report", requireAuth, requireAdmin, async (req, res) => {
+app.get("/api/incentive-engine/report", requireAuth, requireIncentiveEngineAccess, async (req, res) => {
   try {
     const monthKeys = expandMonthRange(req.query.from_month, req.query.to_month);
     const months = [];
@@ -6009,7 +6054,7 @@ app.get("/api/reports/ofd-ndr-rto", requireAuth, requireReportView, async (req, 
   }
 });
 
-app.get("/api/founder/orders", requireAuth, requireAdmin, async (req, res) => {
+app.get("/api/founder/orders", requireAuth, requireFounderDashboardAccess, async (req, res) => {
   const startedAt = Date.now();
   let queryMs = 0;
   let rowCount = 0;
@@ -6073,7 +6118,7 @@ app.get("/api/founder/orders", requireAuth, requireAdmin, async (req, res) => {
   }
 });
 
-app.get("/api/founder/products", requireAuth, requireAdmin, async (req, res) => {
+app.get("/api/founder/products", requireAuth, requireFounderDashboardAccess, async (req, res) => {
   const startedAt = Date.now();
   let queryMs = 0;
   let rowCount = 0;
@@ -6137,7 +6182,7 @@ app.get("/api/founder/products", requireAuth, requireAdmin, async (req, res) => 
   }
 });
 
-app.get("/api/founder/customers", requireAuth, requireAdmin, async (req, res) => {
+app.get("/api/founder/customers", requireAuth, requireFounderDashboardAccess, async (req, res) => {
   const startedAt = Date.now();
   let queryMs = 0;
   let rowCount = 0;
@@ -6198,7 +6243,7 @@ app.get("/api/founder/customers", requireAuth, requireAdmin, async (req, res) =>
   }
 });
 
-app.get("/api/founder/monthly-inputs", requireAuth, requireAdmin, async (req, res) => {
+app.get("/api/founder/monthly-inputs", requireAuth, requireFounderDashboardAccess, async (req, res) => {
   try {
     const { monthKey, monthStart } = parseFounderMonthKey(req.query.month || reportEngine.todayIst().slice(0, 7));
     const { data, error } = await supabase
@@ -6219,7 +6264,7 @@ app.get("/api/founder/monthly-inputs", requireAuth, requireAdmin, async (req, re
   }
 });
 
-app.get("/api/founder/pnl", requireAuth, requireAdmin, async (req, res) => {
+app.get("/api/founder/pnl", requireAuth, requireFounderDashboardAccess, async (req, res) => {
   try {
     const { monthKey } = parseFounderMonthKey(req.query.month || reportEngine.todayIst().slice(0, 7));
     const { startDate, endDate } = resolveFounderMonthRange(monthKey);
@@ -6250,7 +6295,7 @@ app.get("/api/founder/pnl", requireAuth, requireAdmin, async (req, res) => {
   }
 });
 
-app.get("/api/founder/marketing", requireAuth, requireAdmin, async (req, res) => {
+app.get("/api/founder/marketing", requireAuth, requireFounderDashboardAccess, async (req, res) => {
   const startedAt = Date.now();
   let queryMs = 0;
   let rowCount = 0;
@@ -6322,7 +6367,7 @@ app.get("/api/founder/marketing", requireAuth, requireAdmin, async (req, res) =>
   }
 });
 
-app.post("/api/founder/monthly-inputs", requireAuth, requireAdmin, async (req, res) => {
+app.post("/api/founder/monthly-inputs", requireAuth, requireFounderDashboardAccess, async (req, res) => {
   try {
     const { monthKey, monthStart } = parseFounderMonthKey(req.body?.month);
     const notes = String(req.body?.notes || "").trim() || null;
@@ -6361,7 +6406,7 @@ app.post("/api/founder/monthly-inputs", requireAuth, requireAdmin, async (req, r
   }
 });
 
-app.get("/api/founder/orders/targets/history", requireAuth, requireAdmin, async (req, res) => {
+app.get("/api/founder/orders/targets/history", requireAuth, requireFounderDashboardAccess, async (req, res) => {
   try {
     const limit = Math.min(Math.max(parseInt(req.query.limit, 10) || 24, 1), 120);
     const { data, error } = await supabase
@@ -6383,7 +6428,7 @@ app.get("/api/founder/orders/targets/history", requireAuth, requireAdmin, async 
   }
 });
 
-app.post("/api/founder/orders/targets", requireAuth, requireAdmin, async (req, res) => {
+app.post("/api/founder/orders/targets", requireAuth, requireFounderDashboardAccess, async (req, res) => {
   try {
     const effectiveFrom = String(req.body?.effectiveFrom || "").trim();
     if (!isValidDateKey(effectiveFrom)) {

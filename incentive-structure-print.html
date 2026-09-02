@@ -1,0 +1,240 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<title>Glasafe Incentive Program</title>
+<style>
+  @page { size: A4; margin: 10mm 12mm; }
+  * { box-sizing: border-box; }
+  body {
+    font-family: 'Segoe UI', Arial, Helvetica, sans-serif;
+    color: #1a1a1a;
+    padding: 14px 20px;
+    max-width: 900px;
+    margin: 0 auto;
+    line-height: 1.25;
+    font-size: 12px;
+  }
+  header {
+    border-bottom: 2px solid #1a1a1a;
+    padding-bottom: 6px;
+    margin-bottom: 10px;
+  }
+  header h1 {
+    font-size: 19px;
+    margin: 0 0 2px 0;
+    letter-spacing: 0.2px;
+  }
+  header p.subtitle {
+    margin: 0;
+    color: #555;
+    font-size: 10.5px;
+  }
+  h2.section-title {
+    font-size: 13px;
+    background: #1a1a1a;
+    color: #fff;
+    padding: 4px 9px;
+    margin: 10px 0 6px 0;
+    border-radius: 3px;
+  }
+  h3 {
+    font-size: 11.5px;
+    margin: 8px 0 3px 0;
+    color: #222;
+  }
+  p.desc {
+    font-size: 10.5px;
+    color: #333;
+    margin: 2px 0 6px 0;
+  }
+  table {
+    width: 100%;
+    border-collapse: collapse;
+    font-size: 10.5px;
+    margin-bottom: 5px;
+  }
+  th, td {
+    border: 1px solid #ccc;
+    padding: 3px 7px;
+    text-align: left;
+  }
+  th {
+    background: #f0f0f0;
+    font-weight: 600;
+  }
+  td.num, th.num { text-align: right; }
+  .highlight-row td { background: #fafafa; }
+  ul.notes {
+    font-size: 10px;
+    color: #333;
+    margin: 3px 0 2px 0;
+    padding-left: 16px;
+  }
+  ul.notes li { margin-bottom: 1px; }
+  .example-box {
+    background: #f7f7f7;
+    border-left: 3px solid #888;
+    padding: 4px 9px;
+    font-size: 10px;
+    margin: 4px 0 6px 0;
+    color: #333;
+  }
+  .two-col {
+    display: flex;
+    gap: 16px;
+  }
+  .two-col > div { flex: 1; }
+  footer {
+    margin-top: 10px;
+    padding-top: 5px;
+    border-top: 1px solid #ccc;
+    font-size: 9px;
+    color: #888;
+    display: flex;
+    justify-content: space-between;
+  }
+  .print-btn {
+    position: fixed;
+    top: 16px;
+    right: 16px;
+    background: #1a1a1a;
+    color: #fff;
+    border: none;
+    padding: 10px 18px;
+    border-radius: 6px;
+    font-size: 14px;
+    cursor: pointer;
+  }
+  @media print {
+    .print-btn { display: none; }
+    body { padding: 0; }
+    h2.section-title { -webkit-print-color-adjust: exact; print-color-adjust: exact; }
+    th { -webkit-print-color-adjust: exact; print-color-adjust: exact; }
+  }
+</style>
+</head>
+<body>
+
+<button class="print-btn" onclick="window.print()">Print this page</button>
+
+<header>
+  <h1>Glasafe Incentive Program</h1>
+  <p class="subtitle">Team briefing document — ABC · OPS + NDR/RTO · CS + COD Confirmation</p>
+</header>
+
+<!-- ABC -->
+<h2 class="section-title">1. ABC Team (Abandoned Cart Calling)</h2>
+<p class="desc">Each agent is measured on their <strong>own</strong> net delivered sales value for the month — not the team total. GST is removed first, then the value is run through progressive (marginal) slabs, just like income tax: each slab is paid at its own rate, only for the portion of value that falls inside it.</p>
+
+<table>
+  <thead>
+    <tr><th>Net Sales Slab (GST-excl.)</th><th class="num">Rate</th></tr>
+  </thead>
+  <tbody>
+    <tr><td>Up to ₹3,50,000</td><td class="num">0% (no incentive)</td></tr>
+    <tr><td>₹3,50,000 – ₹7,50,000</td><td class="num">1%</td></tr>
+    <tr><td>₹7,50,000 – ₹10,00,000</td><td class="num">2%</td></tr>
+    <tr><td>₹10,00,000 – ₹13,00,000</td><td class="num">3%</td></tr>
+    <tr><td>Above ₹13,00,000</td><td class="num">5%</td></tr>
+  </tbody>
+</table>
+
+<div class="example-box">
+  <strong>Example:</strong> An agent with ₹8,00,000 net delivered sales (ex-GST) earns:
+  ₹3,50,000 × 0% + ₹4,00,000 × 1% + ₹50,000 × 2% = ₹0 + ₹4,000 + ₹1,000 = <strong>₹5,000</strong>.
+</div>
+
+<ul class="notes">
+  <li>GST (18%) is stripped from the gross sale value before slabs are applied.</li>
+  <li>Slabs are marginal/progressive — crossing into a higher slab does not change the rate on the value already earned in lower slabs.</li>
+  <li>Each agent's own performance decides their own payout — no team pooling or splitting.</li>
+</ul>
+
+<!-- OPS + NDR/RTO -->
+<h2 class="section-title">2. OPS + NDR/RTO Team (Dispatch + Delivery Exceptions)</h2>
+<p class="desc">This team's incentive is a fixed monthly pool, decided by the team's <strong>COD RTO%</strong> for the month (same RTO metric used for the CS + COD team below). The pool is split equally among everyone on the OPS + NDR/RTO roster for that month.</p>
+
+<table>
+  <thead>
+    <tr><th>COD RTO% for the Month</th><th class="num">Monthly Pool</th></tr>
+  </thead>
+  <tbody>
+    <tr><td>Up to 3%</td><td class="num">₹20,000</td></tr>
+    <tr><td>3% – 4%</td><td class="num">₹16,000</td></tr>
+    <tr><td>4% – 6%</td><td class="num">₹12,000</td></tr>
+    <tr><td>6% – 8%</td><td class="num">₹8,000</td></tr>
+    <tr><td>8% – 10%</td><td class="num">₹4,000</td></tr>
+    <tr class="highlight-row"><td>Above 10%</td><td class="num">₹0</td></tr>
+  </tbody>
+</table>
+
+<div class="example-box">
+  <strong>Example:</strong> Team COD RTO% for the month is 5.2% → falls in the "4%–6%" band → pool is ₹12,000.
+  If 6 agents are on the roster that month, each agent gets ₹12,000 ÷ 6 = <strong>₹2,000</strong>.
+</div>
+
+<ul class="notes">
+  <li>Lower COD RTO% (fewer returned COD orders) means a bigger shared pool for the whole team.</li>
+  <li>The pool is split equally across every agent assigned to OPS + NDR/RTO that month.</li>
+  <li>This is a team-level number — it depends on everyone's delivery execution together, not any one person's individual orders.</li>
+</ul>
+
+<!-- CS + COD -->
+<h2 class="section-title">3. CS + COD Team (COD Confirmation)</h2>
+<p class="desc">This team earns from two separate components that are calculated independently and then added together.</p>
+
+<h3>A. COD Confirmation Pool</h3>
+<p class="desc">A per-order rate is picked based on the month's COD RTO%, multiplied by the total number of COD orders confirmed by the team, then adjusted by the team's average CSAT rating.</p>
+
+<div class="two-col">
+  <div>
+    <table>
+      <thead><tr><th>COD RTO%</th><th class="num">Rate / Order</th></tr></thead>
+      <tbody>
+        <tr><td>Up to 3%</td><td class="num">₹12</td></tr>
+        <tr><td>3% – 4%</td><td class="num">₹10</td></tr>
+        <tr><td>4% – 6%</td><td class="num">₹7</td></tr>
+        <tr><td>6% – 8%</td><td class="num">₹4</td></tr>
+        <tr><td>8% – 10%</td><td class="num">₹2</td></tr>
+        <tr class="highlight-row"><td>Above 10%</td><td class="num">₹0</td></tr>
+      </tbody>
+    </table>
+  </div>
+  <div>
+    <table>
+      <thead><tr><th>Avg. CSAT Rating</th><th class="num">Payout Factor</th></tr></thead>
+      <tbody>
+        <tr><td>4.5 and above</td><td class="num">100%</td></tr>
+        <tr><td>4.2 – 4.49</td><td class="num">75%</td></tr>
+        <tr><td>4.0 – 4.19</td><td class="num">50%</td></tr>
+        <tr class="highlight-row"><td>Below 4.0</td><td class="num">0%</td></tr>
+      </tbody>
+    </table>
+  </div>
+</div>
+
+<div class="example-box">
+  <strong>Example:</strong> COD RTO% is 3.5% → rate ₹10/order. 2,000 COD orders confirmed → ₹20,000 generated.
+  Team average CSAT is 4.3 → 75% factor → confirmation pool = ₹15,000, split equally across the CS + COD roster.
+</div>
+
+<h3>B. C2P Payout (Cash-to-Prepaid Conversion)</h3>
+<p class="desc">Paid directly to the agent who personally converted the order — not pooled, not split, and not affected by the CSAT factor.</p>
+<div class="example-box">
+  <strong>Rate:</strong> ₹30 per order converted from COD to Prepaid.<br>
+  <strong>Example:</strong> An agent personally converts 40 orders in the month → 40 × ₹30 = <strong>₹1,200</strong>, paid to that agent directly, on top of their share of the confirmation pool.
+</div>
+
+<ul class="notes">
+  <li>Total payout to each CS + COD agent = (equal share of the confirmation pool) + (their own C2P count × ₹30).</li>
+  <li>CSAT factor only affects the confirmation pool — C2P payouts are never reduced by CSAT.</li>
+</ul>
+
+<footer>
+  <span>Glasafe Ops — Incentive Program</span>
+  <span>For internal team briefing use</span>
+</footer>
+
+</body>
+</html>

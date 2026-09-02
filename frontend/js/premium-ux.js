@@ -133,8 +133,20 @@
     if (!user) return;
     document.querySelectorAll('a[href="/index.html"]').forEach(el => el.style.display = user.uploadPortalAccess ? "" : "none");
     document.querySelectorAll('a[href="/report.html"]').forEach(el => el.style.display = ["VIEW", "FULL"].includes(user.reportPermission) ? "" : "none");
-    document.querySelectorAll(".founder-link").forEach(el => el.style.display = user.userRole === "ADMIN" ? "" : "none");
+    document.querySelectorAll(".founder-link").forEach(el => el.style.display = user.founderDashboardAccess ? "" : "none");
     document.querySelectorAll(".users-link").forEach(el => el.style.display = user.userManagementAccess ? "" : "none");
+  }
+
+  function renderIdentityChip(container, user) {
+    if (!container || !user) return;
+    const name = String(user.employeeName || "Unknown");
+    const role = String(user.userRole || "-");
+    const initials = name.trim().split(/\s+/).filter(Boolean).map(part => part[0]).join("").slice(0, 2).toUpperCase() || "?";
+    container.innerHTML = `<span class="identity-avatar" aria-hidden="true">${escapeHtmlSafe(initials)}</span><span class="identity-meta"><span class="identity-eyebrow">Agent Name</span><span class="identity-name">${escapeHtmlSafe(name)}</span><span class="identity-role">${escapeHtmlSafe(name ? `· ${role}` : "-")}</span></span>`;
+  }
+
+  function escapeHtmlSafe(value) {
+    return String(value ?? "").replace(/[&<>"']/g, ch => ({"&":"&amp;","<":"&lt;",">":"&gt;","\"":"&quot;","'":"&#39;"}[ch]));
   }
 
   // For pages whose auth semantics are "fail -> redirect to login, then apply nav".
@@ -189,6 +201,7 @@
     apiJson,
     fetchCurrentUser,
     applyNavAccess,
+    renderIdentityChip,
     requireAuth,
     initLogout
   };

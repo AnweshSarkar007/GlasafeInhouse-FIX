@@ -4,8 +4,8 @@
   <meta charset="UTF-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1.0" />
   <title>Founder Dashboard</title>
-  <link rel="stylesheet" href="./css/premium-ux.css?v=20260727">
-  <link rel="stylesheet" href="./css/workspace-theme.css?v=20260727">
+  <link rel="stylesheet" href="./css/premium-ux.css?v=20260827">
+  <link rel="stylesheet" href="./css/workspace-theme.css?v=20260827">
   <style>
     * { box-sizing: border-box; }
     :root {
@@ -825,6 +825,40 @@
       color: var(--muted);
       font-size: 12px;
       line-height: 1.55;
+    }
+    .kpi-card-button {
+      display: grid;
+      gap: 12px;
+      padding: 0;
+      border: 0;
+      background: transparent;
+      color: inherit;
+      font: inherit;
+      text-align: left;
+      cursor: pointer;
+    }
+    .kpi-card-button:focus-visible {
+      outline: 3px solid rgba(37, 99, 235, 0.45);
+      outline-offset: 5px;
+      border-radius: 10px;
+    }
+    .cancelled-breakdown {
+      position: relative;
+      display: grid;
+      gap: 8px;
+      padding-top: 10px;
+      border-top: 1px solid rgba(148, 163, 184, 0.28);
+    }
+    .cancelled-breakdown-row {
+      display: flex;
+      justify-content: space-between;
+      gap: 12px;
+      color: #334155;
+      font-size: 12px;
+    }
+    .cancelled-breakdown-count {
+      white-space: nowrap;
+      font-weight: 800;
     }
     .chart-panel {
       display: grid;
@@ -2065,8 +2099,8 @@
 </aside>
 
 
-<script src="./js/premium-ux.js?v=20260727"></script>
-<script src="./js/helpers.js?v=20260727"></script>
+<script src="./js/premium-ux.js?v=20260827"></script>
+<script src="./js/helpers.js?v=20260827"></script>
 <script>
   const apiFetch = window.PremiumUX.apiJson;
   const escapeHtml = window.WorkspaceUtils.escapeHtml;
@@ -2192,7 +2226,13 @@
     pnlRequestController: null,
     pnlRequestId: 0,
     pnlOverview: null,
-    pnlLoadedMonthKey: ""
+    pnlLoadedMonthKey: "",
+    cancelledBreakdownsExpanded: {
+      overall: false,
+      cod: false,
+      prepaid: false,
+      partiallyPaid: false
+    }
   };
 
   const el = {
@@ -3540,21 +3580,44 @@
         <div class="badge ${escapeHtml(getStatusTone(target.status))}">${escapeHtml(target.statusLabel || "Target")}</div>
       </div>
     ` : "";
+    const cardBodyHtml = `
+      <div class="card-top">
+        <div class="card-title">${escapeHtml(config.title)}</div>
+        ${flagHtml}
+      </div>
+      <div class="card-value">
+        <div class="card-count">${countHtml}</div>
+        ${percentHtml}
+        <div class="card-sub">${escapeHtml(config.sub || "")}</div>
+      </div>
+    `;
+    const isExpanded = config.breakdownStateKey ? Boolean(state.cancelledBreakdownsExpanded[config.breakdownStateKey]) : false;
+    const interactiveBodyHtml = config.interactive
+      ? `<button type="button" class="kpi-card-button" data-breakdown-key="${escapeHtml(config.breakdownStateKey)}" aria-expanded="${isExpanded ? "true" : "false"}" aria-controls="${escapeHtml(config.breakdownId)}">${cardBodyHtml}</button>`
+      : cardBodyHtml;
 
     container.insertAdjacentHTML("beforeend", `
       <article class="kpi-card" style="--card-accent:${escapeHtml(config.accent)};">
-        <div class="card-top">
-          <div class="card-title">${escapeHtml(config.title)}</div>
-          ${flagHtml}
-        </div>
-        <div class="card-value">
-          <div class="card-count">${countHtml}</div>
-          ${percentHtml}
-          <div class="card-sub">${escapeHtml(config.sub || "")}</div>
-        </div>
+        ${interactiveBodyHtml}
+        ${config.breakdownHtml || ""}
         ${targetHtml}
       </article>
     `);
+  }
+
+  function renderCancellationBreakdown({ breakdown, cancelledCount, id, stateKey }) {
+    const rows = [
+      ["Pincode_Nonfunctional", breakdown?.pincodeNonfunctional],
+      ["Offer_Not_Applied", breakdown?.offerNotApplied],
+      ["Customer_Cancelled", breakdown?.customerCancelled]
+    ].map(([label, count]) => {
+      const normalizedCount = Number(count || 0);
+      const percentage = cancelledCount > 0 ? (normalizedCount / cancelledCount) * 100 : 0;
+      return `<div class="cancelled-breakdown-row"><span>${escapeHtml(label)}</span><span class="cancelled-breakdown-count">${escapeHtml(formatCount(normalizedCount))} · ${escapeHtml(percentage.toFixed(2))}%</span></div>`;
+    }).join("");
+    return state.cancelledBreakdownsExpanded[stateKey]
+      ? `<div class="cancelled-breakdown" id="${escapeHtml(id)}" aria-label="${escapeHtml(stateKey)} cancelled breakdown">${rows}</div>`
+      : "";
   }
 
   function renderOrdersRows() {
@@ -3584,27 +3647,27 @@
       { title: "COD Orders", count: dashboard.cod.orders, percent: dashboard.cod.orderPercent, sub: "of total orders", accent: "rgba(180, 83, 9, 0.12)" },
       { title: "COD Confirmed", count: dashboard.cod.confirmed, percent: percentOf(dashboard.cod.confirmed, dashboard.cod.orders), sub: "of COD orders", accent: "rgba(37, 99, 235, 0.12)" },
       { title: "COD Delivered", count: dashboard.cod.delivered, percent: percentOf(dashboard.cod.delivered, dashboard.cod.orders), sub: "of COD orders", accent: "rgba(21, 128, 61, 0.12)" },
-      { title: "COD Cancelled", count: dashboard.cod.cancelled, percent: percentOf(dashboard.cod.cancelled, dashboard.cod.orders), sub: "of COD orders", accent: "rgba(185, 28, 28, 0.12)" },
+      { title: "COD Cancelled", count: dashboard.cod.cancelled, percent: percentOf(dashboard.cod.cancelled, dashboard.cod.orders), sub: "of COD orders · click for breakdown", accent: "rgba(185, 28, 28, 0.12)", interactive: true, breakdownStateKey: "cod", breakdownId: "codCancelledBreakdown", breakdownHtml: renderCancellationBreakdown({ breakdown: dashboard.cod.cancelledBreakdown, cancelledCount: Number(dashboard.cod.cancelled || 0), id: "codCancelledBreakdown", stateKey: "cod" }) },
       { title: "COD RTO", count: dashboard.cod.rto, percent: percentOf(dashboard.cod.rto, dashboard.cod.orders), sub: "of COD orders", accent: "rgba(180, 83, 9, 0.12)" }
     ].forEach(card => renderCard(el.rowCod, card));
 
     [
       { title: "Prepaid Orders", count: dashboard.prepaid.orders, percent: dashboard.prepaid.orderPercent, sub: "of total orders", accent: "rgba(15, 118, 110, 0.12)" },
       { title: "Prepaid Delivered", count: dashboard.prepaid.delivered, percent: percentOf(dashboard.prepaid.delivered, dashboard.prepaid.orders), sub: "of prepaid orders", accent: "rgba(21, 128, 61, 0.12)" },
-      { title: "Prepaid Cancelled", count: dashboard.prepaid.cancelled, percent: percentOf(dashboard.prepaid.cancelled, dashboard.prepaid.orders), sub: "of prepaid orders", accent: "rgba(185, 28, 28, 0.12)" },
+      { title: "Prepaid Cancelled", count: dashboard.prepaid.cancelled, percent: percentOf(dashboard.prepaid.cancelled, dashboard.prepaid.orders), sub: "of prepaid orders · click for breakdown", accent: "rgba(185, 28, 28, 0.12)", interactive: true, breakdownStateKey: "prepaid", breakdownId: "prepaidCancelledBreakdown", breakdownHtml: renderCancellationBreakdown({ breakdown: dashboard.prepaid.cancelledBreakdown, cancelledCount: Number(dashboard.prepaid.cancelled || 0), id: "prepaidCancelledBreakdown", stateKey: "prepaid" }) },
       { title: "Prepaid RTO", count: dashboard.prepaid.rto, percent: percentOf(dashboard.prepaid.rto, dashboard.prepaid.orders), sub: "of prepaid orders", accent: "rgba(180, 83, 9, 0.12)" }
     ].forEach(card => renderCard(el.rowPrepaid, card));
 
     [
       { title: "PP Orders", count: dashboard.partiallyPaid.orders, percent: dashboard.partiallyPaid.orderPercent, sub: "of total orders", accent: "rgba(202, 138, 4, 0.12)" },
       { title: "PP Delivered", count: dashboard.partiallyPaid.delivered, percent: percentOf(dashboard.partiallyPaid.delivered, dashboard.partiallyPaid.orders), sub: "of partially paid orders", accent: "rgba(21, 128, 61, 0.12)" },
-      { title: "PP Cancelled", count: dashboard.partiallyPaid.cancelled, percent: percentOf(dashboard.partiallyPaid.cancelled, dashboard.partiallyPaid.orders), sub: "of partially paid orders", accent: "rgba(185, 28, 28, 0.12)" },
+      { title: "PP Cancelled", count: dashboard.partiallyPaid.cancelled, percent: percentOf(dashboard.partiallyPaid.cancelled, dashboard.partiallyPaid.orders), sub: "of partially paid orders · click for breakdown", accent: "rgba(185, 28, 28, 0.12)", interactive: true, breakdownStateKey: "partiallyPaid", breakdownId: "partiallyPaidCancelledBreakdown", breakdownHtml: renderCancellationBreakdown({ breakdown: dashboard.partiallyPaid.cancelledBreakdown, cancelledCount: Number(dashboard.partiallyPaid.cancelled || 0), id: "partiallyPaidCancelledBreakdown", stateKey: "partiallyPaid" }) },
       { title: "PP RTO", count: dashboard.partiallyPaid.rto, percent: percentOf(dashboard.partiallyPaid.rto, dashboard.partiallyPaid.orders), sub: "of partially paid orders", accent: "rgba(180, 83, 9, 0.12)" }
     ].forEach(card => renderCard(el.rowPartiallyPaid, card));
 
     [
       { title: "Overall Delivered", count: dashboard.overall.delivered, percent: dashboard.overall.deliveredPercent, sub: "of total orders", accent: "rgba(21, 128, 61, 0.12)", target: overallTargets.delivered },
-      { title: "Overall Cancelled", count: dashboard.overall.cancelled, percent: dashboard.overall.cancelledPercent, sub: "of total orders", accent: "rgba(185, 28, 28, 0.12)", target: overallTargets.cancelled },
+      { title: "Overall Cancelled", count: dashboard.overall.cancelled, percent: dashboard.overall.cancelledPercent, sub: "of total orders · click for breakdown", accent: "rgba(185, 28, 28, 0.12)", target: overallTargets.cancelled, interactive: true, breakdownStateKey: "overall", breakdownId: "overallCancelledBreakdown", breakdownHtml: renderCancellationBreakdown({ breakdown: dashboard.overall.cancelledBreakdown, cancelledCount: Number(dashboard.overall.cancelled || 0), id: "overallCancelledBreakdown", stateKey: "overall" }) },
       { title: "Overall RTO", count: dashboard.overall.rto, percent: dashboard.overall.rtoPercent, sub: "of total orders", accent: "rgba(180, 83, 9, 0.12)", target: overallTargets.rto }
     ].forEach(card => renderCard(el.rowOverall, card));
   }
@@ -4444,6 +4507,16 @@
     if (state.section === "pnl") loadPnl(false);
   });
   el.pnlRefreshBtn.addEventListener("click", () => loadPnl(true));
+  [el.rowCod, el.rowPrepaid, el.rowPartiallyPaid, el.rowOverall].forEach(container => {
+    container.addEventListener("click", event => {
+      const button = event.target.closest(".kpi-card-button[data-breakdown-key]");
+      if (!button) return;
+      const breakdownKey = button.dataset.breakdownKey;
+      if (!(breakdownKey in state.cancelledBreakdownsExpanded)) return;
+      state.cancelledBreakdownsExpanded[breakdownKey] = !state.cancelledBreakdownsExpanded[breakdownKey];
+      renderOrdersRows();
+    });
+  });
 
   el.monthlyInputsMonth.addEventListener("change", () => {
     state.monthlyInputsMonthKey = el.monthlyInputsMonth.value;

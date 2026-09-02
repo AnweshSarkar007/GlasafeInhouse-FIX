@@ -36,6 +36,7 @@ Internal order-operations dashboard for Glasafe, a D2C e-commerce brand (India; 
 | `backend/scripts/fetch-shopify-customers.js` | CLI/server entrypoint for Shopify customer sync | `scripts/` is for runnable commands and wrappers |
 | `backend/scripts/refresh-report-facts.js` | Month-wise live-DB backfill for `report_order_facts`, chunked to avoid timeout-prone full-table refreshes | `scripts/` is for runnable operational commands, and this one is intentionally operator-run |
 | `backend/scripts/test-work-ui.js` | Safe jsdom harness that loads `work.html`, stubs `fetch`, and checks client-side workspace behavior without touching Supabase | It is a manual verification harness, not an application service and not part of the regular test runner |
+| `backend/scripts/test-founder-ui.js` | Safe jsdom harness that loads `founder-dashboard.html`, stubs dashboard responses, and checks cancellation-breakdown expansion, refresh preservation, and zero-safe values | It is a manual verification harness, not an application service and not part of the regular test runner |
 | `backend/scripts/test-reports.js` | Manual end-to-end report harness that boots the app, seeds synthetic data in live Supabase, and checks report behavior | It is an operator test script with side effects, so it stays in `scripts/` and outside `npm test` |
 | `backend/scripts/test-workspace-save.js` | Manual live-DB harness for workspace save flows, including temporary users, order mutations, and cleanup | It is a deliberate operational test entrypoint with side effects, not reusable runtime logic |
 
@@ -83,6 +84,7 @@ Internal order-operations dashboard for Glasafe, a D2C e-commerce brand (India; 
 From `backend/`:
 - `npm start` -> `node server.js` (Express 5, `PORT` env, default 5000)
 - `npm test` -> `node --test test/*.test.js` (Node's built-in test runner)
+- `node scripts/test-founder-ui.js` -> safe jsdom Founder Dashboard cancellation-breakdown harness (no network/DB access)
 - `npm run sync` -> `node scripts/sync.js` (manual CSV/courier sync)
 - `node scripts/refresh-report-facts.js [--from YYYY-MM] [--to YYYY-MM]` -> month-wise live-DB backfill for `report_order_facts` (deliberate operational script; chunks refresh RPC calls to stay under statement timeouts)
 

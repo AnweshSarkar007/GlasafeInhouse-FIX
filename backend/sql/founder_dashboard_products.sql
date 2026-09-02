@@ -84,7 +84,7 @@ parsed_line_items as (
   from split_line_items s
   cross join lateral regexp_match(
     replace(replace(s.line_item_text, chr(215), 'x'), 'X', 'x'),
-    '^\s*(.*?)\s*x\s*([0-9]+(?:\.[0-9]+)?)\s*$'
+    '^\s*(.*?)\s*(?:x|\*)\s*([0-9]+(?:\.[0-9]+)?)\s*$'
   ) as m
 ),
 component_sales as (

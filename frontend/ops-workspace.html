@@ -4,8 +4,8 @@
   <meta charset="UTF-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1.0" />
   <title>OPS</title>
-  <link rel="stylesheet" href="./css/premium-ux.css?v=20260727">
-  <link rel="stylesheet" href="./css/workspace-theme.css?v=20260727">
+  <link rel="stylesheet" href="./css/premium-ux.css?v=20260827">
+  <link rel="stylesheet" href="./css/workspace-theme.css?v=20260827">
 
   <style>
     * { box-sizing: border-box; margin: 0; padding: 0; }
@@ -851,14 +851,18 @@
         </div>
 
         <div class="remark-box">
-          <label for="opsRemarkText">Remarks</label>
-          <textarea id="opsRemarkText" maxlength="2000" placeholder="Write any remark for this order"></textarea>
+          <div class="identity-block" id="opsIdentity"></div>
+          <label for="opsRemarkSelect">Remark</label>
+          <select id="opsRemarkSelect"><option value="">Select remark</option></select>
+          <label for="opsRemarkText">Notes</label>
+          <textarea id="opsRemarkText" maxlength="2000" placeholder="Write notes for this order"></textarea>
           <div class="remark-actions">
             <span class="select-count" id="remarkStatus">Free text, max 2000 characters.</span>
             <button type="button" class="btn btn-ghost" id="saveRemark">Save Remark</button>
           </div>
         </div>
 
+        <div class="section-title">Remark History</div>
         <div class="mark-row" id="markRow"></div>
       </div>
     </div>
@@ -866,8 +870,8 @@
 
 </div>
 
-<script src="./js/premium-ux.js?v=20260727"></script>
-<script src="./js/helpers.js?v=20260727"></script>
+<script src="./js/premium-ux.js?v=20260827"></script>
+<script src="./js/helpers.js?v=20260827"></script>
 <script>
   const orderList = document.getElementById("orderList");
   const detailsPanel = document.getElementById("detailsPanel");
@@ -922,8 +926,10 @@
   const selected = new Set();
   let pendingOpsImportFile = null;
 
-  const { escapeHtml, formatDate, debounce, meetsSearchThreshold } = window.WorkspaceUtils;
+  const { escapeHtml, formatDate, debounce, meetsSearchThreshold, OPS_REMARK_OPTIONS, groupOrderLogsByAction, renderHistoryEntries } = window.WorkspaceUtils;
   const parseTimestamp = window.WorkspaceUtils.parseDbTimestamp;
+  const opsRemarkSelect = document.getElementById("opsRemarkSelect");
+  OPS_REMARK_OPTIONS.forEach(value => opsRemarkSelect.insertAdjacentHTML("beforeend", `<option value="${escapeHtml(value)}">${escapeHtml(value)}</option>`));
 
   function formatDetailText(value) {
     const text = String(value || "").trim();
@@ -1123,6 +1129,7 @@
 
   async function loadCurrentUser() {
     currentUser = await PremiumUX.requireAuth();
+    PremiumUX.renderIdentityChip(document.getElementById("opsIdentity"), currentUser);
     return Boolean(currentUser);
   }
 
@@ -1656,7 +1663,8 @@
     document.getElementById("dQuickDispatchStatus").textContent = formatDetailText(row.quick_dispatch_status);
     document.getElementById("dQuickDispatchRemarks").textContent = formatDetailText(row.quick_dispatch_remarks);
     document.getElementById("dOpsNote").textContent = formatDetailText(row.ops_notes || row.ops_remarks);
-    document.getElementById("opsRemarkText").value = row.ops_notes || row.ops_remarks || "";
+    document.getElementById("opsRemarkSelect").value = row.ops_remarks || "";
+    document.getElementById("opsRemarkText").value = row.ops_notes || "";
     const saveOwned = isOpsAssignedToCurrentUser(row);
     document.getElementById("saveRemark").disabled = !saveOwned;
     document.getElementById("remarkStatus").textContent = saveOwned
@@ -1796,7 +1804,8 @@
     if (!selectedKey) return;
     const textarea = document.getElementById("opsRemarkText");
     const status = document.getElementById("remarkStatus");
-    const remark = textarea.value.trim();
+    const remark = document.getElementById("opsRemarkSelect").value.trim();
+    const notes = textarea.value.trim();
     const row = currentRows.find(r => (r.order_id_clean || r.order_id || "") === selectedKey);
     if (!row || !isOpsAssignedToCurrentUser(row)) {
       const msg = "Assign this ticket to yourself before saving.";
@@ -1811,7 +1820,7 @@
       const res = await apiFetch("/api/ops-workspace/remark", {
         method: "POST",
         headers: { "Content-Type": "application/json" },
-        body: JSON.stringify({ orderId: selectedKey, remark })
+        body: JSON.stringify({ orderId: selectedKey, remark, notes })
       });
       const result = await res.json();
       if (!res.ok || !result.success) throw new Error(result.error || "Remark save failed");

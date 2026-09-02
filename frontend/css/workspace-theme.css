@@ -463,3 +463,14 @@ body .app-nav__account {
 body .app-nav__account .logout-link {
   margin: 0;
 }
+/* Shared remark-history entry treatment used by every workspace. */
+.workspace-history-entry { display:flex; align-items:center; gap:10px; flex-wrap:wrap; padding:10px 0; border-bottom:1px solid var(--border, #e5e7eb); }
+.workspace-history-time, .workspace-history-agent { color:var(--muted); font-size:12px; white-space:nowrap; }
+.workspace-history-tag { font-weight:800; font-size:12px; }
+.workspace-history-changes { display:flex; gap:6px; flex-wrap:wrap; flex:1; }
+.workspace-history-change { display:inline-flex; gap:5px; align-items:center; padding:4px 7px; border-radius:6px; background:var(--surface-muted, #f3f4f6); font-size:12px; }
+.identity-block { display:flex; align-items:center; gap:10px; padding:8px 0; }
+.identity-avatar { display:inline-flex; align-items:center; justify-content:center; width:32px; height:32px; border-radius:50%; background:#111827; color:#fff; font-size:12px; font-weight:800; }
+.identity-meta { display:flex; flex-direction:column; line-height:1.15; }
+.identity-eyebrow, .identity-role { color:var(--muted); font-size:11px; }
+.identity-name { font-weight:800; }

@@ -4,8 +4,8 @@
   <meta charset="UTF-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1.0" />
   <title>Report Workspace</title>
-  <link rel="stylesheet" href="./css/premium-ux.css?v=20260727">
-  <link rel="stylesheet" href="./css/workspace-theme.css?v=20260727">
+  <link rel="stylesheet" href="./css/premium-ux.css?v=20260827">
+  <link rel="stylesheet" href="./css/workspace-theme.css?v=20260827">
   <style>
     * { box-sizing: border-box; }
     :root {
@@ -452,7 +452,7 @@
       border-color: rgba(220, 38, 38, 0.25);
       box-shadow: 0 18px 34px rgba(220, 38, 38, 0.12);
     }
-    .tp-admin-only { display: none !important; }
+    .tp-team-performance-only, .tp-incentive-engine-only { display: none !important; }
     .metric-label {
       color: var(--muted);
       font-size: 12px;
@@ -1372,7 +1372,7 @@
       <a href="/cs-workspace.html">CS</a>
       <a href="/report.html?view=cod">Report</a>
       <a href="/founder-dashboard.html" class="founder-link" style="display:none;">Founder Dashboard</a>
-      <a href="/users.html" class="users-link">Users</a>
+      <a href="/users.html" class="users-link" style="display:none;">Users</a>
     </nav>
     <div class="app-nav__account">
       <a href="#" class="btn ghost logout-link">Logout</a>
@@ -1402,11 +1402,11 @@
           <strong>OFD / NDR / RTO</strong>
           <small>One-row journey rollup with OFD, NDR, RTO, and delivery outcomes.</small>
         </a>
-        <a class="sidebar-link tp-admin-only" data-report-link="productivity" href="?view=productivity">
+        <a class="sidebar-link tp-team-performance-only" data-report-link="productivity" href="?view=productivity">
           <strong>Team Performance</strong>
           <small>Drag people into teams and view the team report for the selected date or range.</small>
         </a>
-        <a class="sidebar-link tp-admin-only" data-report-link="incentive" href="?view=incentive">
+        <a class="sidebar-link tp-incentive-engine-only" data-report-link="incentive" href="?view=incentive">
           <strong>Incentive Engine</strong>
           <small>Monthly incentive pools, settings, and agent payouts.</small>
         </a>
@@ -2024,8 +2024,8 @@
     </section>
   </main>
 
-  <script src="./js/premium-ux.js?v=20260727"></script>
-  <script src="./js/helpers.js?v=20260727"></script>
+  <script src="./js/premium-ux.js?v=20260827"></script>
+  <script src="./js/helpers.js?v=20260827"></script>
   <script>
     const REPORT_CONFIG = {
       cod: {
@@ -3676,8 +3676,8 @@
       el.incentiveSettingsForm.innerHTML = `
         <fieldset class="incentive-settings-group">
           <legend>ABC — monthly net sales slabs</legend>
-          <span class="hint">Each agent's own delivered sales value (cancelled/RTO excluded) is converted to ex-GST sales first. The slabs below are progressive: each band is priced separately, not as one cliff rate.</span>
-          <div class="incentive-rule-row"><span>Up to ₹</span>${field("abc_slab1_max")}<span>→</span>${field("abc_slab_pct_1")}<span>%</span></div>
+          <span class="hint">Each agent's own delivered sales value (cancelled/RTO excluded) is converted to ex-GST sales first. There is no incentive up to ₹3.5 lakh; incentive starts on the portion above ₹3.5 lakh. The slabs below are progressive: each band is priced separately.</span>
+          <div class="incentive-rule-row"><span>No incentive up to ₹</span>${field("abc_slab1_max")}<span>→</span>${field("abc_slab_pct_1")}<span>%</span></div>
           <div class="incentive-rule-row"><span>Next, up to ₹</span>${field("abc_slab2_max")}<span>→</span>${field("abc_slab_pct_2")}<span>%</span></div>
           <div class="incentive-rule-row"><span>Next, up to ₹</span>${field("abc_slab3_max")}<span>→</span>${field("abc_slab_pct_3")}<span>%</span></div>
           <div class="incentive-rule-row"><span>Next, up to ₹</span>${field("abc_slab4_max")}<span>→</span>${field("abc_slab_pct_4")}<span>%</span></div>
@@ -4025,21 +4025,20 @@
 
     (async function init() {
       try {
-        let isAdmin = false;
+        let me = null;
         try {
           const meRes = await apiFetch("/api/auth/me");
-          const me = await meRes.json();
-          isAdmin = me?.success && me.user?.userRole === "ADMIN";
+          me = await meRes.json();
+          if (me?.success && me.user) PremiumUX.applyNavAccess(me.user);
         } catch (_) { /* apiFetch handles auth redirects */ }
 
-        if (isAdmin) {
-          document.querySelectorAll(".tp-admin-only").forEach(el => el.classList.remove("tp-admin-only"));
-        } else if (state.view === "productivity" || state.view === "incentive") {
+        const isAdmin = me?.success && me.user?.userRole === "ADMIN";
+        if (me?.user?.teamPerformanceAccess) document.querySelectorAll(".tp-team-performance-only").forEach(el => el.classList.remove("tp-team-performance-only"));
+        if (me?.user?.incentiveEngineAccess) document.querySelectorAll(".tp-incentive-engine-only").forEach(el => el.classList.remove("tp-incentive-engine-only"));
+        if ((state.view === "productivity" && !me?.user?.teamPerformanceAccess) || (state.view === "incentive" && !me?.user?.incentiveEngineAccess)) {
           state.view = "cod";
         }
-        document.querySelectorAll(".founder-link").forEach(link => link.style.display = isAdmin ? "" : "none");
-
-        initTpDatePickers();
+         initTpDatePickers();
         bindTpControls();
         setActiveView(state.view);
         const today = getIstDateKey();

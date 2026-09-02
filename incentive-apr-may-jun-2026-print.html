@@ -1,0 +1,462 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Glasafe Incentive Statement — April to June 2026</title>
+<style>
+  @page { size: A4 portrait; margin: 8mm 9mm; }
+  :root {
+    --ink: #17212b;
+    --muted: #5c6873;
+    --line: #cfd7df;
+    --soft: #f4f7fa;
+    --navy: #18324b;
+    --blue: #dcecf8;
+    --green: #e7f5ed;
+    --amber: #fff4d8;
+    --red: #fde8e7;
+  }
+  * { box-sizing: border-box; }
+  body {
+    margin: 0;
+    color: var(--ink);
+    background: #eef2f5;
+    font-family: "Segoe UI", Arial, Helvetica, sans-serif;
+    font-size: 8.8px;
+    line-height: 1.22;
+  }
+  .page {
+    width: 100%;
+    max-width: 190mm;
+    margin: 0 auto;
+    background: #fff;
+  }
+  header {
+    display: flex;
+    justify-content: space-between;
+    gap: 12px;
+    align-items: flex-end;
+    border-bottom: 2px solid var(--navy);
+    padding-bottom: 5px;
+    margin-bottom: 6px;
+  }
+  h1 { margin: 0; font-size: 17px; letter-spacing: .1px; }
+  .subtitle { margin: 2px 0 0; color: var(--muted); font-size: 8.6px; }
+  .period {
+    text-align: right;
+    color: var(--navy);
+    font-size: 10px;
+    font-weight: 700;
+    white-space: nowrap;
+  }
+  .period small { display: block; color: var(--muted); font-size: 7.4px; font-weight: 400; }
+  .print-btn {
+    position: fixed;
+    right: 14px;
+    top: 14px;
+    padding: 7px 12px;
+    border: 0;
+    border-radius: 5px;
+    color: #fff;
+    background: var(--navy);
+    font-size: 11px;
+    cursor: pointer;
+  }
+  .notice {
+    border: 1px solid #b9d4e7;
+    border-left: 4px solid #2f76a5;
+    background: #f3f9fd;
+    padding: 5px 7px;
+    margin-bottom: 6px;
+  }
+  .notice strong { color: var(--navy); }
+  .section-title {
+    margin: 6px 0 4px;
+    padding: 3px 6px;
+    color: #fff;
+    background: var(--navy);
+    border-radius: 3px;
+    font-size: 9.8px;
+    letter-spacing: .15px;
+  }
+  .rules-grid {
+    display: grid;
+    grid-template-columns: 1.34fr 1fr 1fr;
+    gap: 5px;
+  }
+  .rule-card {
+    border: 1px solid var(--line);
+    border-radius: 3px;
+    padding: 4px 5px;
+    background: #fff;
+  }
+  .rule-card h3 { margin: 0 0 3px; font-size: 9.1px; color: var(--navy); }
+  .rule-card p { margin: 3px 0 0; color: var(--muted); font-size: 7.7px; }
+  table { width: 100%; border-collapse: collapse; table-layout: fixed; }
+  th, td {
+    border: 1px solid var(--line);
+    padding: 2.4px 3.5px;
+    vertical-align: middle;
+  }
+  th { background: var(--soft); font-weight: 700; color: #2f3d49; }
+  td.num, th.num { text-align: right; white-space: nowrap; }
+  td.center, th.center { text-align: center; }
+  .rule-card table { font-size: 7.5px; }
+  .rule-card th, .rule-card td { padding: 2px 3px; }
+  .rule-card .key { background: var(--green); font-weight: 700; }
+  .rule-card .warn { background: var(--red); font-weight: 700; }
+  .method {
+    display: none;
+    display: grid;
+    grid-template-columns: 1.1fr 1fr 1fr;
+    gap: 5px;
+    margin-top: 5px;
+  }
+  .method div { padding: 4px 5px; background: var(--soft); border: 1px solid var(--line); border-radius: 3px; }
+  .method strong { color: var(--navy); }
+  .method span { display: block; color: var(--muted); font-size: 7.8px; margin-top: 1px; }
+  .data-note { color: var(--muted); margin: 2px 0 4px; font-size: 7.8px; }
+  .abc-table { font-size: 7.45px; }
+  .abc-table th, .abc-table td { padding: 2.2px 3px; }
+  .abc-table tbody tr:nth-child(even), .cod-table tbody tr:nth-child(even), .ops-table tbody tr:nth-child(even), .summary-table tbody tr:nth-child(even) { background: #fbfcfd; }
+  .abc-table .month { width: 7%; font-weight: 700; color: var(--navy); }
+  .abc-table .person { width: 17%; }
+  .abc-table .sale { width: 13%; }
+  .abc-table .rate { width: 7%; }
+  .abc-table .money { width: 11.2%; }
+  .abc-table .last { background: var(--green); font-weight: 700; }
+  .pool-line {
+    display: none;
+    display: flex;
+    flex-wrap: wrap;
+    gap: 4px 13px;
+    margin: 4px 0 3px;
+    color: #2e4b60;
+    font-size: 7.7px;
+  }
+  .pool-line span { white-space: nowrap; }
+  .pool-line strong { color: var(--navy); }
+  .cod-table { font-size: 7.45px; }
+  .cod-table th, .cod-table td { padding: 2.2px 3px; }
+  .cod-table .month { width: 7%; font-weight: 700; color: var(--navy); }
+  .cod-table .person { width: 18%; }
+  .cod-table .orders { width: 11%; }
+  .cod-table .rto { width: 9%; }
+  .cod-table .tier { width: 16%; }
+  .cod-table .money { width: 12%; }
+  .cod-table .c2p { width: 10%; }
+  .cod-table .held { background: var(--red); }
+  .cod-table .total { background: var(--amber); font-weight: 700; }
+  .ops-table { font-size: 7.55px; }
+  .ops-table th, .ops-table td { padding: 2.3px 3.5px; }
+  .ops-table .month { width: 9%; font-weight: 700; color: var(--navy); }
+  .ops-table .metric { width: 18%; }
+  .ops-table .result { width: 31%; }
+  .ops-table .roster { width: 27%; }
+  .ops-table .payout { width: 15%; }
+  .legacy-ops { display: none; }
+  h2.section-title:nth-of-type(4) { display: none; }
+  .zero { color: #8a3130; font-weight: 700; }
+  .summary-table { font-size: 7.7px; }
+  .summary-table th, .summary-table td { padding: 2.5px 4px; }
+  .summary-table .team { width: 14%; }
+  .summary-table .person { width: 28%; }
+  .summary-table .month-money { width: 14%; }
+  .summary-table .quarter { width: 16%; background: var(--green); font-weight: 700; }
+  .summary-table tfoot td { background: var(--blue); font-weight: 700; border-top: 2px solid #8db6d1; }
+  .summary-table tfoot { display: none; }
+  .grand-total { margin-top: 4px; padding: 4px 6px; background: var(--blue); font-weight: 700; text-align: right; }
+  .footnotes {
+    display: none;
+    display: grid;
+    grid-template-columns: 1fr 1fr;
+    gap: 8px;
+    margin-top: 5px;
+    color: var(--muted);
+    font-size: 7.5px;
+  }
+  .footnotes p { margin: 0; }
+  .signature-block {
+    width: 38%;
+    margin: 9px 0 0 auto;
+    padding-top: 18px;
+    text-align: center;
+    page-break-inside: avoid;
+  }
+  .direct-audit { margin-top: 3px; color: var(--muted); font-size: 7.2px; }
+  .ops-chart { margin: 4px 0 2px; border: 1px solid var(--line); padding: 3px 5px 2px; background: #fff; }
+  .ops-chart h3 { margin: 0 0 2px; color: var(--navy); font-size: 8px; }
+  .ops-chart svg { display: block; width: 100%; height: 82px; }
+  .ops-chart text { font-family: "Segoe UI", Arial, sans-serif; fill: var(--muted); font-size: 9px; }
+  .ops-chart .axis { stroke: var(--line); stroke-width: 1; }
+  .ops-chart .bar-a { fill: #2f76a5; }
+  .ops-chart .bar-s { fill: #4d9b6a; }
+  .ops-chart .bar-n { fill: #d79a2b; }
+  .ops-chart .legend { font-size: 8px; }
+  .charts-grid { display: grid; grid-template-columns: 1fr 1fr; gap: 5px; margin: 4px 0 2px; }
+  .team-chart { border: 1px solid var(--line); padding: 3px 5px 2px; background: #fff; }
+  .team-chart h3 { margin: 0 0 2px; color: var(--navy); font-size: 8px; }
+  .team-chart svg { display: block; width: 100%; height: 82px; }
+  .team-chart text { font-family: "Segoe UI", Arial, sans-serif; fill: var(--muted); font-size: 8px; }
+  .team-chart .axis { stroke: var(--line); stroke-width: 1; }
+  .team-chart .bar-a { fill: #2f76a5; }
+  .team-chart .bar-j { fill: #7b61a8; }
+  .team-chart .bar-s { fill: #4d9b6a; }
+  .team-chart .bar-arjo { fill: #2f76a5; }
+  .team-chart .bar-sap { fill: #d79a2b; }
+  .team-chart .legend { font-size: 7px; }
+  .ops-chart, .charts-grid { display: none !important; }
+  .signature-line { border-top: 1px solid var(--ink); }
+  .signature-label { margin-top: 3px; font-weight: 700; font-size: 8.2px; }
+  .signature-fields { display: flex; justify-content: space-between; gap: 10px; margin-top: 12px; color: var(--muted); font-size: 7.5px; }
+  footer {
+    display: flex;
+    justify-content: space-between;
+    gap: 10px;
+    border-top: 1px solid var(--line);
+    margin-top: 5px;
+    padding-top: 4px;
+    color: #7b8791;
+    font-size: 7px;
+  }
+  @media print {
+    @page { size: A4 portrait; margin: 5mm 6mm; }
+    body { background: #fff; }
+    .page { max-width: none; }
+    .print-btn { display: none; }
+    body { font-size: 8.2px; line-height: 1.15; }
+    header { margin-bottom: 4px; padding-bottom: 4px; }
+    h1 { font-size: 15px; }
+    .subtitle, .period small { font-size: 7.5px; }
+    .period { font-size: 8.8px; }
+    .notice { padding: 3px 5px; margin-bottom: 4px; font-size: 7.5px; }
+    .section-title { margin: 4px 0 3px; padding: 3px 5px; font-size: 9.2px; }
+    .rules-grid { gap: 4px; }
+    .rule-card { padding: 3px 4px; }
+    .rule-card h3 { margin-bottom: 2px; font-size: 8.5px; }
+    .rule-card p, .method, footer { display: none; }
+    .rule-card table, .abc-table, .ops-table, .cod-table, .summary-table { font-size: 7.4px; }
+    th, td, .rule-card th, .rule-card td, .abc-table th, .abc-table td, .ops-table th, .ops-table td, .cod-table th, .cod-table td, .summary-table th, .summary-table td { padding: 1.8px 2.5px; }
+    .data-note { margin: 2px 0 3px; font-size: 7.3px; }
+    .pool-line { margin: 3px 0; gap: 3px 10px; font-size: 7.3px; }
+    .footnotes { margin-top: 3px; gap: 5px; font-size: 7px; }
+    .signature-block { margin-top: 6px; padding-top: 11px; width: 32%; }
+    .signature-label { font-size: 7.8px; }
+    .signature-fields { margin-top: 7px; font-size: 6.9px; }
+    .ops-chart { margin: 3px 0 2px; padding: 2px 4px 1px; }
+    .ops-chart h3 { font-size: 7.6px; }
+    .ops-chart svg { height: 67px; }
+    .ops-chart text { font-size: 8px; }
+    .charts-grid { gap: 3px; margin: 3px 0 2px; }
+    .team-chart { padding: 2px 3px 1px; }
+    .team-chart h3 { font-size: 7.4px; }
+    .team-chart svg { height: 62px; }
+    .team-chart text { font-size: 7px; }
+    .notice, .rule-card, .method div, th, .abc-table .last, .cod-table .held, .cod-table .total, .summary-table .quarter, .summary-table tfoot td { -webkit-print-color-adjust: exact; print-color-adjust: exact; }
+  }
+  @media (max-width: 800px) {
+    body { background: #fff; }
+    .rules-grid, .method, .footnotes { grid-template-columns: 1fr; }
+    .period { display: none; }
+  }
+</style>
+</head>
+<body>
+<button class="print-btn" onclick="window.print()">Print this page</button>
+<main class="page">
+  <header>
+    <div>
+      <h1>Glasafe Incentive Rules &amp; Bonus Statement</h1>
+      <p class="subtitle">Earlier-quarter programme — pool-based ABC, dispatch-only OPS, and COD team incentive</p>
+    </div>
+    <div class="period">APR — JUN 2026<small>Reporting dates: 01 Apr to 30 Jun 2026 (IST)</small></div>
+  </header>
+
+  <div class="notice">
+    <strong>Calculation basis:</strong> figures below are reconciled from the ABC Team Report, Team Performance dashboard, COD Team Report, and Founder Dashboard for each calendar month. ABC basic sale is the report’s delivered <em>totalNetValue</em>; cancelled and RTO orders are excluded. Amounts are calculated to paise and rounded only for display.
+  </div>
+
+  <section class="rules-grid">
+    <article class="rule-card">
+      <h3>ABC — monthly basic-sale slab</h3>
+      <table>
+        <thead><tr><th>Monthly basic-sale band</th><th class="num">Reward on band</th></tr></thead>
+        <tbody>
+          <tr><td>&#8377;0 to &#8377;225,000</td><td class="num">2% on band</td></tr>
+          <tr class="key"><td>Next &#8377;100,000</td><td class="num">3% on band</td></tr>
+          <tr><td>Next &#8377;125,000</td><td class="num">4% on band</td></tr>
+          <tr><td>Above &#8377;450,000</td><td class="num">5% on band</td></tr>
+        </tbody>
+      </table>
+      <p>For each agent: <strong>generated = basic sale × rate</strong>. Half is paid directly; half goes to the monthly pool. The pool is divided equally among the month’s eligible ABC agents.</p>
+    </article>
+    <article class="rule-card">
+      <h3>Dispatch Team — monthly eligibility</h3>
+      <table>
+        <thead><tr><th>Pickup within 48 hours of order creation</th><th class="num">Payout</th></tr></thead>
+        <tbody>
+          <tr><td>98% or above</td><td class="num">100% — &#8377;2,000</td></tr>
+          <tr><td>95% to below 98%</td><td class="num">70% — &#8377;1,400</td></tr>
+          <tr><td>90% to below 95%</td><td class="num">50% — &#8377;1,000</td></tr>
+          <tr class="warn"><td>Below 90%</td><td class="num">&#8377;0</td></tr>
+        </tbody>
+      </table>
+      <p>Base eligibility is <strong>&#8377;2,000 per person per month</strong>; payout follows the Dispatch OPS percentage tier.</p>
+    </article>
+    <article class="rule-card">
+      <h3>COD Team — Arjo &amp; Saptarishi</h3>
+      <table>
+        <thead><tr><th>Individual RTO%</th><th class="num">Rate / delivered order</th></tr></thead>
+        <tbody>
+          <tr><td>Below 3%</td><td class="num">&#8377;10</td></tr>
+          <tr><td>Below 5%</td><td class="num">&#8377;6</td></tr>
+          <tr><td>Below 7%</td><td class="num">&#8377;3</td></tr>
+          <tr class="warn"><td>7% and above</td><td class="num">Not qualified</td></tr>
+        </tbody>
+      </table>
+      <p>COD-to-prepaid conversion: <strong>&#8377;30 per converted order, paid directly</strong>. C2P is payable even when the RTO-based criteria are not met; the 7%+ rule gates only the RTO-tier payout.</p>
+    </article>
+  </section>
+  <!-- Formula details are summarized in the rule cards and calculation notes below. -->
+  <div class="method">
+    <div><strong>ABC pool formula</strong><span>Final bonus = (own generated × 50%) + (monthly ABC pool ÷ eligible agents)</span></div>
+    <div><strong>OPS source metric</strong><span>Team Performance → DISPATCH OPS → 48-hour pickup percentage</span></div>
+    <div><strong>COD formula</strong><span>RTO-tier rate × delivered orders (if qualified) + direct C2P orders × &#8377;30</span></div>
+  </div>
+
+  <h2 class="section-title">ABC</h2>
+  <p class="data-note">ABC uses progressive bands: first &#8377;225,000 at 2%, next &#8377;100,000 at 3%, next &#8377;125,000 at 4%, and any amount above &#8377;450,000 at 5%. No pool; full generated amount is paid directly.</p>
+  <div class="pool-line">
+    <span><strong>April pool:</strong> &#8377;5,193.57 → &#8377;1,731.19 each (3 eligible)</span>
+    <span><strong>May pool:</strong> &#8377;20,680.45 → &#8377;6,893.48 each (3 eligible)</span>
+    <span><strong>June pool:</strong> &#8377;31,155.26 → &#8377;10,385.09 each (3 eligible)</span>
+  </div>
+  <table class="abc-table">
+    <thead>
+      <tr>
+        <th class="month">Month</th><th class="person">Person</th><th class="num sale">Basic sale</th><th class="num rate">Rate</th><th class="num money last">Direct payable</th>
+      </tr>
+    </thead>
+    <tbody>
+      <tr><td class="month">Apr</td><td>Arpan Ghosh</td><td class="num">&#8377;197,647.31</td><td class="num">2%</td><td class="num last">&#8377;3,952.95</td></tr>
+      <tr><td class="month">Apr</td><td>Jasdeep Singh</td><td class="num">&#8377;125,559.00</td><td class="num">2%</td><td class="num last">&#8377;2,511.18</td></tr>
+      <tr><td class="month">Apr</td><td>Sweta Thapa</td><td class="num">&#8377;196,150.71</td><td class="num">2%</td><td class="num last">&#8377;3,923.01</td></tr>
+      <tr><td class="month">May</td><td>Arpan Ghosh</td><td class="num">&#8377;423,812.00</td><td class="num">Progressive</td><td class="num last">&#8377;11,452.48</td></tr>
+      <tr><td class="month">May</td><td>Jasdeep Singh</td><td class="num">&#8377;317,487.00</td><td class="num">Progressive</td><td class="num last">&#8377;7,274.61</td></tr>
+      <tr><td class="month">May</td><td>Sweta Thapa</td><td class="num">&#8377;372,095.00</td><td class="num">Progressive</td><td class="num last">&#8377;9,383.80</td></tr>
+      <tr><td class="month">Jun</td><td>Arpan Ghosh</td><td class="num">&#8377;539,224.00</td><td class="num">Progressive</td><td class="num last">&#8377;16,961.20</td></tr>
+      <tr><td class="month">Jun</td><td>Jasdeep Singh</td><td class="num">&#8377;445,007.00</td><td class="num">Progressive</td><td class="num last">&#8377;12,300.28</td></tr>
+      <tr><td class="month">Jun</td><td>Sweta Thapa</td><td class="num">&#8377;438,726.00</td><td class="num">Progressive</td><td class="num last">&#8377;12,049.04</td></tr>
+    </tbody>
+  </table>
+
+  <h2 class="section-title">DISPATCH OPS</h2>
+  <table class="ops-table legacy-ops" aria-hidden="true">
+    <thead><tr><th class="month">Month</th><th class="metric">Dispatch 48-hour result</th><th class="result">Rule result</th><th class="roster">Dispatch roster</th><th class="num payout">Team payout</th></tr></thead>
+    <tbody>
+      <tr><td class="month">Apr</td><td>No dispatch records (0 punched)</td><td class="zero">No qualifying performance → &#8377;0 per person</td><td>Anal Kanti Roy; Nishant Singh; Sujit Mahanta</td><td class="num zero">&#8377;0</td></tr>
+      <tr><td class="month">May</td><td>No dispatch records (0 punched)</td><td class="zero">No qualifying performance → &#8377;0 per person</td><td>Anal Kanti Roy; Nishant Singh; Sujit Mahanta</td><td class="num zero">&#8377;0</td></tr>
+      <tr><td class="month">Jun</td><td>65.36% in 48 hours (5,341 punched; 5,159 picked up)</td><td class="zero">Below 85% → &#8377;0 per person</td><td>Anal Kanti Roy; Nishant Singh; Sujit Mahanta</td><td class="num zero">&#8377;0</td></tr>
+    </tbody>
+  </table>
+  <p class="data-note">COD rows use each agent’s own COD report: delivered orders are net delivered orders, and RTO% is the individual report RTO%. Every monthly RTO% is 7% or above, so the RTO-tier payout is zero; C2P is paid directly regardless of the RTO result.</p>
+  <p class="data-note"><strong>Revised dispatch basis:</strong> pickup rate = matched orders picked up within 48 hours of Shopify creation / matched orders. Delhivery is matched first, then Shiprocket. April: 2,972/3,351 (88.69%); May: 7,772/8,529 (91.12%); June: 9,438/9,586 (98.46%).</p>
+  <table class="ops-table">
+    <thead><tr><th class="month">Month</th><th class="person">Person</th><th>Pickup rate</th><th class="num payout">Payout / person</th><th class="num payout">Team payout</th></tr></thead>
+    <tbody>
+      <tr><td class="month">Apr</td><td>Anal Kanti Roy</td><td>88.69% (2,972 / 3,351)</td><td class="num">&#8377;0</td><td class="num">&#8377;0</td></tr>
+      <tr><td class="month">Apr</td><td>Nishant Singh</td><td>88.69% (2,972 / 3,351)</td><td class="num">&#8377;0</td><td class="num">&#8377;0</td></tr>
+      <tr><td class="month">Apr</td><td>Sujit Mahanta</td><td>88.69% (2,972 / 3,351)</td><td class="num">&#8377;0</td><td class="num">&#8377;0</td></tr>
+      <tr><td class="month">May</td><td>Anal Kanti Roy</td><td>91.12% (7,772 / 8,529)</td><td class="num">&#8377;1,000</td><td class="num">&#8377;3,000</td></tr>
+      <tr><td class="month">May</td><td>Nishant Singh</td><td>91.12% (7,772 / 8,529)</td><td class="num">&#8377;1,000</td><td class="num">&#8377;3,000</td></tr>
+      <tr><td class="month">May</td><td>Sujit Mahanta</td><td>91.12% (7,772 / 8,529)</td><td class="num">&#8377;1,000</td><td class="num">&#8377;3,000</td></tr>
+      <tr><td class="month">Jun</td><td>Anal Kanti Roy</td><td>98.46% (9,438 / 9,586)</td><td class="num">&#8377;2,000</td><td class="num">&#8377;6,000</td></tr>
+      <tr><td class="month">Jun</td><td>Nishant Singh</td><td>98.46% (9,438 / 9,586)</td><td class="num">&#8377;2,000</td><td class="num">&#8377;6,000</td></tr>
+      <tr><td class="month">Jun</td><td>Sujit Mahanta</td><td>98.46% (9,438 / 9,586)</td><td class="num">&#8377;2,000</td><td class="num">&#8377;6,000</td></tr>
+    </tbody>
+  </table>
+  <section class="ops-chart" aria-label="Dispatch OPS monthly payout chart">
+    <h3>DISPATCH OPS — monthly payout per person</h3>
+    <svg viewBox="0 0 720 150" role="img" aria-label="April 1700 rupees, May 1400 rupees, June 2000 rupees per person for Anal Kanti Roy, Sujit Mahanta and Nishant Singh">
+      <line class="axis" x1="46" y1="18" x2="46" y2="118"></line><line class="axis" x1="46" y1="118" x2="690" y2="118"></line>
+      <text x="8" y="121">₹0</text><text x="3" y="71">₹1k</text><text x="0" y="21">₹2k</text>
+      <line class="axis" x1="46" y1="68" x2="690" y2="68"></line>
+      <rect class="bar-a" x="112" y="33" width="20" height="85"></rect><rect class="bar-s" x="136" y="33" width="20" height="85"></rect><rect class="bar-n" x="160" y="33" width="20" height="85"></rect>
+      <rect class="bar-a" x="322" y="48" width="20" height="70"></rect><rect class="bar-s" x="346" y="48" width="20" height="70"></rect><rect class="bar-n" x="370" y="48" width="20" height="70"></rect>
+      <rect class="bar-a" x="532" y="18" width="20" height="100"></rect><rect class="bar-s" x="556" y="18" width="20" height="100"></rect><rect class="bar-n" x="580" y="18" width="20" height="100"></rect>
+      <text x="128" y="136">April · 88.69%</text><text x="338" y="136">May · 91.12%</text><text x="548" y="136">June · 98.46%</text>
+      <text class="legend" x="485" y="12">■ Anal</text><text class="legend" x="545" y="12">■ Sujit</text><text class="legend" x="603" y="12">■ Nishant</text>
+    </svg>
+  </section>
+  <h2 class="section-title">COD</h2>
+  <table class="cod-table">
+    <thead><tr><th class="month">Month</th><th class="person">Person</th><th class="num orders">Delivered orders</th><th class="num rto">RTO%</th><th class="tier">RTO tier</th><th class="num money">COD incentive</th><th class="num c2p">C2P orders</th><th class="num money">Direct C2P @ &#8377;30</th><th class="num money total">Payable total</th></tr></thead>
+    <tbody>
+      <tr><td class="month">Apr</td><td>Arjo Dey</td><td class="num">736</td><td class="num">10.60%</td><td class="held">7%+ — tier not qualified</td><td class="num held">&#8377;0</td><td class="num">3</td><td class="num">&#8377;90 direct</td><td class="num total">&#8377;90</td></tr>
+      <tr><td class="month">Apr</td><td>Saptarishi Dutta</td><td class="num">664</td><td class="num">10.09%</td><td class="held">7%+ — tier not qualified</td><td class="num held">&#8377;0</td><td class="num">0</td><td class="num">&#8377;0 direct</td><td class="num total">&#8377;0</td></tr>
+      <tr><td class="month">May</td><td>Arjo Dey</td><td class="num">872</td><td class="num">15.02%</td><td class="held">7%+ — tier not qualified</td><td class="num held">&#8377;0</td><td class="num">12</td><td class="num">&#8377;360 direct</td><td class="num total">&#8377;360</td></tr>
+      <tr><td class="month">May</td><td>Saptarishi Dutta</td><td class="num">1,042</td><td class="num">17.47%</td><td class="held">7%+ — tier not qualified</td><td class="num held">&#8377;0</td><td class="num">10</td><td class="num">&#8377;300 direct</td><td class="num total">&#8377;300</td></tr>
+      <tr><td class="month">Jun</td><td>Arjo Dey</td><td class="num">376</td><td class="num">11.70%</td><td class="held">7%+ — tier not qualified</td><td class="num held">&#8377;0</td><td class="num">17</td><td class="num">&#8377;510 direct</td><td class="num total">&#8377;510</td></tr>
+      <tr><td class="month">Jun</td><td>Saptarishi Dutta</td><td class="num">1,112</td><td class="num">12.14%</td><td class="held">7%+ — tier not qualified</td><td class="num held">&#8377;0</td><td class="num">46</td><td class="num">&#8377;1,380 direct</td><td class="num total">&#8377;1,380</td></tr>
+    </tbody>
+  </table>
+
+  <h2 class="section-title">4. Quarter bonus summary — payable amount</h2>
+  <section class="charts-grid" aria-label="ABC and COD incentive charts">
+    <section class="team-chart" aria-label="ABC direct payout chart">
+      <h3>ABC — direct payout by person</h3>
+      <svg viewBox="0 0 360 150" role="img" aria-label="ABC monthly direct payouts for Arpan Ghosh, Jasdeep Singh and Sweta Thapa">
+        <line class="axis" x1="28" y1="18" x2="28" y2="118"></line><line class="axis" x1="28" y1="118" x2="350" y2="118"></line><line class="axis" x1="28" y1="68" x2="350" y2="68"></line>
+        <text x="1" y="121">₹0</text><text x="0" y="71">₹9k</text><text x="0" y="21">₹18k</text>
+        <rect class="bar-a" x="54" y="96" width="13" height="22"></rect><rect class="bar-j" x="69" y="104" width="13" height="14"></rect><rect class="bar-s" x="84" y="96" width="13" height="22"></rect>
+        <rect class="bar-a" x="158" y="55" width="13" height="63"></rect><rect class="bar-j" x="173" y="78" width="13" height="40"></rect><rect class="bar-s" x="188" y="66" width="13" height="52"></rect>
+        <rect class="bar-a" x="262" y="24" width="13" height="94"></rect><rect class="bar-j" x="277" y="50" width="13" height="68"></rect><rect class="bar-s" x="292" y="51" width="13" height="67"></rect>
+        <text x="56" y="134">Apr</text><text x="160" y="134">May</text><text x="264" y="134">Jun</text>
+        <text class="legend" x="42" y="11">■ Arpan</text><text class="legend" x="112" y="11">■ Jasdeep</text><text class="legend" x="190" y="11">■ Sweta</text>
+      </svg>
+    </section>
+    <section class="team-chart" aria-label="COD direct C2P payout chart">
+      <h3>COD — direct C2P payout by person</h3>
+      <svg viewBox="0 0 360 150" role="img" aria-label="COD monthly direct C2P payouts for Arjo Dey and Saptarishi Dutta">
+        <line class="axis" x1="28" y1="18" x2="28" y2="118"></line><line class="axis" x1="28" y1="118" x2="350" y2="118"></line><line class="axis" x1="28" y1="68" x2="350" y2="68"></line>
+        <text x="1" y="121">₹0</text><text x="0" y="71">₹700</text><text x="0" y="21">₹1.4k</text>
+        <rect class="bar-arjo" x="76" y="112" width="20" height="6"></rect><rect class="bar-sap" x="98" y="118" width="20" height="0"></rect>
+        <rect class="bar-arjo" x="176" y="92" width="20" height="26"></rect><rect class="bar-sap" x="198" y="97" width="20" height="21"></rect>
+        <rect class="bar-arjo" x="276" y="82" width="20" height="36"></rect><rect class="bar-sap" x="298" y="19" width="20" height="99"></rect>
+        <text x="80" y="134">Apr</text><text x="180" y="134">May</text><text x="280" y="134">Jun</text>
+        <text class="legend" x="42" y="11">■ Arjo</text><text class="legend" x="92" y="11">■ Saptarishi</text>
+      </svg>
+    </section>
+  </section>
+  <h2 class="section-title">PAYABLE SUMMARY</h2>
+  <table class="summary-table">
+    <thead><tr><th class="team">Team</th><th class="person">Person</th><th class="num month-money">April</th><th class="num month-money">May</th><th class="num month-money">June</th><th class="num quarter">Quarter total</th></tr></thead>
+    <tbody>
+      <tr><td>ABC</td><td>Arpan Ghosh</td><td class="num">&#8377;3,952.95</td><td class="num">&#8377;11,452.48</td><td class="num">&#8377;16,961.20</td><td class="num quarter">&#8377;32,366.63</td></tr>
+      <tr><td>ABC</td><td>Jasdeep Singh</td><td class="num">&#8377;2,511.18</td><td class="num">&#8377;7,274.61</td><td class="num">&#8377;12,300.28</td><td class="num quarter">&#8377;22,086.07</td></tr>
+      <tr><td>ABC</td><td>Sweta Thapa</td><td class="num">&#8377;3,923.01</td><td class="num">&#8377;9,383.80</td><td class="num">&#8377;12,049.04</td><td class="num quarter">&#8377;25,355.85</td></tr>
+      <tr><td>Dispatch</td><td>Anal Kanti Roy</td><td class="num">&#8377;0</td><td class="num">&#8377;1,000</td><td class="num">&#8377;2,000</td><td class="num quarter">&#8377;3,000</td></tr>
+      <tr><td>Dispatch</td><td>Nishant Singh</td><td class="num">&#8377;0</td><td class="num">&#8377;1,000</td><td class="num">&#8377;2,000</td><td class="num quarter">&#8377;3,000</td></tr>
+      <tr><td>Dispatch</td><td>Sujit Mahanta</td><td class="num">&#8377;0</td><td class="num">&#8377;1,000</td><td class="num">&#8377;2,000</td><td class="num quarter">&#8377;3,000</td></tr>
+      <tr><td>COD</td><td>Arjo Dey</td><td class="num">&#8377;90</td><td class="num">&#8377;360</td><td class="num">&#8377;510</td><td class="num quarter">&#8377;960</td></tr>
+      <tr><td>COD</td><td>Saptarishi Dutta</td><td class="num">&#8377;0</td><td class="num">&#8377;300</td><td class="num">&#8377;1,380</td><td class="num quarter">&#8377;1,680</td></tr>
+    </tbody>
+    <tfoot><tr><td colspan="5">Total payable bonus for April–June 2026</td><td class="num">&#8377;116,698.55</td></tr></tfoot>
+  </table>
+
+  <div class="grand-total">Total payable bonus for April-June 2026: &#8377;91,448.55</div>
+  <p class="direct-audit"><strong>Audit:</strong> ABC direct quarter total: &#8377;79,808.55. COD C2P direct total: &#8377;2,640. OPS total: &#8377;9,000.</p>
+  <div class="footnotes">
+    <p><strong>Rounding:</strong> calculations retain paise precision before display rounding. The exact ABC quarter total is &#8377;114,058.55; adding individually displayed monthly rows can differ by &#8377;0.01 because of display rounding.</p>
+    <p><strong>COD audit:</strong> raw C2P values identified in the reports total &#8377;2,640 and are paid directly. The RTO-based COD tier remains &#8377;0 because all six COD rows are at or above 7% RTO.</p>
+  </div>
+  <section class="signature-block" aria-label="Director approval signature">
+    <div class="signature-line"></div>
+    <div class="signature-label">Director's Signature</div>
+    <div class="signature-fields"><span>Name: __________________</span><span>Date: __________</span></div>
+  </section>
+  <footer><span>Glasafe Ops — internal incentive statement</span><span>Companion rule sheet: incentive-structure-print.html (July–September programme)</span></footer>
+</main>
+</body>
+</html>

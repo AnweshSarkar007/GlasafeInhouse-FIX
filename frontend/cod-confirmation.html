@@ -4,8 +4,8 @@
   <meta charset="UTF-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1.0" />
   <title>COD Confirmation</title>
-  <link rel="stylesheet" href="./css/premium-ux.css?v=20260727">
-  <link rel="stylesheet" href="./css/workspace-theme.css?v=20260727">
+  <link rel="stylesheet" href="./css/premium-ux.css?v=20260827">
+  <link rel="stylesheet" href="./css/workspace-theme.css?v=20260827">
   <style>
     * { box-sizing: border-box; margin: 0; padding: 0; }
     :root {
@@ -604,6 +604,7 @@
         </div>
 
         <div class="section-title">COD Confirmation / Conversion</div>
+        <div class="identity-block" id="codIdentity"></div>
         <form class="form-grid" id="confirmForm">
           <div class="field">
             <label for="codRemark" id="codRemarkLabel">Remark</label>
@@ -686,8 +687,8 @@
   </div>
 </div>
 
-<script src="./js/premium-ux.js?v=20260727"></script>
-<script src="./js/helpers.js?v=20260727"></script>
+<script src="./js/premium-ux.js?v=20260827"></script>
+<script src="./js/helpers.js?v=20260827"></script>
 <script>
   const orderList = document.getElementById("orderList");
   const detailsPanel = document.getElementById("detailsPanel");
@@ -1140,6 +1141,7 @@
 
   async function loadCurrentUser() {
     currentUser = await PremiumUX.requireAuth();
+    PremiumUX.renderIdentityChip(document.getElementById("codIdentity"), currentUser);
     if (!currentUser) return false;
     syncAssignmentControls();
     return true;
@@ -1376,6 +1378,7 @@
     document.getElementById("dCurrentStatus").textContent = row.current_status || "-";
     document.getElementById("dLastRemark").textContent = getLastRemark(row);
     document.getElementById("dRemarkDetails").innerHTML = renderRemarkBlock(row);
+    loadFullRemarkHistory(row.order_id_clean || row.order_id);
     document.getElementById("dCancelledAt").textContent = row.cancelled_at ? formatDateTime(row.cancelled_at) : "-";
     document.getElementById("dAttemptedAt").textContent = row.cancelled_retry_updated_at ? formatDateTime(row.cancelled_retry_updated_at) : "-";
     dAssignedTo.textContent = getAssignmentLabel(row);
@@ -1401,6 +1404,17 @@
     toggleConditionalFields();
     updateViewLabels();
     syncAssignmentControls();
+  }
+
+  async function loadFullRemarkHistory(orderId) {
+    if (!orderId) return;
+    try {
+      const res = await apiFetch(`/api/workspace/logs/${encodeURIComponent(orderId)}`);
+      const result = await res.json();
+      if (!res.ok || !result.success) return;
+      const entries = WorkspaceUtils.groupOrderLogsByAction(result.data || []).map(group => ({ time: group.created_at, tag: group.section, agent: group.agent, changes: group.changes }));
+      WorkspaceUtils.renderHistoryEntries(remarkHistory, entries);
+    } catch (_) { /* latest snapshot remains as a fallback */ }
   }
 
   function toggleConditionalFields() {

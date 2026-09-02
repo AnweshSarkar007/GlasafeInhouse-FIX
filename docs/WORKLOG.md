@@ -12,6 +12,204 @@ Append-only, newest entry first. Per `CLAUDE.md`'s Worklog protocol: after each 
 
 ---
 
+## 2026-09-02 - Add cohort cancellation breakdowns
+- What: Extended exclusive cancellation segmentation to COD, Prepaid, and Partially Paid performance cards. Each cohort now exposes its own priority-ordered breakdown with percentages based on that cohort's cancelled count, independent expansion state, and zero-safe rendering.
+- Files: `backend/sql/founder_dashboard_orders.sql`, `frontend/founder-dashboard.html`, `backend/test/founderCancellationBreakdown.test.js`, `backend/scripts/test-founder-ui.js`, `CLAUDE.md`, `docs/WORKLOG.md`
+- Verification: `node scripts/test-founder-ui.js`; `npm.cmd test` (58 passing); frontend inline-script syntax check; `node --check scripts/test-founder-ui.js`; `git diff --check`
+- Commit(s): not committed
+
+## 2026-09-02 - Add safe Founder cancellation UI harness
+- What: Added a jsdom-only manual harness for the Founder cancellation breakdown, covering native button structure, mouse expansion, refreshed values, expansion preservation, and zero-safe 0.00% output without network or database access.
+- Files: `backend/scripts/test-founder-ui.js`, `CLAUDE.md`, `docs/WORKLOG.md`
+- Verification: `node scripts/test-founder-ui.js` passed three consecutive runs; `npm.cmd test` (58 passing); frontend syntax check; `git diff --check`
+- Commit(s): not committed
+
+## 2026-09-02 - Add exclusive founder cancellation breakdown
+- What: Added exact-token Customer_Cancelled and Pincode_Nonfunctional report-fact flags and exposed mutually exclusive, RTO-excluding cancellation buckets in the Founder Orders dashboard. Added a keyboard-accessible expandable Overall Cancelled card with priority ordering, zero-safe percentages, and refresh-preserved expansion.
+- Files: `backend/sql/report/report_order_facts.sql`, `backend/sql/founder_dashboard_orders.sql`, `backend/test/founderCancellationBreakdown.test.js`, `frontend/founder-dashboard.html`, `docs/WORKLOG.md`
+- Verification: `npm.cmd --prefix backend test` (58 passing); frontend inline-script syntax check; `git diff --check`; browser connector could not initialize due missing sandbox metadata; Supabase SQL application/backfill and live API checks remain pending.
+- Commit(s): not committed
+
+## 2026-09-01 - Support asterisk SKU quantities in Founder products
+- What: Updated Founder product line-item parsing to recognize both `x` and `*` quantity separators, so entries such as `GLS-CG-201*2` are parsed as SKU `GLS-CG-201` with quantity 2.
+- Files: `backend/sql/founder_dashboard_products.sql`, `docs/WORKLOG.md`
+- Verification: Inspected the updated regexp; `git diff --check`
+- Commit(s): not committed
+
+## 2026-08-31 - Update Dispatch payout tiers
+- What: Updated Dispatch OPS rewards to below 90% = ₹0, 90–95% = 50%/₹1,000, 95–98% = 70%/₹1,400, and 98%+ = 100%/₹2,000. May now pays ₹1,000 per person; OPS total is ₹9,000 and grand payable total is ₹91,448.55.
+- Files: `incentive-apr-may-jun-2026-print.html`, `docs/WORKLOG.md`
+- Verification: jsdom Dispatch payout and total check; `git diff --check`
+- Commit(s): not committed
+
+## 2026-08-31 - Correct below-90 Dispatch eligibility
+- What: Applied the clarified Dispatch rule that rates below 90% receive no incentive. April’s 88.69% is now ₹0 per person; May remains ₹1,400 and June ₹2,000 per person. Updated OPS total to ₹10,200 and grand payable total to ₹92,648.55.
+- Files: `incentive-apr-may-jun-2026-print.html`, `docs/WORKLOG.md`
+- Verification: jsdom Dispatch payout and total check; `git diff --check`
+- Commit(s): not committed
+
+## 2026-08-31 - Replace diagram charts with Dispatch table
+- What: Hid the SVG diagram charts and added a Dispatch OPS calculation table matching the ABC and COD table format, with each person’s monthly pickup rate and payout.
+- Files: `incentive-apr-may-jun-2026-print.html`, `docs/WORKLOG.md`
+- Verification: jsdom table/visibility/content check; `git diff --check`
+- Commit(s): not committed
+
+## 2026-08-31 - Add ABC and COD payout charts
+- What: Added compact ABC direct-payout and COD direct-C2P payout charts for April–June, with each team member represented and the existing tables retained for exact figures.
+- Files: `incentive-apr-may-jun-2026-print.html`, `docs/WORKLOG.md`
+- Verification: jsdom chart/label/value check; `git diff --check`
+- Commit(s): not committed
+
+## 2026-08-31 - Add Dispatch OPS payout chart
+- What: Added a compact monthly chart for Anal Kanti Roy, Sujit Mahanta, and Nishant Singh showing the April–June pickup rates and per-person payouts.
+- Files: `incentive-apr-may-jun-2026-print.html`, `docs/WORKLOG.md`
+- Verification: jsdom chart/label/value check; `git diff --check`
+- Commit(s): not committed
+
+## 2026-08-31 - Simplify incentive section labels
+- What: Removed the generic “Earlier-quarter rules applied” heading and labeled the main sections ABC, DISPATCH OPS, and COD, with a separate payable summary retained for totals.
+- Files: `incentive-apr-may-jun-2026-print.html`, `docs/WORKLOG.md`
+- Verification: jsdom heading/content check; `git diff --check`
+- Commit(s): not committed
+
+## 2026-08-31 - Apply progressive ABC incentive bands
+- What: Corrected ABC from whole-sale slab rates to progressive bands: ₹225,000 at 2%, next ₹100,000 at 3%, next ₹125,000 at 4%, and the balance above ₹450,000 at 5%. Full generated incentives are paid directly with no pool; ABC quarter total is ₹79,808.55 and grand payable total is ₹97,748.55 after the corrected Dispatch tiers.
+- Files: `incentive-apr-may-jun-2026-print.html`, `docs/WORKLOG.md`
+- Verification: Integer-paise arithmetic reconciliation; jsdom structure and key-value checks; `git diff --check`
+- Commit(s): not committed
+
+## 2026-08-31 - Remove ABC pool and use carrier pickup matching
+- What: Removed ABC pooling so each agent receives their full generated amount directly. Recalculated April–June Dispatch using Shopify creation time, Delhivery pickup date first, and Shiprocket pickup fallback; unmatched orders were excluded.
+- Files: `incentive-apr-may-jun-2026-print.html`, `docs/WORKLOG.md`
+- Verification: Read-only live Shopify/Delhivery/Shiprocket match; jsdom structure and key-value checks; `git diff --check`
+- Commit(s): not committed
+
+## 2026-08-31 - Recalculate dispatch pickup rate
+- What: Recalculated April–June Dispatch performance using non-cancelled orders picked up within 48 hours of order creation divided by non-cancelled orders created. The revised monthly rates are April 1.96%, May 1.94%, and June 0.18%; OPS payout remains ₹0 per person each month.
+- Files: `incentive-apr-may-jun-2026-print.html`, `docs/WORKLOG.md`
+- Verification: Read-only live `report_order_facts` query with IST month boundaries; jsdom structure and key-value checks; `git diff --check`
+- Commit(s): not committed
+
+## 2026-08-31 - Increase incentive sheet print readability
+- What: Increased the print font sizes, cell padding, headings, and signature spacing after the compact A4 layout left excess white space. The sheet remains configured for one portrait A4 page.
+- Files: `incentive-apr-may-jun-2026-print.html`, `docs/WORKLOG.md`
+- Verification: jsdom structure and key-value checks; `git diff --check`
+- Commit(s): not committed
+
+## 2026-08-31 - Compact April-June incentive sheet
+- What: Removed duplicate printed content, reduced wide calculation tables, and tightened print spacing so the April-June statement is designed to fit one portrait A4 page while retaining all audit figures and the Director signature area.
+- Files: `incentive-apr-may-jun-2026-print.html`, `docs/WORKLOG.md`
+- Verification: jsdom structure and key-value checks; `git diff --check`
+- Commit(s): not committed
+
+## 2026-08-31 - Add director signature field
+- What: Added a dedicated Director's Signature line with name and date fields below the April–June incentive summary, and relabeled the COD C2P column as a direct payout.
+- Files: `incentive-apr-may-jun-2026-print.html`, `docs/WORKLOG.md`
+- Verification: jsdom check confirmed the signature block, label, direct-C2P header, Sweta row, and revised total; `git diff --check`
+- Commit(s): not committed
+
+## 2026-08-31 - Correct April–June incentive statement
+- What: Added Sweta Thapa to the April–June ABC roster and recalculated the three-person pool shares and quarterly totals. Updated COD so RTO-tier eligibility affects only the tier payout while C2P is paid directly even when the RTO criteria are not met.
+- Files: `incentive-apr-may-jun-2026-print.html`, `docs/WORKLOG.md`
+- Verification: Read-only Sweta ABC report lookup for April–June 2026; jsdom structure and arithmetic reconciliation; `git diff --check`
+- Commit(s): not committed
+
+## 2026-08-31 - Add April–June incentive statement
+- What: Added a print-ready A4 HTML statement for the April–June 2026 earlier-quarter incentive programme, including the pool-based ABC rules, dispatch-only OPS results, COD eligibility results, per-person monthly calculations, and quarter totals. The calculation was reconciled against live ABC Team, Team Performance, COD Team, and Founder Dashboard report data; the existing July–September rule sheet was left unchanged.
+- Files: `incentive-apr-may-jun-2026-print.html`, `docs/WORKLOG.md`
+- Verification: Read-only live report pull for April–June 2026; jsdom HTML structure and integer-paise reconciliation; `npm.cmd test` (55 passing); `git diff --check`
+- Commit(s): not committed
+
+## 2026-08-29 - Exclude Shopify rows marked Delhivery
+- What: Added an explicit Shopify `delivery_partner` exclusion to the non-Delhivery order query so returned records cannot have a partner value containing `DELHIVERY`.
+- Files: `backend/sql/orders_not_through_delhivery.sql`, `docs/WORKLOG.md`
+- Verification: Confirmed case-insensitive partner exclusion plus the existing no-matching-Delhivery-record check; `git diff --check`
+- Commit(s): not committed
+
+## 2026-08-29 - Add non-Delhivery order query
+- What: Added a query that returns the latest Shopify order number, AWB, and final status for orders with no matching Delhivery shipment record, scoped from December through today.
+- Files: `backend/sql/orders_not_through_delhivery.sql`, `docs/WORKLOG.md`
+- Verification: Matched Shopify field selection and latest-row ordering to `update_master_orders.sql`; `git diff --check`
+- Commit(s): not committed
+
+## 2026-08-29 - Correct hour-wise IST conversion
+- What: Corrected the hour-wise delivered-order query after verifying live data showed `order_date` is a UTC `timestamptz`. The query now performs one direct UTC-to-Asia/Kolkata conversion instead of double-converting the timestamp.
+- Files: `backend/sql/delivered_orders_hour_wise.sql`, `docs/WORKLOG.md`
+- Verification: Read-only Supabase sample comparison of `order_date` and `order_date_ist`; `git diff --check`
+- Commit(s): not committed
+
+## 2026-08-29 - Align delivered counts with Founder Office reconciliation
+- What: Updated the date-wise, hour-wise, and city-wise queries so delivered count means total orders created minus cancelled and RTO orders, matching the Founder Office example. The explicit current delivery flag is no longer required.
+- Files: `backend/sql/delivered_orders_date_wise.sql`, `backend/sql/delivered_orders_hour_wise.sql`, `backend/sql/delivered_orders_city_wise.sql`, `docs/WORKLOG.md`
+- Verification: Checked the 120 minus 10 cancelled minus 10 RTO rule against all three standalone queries; `git diff --check`
+- Commit(s): not committed
+
+## 2026-08-29 - Split delivered order queries by breakdown
+- What: Split the delivered-order SQL into three independently runnable queries for date-wise, hour-wise, and city-wise counts.
+- Files: `backend/sql/delivered_orders_date_wise.sql`, `backend/sql/delivered_orders_hour_wise.sql`, `backend/sql/delivered_orders_city_wise.sql`, `docs/WORKLOG.md`
+- Verification: Confirmed each file is standalone and retains the Founder Dashboard delivery predicates; `git diff --check`
+- Commit(s): not committed
+
+## 2026-08-29 - Add Founder-style delivered order breakdown query
+- What: Added a Supabase SQL query for delivered-order counts city-wise, day-wise, and hour-wise from December through today. It uses the Founder Dashboard delivery rule and IST order-created date/time buckets.
+- Files: `backend/sql/delivered_orders_city_day_hour.sql`, `docs/WORKLOG.md`
+- Verification: Read-only comparison against `founder_dashboard_orders.sql`, `founder_dashboard_pnl.sql`, and `founder_dashboard_products.sql`; `git diff --check`
+- Commit(s): not committed
+
+## 2026-08-27 - Move CS agent identity into update form
+- What: Moved the CS Agent Name chip from above Remark History into the CS update/action form, matching the ABC and other workspace layouts.
+- Files: `frontend/cs-workspace.html`, `docs/WORKLOG.md`
+- Verification: Inline HTML script compilation; targeted identity/history placement scan; `git diff --check`
+- Commit(s): not committed
+
+## 2026-08-27 - Move ABC agent identity into update form
+- What: Moved the ABC Agent Name chip out of the Remark History block and into each Call Outcome form, so it no longer appears above the saved remarks section.
+- Files: `frontend/abc-workspace.html`, `docs/WORKLOG.md`
+- Verification: Inline HTML script compilation; `git diff --check`
+- Commit(s): not committed
+
+## 2026-08-27 - Remove remaining CS update wording
+- What: Renamed the remaining CS Update eyebrow to Update so all workspace update surfaces use the same neutral naming and Remark History heading.
+- Files: `frontend/cs-workspace.html`, `docs/WORKLOG.md`
+- Verification: targeted source scan; `git diff --check`
+- Commit(s): not committed
+
+## 2026-08-27 - Standardize unified update fields
+- What: Reworked the NDR/OFD/RTO ticket form to one visible Update surface with Agent Name, Remark, and Note fields; removed the separate CS/OPS presentation while retaining role-specific persistence behind the scenes.
+- Files: `frontend/work.html`, `frontend/js/premium-ux.js`, `frontend/ops-workspace.html`, `docs/WORKLOG.md`
+- Verification: Inline HTML script compilation; `git diff --check`
+- Commit(s): not committed
+
+## 2026-08-27 - Unify ticket update surface
+- What: Removed the separate CS Update and OPS Update presentation from `work.html`; both role-specific field groups now live under one Update surface and shared identity context.
+- Files: `frontend/work.html`, `docs/WORKLOG.md`
+- Verification: Inline HTML script compilation; `git diff --check`
+- Commit(s): not committed
+
+## 2026-08-27 - Granular feature access and workspace remark foundations
+- What: Added explicit Team Performance, Incentive Engine, and Founder Dashboard access flags across auth, employee management, navigation, and protected routes; added the manual schema/backfill SQL. Added shared remark/history helpers, OPS remark-vs-notes persistence with OPS audit logging, ABC lead history route, identity chips, and cache-bust updates.
+- Files: `backend/server.js`, `backend/sql/add_employee_feature_access.sql`, `frontend/users.html`, `frontend/report.html`, `frontend/js/helpers.js`, `frontend/js/premium-ux.js`, `frontend/css/workspace-theme.css`, workspace HTML pages
+- Verification: `node --check backend/server.js`; `node --check frontend/js/premium-ux.js`; `node --check frontend/js/helpers.js`; `npm.cmd test` (55 passing); `git diff --check`
+- Commit(s): not committed
+
+## 2026-08-27 - Hide Users nav link from unauthorized report users
+- What: Added a fail-closed default and permission-based visibility toggle for the Users link on `report.html`, matching the existing user-management access behavior used elsewhere in the app.
+- Files: `frontend/report.html`, `docs/WORKLOG.md`
+- Verification: Inline-script syntax check; `git diff --check`; targeted source assertions for default-hidden markup and `userManagementAccess` gating.
+- Commit(s): pending commit in this working tree
+
+## 2026-08-26 - Update ABC incentive slabs
+- What: Changed the ABC progressive incentive ladder to pay 0% through ₹3.5 lakh ex-GST, then 1% from ₹3.5–₹7.5 lakh, while retaining the 2%, 3%, and 5% higher bands. Updated the admin report wording and printable incentive brief to match.
+- Files: `backend/services/incentiveEngine.js`, `backend/sql/incentive_engine_settings.sql`, `backend/test/incentiveEngine.test.js`, `frontend/report.html`, `incentive-structure-print.html`
+- Verification: `node --check services/incentiveEngine.js`; `node --check test/incentiveEngine.test.js`; `npm.cmd test` (55 passing); `git diff --check`
+- Commit(s): pending in working tree
+
+## 2026-08-25 - Update OPS + NDR/RTO incentive ladder
+- What: Updated the OPS + NDR/RTO incentive structure to use RTO bands up to 3%, 4%, 6%, 8%, and 10%, with pools of ₹20,000, ₹16,000, ₹12,000, ₹8,000, ₹4,000, and ₹0 above 10%. Kept the change scoped to the OPS + NDR/RTO ladder.
+- Files: `incentive-structure-print.html`, `backend/services/incentiveEngine.js`, `backend/sql/incentive_engine_settings.sql`, `backend/test/incentiveEngine.test.js`
+- Verification: `npm.cmd test` (54 passing); OPS + NDR/RTO boundary and per-agent split tests
+- Commit(s): pending in working tree
+
 ## 2026-08-13 - Fix Incentive Engine settings buttons and range save
 - What: Changed Incentive Engine Load and Save buttons to the light ghost style. Settings saves now validate and upsert the identical settings payload across every month in the selected 1–6 month range, while preserving the single-month fallback payload.
 - Files: `backend/server.js`, `frontend/report.html`
@@ -839,3 +1037,8 @@ Append-only, newest entry first. Per `CLAUDE.md`'s Worklog protocol: after each 
 - Files: `backend/sql/get_workspace_orders_paginated.sql`, `backend/server.js`
 - Verification: `node --check backend/server.js`; `npm.cmd test` (44 passed); `node scripts/test-work-ui.js` (56 passed); `git diff --check`.
 - Commit(s): pending in working tree
+## 2026-08-24 - Audit Team Performance productive-hour rules
+- What: Audited the Team Performance productive-hours calculation and documented the event keywords and pause/break exception in the task response. No application behavior was changed.
+- Files: `backend/sql/get_team_performance_dashboard.sql`, `backend/server.js`, `docs/WORKLOG.md`
+- Verification: Read-only inspection of the Team Performance RPC filter and API route wiring.
+- Commit(s): (pending commit in this working tree)

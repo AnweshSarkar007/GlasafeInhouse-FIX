@@ -4,8 +4,8 @@
   <meta charset="UTF-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1.0" />
   <title>NDR-OFD-RTO Workspace</title>
-  <link rel="stylesheet" href="./css/premium-ux.css?v=20260727">
-  <link rel="stylesheet" href="./css/workspace-theme.css?v=20260727">
+  <link rel="stylesheet" href="./css/premium-ux.css?v=20260827">
+  <link rel="stylesheet" href="./css/workspace-theme.css?v=20260827">
 
   <style>
     * { box-sizing: border-box; margin: 0; padding: 0; }
@@ -544,6 +544,8 @@
       padding: 16px;
       background: #f9fafb;
     }
+    /* CS and OPS fields belong to one ticket update surface. */
+    #csSection, #opsSection { border: 0; background: transparent; padding: 0; }
 
     .section-head {
       display: flex;
@@ -1698,32 +1700,19 @@
         </div>
 
         <div class="form-grid">
-          <div class="agent-section" id="csSection">
+          <div class="agent-section unified-update-section" id="unifiedUpdateSection">
             <div class="section-head">
-              <h3>CS Update</h3>
+              <h3>Update</h3>
               <div class="section-updated">Last updated: <span id="csUpdatedAt">-</span></div>
             </div>
             <div class="identity-block" id="csIdentity"></div>
+            <span id="opsUpdatedAt" hidden>-</span>
 
-            <label for="csRemarks">CS Remarks</label>
-            <select id="csRemarks"></select>
+            <label for="unifiedRemark">Remark</label>
+            <select id="unifiedRemark"></select>
 
-            <label for="csNotes">CS Notes</label>
-            <textarea id="csNotes" placeholder="Customer conversation notes."></textarea>
-          </div>
-
-          <div class="agent-section" id="opsSection">
-            <div class="section-head">
-              <h3>OPS Update</h3>
-              <div class="section-updated">Last updated: <span id="opsUpdatedAt">-</span></div>
-            </div>
-            <div class="identity-block" id="opsIdentity"></div>
-
-            <label for="opsRemarks">OPS Remarks</label>
-            <select id="opsRemarks"></select>
-
-            <label for="opsNotes">OPS Notes</label>
-            <textarea id="opsNotes" placeholder="Operations action notes."></textarea>
+            <label for="unifiedNote">Note</label>
+            <textarea id="unifiedNote" placeholder="Add a note for this ticket."></textarea>
           </div>
 
           <div id="redispatchControl">
@@ -1822,34 +1811,14 @@
   </div>
 </div>
 
-<script src="./js/premium-ux.js?v=20260727"></script>
-<script src="./js/helpers.js?v=20260727"></script>
+<script src="./js/premium-ux.js?v=20260827"></script>
+<script src="./js/helpers.js?v=20260827"></script>
 <script>
   const { escapeHtml, debounce, meetsSearchThreshold } = window.WorkspaceUtils;
   const parseTimestamp = window.WorkspaceUtils.parseDbTimestamp;
 
-  const commonRemarks = [
-    "CONFIRMED",
-    "CHECKED",
-    "RESCHEDULED",
-    "REJECTED",
-    "NOT PICKED UP",
-    "DELIVERED",
-    "CALL AGAIN",
-    "CUSTOMER DENIED",
-    "REFUND",
-    "REATTEMPT",
-    "ADDRESS ISSUE",
-    "WRONG NUMBER",
-    "NEW ORDER CREATED",
-    "MANUALLY DISPATCHED",
-    "DO NOT REDISPATCH",
-    "HOLD"
-  ];
-
-  const ndrOnlyRemarks = [
-    "CLAIMED FROM COURIER"
-  ];
+  const commonRemarks = WorkspaceUtils.OPS_REMARK_OPTIONS.filter(value => value !== "CLAIMED FROM COURIER");
+  const ndrOnlyRemarks = ["CLAIMED FROM COURIER"];
 
   const TRANSITION_LABELS = {
     NDR_TO_DELIVERED: "NDR &rarr; Delivered",
@@ -1960,17 +1929,19 @@
   const emptyState = document.getElementById("emptyState");
   const detailsPanel = document.getElementById("detailsPanel");
   const toast = document.getElementById("toast");
-  const csRemarks = document.getElementById("csRemarks");
-  const csNotes = document.getElementById("csNotes");
+  const unifiedRemark = document.getElementById("unifiedRemark");
+  const unifiedNote = document.getElementById("unifiedNote");
+  const csRemarks = unifiedRemark;
+  const csNotes = unifiedNote;
   const csIdentity = document.getElementById("csIdentity");
-  const opsIdentity = document.getElementById("opsIdentity");
-  const opsRemarks = document.getElementById("opsRemarks");
-  const opsNotes = document.getElementById("opsNotes");
+  const opsIdentity = csIdentity;
+  const opsRemarks = unifiedRemark;
+  const opsNotes = unifiedNote;
   const redispatchControl = document.getElementById("redispatchControl");
   const redispatchFlag = document.getElementById("redispatchFlag");
   const rtoFields = document.getElementById("rtoFields");
-  const csSection = document.getElementById("csSection");
-  const opsSection = document.getElementById("opsSection");
+  const csSection = document.getElementById("unifiedUpdateSection");
+  const opsSection = csSection;
   const accessNotice = document.getElementById("accessNotice");
   const mdDate = document.getElementById("mdDate");
   const rtoCourier = document.getElementById("rtoCourier");
@@ -2256,21 +2227,7 @@
   // Compact, read-only identity badge shown in each visible section. The agent
   // is never selectable; the backend sets the agent name from req.user.
   function renderIdentityBlock(targetEl) {
-    if (!targetEl) return;
-    const name = currentUser?.employeeName || "Unknown";
-    const role = currentUser?.userRole || "-";
-    const roleLabel = ROLE_LABELS[role] || role;
-    const viewOnly = currentUser?.workspacePermission !== "EDIT";
-    targetEl.classList.toggle("view-only", viewOnly);
-    targetEl.innerHTML = `
-      <span class="identity-avatar" aria-hidden="true">${escapeHtml(userInitials(name))}</span>
-      <span class="identity-meta">
-        <span class="identity-eyebrow">Editing as</span>
-        <span class="identity-name" title="${escapeHtml(name)}">${escapeHtml(name)}</span>
-        <span class="identity-role">${escapeHtml(roleLabel)} &middot; ${escapeHtml(role)}</span>
-      </span>
-      ${viewOnly ? `<span class="identity-badge">View Only</span>` : ""}
-    `;
+    PremiumUX.renderIdentityChip(targetEl, currentUser);
   }
 
   function renderRemarksOptions(selectEl) {
@@ -2348,8 +2305,7 @@
     const assignedToMe = currentRow?.assignedToMe === true;
     const canEditCurrentCase = canEdit && assignedToMe;
 
-    csSection.style.display = isAdmin || isCs ? "block" : "none";
-    opsSection.style.display = isAdmin || isOps ? "block" : "none";
+    csSection.style.display = isAdmin || isCs || isOps ? "block" : "none";
     const canUseRto = (isAdmin || isOps) && currentView === "RTO";
     redispatchControl.style.display = canUseRto ? "" : "none";
     rtoFields.style.display = canUseRto ? "" : "none";
@@ -2358,17 +2314,14 @@
     clearBtn.style.display = canEdit ? "" : "none";
     saveBtn.style.display = canEdit ? "" : "none";
     renderIdentityBlock(csIdentity);
-    renderIdentityBlock(opsIdentity);
 
     accessNotice.style.display = canEdit ? "none" : "block";
     accessNotice.textContent = canEdit
       ? ""
       : `View Only | ${currentUser?.employeeName || ""} | ${currentUser?.designation || ""} | ${currentUser?.userRole || ""}`;
 
-    csRemarks.disabled = !canEditCurrentCase || !(isAdmin || isCs);
-    csNotes.disabled = !canEditCurrentCase || !(isAdmin || isCs);
-    opsRemarks.disabled = !canEditCurrentCase || !(isAdmin || isOps);
-    opsNotes.disabled = !canEditCurrentCase || !(isAdmin || isOps);
+    unifiedRemark.disabled = !canEditCurrentCase || !(isAdmin || isCs || isOps);
+    unifiedNote.disabled = !canEditCurrentCase || !(isAdmin || isCs || isOps);
     redispatchFlag.disabled = !canEditCurrentCase || !canUseRto;
     mdDate.disabled = !canEditCurrentCase || !canUseRto;
     rtoCourier.disabled = !canEditCurrentCase || !canUseRto;
@@ -2761,12 +2714,12 @@
 
     renderFormOptions();
 
-    csRemarks.value = currentRow.csRemarks || "";
-    csNotes.value = currentRow.csNote || "";
-    opsRemarks.value = currentRow.opsRemarks || "";
-    opsNotes.value = currentRow.opsNote || "";
-    document.getElementById("csUpdatedAt").textContent = formatDateTime(currentRow.csUpdatedAt);
-    document.getElementById("opsUpdatedAt").textContent = formatDateTime(currentRow.opsUpdatedAt);
+    const unifiedSource = currentUser?.userRole === "OPS"
+      ? { remark: currentRow.opsRemarks, note: currentRow.opsNote, updatedAt: currentRow.opsUpdatedAt }
+      : { remark: currentRow.csRemarks || currentRow.opsRemarks, note: currentRow.csNote || currentRow.opsNote, updatedAt: currentRow.csUpdatedAt || currentRow.opsUpdatedAt };
+    unifiedRemark.value = unifiedSource.remark || "";
+    unifiedNote.value = unifiedSource.note || "";
+    document.getElementById("csUpdatedAt").textContent = formatDateTime(unifiedSource.updatedAt);
     redispatchFlag.value = currentRow.rtoAwb ? "YES" : "";
     mdDate.value = currentRow.rtoManualDispatchDate || "";
     rtoCourier.value = currentRow.rtoCourierPartner || "";
