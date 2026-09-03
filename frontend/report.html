@@ -452,7 +452,7 @@
       border-color: rgba(220, 38, 38, 0.25);
       box-shadow: 0 18px 34px rgba(220, 38, 38, 0.12);
     }
-    .tp-team-performance-only, .tp-incentive-engine-only { display: none !important; }
+    .tp-team-performance-only, .tp-cod-report-only, .tp-abc-report-only, .tp-ops-report-only, .tp-ofd-ndr-rto-report-only { display: none !important; }
     .metric-label {
       color: var(--muted);
       font-size: 12px;
@@ -1386,29 +1386,25 @@
         <p>One place to switch between COD, ABC, OFD/NDR/RTO, and OPS without losing context.</p>
       </div>
       <nav class="sidebar-nav" aria-label="Report sections">
-        <a class="sidebar-link" data-report-link="cod" href="?view=cod">
+        <a class="sidebar-link tp-cod-report-only" data-report-link="cod" href="?view=cod">
           <strong>COD</strong>
           <small>Agent-tag performance, daily status trend, and C2P.</small>
         </a>
-        <a class="sidebar-link" data-report-link="abc" href="?view=abc">
+        <a class="sidebar-link tp-abc-report-only" data-report-link="abc" href="?view=abc">
           <strong>ABC</strong>
           <small>COD vs PREPAID breakdown with values, cancellations, and RTO.</small>
         </a>
-        <a class="sidebar-link" data-report-link="ops" href="?view=ops">
+        <a class="sidebar-link tp-ops-report-only" data-report-link="ops" href="?view=ops">
           <strong>OPS</strong>
           <small>Punch and quick-dispatch timing by agent and punched date.</small>
         </a>
-        <a class="sidebar-link" data-report-link="journey" href="?view=journey">
+        <a class="sidebar-link tp-ofd-ndr-rto-report-only" data-report-link="journey" href="?view=journey">
           <strong>OFD / NDR / RTO</strong>
           <small>One-row journey rollup with OFD, NDR, RTO, and delivery outcomes.</small>
         </a>
         <a class="sidebar-link tp-team-performance-only" data-report-link="productivity" href="?view=productivity">
           <strong>Team Performance</strong>
           <small>Drag people into teams and view the team report for the selected date or range.</small>
-        </a>
-        <a class="sidebar-link tp-incentive-engine-only" data-report-link="incentive" href="?view=incentive">
-          <strong>Incentive Engine</strong>
-          <small>Monthly incentive pools, settings, and agent payouts.</small>
         </a>
       </nav>
       <div class="sidebar-footer">
@@ -2000,22 +1996,6 @@
         </section>
       </section>
 
-      <section id="incentiveView" class="view-stack is-hidden">
-        <section class="panel">
-          <div class="panel-head"><div><div class="panel-title">Incentive Engine</div><div class="panel-sub">Review monthly pools and edit the rates used for each month.</div></div><div class="actions"><button type="button" class="btn btn-ghost" id="incentiveRefreshBtn">Refresh</button></div></div>
-          <div class="panel-body">
-            <div class="productivity-status-bar" style="display:flex;gap:14px;align-items:center;flex-wrap:wrap;">
-              <span class="incentive-field"><span style="font-size:11px;color:var(--muted);text-transform:uppercase;letter-spacing:.06em;">From month</span><input type="month" id="incentiveFromMonth" class="filter-input" style="width:160px;"></span>
-              <span class="incentive-field"><span style="font-size:11px;color:var(--muted);text-transform:uppercase;letter-spacing:.06em;">To month</span><input type="month" id="incentiveToMonth" class="filter-input" style="width:160px;"></span>
-              <button type="button" class="btn btn-ghost" id="incentiveLoadBtn" style="align-self:flex-end;">Load</button>
-              <details style="margin-left:auto;align-self:flex-end;"><summary class="btn btn-ghost" style="cursor:pointer;">Edit settings</summary><div id="incentiveSettingsForm" style="margin-top:14px;min-width:min(640px,90vw);"></div><div style="display:flex;gap:12px;align-items:center;margin-top:6px;"><button type="button" class="btn btn-ghost" id="incentiveSaveBtn">Save settings for selected months</button><span id="incentiveSettingsStatus" class="hint"></span></div></details>
-            </div>
-            <div id="incentiveStatus" class="productivity-status" style="margin:16px 0;">Choose a month range and click Load.</div>
-            <div id="incentiveMonths" style="display:grid;gap:20px;"></div>
-          </div>
-        </section>
-      </section>
-
       <section id="tpPrintReport" class="productivity-print-report" aria-hidden="true"></section>
 
       <div class="footer-note" id="dataNote">
@@ -2083,17 +2063,6 @@
         filtersSubtitle: "Use the Team Performance date pickers below.",
         sidebarHint: "Single date allows edits. Date ranges are read-only."
       },
-      incentive: {
-        title: "Incentive Engine",
-        subtitle: "Monthly incentive pools and equal per-agent shares for ABC, OPS + NDR/RTO, and CS + COD.",
-        prefix: "MONTHLY",
-        endpoint: "/api/incentive-engine/report",
-        heroTagLabel: "Period",
-        heroSource: "Source: existing team reports + Team Performance rosters",
-        emptyMessage: "Choose a month range and click Load.",
-        filtersSubtitle: "Use the month range controls below.",
-        sidebarHint: "Admin-only monthly incentive calculation and settings."
-      }
     };
 
     const state = {
@@ -2116,7 +2085,6 @@
       tpDragAgentName: "",
       tpDragSourceTeam: null,
       tpDragAssignmentId: null
-      ,incentiveFromMonth: "", incentiveToMonth: "", incentiveReport: null
     };
 
     const el = {
@@ -2184,16 +2152,6 @@
       journeyNdrToRtoPct: document.getElementById("journeyNdrToRtoPct"),
       journeyNdrToRtoSub: document.getElementById("journeyNdrToRtoSub"),
       productivityView: document.getElementById("productivityView"),
-      incentiveView: document.getElementById("incentiveView"),
-      incentiveFromMonth: document.getElementById("incentiveFromMonth"),
-      incentiveToMonth: document.getElementById("incentiveToMonth"),
-      incentiveLoadBtn: document.getElementById("incentiveLoadBtn"),
-      incentiveRefreshBtn: document.getElementById("incentiveRefreshBtn"),
-      incentiveSaveBtn: document.getElementById("incentiveSaveBtn"),
-      incentiveSettingsForm: document.getElementById("incentiveSettingsForm"),
-      incentiveSettingsStatus: document.getElementById("incentiveSettingsStatus"),
-      incentiveStatus: document.getElementById("incentiveStatus"),
-      incentiveMonths: document.getElementById("incentiveMonths"),
       tpStatus: document.getElementById("tpStatus"),
       tpStartDate: document.getElementById("tpStartDate"),
       tpEndDate: document.getElementById("tpEndDate"),
@@ -2215,7 +2173,7 @@
 
     function getViewFromUrl() {
       const view = new URLSearchParams(window.location.search).get("view");
-      if (view === "abc" || view === "ops" || view === "journey" || view === "productivity" || view === "incentive") return view;
+      if (view === "abc" || view === "ops" || view === "journey" || view === "productivity") return view;
       return "cod";
     }
 
@@ -3119,7 +3077,7 @@
     }
 
     function setActiveView(view) {
-      state.view = view === "abc" ? "abc" : (view === "ops" ? "ops" : (view === "journey" ? "journey" : (view === "productivity" ? "productivity" : (view === "incentive" ? "incentive" : "cod"))));
+      state.view = view === "abc" ? "abc" : (view === "ops" ? "ops" : (view === "journey" ? "journey" : (view === "productivity" ? "productivity" : "cod")));
       const cfg = REPORT_CONFIG[state.view];
       document.title = cfg.title;
       el.heroTitle.textContent = cfg.title;
@@ -3136,8 +3094,7 @@
       el.journeyView.classList.toggle("is-hidden", state.view !== "journey");
       el.opsView.classList.toggle("is-hidden", state.view !== "ops");
       el.productivityView.classList.toggle("is-hidden", state.view !== "productivity");
-      el.incentiveView.classList.toggle("is-hidden", state.view !== "incentive");
-      document.getElementById("filtersPanel")?.classList.toggle("is-hidden", state.view === "productivity" || state.view === "incentive");
+      document.getElementById("filtersPanel")?.classList.toggle("is-hidden", state.view === "productivity");
       if (state.agentsLoaded) renderAgentOptions();
       syncLabels();
     }
@@ -3661,6 +3618,7 @@
       }
     }
 
+    /* Legacy Incentive Engine implementation moved to Founder Dashboard.
     const INCENTIVE_FIELDS = [
       "abc_slab1_max", "abc_slab2_max", "abc_slab3_max", "abc_slab4_max",
       "abc_slab_pct_1", "abc_slab_pct_2", "abc_slab_pct_3", "abc_slab_pct_4", "abc_slab_pct_5", "abc_gst_pct",
@@ -3903,12 +3861,13 @@
       } catch (err) { el.incentiveSettingsStatus.textContent = err.message; PremiumUX.toast(err.message, "error"); }
     }
 
+    */
     async function runReport(refresh = false) {
       if (state.view === "productivity") {
         await tpLoadDashboard();
         return;
       }
-      if (state.view === "incentive") { await loadIncentiveReport(); return; }
+
       if (state.range === "custom" && (!state.fromDate || !state.toDate)) {
         PremiumUX.toast("Select both from and to dates.", "error");
         return;
@@ -3996,9 +3955,9 @@
 
     el.applyBtn.addEventListener("click", () => runReport(false));
     el.refreshBtn.addEventListener("click", () => runReport(true));
-    el.incentiveLoadBtn.addEventListener("click", () => loadIncentiveReport());
-    el.incentiveRefreshBtn.addEventListener("click", () => loadIncentiveReport());
-    el.incentiveSaveBtn.addEventListener("click", () => saveIncentiveSettings());
+    el.incentiveLoadBtn?.addEventListener("click", () => loadIncentiveReport());
+    el.incentiveRefreshBtn?.addEventListener("click", () => loadIncentiveReport());
+    el.incentiveSaveBtn?.addEventListener("click", () => saveIncentiveSettings());
     el.resetBtn.addEventListener("click", async () => {
       resetFilters();
       await runReport(true);
@@ -4032,12 +3991,17 @@
           if (me?.success && me.user) PremiumUX.applyNavAccess(me.user);
         } catch (_) { /* apiFetch handles auth redirects */ }
 
-        const isAdmin = me?.success && me.user?.userRole === "ADMIN";
-        if (me?.user?.teamPerformanceAccess) document.querySelectorAll(".tp-team-performance-only").forEach(el => el.classList.remove("tp-team-performance-only"));
-        if (me?.user?.incentiveEngineAccess) document.querySelectorAll(".tp-incentive-engine-only").forEach(el => el.classList.remove("tp-incentive-engine-only"));
-        if ((state.view === "productivity" && !me?.user?.teamPerformanceAccess) || (state.view === "incentive" && !me?.user?.incentiveEngineAccess)) {
-          state.view = "cod";
+        const viewAccess = { cod: me?.user?.codReportAccess, abc: me?.user?.abcReportAccess, ops: me?.user?.opsReportAccess, journey: me?.user?.ofdNdrRtoReportAccess, productivity: me?.user?.teamPerformanceAccess };
+        const classes = { cod: "tp-cod-report-only", abc: "tp-abc-report-only", ops: "tp-ops-report-only", journey: "tp-ofd-ndr-rto-report-only", productivity: "tp-team-performance-only" };
+        Object.entries(viewAccess).forEach(([view, allowed]) => { if (allowed) document.querySelectorAll(`.${classes[view]}`).forEach(node => node.classList.remove(classes[view])); });
+        if (!Object.values(viewAccess).some(Boolean)) {
+          document.querySelectorAll("[data-report-link]").forEach(link => link.style.display = "none");
+          [el.codView, el.abcView, el.opsView, el.journeyView, el.productivityView].forEach(view => view?.classList.add("is-hidden"));
+          el.filtersPanel?.classList.add("is-hidden");
+          el.queryState.textContent = "No report access is enabled for this account.";
+          return;
         }
+        if (!viewAccess[state.view]) state.view = Object.keys(viewAccess).find(view => viewAccess[view]) || null;
          initTpDatePickers();
         bindTpControls();
         setActiveView(state.view);
@@ -4048,16 +4012,9 @@
         el.toDateInput.value = today;
         setRange("today");
         const currentMonth = getIstDateKey().slice(0, 7);
-        state.incentiveFromMonth = currentMonth;
-        state.incentiveToMonth = currentMonth;
-        el.incentiveFromMonth.value = currentMonth;
-        el.incentiveToMonth.value = currentMonth;
         if (state.view === "productivity") {
           await tpLoadDashboard();
           syncLabels();
-        } else if (state.view === "incentive") {
-          await loadAgents();
-          await loadIncentiveReport();
         } else {
           await loadAgents();
           syncLabels();

@@ -1091,7 +1091,7 @@
   }
 
   function getOpsCardButtons(row) {
-    const canWrite = currentUser?.userRole === "ADMIN" || currentUser?.userRole === "OPS" || currentUser?.workspacePermission === "EDIT";
+    const canWrite = currentUser?.opsWorkspaceAccess === true;
     const assignedToMe = isOpsAssignedToCurrentUser(row);
     const assignedToOther = isOpsAssignedToAnotherUser(row);
     const orderId = row.order_id_clean || row.order_id || "";

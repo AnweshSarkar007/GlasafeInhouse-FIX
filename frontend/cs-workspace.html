@@ -822,7 +822,7 @@
   }
 
   function updateAccessUi() {
-    const canEdit = currentUser?.workspacePermission === "EDIT" || currentUser?.userRole === "ADMIN";
+    const canEdit = currentUser?.csWorkspaceAccess === true;
     const owned = Boolean(currentRow?.cs_assigned_to_user_id) && String(currentRow.cs_assigned_to_user_id) === String(currentUser?.id || "");
     saveBtn.disabled = !canEdit || !owned || !currentRow;
     clearBtn.disabled = !canEdit || !owned || !currentRow;
@@ -831,7 +831,7 @@
   }
 
   function canEditWorkspace() {
-    return currentUser?.workspacePermission === "EDIT" || currentUser?.userRole === "ADMIN";
+    return currentUser?.csWorkspaceAccess === true;
   }
 
   function isAssignedToCurrentUser(row) {
@@ -1074,7 +1074,7 @@
         const newVal = String(change.new_value ?? "").trim() || "—";
         return `<span class="change-chip"><b>${escapeHtml(getFieldLabel(change.field_name))}</b> ${escapeHtml(newVal)}</span>`;
       }).join("");
-      const canDelete = Boolean(group.action_id && currentUser?.userRole === "ADMIN" && currentUser?.remarkDeleteAccess === true);
+      const canDelete = Boolean(group.action_id && currentUser?.remarkDeleteAccess === true);
       const deleteButton = canDelete ? `<button type="button" class="history-delete" data-action-id="${escapeHtml(group.action_id)}">Delete</button>` : "";
       return `
         <div class="history-item">
@@ -1117,7 +1117,7 @@
 
   async function saveCurrentAction() {
     if (!currentRow) return;
-    const canEdit = currentUser?.workspacePermission === "EDIT" || currentUser?.userRole === "ADMIN";
+    const canEdit = currentUser?.csWorkspaceAccess === true;
     const owned = Boolean(currentRow.cs_assigned_to_user_id) && String(currentRow.cs_assigned_to_user_id) === String(currentUser?.id || "");
     if (!canEdit) return PremiumUX.toast("View only users cannot save", "error");
     if (!owned) return PremiumUX.toast("Assign this ticket to yourself before saving", "error");
@@ -1203,7 +1203,7 @@
   }
 
   function clearCurrentOrderForm() {
-    if (!(currentUser?.workspacePermission === "EDIT" || currentUser?.userRole === "ADMIN")) {
+    if (currentUser?.csWorkspaceAccess !== true) {
       PremiumUX.toast("View only users cannot clear fields", "error");
       return;
     }

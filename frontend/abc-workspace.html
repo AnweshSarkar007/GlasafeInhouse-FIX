@@ -990,7 +990,7 @@
   }
 
   function canEditWorkspace() {
-    return currentUser?.userRole === "ADMIN" || currentUser?.workspacePermission === "EDIT";
+    return currentUser?.abcWorkspaceAccess === true;
   }
 
   function getLeadKey(row) {
@@ -1047,7 +1047,7 @@
     if (!row || !row.remark) {
       return '<div class="history-empty">No saved outcome yet.</div>';
     }
-    const canDelete = currentUser?.userRole === "ADMIN" && currentUser?.remarkDeleteAccess !== false;
+    const canDelete = currentUser?.remarkDeleteAccess === true;
     const parts = [
       `<span class="badge ${row.remark === "CONFIRM" ? "confirm" : row.remark && row.remark.startsWith("CANCEL") ? "cancel" : row.remark === "HOLD" ? "warn" : "neutral"}">Remark - ${escapeHtml(row.remark)}</span>`,
       `<span class="summary-text">Notes (If Any) - ${escapeHtml(row.notes || "-")}</span>`,
@@ -1592,7 +1592,7 @@
     currentUser = user;
     PremiumUX.renderIdentityChip(document.getElementById("abcIdentity"), currentUser);
     PremiumUX.renderIdentityChip(document.getElementById("rcIdentity"), currentUser);
-    if (!(currentUser.userRole === "ADMIN" || currentUser.userRole === "OPS" || ["VIEW", "EDIT"].includes(currentUser.workspacePermission))) {
+    if (currentUser.abcWorkspaceAccess !== true) {
       location.href = "/login.html";
       return false;
     }
@@ -1840,7 +1840,7 @@
       rcSavedOutcome.innerHTML = '<div class="history-empty">No saved outcome yet.</div>';
       return;
     }
-    const canDelete = currentUser?.userRole === "ADMIN" && currentUser?.remarkDeleteAccess !== false;
+    const canDelete = currentUser?.remarkDeleteAccess === true;
     const remark = String(row.repeat_customer_remark || "").toUpperCase();
     const parts = [
       `<span class="badge ${remark === "RECEIVED" ? "confirm" : "neutral"}">Call ${escapeHtml(row.repeat_customer_remark)}</span>`,

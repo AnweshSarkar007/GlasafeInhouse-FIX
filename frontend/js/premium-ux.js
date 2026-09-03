@@ -132,9 +132,26 @@
   function applyNavAccess(user) {
     if (!user) return;
     document.querySelectorAll('a[href="/index.html"]').forEach(el => el.style.display = user.uploadPortalAccess ? "" : "none");
-    document.querySelectorAll('a[href="/report.html"]').forEach(el => el.style.display = ["VIEW", "FULL"].includes(user.reportPermission) ? "" : "none");
+    document.querySelectorAll('a[href="/work.html"]').forEach(el => el.style.display = user.ndrOfdRtoAccess ? "" : "none");
+    document.querySelectorAll('a[href="/ops-workspace.html"]').forEach(el => el.style.display = user.opsWorkspaceAccess ? "" : "none");
+    document.querySelectorAll('a[href="/cod-confirmation.html"]').forEach(el => el.style.display = user.codWorkspaceAccess ? "" : "none");
+    document.querySelectorAll('a[href="/abc-workspace.html"]').forEach(el => el.style.display = user.abcWorkspaceAccess ? "" : "none");
+    document.querySelectorAll('a[href="/cs-workspace.html"]').forEach(el => el.style.display = user.csWorkspaceAccess ? "" : "none");
+    document.querySelectorAll('a[href="/report.html"]').forEach(el => el.style.display = (user.codReportAccess || user.abcReportAccess || user.opsReportAccess || user.ofdNdrRtoReportAccess || user.teamPerformanceAccess) ? "" : "none");
     document.querySelectorAll(".founder-link").forEach(el => el.style.display = user.founderDashboardAccess ? "" : "none");
     document.querySelectorAll(".users-link").forEach(el => el.style.display = user.userManagementAccess ? "" : "none");
+  }
+
+  function firstAvailablePortalUrl(user) {
+    if (user?.ndrOfdRtoAccess) return "/work.html";
+    if (user?.opsWorkspaceAccess) return "/ops-workspace.html";
+    if (user?.codWorkspaceAccess) return "/cod-confirmation.html";
+    if (user?.abcWorkspaceAccess) return "/abc-workspace.html";
+    if (user?.csWorkspaceAccess) return "/cs-workspace.html";
+    if (user?.uploadPortalAccess) return "/index.html";
+    if (user?.codReportAccess || user?.abcReportAccess || user?.opsReportAccess || user?.ofdNdrRtoReportAccess || user?.teamPerformanceAccess) return "/report.html";
+    if (user?.founderDashboardAccess) return "/founder-dashboard.html";
+    return "/login.html?denied=1";
   }
 
   function renderIdentityChip(container, user) {
@@ -201,6 +218,7 @@
     apiJson,
     fetchCurrentUser,
     applyNavAccess,
+    firstAvailablePortalUrl,
     renderIdentityChip,
     requireAuth,
     initLogout

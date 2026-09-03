@@ -80,10 +80,7 @@
     });
 
     function redirectFor(user) {
-      if (user.workspacePermission) return "/work.html";
-      if (user.uploadPortalAccess) return "/index.html";
-      if (user.reportPermission === "VIEW" || user.reportPermission === "FULL") return "/report.html";
-      return "/login.html?denied=1";
+      return PremiumUX.firstAvailablePortalUrl(user);
     }
 
     form.addEventListener("submit", async e => {

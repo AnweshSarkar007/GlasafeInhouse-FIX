@@ -649,13 +649,10 @@ begin
       select 1
       from public.employee_users eu
       where eu.is_active = true
-        and coalesce(cardinality(eu.cod_report_tags), 0) > 0
+        and coalesce(cardinality(eu.cod_c2p_tags), 0) > 0
         and public.shopify_tags_contains_any(
           coalesce(sl.tags, ''),
-          (
-            select array_agg(tag || '_C2P')
-            from unnest(eu.cod_report_tags) as t(tag)
-          )
+          eu.cod_c2p_tags
         )
     ) as is_c2p,
     coalesce(cr.cod_cancel_reason_offer_not_applied, false) as cod_cancel_reason_offer_not_applied,
@@ -729,10 +726,7 @@ begin
         public.shopify_tags_contains_any(coalesce(sl.tags, ''), eu.cod_report_tags)
         or public.shopify_tags_contains_any(
           coalesce(sl.tags, ''),
-          (
-            select coalesce(array_agg(tag || '_C2P'), '{}'::text[])
-            from unnest(eu.cod_report_tags) as t(tag)
-          )
+          eu.cod_c2p_tags
         )
       )
   ) cod_match on true

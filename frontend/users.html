@@ -8,22 +8,38 @@
   <link rel="stylesheet" href="./css/workspace-theme.css?v=20260827">
   <style>
     * { box-sizing: border-box; }
+    html, body { max-width: 100%; overflow-x: hidden; }
     body { margin: 0; padding: 0; font-family: Arial, sans-serif; background: #eef2f7; color: #0f172a; }
     .panel { background: white; border: 1px solid #dbe3ee; border-radius: 14px; box-shadow: 0 12px 30px rgba(15,23,42,.07); }
     h1 { margin: 0; font-size: 24px; }
     .muted { color: #64748b; font-size: 13px; }
     .page-actions { display: flex; gap: 6px; flex-wrap: wrap; }
-    .panel { overflow: auto; }
+    .users-page { min-width: 0; }
+    .users-table-wrap { overflow: visible; }
     button { border: none; border-radius: 9px; padding: 9px 11px; font-weight: 900; cursor: pointer; background: #0f172a; color: white; }
     button.secondary { background: #e5e7eb; color: #111827; }
     button.danger { background: #991b1b; }
-    table { width: 100%; border-collapse: collapse; min-width: 1320px; }
-    th, td { padding: 10px; border-bottom: 1px solid #e5edf6; font-size: 13px; text-align: left; vertical-align: top; }
-    th { background: #f8fafc; color: #475569; text-transform: uppercase; font-size: 11px; }
+    table { width: 100%; border-collapse: collapse; table-layout: fixed; }
+    th, td { padding: 7px 5px; border-bottom: 1px solid #e5edf6; font-size: 11px; text-align: left; vertical-align: top; overflow-wrap: anywhere; }
+    th { background: #f8fafc; color: #475569; text-transform: uppercase; font-size: 9px; line-height: 1.2; }
+    th:nth-child(1), td:nth-child(1) { width: 7%; }
+    th:nth-child(2), td:nth-child(2) { width: 9%; }
+    th:nth-child(3), td:nth-child(3) { width: 7%; }
+    th:nth-child(4), td:nth-child(4) { width: 5%; }
+    th:nth-child(5), td:nth-child(5) { width: 6%; }
+    th:nth-child(6), td:nth-child(6) { width: 7%; }
+    th:nth-child(7), td:nth-child(7) { width: 5%; }
+    th:nth-child(8), td:nth-child(8) { width: 6%; }
+    th:nth-child(n+9):nth-child(-n+15), td:nth-child(n+9):nth-child(-n+15) { width: 5%; }
+    th.upload-portal-column, td.upload-portal-column { width: 6%; white-space: nowrap; text-align: center; }
+    th:nth-child(16), td:nth-child(16) { width: 5%; }
+    th:nth-child(17), td:nth-child(17) { width: 6%; }
+    th:nth-child(18), td:nth-child(18) { width: 13%; }
     .badge { display: inline-block; padding: 4px 7px; border-radius: 999px; background: #eef2ff; color: #3730a3; font-weight: 900; font-size: 11px; }
     .badge.off { background: #fee2e2; color: #991b1b; }
     .actions { display: flex; gap: 6px; flex-wrap: wrap; }
-    dialog { width: min(620px, calc(100% - 24px)); border: none; border-radius: 14px; box-shadow: 0 20px 60px rgba(15,23,42,.25); }
+    dialog { width: min(620px, calc(100% - 24px)); max-height: calc(100vh - 24px); border: none; border-radius: 14px; box-shadow: 0 20px 60px rgba(15,23,42,.25); }
+    dialog form { max-height: calc(100vh - 48px); overflow-y: auto; }
     dialog::backdrop { background: rgba(15,23,42,.35); }
     .form-grid { display: grid; grid-template-columns: repeat(2, 1fr); gap: 12px; }
     label { display: block; font-size: 12px; font-weight: 900; color: #374151; margin-bottom: 5px; }
@@ -31,7 +47,25 @@
     .full { grid-column: 1 / -1; }
     .modal-actions { display: flex; justify-content: flex-end; gap: 8px; margin-top: 16px; }
     .error { color: #b91c1c; font-weight: 800; margin-top: 10px; min-height: 18px; }
-    @media (max-width: 700px) { .topbar { align-items: stretch; flex-direction: column; } .form-grid { grid-template-columns: 1fr; } }
+    @media (max-width: 1200px) {
+      .users-table-wrap { overflow: visible; }
+      table, tbody, tr, td { display: block; }
+      thead { display: none; }
+      tbody { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 10px; padding: 10px; }
+      tr { min-width: 0; border: 1px solid #e2e8f0; border-radius: 10px; padding: 5px 9px; background: #fff; }
+      td, th, th:nth-child(n), td:nth-child(n) { width: auto; }
+      td { display: grid; grid-template-columns: minmax(92px, 42%) minmax(0, 58%); gap: 7px; align-items: start; padding: 5px 0; }
+      td::before { content: attr(data-label); color: #64748b; font-size: 10px; font-weight: 900; text-transform: uppercase; }
+      td:last-child { display: block; padding-top: 8px; }
+      td:last-child::before { display: block; margin-bottom: 5px; }
+      .actions { gap: 4px; }
+      .actions button { padding: 7px 8px; font-size: 11px; }
+    }
+    @media (max-width: 700px) {
+      .topbar { align-items: stretch; flex-direction: column; }
+      .form-grid { grid-template-columns: 1fr; }
+      tbody { grid-template-columns: 1fr; padding: 8px; }
+    }
   </style>
 </head>
 <body>
@@ -56,7 +90,7 @@
   </div>
 </header>
 
-<div style="padding: var(--app-gutter); max-width: 100%;">
+<div class="users-page" style="padding: var(--app-gutter); max-width: 100%;">
   <div class="panel" style="padding: 14px 16px; margin-bottom: 16px;">
     <div style="display:flex; align-items:flex-start; justify-content:space-between; gap:12px; flex-wrap:wrap;">
       <div>
@@ -71,11 +105,11 @@
   <div class="page-actions" style="margin-bottom: 20px;">
     <button id="createBtn">Create Employee</button>
   </div>
-  <div class="panel loading-shell" id="usersPanel">
+  <div class="panel loading-shell users-table-wrap" id="usersPanel">
     <table>
       <thead>
         <tr>
-          <th>Employee Name</th><th>Email</th><th>Designation</th><th>Role</th><th>COD Tags</th><th>ABC Tags</th><th>Upload Portal</th><th>Workspace</th><th>Reports</th><th>User Management</th><th>Delete Remarks</th><th>Team Performance</th><th>Incentive Engine</th><th>Founder Dashboard</th><th>Status</th><th>Last Login</th><th>Actions</th>
+          <th>Employee Name</th><th>Email</th><th>Designation</th><th>Role</th><th>COD Tags</th><th>COD C2P Tags</th><th>ABC Tags</th><th>CS Tags</th><th class="upload-portal-column">Upload Portal</th><th>Workspace Access</th><th>Report Access</th><th>User Management</th><th>Delete Remarks</th><th>Team Performance</th><th>Founder Dashboard</th><th>Status</th><th>Last Login</th><th>Actions</th>
         </tr>
       </thead>
       <tbody id="employeeRows"></tbody>
@@ -93,16 +127,24 @@
         <div class="password-field"><label>Password</label><input id="employeePassword" type="password"></div>
         <div class="password-field"><label>Confirm Password</label><input id="confirmPassword" type="password"></div>
         <div><label>Designation</label><input id="designation"></div>
-        <div><label>Role</label><select id="userRole"><option>ADMIN</option><option>CS</option><option>OPS</option></select></div>
+        <div><label>Role</label><select id="userRole"><option value="ADMIN">ADMIN</option><option value="NON_ADMIN">Non-Admin</option></select></div>
         <div><label>COD Report Tags (max 5)</label><input id="codReportTags" placeholder="COD_SaptarshiD, COD_ArjoD"></div>
         <div><label>ABC Report Tags (max 5)</label><input id="abcReportTags" placeholder="ABC_SwetaT, ABC_ArpanG"></div>
+        <div><label>COD C2P Tags (max 5)</label><input id="codC2pTags" placeholder="COD_SaptarshiD_C2P"></div>
+        <div><label>CS Tags (max 5)</label><input id="csTags" placeholder="CS_AgentName"></div>
         <div><label>Upload Portal Access</label><select id="uploadAccess"><option value="true">Yes</option><option value="false">No</option></select></div>
-        <div><label>Workspace Permission</label><select id="workspacePermission"><option>VIEW</option><option>EDIT</option></select></div>
-        <div><label>Report Permission</label><select id="reportPermission"><option>VIEW</option><option>FULL</option></select></div>
+        <div><label>NDR/OFD/RTO Workspace Access</label><select id="ndrOfdRtoAccess"><option value="false">No</option><option value="true">Yes</option></select></div>
+        <div><label>OPS Workspace Access</label><select id="opsWorkspaceAccess"><option value="false">No</option><option value="true">Yes</option></select></div>
+        <div><label>COD Workspace Access</label><select id="codWorkspaceAccess"><option value="false">No</option><option value="true">Yes</option></select></div>
+        <div><label>ABC Workspace Access</label><select id="abcWorkspaceAccess"><option value="false">No</option><option value="true">Yes</option></select></div>
+        <div><label>CS Workspace Access</label><select id="csWorkspaceAccess"><option value="false">No</option><option value="true">Yes</option></select></div>
+        <div><label>COD Report Access</label><select id="codReportAccess"><option value="false">No</option><option value="true">Yes</option></select></div>
+        <div><label>ABC Report Access</label><select id="abcReportAccess"><option value="false">No</option><option value="true">Yes</option></select></div>
+        <div><label>OPS Report Access</label><select id="opsReportAccess"><option value="false">No</option><option value="true">Yes</option></select></div>
+        <div><label>OFD/NDR/RTO Report Access</label><select id="ofdNdrRtoReportAccess"><option value="false">No</option><option value="true">Yes</option></select></div>
         <div><label>User Management Access</label><select id="userManagementAccess"><option value="false">No</option><option value="true">Yes</option></select></div>
         <div><label>Remark Delete Access</label><select id="remarkDeleteAccess"><option value="false">No</option><option value="true">Yes</option></select></div>
         <div><label>Team Performance Access</label><select id="teamPerformanceAccess"><option value="false">No</option><option value="true">Yes</option></select></div>
-        <div><label>Incentive Engine Access</label><select id="incentiveEngineAccess"><option value="false">No</option><option value="true">Yes</option></select></div>
         <div><label>Founder Dashboard Access</label><select id="founderDashboardAccess"><option value="false">No</option><option value="true">Yes</option></select></div>
         <div><label>Active</label><select id="isActive"><option value="true">Yes</option><option value="false">No</option></select></div>
       </div>
@@ -147,6 +189,14 @@
       const tags = Array.isArray(value) ? value : [];
       return tags.length ? escapeHtml(tags.join(", ")) : "<span class=\"muted\">-</span>";
     }
+    const workspacePairs = [["ndr_ofd_rto_access","NDR/OFD/RTO"],["ops_workspace_access","OPS"],["cod_workspace_access","COD"],["abc_workspace_access","ABC"],["cs_workspace_access","CS"]];
+    const reportPairs = [["cod_report_access","COD"],["abc_report_access","ABC"],["ops_report_access","OPS"],["ofd_ndr_rto_report_access","OFD/NDR/RTO"]];
+    function accessSummary(e, pairs) { const on = pairs.filter(([key]) => e[key]).map(([, label]) => label); return on.length ? escapeHtml(on.join(", ")) : '<span class="muted">None</span>'; }
+    const permissionFieldIds = ["uploadAccess","ndrOfdRtoAccess","opsWorkspaceAccess","codWorkspaceAccess","abcWorkspaceAccess","csWorkspaceAccess","codReportAccess","abcReportAccess","opsReportAccess","ofdNdrRtoReportAccess","userManagementAccess","remarkDeleteAccess","teamPerformanceAccess","founderDashboardAccess"];
+    function syncAdminPermissionUI() {
+      const admin = userRole.value === "ADMIN";
+      permissionFieldIds.forEach(id => { const field = document.getElementById(id); if (!field) return; field.disabled = admin; if (admin) field.value = "true"; });
+    }
 
     async function loadMe() {
       const result = await api("/api/auth/me");
@@ -171,16 +221,17 @@
     }
 
     function renderEmployees() {
+      const labels = ["Employee Name", "Email", "Designation", "Role", "COD Tags", "COD C2P Tags", "ABC Tags", "CS Tags", "Upload Portal", "Workspace Access", "Report Access", "User Management", "Delete Remarks", "Team Performance", "Founder Dashboard", "Status", "Last Login", "Actions"];
       employeeRows.innerHTML = employees.map(e => `
         <tr>
-          <td>${escapeHtml(e.employee_name)}</td><td>${escapeHtml(e.email)}</td><td>${escapeHtml(e.designation || "-")}</td><td>${escapeHtml(e.user_role)}</td>
-          <td>${formatTags(e.cod_report_tags)}</td><td>${formatTags(e.abc_report_tags)}</td>
-          <td>${boolText(e.upload_portal_access)}</td><td>${escapeHtml(e.workspace_permission)}</td><td>${escapeHtml(e.report_permission)}</td>
-          <td>${boolText(e.user_management_access)}</td><td>${boolText(e.remark_delete_access)}</td>
-          <td>${boolText(e.team_performance_access)}</td><td>${boolText(e.incentive_engine_access)}</td><td>${boolText(e.founder_dashboard_access)}</td>
-          <td>${e.is_active ? '<span class="badge">Active</span>' : '<span class="badge off">Inactive</span>'}</td>
-          <td>${formatDate(e.last_login_at)}</td>
-          <td><div class="actions">
+          <td data-label="${labels[0]}">${escapeHtml(e.employee_name)}</td><td data-label="${labels[1]}">${escapeHtml(e.email)}</td><td data-label="${labels[2]}">${escapeHtml(e.designation || "-")}</td><td data-label="${labels[3]}">${escapeHtml(e.user_role)}</td>
+          <td data-label="${labels[4]}">${formatTags(e.cod_report_tags)}</td><td data-label="${labels[5]}">${formatTags(e.cod_c2p_tags)}</td><td data-label="${labels[6]}">${formatTags(e.abc_report_tags)}</td><td data-label="${labels[7]}">${formatTags(e.cs_tags)}</td>
+          <td class="upload-portal-column" data-label="${labels[8]}">${boolText(e.upload_portal_access)}</td><td data-label="${labels[9]}">${accessSummary(e, workspacePairs)}</td><td data-label="${labels[10]}">${accessSummary(e, reportPairs)}</td>
+          <td data-label="${labels[11]}">${boolText(e.user_management_access)}</td><td data-label="${labels[12]}">${boolText(e.remark_delete_access)}</td>
+          <td data-label="${labels[13]}">${boolText(e.team_performance_access)}</td><td data-label="${labels[14]}">${boolText(e.founder_dashboard_access)}</td>
+          <td data-label="${labels[15]}">${e.is_active ? '<span class="badge">Active</span>' : '<span class="badge off">Inactive</span>'}</td>
+          <td data-label="${labels[16]}">${formatDate(e.last_login_at)}</td>
+          <td data-label="${labels[17]}"><div class="actions">
             <button class="secondary" onclick="openEdit('${e.id}')">Edit</button>
             <button class="secondary" onclick="openReset('${e.id}')">Reset Password</button>
             <button class="${e.is_active ? 'danger' : ''}" onclick="toggleActive('${e.id}', ${!e.is_active})">${e.is_active ? 'Deactivate' : 'Activate'}</button>
@@ -211,13 +262,21 @@
         user_role: userRole.value,
         cod_report_tags: codReportTags.value,
         abc_report_tags: abcReportTags.value,
+        cod_c2p_tags: codC2pTags.value,
+        cs_tags: csTags.value,
         upload_portal_access: uploadAccess.value === "true",
-        workspace_permission: workspacePermission.value,
-        report_permission: reportPermission.value,
+        ndr_ofd_rto_access: ndrOfdRtoAccess.value === "true",
+        ops_workspace_access: opsWorkspaceAccess.value === "true",
+        cod_workspace_access: codWorkspaceAccess.value === "true",
+        abc_workspace_access: abcWorkspaceAccess.value === "true",
+        cs_workspace_access: csWorkspaceAccess.value === "true",
+        cod_report_access: codReportAccess.value === "true",
+        abc_report_access: abcReportAccess.value === "true",
+        ops_report_access: opsReportAccess.value === "true",
+        ofd_ndr_rto_report_access: ofdNdrRtoReportAccess.value === "true",
         user_management_access: userManagementAccess.value === "true",
         remark_delete_access: remarkDeleteAccess.value === "true",
         team_performance_access: teamPerformanceAccess.value === "true",
-        incentive_engine_access: incentiveEngineAccess.value === "true",
         founder_dashboard_access: founderDashboardAccess.value === "true",
         is_active: isActive.value === "true"
       };
@@ -235,13 +294,7 @@
       employeeDialog.showModal();
     });
 
-    userRole.addEventListener("change", () => {
-      if (!employeeId.value && userRole.value === "ADMIN") {
-        teamPerformanceAccess.value = "true";
-        incentiveEngineAccess.value = "true";
-        founderDashboardAccess.value = "true";
-      }
-    });
+    userRole.addEventListener("change", syncAdminPermissionUI);
 
     window.openEdit = id => {
       const e = employees.find(item => String(item.id) === String(id));
@@ -250,15 +303,24 @@
       employeeEmail.value = e.email;
       designation.value = e.designation || "";
       userRole.value = e.user_role;
+      syncAdminPermissionUI();
       codReportTags.value = (e.cod_report_tags || []).join(", ");
       abcReportTags.value = (e.abc_report_tags || []).join(", ");
+      codC2pTags.value = (e.cod_c2p_tags || []).join(", ");
+      csTags.value = (e.cs_tags || []).join(", ");
       uploadAccess.value = String(e.upload_portal_access);
-      workspacePermission.value = e.workspace_permission;
-      reportPermission.value = e.report_permission;
+      ndrOfdRtoAccess.value = String(e.ndr_ofd_rto_access);
+      opsWorkspaceAccess.value = String(e.ops_workspace_access);
+      codWorkspaceAccess.value = String(e.cod_workspace_access);
+      abcWorkspaceAccess.value = String(e.abc_workspace_access);
+      csWorkspaceAccess.value = String(e.cs_workspace_access);
+      codReportAccess.value = String(e.cod_report_access);
+      abcReportAccess.value = String(e.abc_report_access);
+      opsReportAccess.value = String(e.ops_report_access);
+      ofdNdrRtoReportAccess.value = String(e.ofd_ndr_rto_report_access);
       userManagementAccess.value = String(e.user_management_access);
       remarkDeleteAccess.value = String(e.remark_delete_access);
       teamPerformanceAccess.value = String(e.team_performance_access);
-      incentiveEngineAccess.value = String(e.incentive_engine_access);
       founderDashboardAccess.value = String(e.founder_dashboard_access);
       isActive.value = String(e.is_active);
       dialogTitle.textContent = "Edit Employee";

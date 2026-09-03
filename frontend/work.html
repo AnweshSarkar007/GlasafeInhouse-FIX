@@ -2298,15 +2298,12 @@
   }
 
   function applyUserAccess() {
-    const isAdmin = currentUser?.userRole === "ADMIN";
-    const isCs = currentUser?.userRole === "CS";
-    const isOps = currentUser?.userRole === "OPS";
-    const canEdit = currentUser?.workspacePermission === "EDIT";
+    const canEdit = currentUser?.ndrOfdRtoAccess === true;
     const assignedToMe = currentRow?.assignedToMe === true;
     const canEditCurrentCase = canEdit && assignedToMe;
 
-    csSection.style.display = isAdmin || isCs || isOps ? "block" : "none";
-    const canUseRto = (isAdmin || isOps) && currentView === "RTO";
+    csSection.style.display = canEdit ? "block" : "none";
+    const canUseRto = canEdit && currentView === "RTO";
     redispatchControl.style.display = canUseRto ? "" : "none";
     rtoFields.style.display = canUseRto ? "" : "none";
     saveBtn.disabled = !canEditCurrentCase;
@@ -2320,8 +2317,8 @@
       ? ""
       : `View Only | ${currentUser?.employeeName || ""} | ${currentUser?.designation || ""} | ${currentUser?.userRole || ""}`;
 
-    unifiedRemark.disabled = !canEditCurrentCase || !(isAdmin || isCs || isOps);
-    unifiedNote.disabled = !canEditCurrentCase || !(isAdmin || isCs || isOps);
+    unifiedRemark.disabled = !canEditCurrentCase;
+    unifiedNote.disabled = !canEditCurrentCase;
     redispatchFlag.disabled = !canEditCurrentCase || !canUseRto;
     mdDate.disabled = !canEditCurrentCase || !canUseRto;
     rtoCourier.disabled = !canEditCurrentCase || !canUseRto;
@@ -2564,10 +2561,10 @@
       const assignedBadge = row.assignedToMe === true
         ? `<span class="badge assigned">Assigned to me</span>`
         : "";
-      const assignButton = !row.assignedToMe && currentUser?.workspacePermission === "EDIT"
+      const assignButton = !row.assignedToMe && currentUser?.ndrOfdRtoAccess === true
         ? `<button type="button" class="assign-ticket-btn" data-order-id="${escapeHtml(row.order_id_clean || row.order || "")}">Assign</button>`
         : "";
-      const unassignButton = row.assignedToMe === true && currentUser?.workspacePermission === "EDIT"
+      const unassignButton = row.assignedToMe === true && currentUser?.ndrOfdRtoAccess === true
         ? `<button type="button" class="unassign-ticket-btn" data-order-id="${escapeHtml(row.order_id_clean || row.order || "")}">Unassign</button>`
         : "";
       const ndrToRtoChip = (currentView === "RTO" || currentView === "SEARCH") && row.ndrToRto === true
@@ -2714,9 +2711,11 @@
 
     renderFormOptions();
 
-    const unifiedSource = currentUser?.userRole === "OPS"
-      ? { remark: currentRow.opsRemarks, note: currentRow.opsNote, updatedAt: currentRow.opsUpdatedAt }
-      : { remark: currentRow.csRemarks || currentRow.opsRemarks, note: currentRow.csNote || currentRow.opsNote, updatedAt: currentRow.csUpdatedAt || currentRow.opsUpdatedAt };
+    const unifiedSource = {
+      remark: currentRow.csRemarks || currentRow.opsRemarks,
+      note: currentRow.csNote || currentRow.opsNote,
+      updatedAt: currentRow.csUpdatedAt || currentRow.opsUpdatedAt
+    };
     unifiedRemark.value = unifiedSource.remark || "";
     unifiedNote.value = unifiedSource.note || "";
     document.getElementById("csUpdatedAt").textContent = formatDateTime(unifiedSource.updatedAt);
@@ -2741,8 +2740,7 @@
   }
 
   function toggleRtoFields() {
-    const roleCanUseRto = currentUser?.userRole === "ADMIN" || currentUser?.userRole === "OPS";
-    const shouldShow = roleCanUseRto && currentView === "RTO";
+    const shouldShow = currentUser?.ndrOfdRtoAccess === true && currentView === "RTO";
     redispatchControl.style.display = shouldShow ? "" : "none";
     rtoFields.classList.toggle("show", shouldShow);
   }
@@ -2846,7 +2844,7 @@
         return `${meta.label} → ${newVal}`;
       }).join("   ·   ");
 
-      const canDelete = Boolean(group.action_id && currentUser?.userRole === "ADMIN" && currentUser?.remarkDeleteAccess === true);
+      const canDelete = Boolean(group.action_id && currentUser?.remarkDeleteAccess === true);
       const deleteButton = canDelete
         ? `<button class="delete-action-btn" type="button" data-history-index="${index}">Delete</button>`
         : "";
@@ -3068,7 +3066,7 @@
 
   async function saveCase() {
     if (!currentRow) return;
-    if (currentUser?.workspacePermission !== "EDIT") {
+    if (currentUser?.ndrOfdRtoAccess !== true) {
       showToast("View Only users cannot save");
       return;
     }
@@ -3084,21 +3082,14 @@
 
       const shouldSaveRedispatch = currentView === "RTO";
       const newCaseData = {};
-      const isAdmin = currentUser?.userRole === "ADMIN";
-      const isCs = currentUser?.userRole === "CS";
-      const isOps = currentUser?.userRole === "OPS";
-
-      if (isAdmin || isCs) {
+      if (canEditCurrentCase) {
         newCaseData.cs_remarks = csRemarks.value;
         newCaseData.cs_notes = csNotes.value.trim();
-      }
-
-      if (isAdmin || isOps) {
         newCaseData.ops_remarks = opsRemarks.value;
         newCaseData.ops_notes = opsNotes.value.trim();
       }
 
-      if ((isAdmin || isOps) && shouldSaveRedispatch) {
+      if (canEditCurrentCase && shouldSaveRedispatch) {
         newCaseData.rto_manual_dispatch_date = mdDate.value;
         newCaseData.rto_courier_partner = rtoCourier.value;
         newCaseData.rto_awb = rtoAwb.value.trim();
@@ -3148,7 +3139,7 @@
   }
 
   function clearForm() {
-    if (currentUser?.workspacePermission !== "EDIT") {
+    if (currentUser?.ndrOfdRtoAccess !== true) {
       showToast("View Only users cannot clear editable fields");
       return;
     }

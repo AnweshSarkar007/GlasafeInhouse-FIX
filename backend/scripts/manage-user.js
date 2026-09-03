@@ -62,20 +62,19 @@ async function createUser() {
   const email = normalizeEmail(await ask("Email: "));
   const password = await ask("Password (min 8 chars): ");
   const designation = await ask("Designation: ");
-  const user_role = (await ask("Role (ADMIN/CS/OPS): ")).toUpperCase();
+  const roleInput = (await ask("Role (ADMIN/Non-Admin): ")).trim().toUpperCase();
+  const user_role = roleInput === "ADMIN" ? "ADMIN" : roleInput === "NON-ADMIN" || roleInput === "NON_ADMIN" ? "NON_ADMIN" : "";
   const upload_portal_access = toBool(await ask("Upload portal access? (yes/no): "));
-  const workspace_permission = (await ask("Workspace permission (VIEW/EDIT): ")).toUpperCase();
-  const report_permission = (await ask("Report permission (VIEW/FULL): ")).toUpperCase();
   const cod_report_tags = parseTagList(await ask("COD report tags (comma-separated, max 5): "));
   const abc_report_tags = parseTagList(await ask("ABC report tags (comma-separated, max 5): "));
+  const cod_c2p_tags = parseTagList(await ask("COD C2P tags (comma-separated, max 5): "));
+  const cs_tags = parseTagList(await ask("CS tags (comma-separated, max 5): "));
   const user_management_access = toBool(await ask("User management access? (yes/no): "));
   const remark_delete_access = toBool(await ask("Remark delete access? (yes/no): "));
   const is_active = toBool(await ask("Active? (yes/no, default yes): "), true);
 
   if (password.length < 8) throw new Error("Password must be at least 8 characters");
-  if (!["ADMIN", "CS", "OPS"].includes(user_role)) throw new Error("Invalid role");
-  if (!["VIEW", "EDIT"].includes(workspace_permission)) throw new Error("Invalid workspace permission");
-  if (!["VIEW", "FULL"].includes(report_permission)) throw new Error("Invalid report permission");
+  if (!["ADMIN", "NON_ADMIN"].includes(user_role)) throw new Error("Invalid role");
 
   const existing = await findByEmail(email);
   if (existing) throw new Error("Email already exists");
@@ -88,10 +87,10 @@ async function createUser() {
     designation,
     user_role,
     upload_portal_access,
-    workspace_permission,
-    report_permission,
     cod_report_tags,
     abc_report_tags,
+    cod_c2p_tags,
+    cs_tags,
     user_management_access,
     remark_delete_access,
     is_active

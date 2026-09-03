@@ -972,7 +972,7 @@
       return `<div class="history-empty">No saved remark history for this order.</div>`;
     }
     const tag = state.view === "RETRY" ? "RETRY" : state.view === "CONVERSION" ? "RTO" : "COD";
-    const canDelete = currentUser?.userRole === "ADMIN" && currentUser?.remarkDeleteAccess !== false;
+    const canDelete = currentUser?.remarkDeleteAccess === true;
     const segments = [
       `<span class="log-seg-item"><span class="log-field">Remark</span> ${escapeHtml(ctx.remark || "-")}</span>`,
       `<span class="log-sep">·</span>`,
@@ -1050,7 +1050,7 @@
   }
 
   function getCardActions(row) {
-    const canEdit = currentUser?.workspacePermission === "EDIT" || currentUser?.userRole === "ADMIN";
+    const canEdit = currentUser?.codWorkspaceAccess === true;
     const assignedToMe = isAssignedToCurrentUser(row);
     const assignedToOther = isAssignedToAnotherUser(row);
     const assignButton = !row.cod_assigned_to_user_id && canEdit

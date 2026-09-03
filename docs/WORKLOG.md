@@ -12,6 +12,66 @@ Append-only, newest entry first. Per `CLAUDE.md`'s Worklog protocol: after each 
 
 ---
 
+## 2026-09-03 - Remove remaining one-time and ad-hoc SQL
+- What: Removed six tracked SQL files that were either already-applied employee permission migrations or standalone delivered-order/Delhivery investigation queries. Live schema, RPC, view, and helper definitions remain.
+- Files: `backend/sql/add_employee_feature_access.sql`, `backend/sql/add_employee_report_tags.sql`, `backend/sql/delivered_orders_city_wise.sql`, `backend/sql/delivered_orders_date_wise.sql`, `backend/sql/delivered_orders_hour_wise.sql`, `backend/sql/orders_not_through_delhivery.sql`, `docs/WORKLOG.md`
+- Verification: SQL inventory reviewed against `CLAUDE.md` and code references; `git diff --check`.
+- Commit(s): not committed
+
+## 2026-09-03 - Remove one-time permission SQL scripts
+- What: Removed the three untracked, manually applied permission/role rollout SQL scripts. The tracked live RPC, table, view, and helper definitions remain in `backend/sql/`.
+- Files: `backend/sql/add_employee_c2p_and_cs_tags.sql`, `backend/sql/add_granular_permissions.sql`, `backend/sql/normalize_employee_roles.sql`, `docs/WORKLOG.md`
+- Verification: SQL inventory reviewed against `CLAUDE.md`; `git diff --check`.
+- Commit(s): not committed
+
+## 2026-09-03 - Remove legacy NDR role gates
+- What: Removed CS/OPS role-based gating from the NDR/OFD/RTO frontend and workspace save route. Remark editing, RTO controls, and editable fields now depend on NDR/OFD/RTO access plus assignment ownership only.
+- Files: `frontend/work.html`, `backend/server.js`, `docs/WORKLOG.md`
+- Verification: `node --check backend/server.js`; inline frontend script syntax checked; `git diff --check`.
+- Commit(s): not committed
+
+## 2026-09-03 - Restore NDR remark access for non-admin users
+- What: Updated the NDR/OFD/RTO frontend to recognize the current `NON_ADMIN` role instead of the removed `CS`/`OPS` roles. Users with NDR/OFD/RTO access can now see and edit the remark form after claiming a case, including RTO controls where applicable.
+- Files: `frontend/work.html`, `docs/WORKLOG.md`
+- Verification: Inline frontend script syntax checked; `git diff --check`.
+- Commit(s): not committed
+
+## 2026-09-03 - Align CS Tags column
+- What: Added an explicit width for the CS Tags column so values such as `CS_RimiB` remain under CS Tags instead of visually shifting below Upload Portal.
+- Files: `frontend/users.html`, `docs/WORKLOG.md`
+- Verification: `git diff --check`.
+- Commit(s): not committed
+
+## 2026-09-03 - Stabilize Upload Portal column
+- What: Added explicit sizing, centered alignment, and no-wrap handling to Upload Portal status cells so badge values stay clean and consistent across employee rows.
+- Files: `frontend/users.html`, `docs/WORKLOG.md`
+- Verification: Inline frontend script syntax checked; `git diff --check`.
+- Commit(s): not committed
+
+## 2026-09-03 - Compact user management layout
+- What: Removed the employee table's forced desktop width and added compact wrapping plus responsive employee cards so the User Management page does not create sideways page scrolling. Kept all employee fields and made the create/edit dialog fit within the viewport with internal scrolling.
+- Files: `frontend/users.html`, `docs/WORKLOG.md`
+- Verification: Inline frontend script syntax checked; `git diff --check`; browser verification attempted but unavailable because the browser runtime rejected the current sandbox metadata.
+- Commit(s): not committed
+
+## 2026-09-03 - Correct role migration order
+- What: Fixed the role migration sequence so the legacy constraint is dropped, non-admin rows are converted, and the new `ADMIN` / `NON_ADMIN` constraint is added only after the data is valid.
+- Files: `backend/sql/normalize_employee_roles.sql`, `docs/WORKLOG.md`
+- Verification: SQL ordering reviewed; database execution remains manual.
+- Commit(s): not committed
+
+## 2026-09-03 - Update role database constraint
+- What: Updated the manual role-normalization SQL to replace the legacy `employee_users_user_role_check` constraint with the canonical `ADMIN` / `NON_ADMIN` values before converting existing `CS`/`OPS` rows.
+- Files: `backend/sql/normalize_employee_roles.sql`, `docs/WORKLOG.md`
+- Verification: SQL reviewed for correct constraint ordering; no database execution performed by the agent.
+- Commit(s): not committed
+
+## 2026-09-03 - Simplify employee roles
+- What: Reduced the employee role model to `ADMIN` and `NON_ADMIN` (shown as “Non-Admin”), while keeping designation independently editable. Legacy `CS`/`OPS` values are normalized during rollout and no longer determine workspace edit scope.
+- Files: `backend/server.js`, `backend/scripts/manage-user.js`, `backend/sql/normalize_employee_roles.sql`, `frontend/users.html`, `docs/WORKLOG.md`
+- Verification: `node --check backend/server.js`; `node --check backend/scripts/manage-user.js`; `git diff --check`
+- Commit(s): not committed
+
 ## 2026-09-02 - Add cohort cancellation breakdowns
 - What: Extended exclusive cancellation segmentation to COD, Prepaid, and Partially Paid performance cards. Each cohort now exposes its own priority-ordered breakdown with percentages based on that cohort's cancelled count, independent expansion state, and zero-safe rendering.
 - Files: `backend/sql/founder_dashboard_orders.sql`, `frontend/founder-dashboard.html`, `backend/test/founderCancellationBreakdown.test.js`, `backend/scripts/test-founder-ui.js`, `CLAUDE.md`, `docs/WORKLOG.md`
@@ -1042,3 +1102,28 @@ Append-only, newest entry first. Per `CLAUDE.md`'s Worklog protocol: after each 
 - Files: `backend/sql/get_team_performance_dashboard.sql`, `backend/server.js`, `docs/WORKLOG.md`
 - Verification: Read-only inspection of the Team Performance RPC filter and API route wiring.
 - Commit(s): (pending commit in this working tree)
+## 2026-09-03 - Permission redesign implementation in progress
+- What: Added additive granular permission and C2P/CS tag SQL, centralized ADMIN-effective permission handling, rewired backend workspace/report/incentive gates, added workspace page redirects, and updated client navigation and portal access checks. Incentive Engine remains to be fully moved from report.html into the Founder Dashboard.
+- Files: backend/sql/add_granular_permissions.sql, backend/sql/add_employee_c2p_and_cs_tags.sql, backend/sql/report/report_order_facts.sql, backend/server.js, backend/scripts/manage-user.js, frontend/*.html, frontend/js/premium-ux.js
+- Verification: `node --check backend/server.js`; `cd backend && npm.cmd test` (58 passed). Supabase SQL was not run.
+- Commit(s): none
+## 2026-09-03 - Complete Incentive Engine separation pass
+- What: Removed the Incentive Engine navigation/section from Report and added a Founder Dashboard Incentive Engine section gated by founder dashboard access. Report scripts now parse cleanly without the removed DOM.
+- Files: frontend/report.html, frontend/founder-dashboard.html
+- Verification: Inline JavaScript compilation for report, founder dashboard, and users pages; backend syntax check; `cd backend && npm.cmd test` (58 passed); `git diff --check`.
+- Commit(s): none
+## 2026-09-03 - Finish report and founder incentive routing
+- What: Removed the Incentive Engine navigation and rendered section from Report, kept report initialization limited to the four report types plus Team Performance, and added a month-selectable Founder Dashboard Incentive Engine view using the founder access gate.
+- Files: frontend/report.html, frontend/founder-dashboard.html
+- Verification: Node syntax checks for backend and affected inline scripts; `cd backend && npm.cmd test -- --test-reporter=dot` (58 passed); `git diff --check`.
+- Commit(s): none
+## 2026-09-03 - Complete report access fallback
+- What: Added an explicit no-report-access empty state and ensured an unauthorized report query falls back to the first permitted report tab. Founder Incentive Engine settings are editable through the founder-gated view.
+- Files: frontend/report.html, frontend/founder-dashboard.html
+- Verification: Inline JavaScript compilation; backend syntax check; `cd backend && npm.cmd test -- --test-reporter=dot` (58 passed); `git diff --check`.
+- Commit(s): none
+## 2026-09-03 - Complete Founder Incentive controls
+- What: Added founder-gated agent listing, add/remove assignment actions, editable monthly settings, and target/rate ladder rendering to the Founder Incentive Engine. Team-performance assignment mutations now allow Founder Dashboard users for this workflow.
+- Files: backend/server.js, frontend/founder-dashboard.html
+- Verification: Backend syntax check, affected inline-script compilation, `cd backend && npm.cmd test -- --test-reporter=dot` (58 passed), `git diff --check`.
+- Commit(s): none

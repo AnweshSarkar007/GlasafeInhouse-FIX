@@ -448,9 +448,7 @@ Status: Waiting</pre>
     }
     currentUser = user;
     if (!currentUser.uploadPortalAccess) {
-      if (currentUser.workspacePermission) location.href = "/work.html";
-      else if (["VIEW", "FULL"].includes(currentUser.reportPermission)) location.href = "/report.html";
-      else location.href = "/login.html";
+      location.href = PremiumUX.firstAvailablePortalUrl(currentUser);
       return false;
     }
     PremiumUX.applyNavAccess(currentUser);

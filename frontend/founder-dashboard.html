@@ -1454,6 +1454,7 @@
       <button type="button" data-section="pnl">P&amp;L</button>
       <button type="button" data-section="marketing">Marketing</button>
       <button type="button" data-section="monthly-inputs">Monthly Inputs</button>
+      <button type="button" data-section="incentive-engine">Incentive Engine</button>
     </div>
   </aside>
 
@@ -1476,6 +1477,18 @@
         </div>
       </div>
     </div>
+  </section>
+  <section id="incentiveEngineView" class="dashboard-view is-hidden">
+    <section class="panel">
+      <h2>Incentive Engine</h2>
+      <p class="muted">Monthly incentive pools and agent payouts.</p>
+      <div style="display:flex;gap:10px;align-items:end;flex-wrap:wrap;margin:14px 0;">
+        <label>From month<input type="month" id="founderIncentiveFromMonth"></label>
+        <label>To month<input type="month" id="founderIncentiveToMonth"></label>
+        <button type="button" class="btn primary" id="founderIncentiveLoadBtn">Load</button>
+      </div>
+      <div id="incentiveEngineContent" class="loading-state">Loading...</div>
+    </section>
   </section>
 
   <section id="ordersView" class="dashboard-view">
@@ -2135,6 +2148,11 @@
       title: "Founder Dashboard - Monthly Inputs",
       subtitle: "Month-wise manual finance inputs saved directly to the founder monthly inputs table.",
       metaLabel: "Selected Month"
+    },
+    "incentive-engine": {
+      title: "Founder Dashboard - Incentive Engine",
+      subtitle: "Monthly incentive pools, settings, and agent payouts.",
+      metaLabel: "Selected Month"
     }
   };
 
@@ -2227,6 +2245,8 @@
     pnlRequestId: 0,
     pnlOverview: null,
     pnlLoadedMonthKey: "",
+    incentiveLoaded: false,
+    incentiveAgents: [],
     cancelledBreakdownsExpanded: {
       overall: false,
       cod: false,
@@ -2243,6 +2263,11 @@
     pnlView: document.getElementById("pnlView"),
     marketingView: document.getElementById("marketingView"),
     monthlyInputsView: document.getElementById("monthlyInputsView"),
+    incentiveEngineView: document.getElementById("incentiveEngineView"),
+    incentiveEngineContent: document.getElementById("incentiveEngineContent"),
+    founderIncentiveFromMonth: document.getElementById("founderIncentiveFromMonth"),
+    founderIncentiveToMonth: document.getElementById("founderIncentiveToMonth"),
+    founderIncentiveLoadBtn: document.getElementById("founderIncentiveLoadBtn"),
     heroTitle: document.getElementById("heroTitle"),
     heroSubtitle: document.getElementById("heroSubtitle"),
     heroMetaLabel: document.getElementById("heroMetaLabel"),
@@ -3496,6 +3521,12 @@
       return;
     }
 
+    if (section === "incentive-engine") {
+      el.heroRange.textContent = formatMonthLabel(state.monthlyInputsMonthKey);
+      el.heroRefresh.textContent = "-";
+      return;
+    }
+
     if (section === "products") {
       const dashboard = state.productsDashboard;
       el.heroRange.textContent = getOrdersRangeLabel();
@@ -3526,14 +3557,108 @@
     el.heroRefresh.textContent = formatTimestamp(state.dashboard?.dateRange?.lastRefreshedAt);
   }
 
+  async function loadIncentiveEngine() {
+    el.incentiveEngineContent.textContent = "Loading...";
+    try {
+      const month = state.monthlyInputsMonthKey || getIstDateKey().slice(0, 7);
+      const fromMonth = el.founderIncentiveFromMonth.value || month;
+      const toMonth = el.founderIncentiveToMonth.value || month;
+      const result = await apiFetch(`/api/incentive-engine/report?from_month=${encodeURIComponent(fromMonth)}&to_month=${encodeURIComponent(toMonth)}`);
+      const payload = await result.json();
+      if (!result.ok || !payload.success) throw new Error(payload.error || "Unable to load incentive report");
+      const agentsResponse = await apiFetch("/api/incentive-engine/agents");
+      const agentsPayload = await agentsResponse.json();
+      if (!agentsResponse.ok || !agentsPayload.success) throw new Error(agentsPayload.error || "Unable to load incentive agents");
+      state.incentiveAgents = agentsPayload.agents || [];
+      const money = value => `₹${Number(value || 0).toLocaleString("en-IN", {maximumFractionDigits: 2})}`;
+      const pct = value => `${Number(value || 0).toLocaleString("en-IN", {maximumFractionDigits: 2})}%`;
+      const agents = pool => (pool?.agents || []).map(agent => `<tr><td>${escapeHtml(agent.agent_name || agent.agent_user_id || "Unknown")}</td><td>${money(agent.share)}</td>${agent.c2pCount == null ? "" : `<td>${Number(agent.c2pCount || 0).toLocaleString("en-IN")}</td>`}</tr>`).join("");
+      const poolCard = (title, pool, metric, teamCode) => { const assigned = new Set((pool?.agents || []).map(agent => String(agent.agent_user_id))); const options = state.incentiveAgents.filter(agent => !assigned.has(String(agent.id))).map(agent => `<option value="${escapeHtml(agent.id)}">${escapeHtml(agent.name)}</option>`).join(""); return `<article class="panel"><div class="panel-head"><div><h3>${title}</h3><div class="muted">${metric}</div></div><strong>${money(pool?.totalPool)}</strong></div><div class="panel-body"><div class="muted">Agents: ${Number(pool?.agentCount || 0).toLocaleString("en-IN")} · Per agent: ${pool?.perAgent == null ? "—" : money(pool.perAgent)}</div>${pool?.agents?.length ? `<table><thead><tr><th>Agent</th><th>Payout</th>${pool.agents[0]?.c2pCount == null ? "" : "<th>C2P</th>"}</tr></thead><tbody>${agents(pool)}</tbody></table>` : `<p class="muted">No agents assigned for this month.</p>`}<div style="display:flex;gap:8px;margin-top:12px"><select data-incentive-agent="${teamCode}"><option value="">Add agent</option>${options}</select><button type="button" class="btn secondary" data-incentive-add="${teamCode}">Add</button></div></div></article>`; };
+      el.incentiveEngineContent.innerHTML = (payload.months || []).map(monthData => `<article class="panel" style="margin-top:14px"><div class="panel-head"><h3>${escapeHtml(monthData.periodMonth || "Month")}</h3><span class="muted">${monthData.isDefaultSettings ? "Default settings" : "Saved settings"}</span></div><div class="panel-body" style="display:grid;grid-template-columns:repeat(auto-fit,minmax(280px,1fr));gap:14px">${poolCard("ABC", monthData.abc, "Individual target payout")}${poolCard("OPS + NDR/RTO", monthData.opsNdr, `RTO: ${pct(monthData.opsNdr?.actualRtoPct)}`)}${poolCard("CS + COD", monthData.csCod, `COD RTO: ${pct(monthData.csCod?.metric?.codRtoPct)} · CSAT: ${Number(monthData.csCod?.metric?.csAvgCsat || 0).toFixed(2)}`)}</div><details style="margin-top:14px"><summary>Settings</summary><div class="form-grid" data-incentive-settings="${escapeHtml(monthData.periodMonth || "")}">${Object.entries(monthData.settings || {}).filter(([key]) => key !== "updatedAt" && key !== "updatedByName").map(([key, value]) => `<label>${escapeHtml(key)}<input type="number" step="any" data-incentive-setting="${escapeHtml(key)}" value="${escapeHtml(value ?? "")}"></label>`).join("")}<label>Notes<input type="text" data-incentive-setting="notes" value="${escapeHtml(monthData.settings?.notes || "")}"></label><button type="button" class="btn primary" data-incentive-save="${escapeHtml(monthData.periodMonth || "")}">Save settings</button></div></details></article>`).join("") || "No months found.";
+      el.incentiveEngineContent.querySelectorAll("[data-incentive-add]").forEach(button => button.addEventListener("click", async () => {
+        const select = button.parentElement.querySelector("[data-incentive-agent]");
+        const month = button.closest("article.panel").parentElement.parentElement.querySelector("h3")?.textContent?.trim();
+        if (!select?.value || !month) return PremiumUX.toast("Choose an agent first.", "warning");
+        try { button.disabled = true; const response = await apiFetch("/api/team-performance/assignments", { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ assignment_date: `${month}-01`, agent_user_id: select.value, team_code: button.dataset.incentiveAdd === "OPS_NDR" ? "OFD_NDR_RTO" : button.dataset.incentiveAdd === "CS_COD" ? "CS" : "ABC", position_index: 0, preserve_history: true }) }); const result = await response.json(); if (!response.ok || !result.success) throw new Error(result.error || "Unable to add agent"); state.incentiveLoaded = false; await loadIncentiveEngine(); } catch (error) { PremiumUX.toast(error.message, "error"); } finally { button.disabled = false; }
+      }));
+      el.incentiveEngineContent.querySelectorAll("[data-incentive-save]").forEach(button => button.addEventListener("click", async () => {
+        const month = button.dataset.incentiveSave;
+        const form = button.closest("[data-incentive-settings]");
+        const body = { from_month: month, to_month: month };
+        form.querySelectorAll("[data-incentive-setting]").forEach(input => { body[input.dataset.incentiveSetting] = input.value; });
+        try {
+          button.disabled = true;
+          const response = await apiFetch("/api/incentive-engine/settings", { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify(body) });
+          const result = await response.json();
+          if (!response.ok || !result.success) throw new Error(result.error || "Unable to save settings");
+          state.incentiveLoaded = false;
+          await loadIncentiveEngine();
+        } catch (error) { PremiumUX.toast(error.message, "error"); } finally { button.disabled = false; }
+      }));
+      const incentivePools = (payload.months || []).flatMap(monthData => [monthData.abc, monthData.opsNdr, monthData.csCod]);
+      [...el.incentiveEngineContent.querySelectorAll("article.panel")].filter(card => card.querySelector("[data-incentive-agent]")).forEach((card, index) => {
+        const pool = incentivePools[index];
+        const bands = pool?.bands || pool?.codRateBands || pool?.csatBands || [];
+        const active = new Set([].concat(pool?.activeIndex ?? [], pool?.activeIndices ?? []).flat(Infinity).map(Number));
+        const ladder = bands.length ? `<ul style="margin:10px 0;padding:0;list-style:none">${bands.map((band, bandIndex) => `<li class="${active.has(bandIndex) ? "badge" : "muted"}" style="display:flex;justify-content:space-between;padding:5px 8px"><span>${band.min == null ? (bandIndex ? `Above ${bands[bandIndex - 1].min ?? bands[bandIndex - 1].max}` : "Up to") : band.max == null ? `Above ${band.min}` : `${band.min}–${band.max}`}</span><strong>${band.value > 100 ? money(band.value) : pct(band.value)}</strong></li>`).join("")}</ul>` : "";
+        if (ladder) card.querySelector(".panel-body")?.insertAdjacentHTML("beforeend", `<div><div class="muted">Rate / target ladder</div>${ladder}</div>`);
+        [...card.querySelectorAll("tbody tr")].forEach((row, rowIndex) => {
+          const assignmentId = pool?.agents?.[rowIndex]?.assignment_id;
+          if (!assignmentId) return;
+          const action = document.createElement("button");
+          action.type = "button";
+          action.className = "btn secondary";
+          action.textContent = "Remove";
+          action.dataset.incentiveRemove = assignmentId;
+          if (row.lastElementChild) row.lastElementChild.appendChild(action);
+        });
+      });
+      state.incentiveLoaded = true;
+    } catch (error) { el.incentiveEngineContent.textContent = error.message; }
+  }
+
+  el.incentiveEngineContent.addEventListener("click", async event => {
+    const removeButton = event.target.closest("[data-incentive-remove]");
+    if (removeButton) {
+      event.stopImmediatePropagation();
+      try {
+        removeButton.disabled = true;
+        const response = await apiFetch(`/api/team-performance/assignments/${encodeURIComponent(removeButton.dataset.incentiveRemove)}`, { method: "DELETE" });
+        const result = await response.json();
+        if (!response.ok || !result.success) throw new Error(result.error || "Unable to remove agent");
+        state.incentiveLoaded = false;
+        await loadIncentiveEngine();
+      } catch (error) { PremiumUX.toast(error.message, "error"); } finally { removeButton.disabled = false; }
+      return;
+    }
+    const button = event.target.closest("[data-incentive-add]");
+    if (!button) return;
+    event.stopImmediatePropagation();
+    const select = button.parentElement?.querySelector("[data-incentive-agent]");
+    const card = button.closest("article.panel");
+    const month = card?.parentElement?.parentElement?.querySelector("h3")?.textContent?.trim();
+    if (!select?.value || !month) return PremiumUX.toast("Choose an agent first.", "warning");
+    const title = card.querySelector("h3")?.textContent || "";
+    const teamCode = title.startsWith("OPS") ? "OFD_NDR_RTO" : title.startsWith("CS") ? "CS" : "ABC";
+    try {
+      button.disabled = true;
+      const response = await apiFetch("/api/team-performance/assignments", { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ assignment_date: `${month}-01`, agent_user_id: select.value, team_code: teamCode, position_index: 0, preserve_history: true }) });
+      const result = await response.json();
+      if (!response.ok || !result.success) throw new Error(result.error || "Unable to add agent");
+      state.incentiveLoaded = false;
+      await loadIncentiveEngine();
+    } catch (error) { PremiumUX.toast(error.message, "error"); } finally { button.disabled = false; }
+  }, true);
+
   function setSection(section, syncHash = true) {
-    state.section = ["orders", "products", "customers", "pnl", "marketing", "monthly-inputs"].includes(section) ? section : "orders";
+    state.section = ["orders", "products", "customers", "pnl", "marketing", "monthly-inputs", "incentive-engine"].includes(section) ? section : "orders";
     el.ordersView.classList.toggle("is-hidden", state.section !== "orders");
     el.productsView.classList.toggle("is-hidden", state.section !== "products");
     el.customersView.classList.toggle("is-hidden", state.section !== "customers");
     el.pnlView.classList.toggle("is-hidden", state.section !== "pnl");
     el.marketingView.classList.toggle("is-hidden", state.section !== "marketing");
     el.monthlyInputsView.classList.toggle("is-hidden", state.section !== "monthly-inputs");
+    el.incentiveEngineView.classList.toggle("is-hidden", state.section !== "incentive-engine");
     el.sectionNav.querySelectorAll("button").forEach(button => {
       button.classList.toggle("active", button.dataset.section === state.section);
     });
@@ -3559,6 +3684,7 @@
     if (state.section === "monthly-inputs" && !state.monthlyInputsLoadedOnce && !state.monthlyInputsLoading) {
       loadMonthlyInputs(false, state.monthlyInputsMonthKey);
     }
+    if (state.section === "incentive-engine" && !state.incentiveLoaded) loadIncentiveEngine();
   }
 
   function renderCard(container, config) {
@@ -4287,7 +4413,7 @@
   async function loadCurrentUser() {
     const result = await apiFetch("/api/auth/me");
     state.currentUser = result.user;
-    if (state.currentUser?.userRole !== "ADMIN") {
+    if (!state.currentUser?.founderDashboardAccess) {
       location.href = "/report.html";
       return;
     }
@@ -4533,6 +4659,10 @@
   el.monthlyInputsSaveBtn.addEventListener("click", saveMonthlyInputs);
 
   PremiumUX.initLogout();
+  const founderIncentiveMonth = getIstDateKey().slice(0, 7);
+  el.founderIncentiveFromMonth.value = founderIncentiveMonth;
+  el.founderIncentiveToMonth.value = founderIncentiveMonth;
+  el.founderIncentiveLoadBtn.addEventListener("click", () => { state.incentiveLoaded = false; loadIncentiveEngine(); });
 
   window.addEventListener("keydown", event => {
     if (event.key === "Escape" && state.drawerOpen) {
@@ -4541,7 +4671,9 @@
   });
 
   window.addEventListener("hashchange", () => {
-    const nextSection = location.hash === "#products"
+    const nextSection = location.hash === "#incentive-engine"
+      ? "incentive-engine"
+      : (location.hash === "#products"
       ? "products"
       : (location.hash === "#customers"
         ? "customers"
@@ -4549,7 +4681,7 @@
           ? "pnl"
           : (location.hash === "#marketing"
             ? "marketing"
-            : (location.hash === "#monthly-inputs" ? "monthly-inputs" : "orders"))));
+            : (location.hash === "#monthly-inputs" ? "monthly-inputs" : "orders")))));
     if (nextSection !== state.section) setSection(nextSection, false);
   });
 
@@ -4562,7 +4694,9 @@
       await loadCurrentUser();
       loadMarketingOverview(false);
       await loadOrdersDashboard(false);
-      const initialSection = location.hash === "#products"
+      const initialSection = location.hash === "#incentive-engine"
+        ? "incentive-engine"
+        : (location.hash === "#products"
         ? "products"
         : (location.hash === "#customers"
           ? "customers"
@@ -4570,7 +4704,7 @@
             ? "pnl"
             : (location.hash === "#marketing"
               ? "marketing"
-              : (location.hash === "#monthly-inputs" ? "monthly-inputs" : "orders"))));
+            : (location.hash === "#monthly-inputs" ? "monthly-inputs" : "orders")))));
       setSection(initialSection, false);
     } catch (error) {
       el.dashboardStates.style.display = "";

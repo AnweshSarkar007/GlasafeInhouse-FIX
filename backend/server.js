@@ -198,8 +198,22 @@ async function requirePageAuth(req, res, next) {
   }
 }
 
+function firstAvailablePageFor(user) {
+  if (hasPermission(user, "ndrOfdRtoAccess")) return "/work.html";
+  if (hasPermission(user, "opsWorkspaceAccess")) return "/ops-workspace.html";
+  if (hasPermission(user, "codWorkspaceAccess")) return "/cod-confirmation.html";
+  if (hasPermission(user, "abcWorkspaceAccess")) return "/abc-workspace.html";
+  if (hasPermission(user, "csWorkspaceAccess")) return "/cs-workspace.html";
+  if (hasPermission(user, "uploadPortalAccess")) return "/index.html";
+  if (["codReportAccess", "abcReportAccess", "opsReportAccess", "ofdNdrRtoReportAccess", "teamPerformanceAccess"].some(key => hasPermission(user, key))) return "/report.html";
+  if (hasPermission(user, "founderDashboardAccess")) return "/founder-dashboard.html";
+  return "/login.html?denied=1";
+}
+function requirePagePermission(key) {
+  return (req, res, next) => hasPermission(req.user, key) ? next() : res.redirect(firstAvailablePageFor(req.user));
+}
 function requirePageFounderDashboardAccess(req, res, next) {
-  if (!req.user?.founderDashboardAccess) {
+  if (!hasPermission(req.user, "founderDashboardAccess")) {
     return res.redirect("/report.html");
   }
   return next();
@@ -209,15 +223,15 @@ app.get("/login.html", sendFrontendFile("login.html"));
 
 app.get("/index.html", requirePageAuth, sendFrontendFile("index.html"));
 
-app.get("/work.html", requirePageAuth, sendFrontendFile("work.html"));
+app.get("/work.html", requirePageAuth, requirePagePermission("ndrOfdRtoAccess"), sendFrontendFile("work.html"));
 
-app.get("/ops-workspace.html", requirePageAuth, sendFrontendFile("ops-workspace.html"));
+app.get("/ops-workspace.html", requirePageAuth, requirePagePermission("opsWorkspaceAccess"), sendFrontendFile("ops-workspace.html"));
 
-app.get("/cod-confirmation.html", requirePageAuth, sendFrontendFile("cod-confirmation.html"));
+app.get("/cod-confirmation.html", requirePageAuth, requirePagePermission("codWorkspaceAccess"), sendFrontendFile("cod-confirmation.html"));
 
-app.get("/abc-workspace.html", requirePageAuth, sendFrontendFile("abc-workspace.html"));
+app.get("/abc-workspace.html", requirePageAuth, requirePagePermission("abcWorkspaceAccess"), sendFrontendFile("abc-workspace.html"));
 
-app.get("/cs-workspace.html", requirePageAuth, sendFrontendFile("cs-workspace.html"));
+app.get("/cs-workspace.html", requirePageAuth, requirePagePermission("csWorkspaceAccess"), sendFrontendFile("cs-workspace.html"));
 
 app.get("/report.html", requirePageAuth, sendFrontendFile("report.html"));
 
@@ -239,9 +253,11 @@ app.use(express.static(FRONTEND_DIR, {
 
 const AUTH_COOKIE_NAME = "glasafe_auth";
 const SESSION_MAX_AGE = 12 * 60 * 60 * 1000;
-const VALID_ROLES = ["ADMIN", "CS", "OPS"];
-const VALID_WORKSPACE_PERMISSIONS = ["VIEW", "EDIT"];
-const VALID_REPORT_PERMISSIONS = ["VIEW", "FULL"];
+const VALID_ROLES = ["ADMIN", "NON_ADMIN"];
+
+function normalizeUserRole(value) {
+  return String(value || "").trim().toUpperCase() === "ADMIN" ? "ADMIN" : "NON_ADMIN";
+}
 
 function getJwtSecret() {
   if (!process.env.JWT_SECRET) {
@@ -259,23 +275,34 @@ function normalizeBoolean(value) {
 }
 
 function safeUser(row) {
+  const userRole = normalizeUserRole(row.user_role);
+  const isAdmin = userRole === "ADMIN";
+  const flag = (column) => isAdmin || row[column] === true;
   return {
     id: row.id,
     employeeName: row.employee_name || "",
     email: row.email || "",
     designation: row.designation || "",
-    userRole: row.user_role || "",
-    uploadPortalAccess: row.upload_portal_access === true,
-    workspacePermission: row.workspace_permission || "VIEW",
-    reportPermission: row.report_permission || "VIEW",
-    userManagementAccess: row.user_management_access === true,
-    remarkDeleteAccess: row.remark_delete_access === true,
-    teamPerformanceAccess: row.team_performance_access === true,
-    incentiveEngineAccess: row.incentive_engine_access === true,
-    founderDashboardAccess: row.founder_dashboard_access === true,
+    userRole,
+    uploadPortalAccess: flag("upload_portal_access"),
+    ndrOfdRtoAccess: flag("ndr_ofd_rto_access"),
+    opsWorkspaceAccess: flag("ops_workspace_access"),
+    codWorkspaceAccess: flag("cod_workspace_access"),
+    abcWorkspaceAccess: flag("abc_workspace_access"),
+    csWorkspaceAccess: flag("cs_workspace_access"),
+    codReportAccess: flag("cod_report_access"),
+    abcReportAccess: flag("abc_report_access"),
+    opsReportAccess: flag("ops_report_access"),
+    ofdNdrRtoReportAccess: flag("ofd_ndr_rto_report_access"),
+    userManagementAccess: flag("user_management_access"),
+    remarkDeleteAccess: flag("remark_delete_access"),
+    teamPerformanceAccess: flag("team_performance_access"),
+    founderDashboardAccess: flag("founder_dashboard_access"),
     isActive: row.is_active === true,
     codReportTags: Array.isArray(row.cod_report_tags) ? row.cod_report_tags : [],
     abcReportTags: Array.isArray(row.abc_report_tags) ? row.abc_report_tags : [],
+    codC2pTags: Array.isArray(row.cod_c2p_tags) ? row.cod_c2p_tags : [],
+    csTags: Array.isArray(row.cs_tags) ? row.cs_tags : [],
     lastLoginAt: row.last_login_at || "",
     createdAt: row.created_at || "",
     updatedAt: row.updated_at || ""
@@ -288,18 +315,26 @@ function employeeListRow(row) {
     employee_name: row.employee_name || "",
     email: row.email || "",
     designation: row.designation || "",
-    user_role: row.user_role || "",
+    user_role: normalizeUserRole(row.user_role),
     upload_portal_access: row.upload_portal_access === true,
-    workspace_permission: row.workspace_permission || "VIEW",
-    report_permission: row.report_permission || "VIEW",
+    ndr_ofd_rto_access: row.ndr_ofd_rto_access === true,
+    ops_workspace_access: row.ops_workspace_access === true,
+    cod_workspace_access: row.cod_workspace_access === true,
+    abc_workspace_access: row.abc_workspace_access === true,
+    cs_workspace_access: row.cs_workspace_access === true,
+    cod_report_access: row.cod_report_access === true,
+    abc_report_access: row.abc_report_access === true,
+    ops_report_access: row.ops_report_access === true,
+    ofd_ndr_rto_report_access: row.ofd_ndr_rto_report_access === true,
     user_management_access: row.user_management_access === true,
     remark_delete_access: row.remark_delete_access === true,
     team_performance_access: row.team_performance_access === true,
-    incentive_engine_access: row.incentive_engine_access === true,
     founder_dashboard_access: row.founder_dashboard_access === true,
     is_active: row.is_active === true,
     cod_report_tags: Array.isArray(row.cod_report_tags) ? row.cod_report_tags : [],
     abc_report_tags: Array.isArray(row.abc_report_tags) ? row.abc_report_tags : [],
+    cod_c2p_tags: Array.isArray(row.cod_c2p_tags) ? row.cod_c2p_tags : [],
+    cs_tags: Array.isArray(row.cs_tags) ? row.cs_tags : [],
     last_login_at: row.last_login_at || "",
     created_at: row.created_at || "",
     updated_at: row.updated_at || ""
@@ -309,7 +344,7 @@ function employeeListRow(row) {
 async function loadEmployeeById(id) {
   const { data, error } = await supabase
     .from("employee_users")
-    .select("id, employee_name, email, designation, user_role, upload_portal_access, workspace_permission, report_permission, user_management_access, remark_delete_access, team_performance_access, incentive_engine_access, founder_dashboard_access, is_active, cod_report_tags, abc_report_tags, last_login_at, created_at, updated_at")
+    .select("id, employee_name, email, designation, user_role, upload_portal_access, ndr_ofd_rto_access, ops_workspace_access, cod_workspace_access, abc_workspace_access, cs_workspace_access, cod_report_access, abc_report_access, ops_report_access, ofd_ndr_rto_report_access, user_management_access, remark_delete_access, team_performance_access, founder_dashboard_access, is_active, cod_report_tags, abc_report_tags, cod_c2p_tags, cs_tags, last_login_at, created_at, updated_at")
     .eq("id", id)
     .single();
 
@@ -334,28 +369,22 @@ async function requireAuth(req, res, next) {
   }
 }
 
-function requireUploadAccess(req, res, next) {
-  if (!req.user?.uploadPortalAccess) return res.status(403).json({ success: false, error: "Upload access required" });
-  next();
+function hasPermission(user, key) { return !!user && user[key] === true; }
+function requirePermission(key, message) {
+  return (req, res, next) => {
+    if (!hasPermission(req.user, key)) return res.status(403).json({ success: false, error: message });
+    next();
+  };
 }
-
-function requireWorkspaceEdit(req, res, next) {
-  if (req.user?.workspacePermission !== "EDIT") {
-    return res.status(403).json({ success: false, error: "Workspace edit access required" });
-  }
-  next();
-}
-
-// OPS workspace is read-only operations/tracking. ADMIN and OPS always allowed;
-// other roles allowed only if they carry a workspace permission (VIEW/EDIT).
-function requireWorkspaceView(req, res, next) {
-  const role = req.user?.userRole;
-  const perm = req.user?.workspacePermission;
-  if (role === "ADMIN" || role === "OPS" || perm === "VIEW" || perm === "EDIT") {
-    return next();
-  }
-  return res.status(403).json({ success: false, error: "Workspace access required" });
-}
+const requireNdrOfdRtoAccess = requirePermission("ndrOfdRtoAccess", "NDR/OFD/RTO workspace access required");
+const requireOpsWorkspaceAccess = requirePermission("opsWorkspaceAccess", "OPS workspace access required");
+const requireCodWorkspaceAccess = requirePermission("codWorkspaceAccess", "COD workspace access required");
+const requireAbcWorkspaceAccess = requirePermission("abcWorkspaceAccess", "ABC workspace access required");
+const requireCsWorkspaceAccess = requirePermission("csWorkspaceAccess", "CS workspace access required");
+const requireCodReportAccess = requirePermission("codReportAccess", "COD report access required");
+const requireAbcReportAccess = requirePermission("abcReportAccess", "ABC report access required");
+const requireOpsReportAccess = requirePermission("opsReportAccess", "OPS report access required");
+const requireOfdNdrRtoReportAccess = requirePermission("ofdNdrRtoReportAccess", "OFD/NDR/RTO report access required");
 
 function requireUserManagementAccess(req, res, next) {
   if (!req.user?.userManagementAccess) return res.status(403).json({ success: false, error: "User management access required" });
@@ -366,42 +395,22 @@ function requireTeamPerformanceAccess(req, res, next) {
   if (!req.user?.teamPerformanceAccess) return res.status(403).json({ success: false, error: "Team Performance access required" });
   next();
 }
-
-function requireIncentiveEngineAccess(req, res, next) {
-  if (!req.user?.incentiveEngineAccess) return res.status(403).json({ success: false, error: "Incentive Engine access required" });
-  next();
-}
+const requireTeamPerformanceOrFounderAccess = (req, res, next) => {
+  if (hasPermission(req.user, "teamPerformanceAccess") || hasPermission(req.user, "founderDashboardAccess")) return next();
+  return res.status(403).json({ success: false, error: "Team Performance access required" });
+};
 
 function requireFounderDashboardAccess(req, res, next) {
   if (!req.user?.founderDashboardAccess) return res.status(403).json({ success: false, error: "Founder Dashboard access required" });
   next();
 }
 
-function requireRemarkDeleteAccess(req, res, next) {
-  if (!req.user?.remarkDeleteAccess) return res.status(403).json({ success: false, error: "Remark delete access required" });
-  next();
-}
-
-function requireAdminRemarkDeleteAccess(req, res, next) {
-  if (req.user?.userRole !== "ADMIN" || req.user?.remarkDeleteAccess !== true) {
-    return res.status(403).json({ success: false, error: "Admin remark delete access required" });
-  }
-  next();
-}
-
-function requireReportView(req, res, next) {
-  if (!["VIEW", "FULL"].includes(req.user?.reportPermission)) {
-    return res.status(403).json({ success: false, error: "Report access required" });
-  }
-  next();
-}
-
-function requireReportFull(req, res, next) {
-  if (req.user?.reportPermission !== "FULL") {
-    return res.status(403).json({ success: false, error: "Full report access required to export" });
-  }
-  next();
-}
+const requireUploadAccess = requirePermission("uploadPortalAccess", "Upload access required");
+const requireRemarkDeleteAccess = requirePermission("remarkDeleteAccess", "Remark delete access required");
+const requireAnyReportAccess = (req, res, next) => {
+  if (["codReportAccess", "abcReportAccess", "opsReportAccess", "ofdNdrRtoReportAccess"].some(key => hasPermission(req.user, key))) return next();
+  return res.status(403).json({ success: false, error: "Report access required" });
+};
 
 function requireAdmin(req, res, next) {
   if (req.user?.userRole !== "ADMIN") {
@@ -717,7 +726,7 @@ app.get("/api/admin/employees", requireAuth, requireUserManagementAccess, async 
   try {
     const { data, error } = await supabase
       .from("employee_users")
-      .select("id, employee_name, email, designation, user_role, upload_portal_access, workspace_permission, report_permission, user_management_access, remark_delete_access, team_performance_access, incentive_engine_access, founder_dashboard_access, is_active, cod_report_tags, abc_report_tags, last_login_at, created_at, updated_at")
+      .select("id, employee_name, email, designation, user_role, upload_portal_access, ndr_ofd_rto_access, ops_workspace_access, cod_workspace_access, abc_workspace_access, cs_workspace_access, cod_report_access, abc_report_access, ops_report_access, ofd_ndr_rto_report_access, user_management_access, remark_delete_access, team_performance_access, founder_dashboard_access, is_active, cod_report_tags, abc_report_tags, cod_c2p_tags, cs_tags, last_login_at, created_at, updated_at")
       .order("created_at", { ascending: false });
 
     if (error) throw error;
@@ -731,17 +740,18 @@ function validateEmployeePayload(body, { requirePassword = false } = {}) {
   const employee_name = String(body.employee_name || "").trim();
   const email = normalizeEmail(body.email);
   const designation = String(body.designation || "").trim();
-  const user_role = normalizeAllowed(body.user_role, VALID_ROLES, "");
-  const workspace_permission = normalizeAllowed(body.workspace_permission, VALID_WORKSPACE_PERMISSIONS, "");
-  const report_permission = normalizeAllowed(body.report_permission, VALID_REPORT_PERMISSIONS, "");
+  const requestedRole = String(body.user_role || "").trim().toUpperCase();
+  // Accept legacy values during rollout, but persist only the two canonical roles.
+  const acceptedRoles = [...VALID_ROLES, "CS", "OPS"];
+  const user_role = normalizeUserRole(normalizeAllowed(requestedRole, acceptedRoles, ""));
   const cod_report_tags = parseReportTags(body.cod_report_tags);
   const abc_report_tags = parseReportTags(body.abc_report_tags);
+  const cod_c2p_tags = parseReportTags(body.cod_c2p_tags);
+  const cs_tags = parseReportTags(body.cs_tags);
 
   if (!employee_name) throw new Error("Employee name is required");
   if (!email || !email.includes("@")) throw new Error("Valid email is required");
-  if (!user_role) throw new Error("Invalid user role");
-  if (!workspace_permission) throw new Error("Invalid workspace permission");
-  if (!report_permission) throw new Error("Invalid report permission");
+  if (!requestedRole || !acceptedRoles.includes(requestedRole)) throw new Error("Invalid user role");
 
   if (requirePassword && String(body.password || "").length < 8) {
     throw new Error("Password must be at least 8 characters");
@@ -753,16 +763,24 @@ function validateEmployeePayload(body, { requirePassword = false } = {}) {
     designation,
     user_role,
     upload_portal_access: normalizeBoolean(body.upload_portal_access),
-    workspace_permission,
-    report_permission,
+    ndr_ofd_rto_access: normalizeBoolean(body.ndr_ofd_rto_access),
+    ops_workspace_access: normalizeBoolean(body.ops_workspace_access),
+    cod_workspace_access: normalizeBoolean(body.cod_workspace_access),
+    abc_workspace_access: normalizeBoolean(body.abc_workspace_access),
+    cs_workspace_access: normalizeBoolean(body.cs_workspace_access),
+    cod_report_access: normalizeBoolean(body.cod_report_access),
+    abc_report_access: normalizeBoolean(body.abc_report_access),
+    ops_report_access: normalizeBoolean(body.ops_report_access),
+    ofd_ndr_rto_report_access: normalizeBoolean(body.ofd_ndr_rto_report_access),
     user_management_access: normalizeBoolean(body.user_management_access),
     remark_delete_access: normalizeBoolean(body.remark_delete_access),
     team_performance_access: normalizeBoolean(body.team_performance_access),
-    incentive_engine_access: normalizeBoolean(body.incentive_engine_access),
     founder_dashboard_access: normalizeBoolean(body.founder_dashboard_access),
     is_active: body.is_active === undefined ? true : normalizeBoolean(body.is_active),
     cod_report_tags,
     abc_report_tags,
+    cod_c2p_tags,
+    cs_tags,
     updated_at: new Date().toISOString()
   };
 }
@@ -784,7 +802,7 @@ app.post("/api/admin/employees", requireAuth, requireUserManagementAccess, async
     const { data, error } = await supabase
       .from("employee_users")
       .insert({ ...payload, password_hash })
-      .select("id, employee_name, email, designation, user_role, upload_portal_access, workspace_permission, report_permission, user_management_access, remark_delete_access, team_performance_access, incentive_engine_access, founder_dashboard_access, is_active, cod_report_tags, abc_report_tags, last_login_at, created_at, updated_at")
+      .select("id, employee_name, email, designation, user_role, upload_portal_access, ndr_ofd_rto_access, ops_workspace_access, cod_workspace_access, abc_workspace_access, cs_workspace_access, cod_report_access, abc_report_access, ops_report_access, ofd_ndr_rto_report_access, user_management_access, remark_delete_access, team_performance_access, founder_dashboard_access, is_active, cod_report_tags, abc_report_tags, cod_c2p_tags, cs_tags, last_login_at, created_at, updated_at")
       .single();
 
     if (error) throw error;
@@ -815,7 +833,7 @@ app.patch("/api/admin/employees/:id", requireAuth, requireUserManagementAccess, 
       .from("employee_users")
       .update(payload)
       .eq("id", req.params.id)
-      .select("id, employee_name, email, designation, user_role, upload_portal_access, workspace_permission, report_permission, user_management_access, remark_delete_access, team_performance_access, incentive_engine_access, founder_dashboard_access, is_active, cod_report_tags, abc_report_tags, last_login_at, created_at, updated_at")
+      .select("id, employee_name, email, designation, user_role, upload_portal_access, ndr_ofd_rto_access, ops_workspace_access, cod_workspace_access, abc_workspace_access, cs_workspace_access, cod_report_access, abc_report_access, ops_report_access, ofd_ndr_rto_report_access, user_management_access, remark_delete_access, team_performance_access, founder_dashboard_access, is_active, cod_report_tags, abc_report_tags, cod_c2p_tags, cs_tags, last_login_at, created_at, updated_at")
       .single();
 
     if (error) throw error;
@@ -859,7 +877,7 @@ app.post("/api/admin/employees/:id/toggle-active", requireAuth, requireUserManag
       .from("employee_users")
       .update({ is_active, updated_at: new Date().toISOString() })
       .eq("id", req.params.id)
-      .select("id, employee_name, email, designation, user_role, upload_portal_access, workspace_permission, report_permission, user_management_access, remark_delete_access, team_performance_access, incentive_engine_access, founder_dashboard_access, is_active, cod_report_tags, abc_report_tags, last_login_at, created_at, updated_at")
+      .select("id, employee_name, email, designation, user_role, upload_portal_access, ndr_ofd_rto_access, ops_workspace_access, cod_workspace_access, abc_workspace_access, cs_workspace_access, cod_report_access, abc_report_access, ops_report_access, ofd_ndr_rto_report_access, user_management_access, remark_delete_access, team_performance_access, founder_dashboard_access, is_active, cod_report_tags, abc_report_tags, cod_c2p_tags, cs_tags, last_login_at, created_at, updated_at")
       .single();
 
     if (error) throw error;
@@ -1879,8 +1897,8 @@ function cleanText(value) {
   return String(value ?? "").trim();
 }
 
-function canEditCodWorkspace(req) {
-  return req.user?.userRole === "ADMIN" || req.user?.workspacePermission === "EDIT";
+function canCodWorkspaceAccess(req) {
+  return hasPermission(req.user, "codWorkspaceAccess");
 }
 
 function requireCodClaimOwnership(row, req) {
@@ -1934,7 +1952,7 @@ function normalizeOrderIdList(body) {
   return [...new Set(raw.map(value => String(value || "").trim()).filter(Boolean))];
 }
 
-function isAdminUser(req) {
+function isAdminClaimOwner(req) {
   return req.user?.userRole === "ADMIN";
 }
 
@@ -2199,7 +2217,7 @@ async function clearTickets({
   if (rowList.length !== ids.length) {
     throw assignmentError("One or more tickets could not be found.", 404);
   }
-  if (!isAdminUser(req)) {
+  if (!isAdminClaimOwner(req)) {
     const blocked = rowList.filter(row => String(row[userCol] || "") !== String(req.user.id || ""));
     if (blocked.length) {
       throw assignmentError("One or more tickets are not assigned to you.", 409);
@@ -2218,7 +2236,7 @@ async function clearTickets({
     .in(idCol, ids)
     .select(`${idCol}, ${userCol}, ${nameCol}, ${viewCol}, ${atCol}`);
 
-  const { data, error } = isAdminUser(req)
+  const { data, error } = isAdminClaimOwner(req)
     ? await updateQuery
     : await updateQuery.eq(userCol, req.user.id || null);
 
@@ -2233,7 +2251,7 @@ const COD_ASSIGNMENT_CONFIG = {
   nameCol: "cod_assigned_to_name",
   viewCol: "cod_assigned_view",
   atCol: "cod_assigned_at",
-  canEdit: canEditCodWorkspace,
+  canEdit: canCodWorkspaceAccess,
   missingMessage: "order_id_clean missing"
 };
 
@@ -2259,8 +2277,8 @@ const ABC_REMARKS = [
   "ANYTHING ELSE"
 ];
 
-function canEditAbcWorkspace(req) {
-  return req.user?.userRole === "ADMIN" || req.user?.workspacePermission === "EDIT";
+function canAbcWorkspaceAccess(req) {
+  return hasPermission(req.user, "abcWorkspaceAccess");
 }
 
 function abcQueryParams(query, currentUser = null) {
@@ -2301,7 +2319,7 @@ function buildAbcOrdersCacheKey(user, params) {
   return JSON.stringify({
     userId: user?.id || null,
     userRole: user?.userRole || null,
-    workspacePermission: user?.workspacePermission || null,
+    abcWorkspaceAccess: user?.abcWorkspaceAccess || false,
     params
   });
 }
@@ -2362,7 +2380,7 @@ function buildCodOrdersCacheKey(user, params) {
   return JSON.stringify({
     userId: user?.id || null,
     userRole: user?.userRole || null,
-    workspacePermission: user?.workspacePermission || null,
+    codWorkspaceAccess: user?.codWorkspaceAccess || false,
     params
   });
 }
@@ -2509,7 +2527,7 @@ const ABC_ASSIGNMENT_CONFIG = {
   nameCol: "assigned_to_name",
   viewCol: "assigned_view",
   atCol: "assigned_at",
-  canEdit: canEditAbcWorkspace,
+  canEdit: canAbcWorkspaceAccess,
   missingMessage: "lead_id missing",
   extraFields: now => ({ updated_at: now })
 };
@@ -2522,7 +2540,7 @@ async function clearAbcAssignment({ leadIds, req }) {
   return clearTickets({ ...ABC_ASSIGNMENT_CONFIG, ids: leadIds, req });
 }
 
-app.get("/api/abc/orders", requireAuth, requireWorkspaceView, async (req, res) => {
+app.get("/api/abc/orders", requireAuth, requireAbcWorkspaceAccess, async (req, res) => {
   try {
     const params = abcQueryParams(req.query, req.user);
     const cacheKey = buildAbcOrdersCacheKey(req.user, params);
@@ -2606,7 +2624,7 @@ app.get("/api/abc/orders", requireAuth, requireWorkspaceView, async (req, res) =
   }
 });
 
-app.post("/api/abc/assign-ticket", requireAuth, async (req, res) => {
+app.post("/api/abc/assign-ticket", requireAuth, requireAbcWorkspaceAccess, async (req, res) => {
   try {
     const leadIds = normalizeAbcLeadIdList(req.body);
     const data = await updateAbcAssignment({ leadIds, req });
@@ -2624,14 +2642,14 @@ app.post("/api/abc/assign-ticket", requireAuth, async (req, res) => {
   }
 });
 
-app.post("/api/abc/unassign-ticket", requireAuth, async (req, res) => {
+app.post("/api/abc/unassign-ticket", requireAuth, requireAbcWorkspaceAccess, async (req, res) => {
   try {
     const leadIds = normalizeAbcLeadIdList(req.body);
     const data = await clearAbcAssignment({ leadIds, req });
     if (!data.length) {
       return res.status(409).json({ success: false, error: "This ticket is not assigned to you." });
     }
-    if (data.length !== leadIds.length && !isAdminUser(req)) {
+    if (data.length !== leadIds.length && !isAdminClaimOwner(req)) {
       return res.status(409).json({ success: false, error: "One or more tickets are not assigned to you." });
     }
     clearAbcOrdersCache();
@@ -2644,7 +2662,7 @@ app.post("/api/abc/unassign-ticket", requireAuth, async (req, res) => {
 
 app.post("/api/abc/save", requireAuth, async (req, res) => {
   try {
-    if (!canEditAbcWorkspace(req)) {
+    if (!canAbcWorkspaceAccess(req)) {
       return res.status(403).json({ success: false, error: "Workspace edit access required" });
     }
 
@@ -2716,7 +2734,7 @@ app.post("/api/abc/save", requireAuth, async (req, res) => {
   }
 });
 
-app.post("/api/abc/delete", requireAuth, requireAdminRemarkDeleteAccess, async (req, res) => {
+app.post("/api/abc/delete", requireAuth, requireRemarkDeleteAccess, async (req, res) => {
   try {
     const leadId = Number(req.body?.lead_id || req.body?.leadId || 0);
     if (!leadId) {
@@ -2749,7 +2767,7 @@ const REPEAT_CUSTOMER_ASSIGNMENT_CONFIG = {
   nameCol: "repeat_customer_assigned_to_name",
   viewCol: "repeat_customer_assigned_view",
   atCol: "repeat_customer_assigned_at",
-  canEdit: canEditAbcWorkspace,
+  canEdit: canAbcWorkspaceAccess,
   missingMessage: "order_id_clean missing"
 };
 
@@ -2780,7 +2798,7 @@ function normalizeRepeatOrderIdList(body) {
   return [...new Set(raw.map(value => String(value || "").trim()).filter(Boolean))];
 }
 
-app.get("/api/repeat-customers/orders", requireAuth, requireWorkspaceView, async (req, res) => {
+app.get("/api/repeat-customers/orders", requireAuth, requireAbcWorkspaceAccess, async (req, res) => {
   try {
     const params = repeatCustomerQueryParams(req.query, req.user);
     const { data, error } = await supabase.rpc("get_repeat_customers_paginated", params);
@@ -2828,7 +2846,7 @@ app.post("/api/repeat-customers/unassign-ticket", requireAuth, async (req, res) 
     if (!data.length) {
       return res.status(409).json({ success: false, error: "This ticket is not assigned to you." });
     }
-    if (data.length !== orderIds.length && !isAdminUser(req)) {
+    if (data.length !== orderIds.length && !isAdminClaimOwner(req)) {
       return res.status(409).json({ success: false, error: "One or more tickets are not assigned to you." });
     }
     res.json({ success: true, updated: data.length, data });
@@ -2840,7 +2858,7 @@ app.post("/api/repeat-customers/unassign-ticket", requireAuth, async (req, res) 
 
 app.post("/api/repeat-customers/save", requireAuth, async (req, res) => {
   try {
-    if (!canEditAbcWorkspace(req)) {
+    if (!canAbcWorkspaceAccess(req)) {
       return res.status(403).json({ success: false, error: "Workspace edit access required" });
     }
 
@@ -2900,7 +2918,7 @@ app.post("/api/repeat-customers/save", requireAuth, async (req, res) => {
   }
 });
 
-app.post("/api/repeat-customers/delete", requireAuth, requireAdminRemarkDeleteAccess, async (req, res) => {
+app.post("/api/repeat-customers/delete", requireAuth, requireRemarkDeleteAccess, async (req, res) => {
   try {
     const orderIdClean = cleanText(req.body?.order_id_clean || req.body?.orderIdClean);
     if (!orderIdClean) {
@@ -2921,7 +2939,7 @@ app.post("/api/repeat-customers/delete", requireAuth, requireAdminRemarkDeleteAc
   }
 });
 
-app.get("/api/cod-confirmation/orders", requireAuth, requireWorkspaceView, async (req, res) => {
+app.get("/api/cod-confirmation/orders", requireAuth, requireCodWorkspaceAccess, async (req, res) => {
   const rawRequestSource = String(req.get("x-cod-request-source") || req.query.requestSource || "unknown").slice(0, 80);
   const requestSource = /^(initial|search|live-search|enter-search|pagination|refresh|save|retry-save|delete|assignment|bulk-assignment|filter:[a-z-]+|sort|empty-page-fallback)$/.test(rawRequestSource)
     ? rawRequestSource
@@ -2962,7 +2980,7 @@ app.get("/api/cod-confirmation/orders", requireAuth, requireWorkspaceView, async
   }
 });
 
-app.get("/api/cod-confirmation/export", requireAuth, requireWorkspaceView, async (req, res) => {
+app.get("/api/cod-confirmation/export", requireAuth, requireCodWorkspaceAccess, async (req, res) => {
   const view = normalizeAllowed(req.query.view, ["CONFIRMATION", "RETRY", "CONVERSION"], "CONFIRMATION");
   const rpcAbortController = new AbortController();
   const abortRpc = () => rpcAbortController.abort();
@@ -3030,7 +3048,7 @@ app.post("/api/cod-confirmation/unassign-ticket", requireAuth, async (req, res) 
     if (!data.length) {
       return res.status(409).json({ success: false, error: "This ticket is not assigned to you." });
     }
-    if (data.length !== orderIds.length && !isAdminUser(req)) {
+    if (data.length !== orderIds.length && !isAdminClaimOwner(req)) {
       return res.status(409).json({ success: false, error: "One or more tickets are not assigned to you." });
     }
     clearCodOrdersCache();
@@ -3043,7 +3061,7 @@ app.post("/api/cod-confirmation/unassign-ticket", requireAuth, async (req, res) 
 
 app.post("/api/cod-confirmation/save", requireAuth, async (req, res) => {
   try {
-    if (!canEditCodWorkspace(req)) return res.status(403).json({ success: false, error: "Workspace edit access required" });
+    if (!canCodWorkspaceAccess(req)) return res.status(403).json({ success: false, error: "Workspace access required" });
     const orderId = cleanText(req.body?.order_id_clean);
     const workspaceView = normalizeAllowed(req.body?.workspace_view, ["COD_CONFIRMATION", "COD_RTO_CONVERSION"], "COD_CONFIRMATION");
     const remark = workspaceView === "COD_RTO_CONVERSION"
@@ -3123,7 +3141,7 @@ app.post("/api/cod-confirmation/save", requireAuth, async (req, res) => {
 
 app.post("/api/cod-confirmation/retry-save", requireAuth, async (req, res) => {
   try {
-    if (!canEditCodWorkspace(req)) return res.status(403).json({ success: false, error: "Workspace edit access required" });
+    if (!canCodWorkspaceAccess(req)) return res.status(403).json({ success: false, error: "Workspace access required" });
     const orderId = cleanText(req.body?.order_id_clean);
     const converted = normalizeAllowed(req.body?.cancelled_retry_converted, ["YES", "NO"], "");
     const retryRemark = normalizeAllowed(req.body?.cancelled_retry_remark, CANCELLED_RETRY_REMARKS, "");
@@ -3163,7 +3181,7 @@ app.post("/api/cod-confirmation/retry-save", requireAuth, async (req, res) => {
   }
 });
 
-app.post("/api/cod-confirmation/delete", requireAuth, requireAdminRemarkDeleteAccess, async (req, res) => {
+app.post("/api/cod-confirmation/delete", requireAuth, requireRemarkDeleteAccess, async (req, res) => {
   try {
     const orderId = cleanText(req.body?.order_id_clean);
     const workspaceView = normalizeAllowed(
@@ -3259,7 +3277,7 @@ app.post("/api/cod-confirmation/delete", requireAuth, requireAdminRemarkDeleteAc
   }
 });
 
-app.get("/api/ops-workspace/orders", requireAuth, requireWorkspaceView, async (req, res) => {
+app.get("/api/ops-workspace/orders", requireAuth, requireOpsWorkspaceAccess, async (req, res) => {
   try {
     const page = Math.max(parseInt(req.query.page, 10) || 1, 1);
     const requestedPageSize = parseInt(req.query.pageSize, 10) || 50;
@@ -3387,7 +3405,7 @@ function normalizeEmployeeNameKey(value) {
   return String(value || "").trim().toLowerCase();
 }
 
-app.get("/api/ops-workspace/export", requireAuth, requireWorkspaceView, async (req, res) => {
+app.get("/api/ops-workspace/export", requireAuth, requireOpsWorkspaceAccess, async (req, res) => {
   try {
     const cancelled = normalizeAllowed(req.query.cancelled, ["ALL", "YES", "NO"], "ALL");
     const allowedActionMarks = ["QUICK_DISPATCHED", "NOT_QUICK_DISPATCHED", "MANUALLY_CANCELLED", "PUNCH", "NOT_PUNCH"];
@@ -3450,7 +3468,7 @@ app.get("/api/ops-workspace/export", requireAuth, requireWorkspaceView, async (r
   }
 });
 
-app.get("/api/ops-workspace/import-template", requireAuth, requireWorkspaceView, async (req, res) => {
+app.get("/api/ops-workspace/import-template", requireAuth, requireOpsWorkspaceAccess, async (req, res) => {
   try {
     const headers = [
       "Order ID",
@@ -3470,11 +3488,11 @@ app.get("/api/ops-workspace/import-template", requireAuth, requireWorkspaceView,
   }
 });
 
-app.post("/api/ops-workspace/import", requireAuth, upload.single("csvFile"), async (req, res) => {
+app.post("/api/ops-workspace/import", requireAuth, requireOpsWorkspaceAccess, upload.single("csvFile"), async (req, res) => {
   const uploadedPath = req.file?.path || null;
   try {
     const role = req.user?.userRole;
-    const canWrite = role === "ADMIN" || role === "OPS" || req.user?.workspacePermission === "EDIT";
+    const canWrite = hasPermission(req.user, "opsWorkspaceAccess");
     if (!canWrite) {
       return res.status(403).json({ success: false, error: "Not allowed to import OPS CSV" });
     }
@@ -3718,10 +3736,10 @@ app.post("/api/ops-workspace/import", requireAuth, upload.single("csvFile"), asy
 
 // Set or clear an OPS bulk mark (Quick Dispatch / manual Shopify cancel) on the
 // selected orders. value=false clears the mark entirely (no record kept).
-app.post("/api/ops-workspace/bulk-action", requireAuth, async (req, res) => {
+app.post("/api/ops-workspace/bulk-action", requireAuth, requireOpsWorkspaceAccess, async (req, res) => {
   try {
     const role = req.user?.userRole;
-    const canWrite = role === "ADMIN" || role === "OPS" || req.user?.workspacePermission === "EDIT";
+    const canWrite = hasPermission(req.user, "opsWorkspaceAccess");
     if (!canWrite) {
       return res.status(403).json({ success: false, error: "Not allowed to mark orders" });
     }
@@ -3740,7 +3758,7 @@ app.post("/api/ops-workspace/bulk-action", requireAuth, async (req, res) => {
       return res.status(409).json({ success: false, error: "One or more orders could not be found." });
     }
     const currentUserId = String(req.user.id || "");
-    const isAdmin = isAdminUser(req);
+    const isAdmin = isAdminClaimOwner(req);
     const requireSetOwnership = () => {
       if (isAdmin) return "";
       const notOwned = rows.find(row => String(row.ops_assigned_to_user_id || "") !== currentUserId);
@@ -3833,10 +3851,10 @@ app.post("/api/ops-workspace/bulk-action", requireAuth, async (req, res) => {
   }
 });
 
-app.post("/api/ops-workspace/assign-ticket", requireAuth, async (req, res) => {
+app.post("/api/ops-workspace/assign-ticket", requireAuth, requireOpsWorkspaceAccess, async (req, res) => {
   try {
     const role = req.user?.userRole;
-    const canWrite = role === "ADMIN" || role === "OPS" || req.user?.workspacePermission === "EDIT";
+    const canWrite = hasPermission(req.user, "opsWorkspaceAccess");
     if (!canWrite) {
       return res.status(403).json({ success: false, error: "Not allowed to assign orders" });
     }
@@ -3881,10 +3899,10 @@ app.post("/api/ops-workspace/assign-ticket", requireAuth, async (req, res) => {
   }
 });
 
-app.post("/api/ops-workspace/unassign-ticket", requireAuth, async (req, res) => {
+app.post("/api/ops-workspace/unassign-ticket", requireAuth, requireOpsWorkspaceAccess, async (req, res) => {
   try {
     const role = req.user?.userRole;
-    const canWrite = role === "ADMIN" || role === "OPS" || req.user?.workspacePermission === "EDIT";
+    const canWrite = hasPermission(req.user, "opsWorkspaceAccess");
     if (!canWrite) {
       return res.status(403).json({ success: false, error: "Not allowed to unassign orders" });
     }
@@ -3897,7 +3915,7 @@ app.post("/api/ops-workspace/unassign-ticket", requireAuth, async (req, res) => 
     if (rows.length !== orderIds.length) {
       return res.status(404).json({ success: false, error: "One or more tickets could not be found." });
     }
-    if (!isAdminUser(req)) {
+    if (!isAdminClaimOwner(req)) {
       const blocked = rows.filter(row => String(row.ops_assigned_to_user_id || "") !== String(req.user.id || ""));
       if (blocked.length) {
         return res.status(409).json({ success: false, error: "One or more tickets are not assigned to you." });
@@ -3914,7 +3932,7 @@ app.post("/api/ops-workspace/unassign-ticket", requireAuth, async (req, res) => 
       .in("order_id_clean", orderIds)
       .select("order_id_clean, ops_assigned_to_user_id, ops_assigned_to_name, ops_assigned_at");
 
-    const { data, error } = isAdminUser(req)
+    const { data, error } = isAdminClaimOwner(req)
       ? await updateQuery
       : await updateQuery.eq("ops_assigned_to_user_id", req.user.id || null);
     if (error) throw error;
@@ -3922,7 +3940,7 @@ app.post("/api/ops-workspace/unassign-ticket", requireAuth, async (req, res) => 
     if (!Array.isArray(data) || data.length === 0) {
       return res.status(409).json({ success: false, error: "One or more tickets are not assigned to you." });
     }
-    if (data.length !== orderIds.length && !isAdminUser(req)) {
+    if (data.length !== orderIds.length && !isAdminClaimOwner(req)) {
       return res.status(409).json({ success: false, error: "One or more tickets are not assigned to you." });
     }
 
@@ -3933,10 +3951,10 @@ app.post("/api/ops-workspace/unassign-ticket", requireAuth, async (req, res) => 
   }
 });
 
-app.post("/api/ops-workspace/remark", requireAuth, async (req, res) => {
+app.post("/api/ops-workspace/remark", requireAuth, requireOpsWorkspaceAccess, async (req, res) => {
   try {
     const role = req.user?.userRole;
-    const canWrite = role === "ADMIN" || role === "OPS" || req.user?.workspacePermission === "EDIT";
+    const canWrite = hasPermission(req.user, "opsWorkspaceAccess");
     if (!canWrite) {
       return res.status(403).json({ success: false, error: "Not allowed to update remarks" });
     }
@@ -3984,7 +4002,7 @@ app.post("/api/ops-workspace/remark", requireAuth, async (req, res) => {
   }
 });
 
-app.get("/api/workspace/orders", requireAuth, async (req, res) => {
+app.get("/api/workspace/orders", requireAuth, requireNdrOfdRtoAccess, async (req, res) => {
   const rpcAbortController = new AbortController();
   const abortRpc = () => rpcAbortController.abort();
   req.once("aborted", abortRpc);
@@ -4041,7 +4059,7 @@ app.get("/api/workspace/orders", requireAuth, async (req, res) => {
   }
 });
 
-app.get("/api/workspace/export", requireAuth, async (req, res) => {
+app.get("/api/workspace/export", requireAuth, requireNdrOfdRtoAccess, async (req, res) => {
   const rpcAbortController = new AbortController();
   const abortRpc = () => rpcAbortController.abort();
   req.once("aborted", abortRpc);
@@ -4083,7 +4101,7 @@ app.get("/api/workspace/export", requireAuth, async (req, res) => {
   }
 });
 
-app.post("/api/workspace/assign-ticket", requireAuth, requireWorkspaceEdit, async (req, res) => {
+app.post("/api/workspace/assign-ticket", requireAuth, requireNdrOfdRtoAccess, async (req, res) => {
   try {
     const orderId = String(req.body?.order_id_clean || "").trim();
     if (!orderId) {
@@ -4119,7 +4137,7 @@ app.post("/api/workspace/assign-ticket", requireAuth, requireWorkspaceEdit, asyn
   }
 });
 
-app.post("/api/workspace/unassign-ticket", requireAuth, requireWorkspaceEdit, async (req, res) => {
+app.post("/api/workspace/unassign-ticket", requireAuth, requireNdrOfdRtoAccess, async (req, res) => {
   try {
     const orderId = String(req.body?.order_id_clean || "").trim();
     if (!orderId) {
@@ -4155,7 +4173,7 @@ app.post("/api/workspace/unassign-ticket", requireAuth, requireWorkspaceEdit, as
   }
 });
 
-app.get("/api/workspace/logs/:orderId", requireAuth, async (req, res) => {
+app.get("/api/workspace/logs/:orderId", requireAuth, requireNdrOfdRtoAccess, async (req, res) => {
   try {
     const orderId = req.params.orderId;
 
@@ -4190,7 +4208,7 @@ app.get("/api/workspace/logs/:orderId", requireAuth, async (req, res) => {
   }
 });
 
-app.get("/api/abc-workspace/logs/:leadId", requireAuth, async (req, res) => {
+app.get("/api/abc-workspace/logs/:leadId", requireAuth, requireAbcWorkspaceAccess, async (req, res) => {
   try {
     const { data, error } = await supabase
       .from("abc_lead_actions")
@@ -4213,11 +4231,7 @@ const OPS_EDIT_FIELDS = ["ops_remarks", "ops_notes"];
 const RTO_EDIT_FIELDS = ["rto_manual_dispatch_date", "rto_courier_partner", "rto_awb"];
 const ALL_EDIT_FIELDS = [...CS_EDIT_FIELDS, ...OPS_EDIT_FIELDS, ...RTO_EDIT_FIELDS];
 
-const WORKSPACE_EDITABLE_BY_ROLE = {
-  ADMIN: new Set(ALL_EDIT_FIELDS),
-  CS: new Set(CS_EDIT_FIELDS),
-  OPS: new Set([...OPS_EDIT_FIELDS, ...RTO_EDIT_FIELDS])
-};
+const WORKSPACE_EDITABLE_FIELDS = new Set(ALL_EDIT_FIELDS);
 
 // followup_date is sent by the legacy form but has no column on master_orders,
 // so we silently ignore it instead of letting it break the save.
@@ -4372,11 +4386,10 @@ function csWorkspaceExportCsvLine(row) {
   ].join(",") + "\r\n";
 }
 
-app.post("/api/workspace/save", requireAuth, requireWorkspaceEdit, async (req, res) => {
+app.post("/api/workspace/save", requireAuth, requireNdrOfdRtoAccess, async (req, res) => {
   try {
     const { order_id_clean, newData: requestedNewData } = req.body;
     const submitted = requestedNewData || {};
-    const role = req.user.userRole;
     const agentName = req.user.employeeName;
     const actionId = crypto.randomUUID();
 
@@ -4384,10 +4397,7 @@ app.post("/api/workspace/save", requireAuth, requireWorkspaceEdit, async (req, r
       return res.status(400).json({ success: false, error: "order_id_clean missing" });
     }
 
-    const allowed = WORKSPACE_EDITABLE_BY_ROLE[role];
-    if (!allowed) {
-      return res.status(403).json({ success: false, error: "Workspace role is not allowed to save" });
-    }
+    const allowed = WORKSPACE_EDITABLE_FIELDS;
 
     // Reject attempts to edit another section's fields (ignore known no-op fields).
     const blocked = Object.keys(submitted).filter(field =>
@@ -4545,7 +4555,7 @@ app.post("/api/workspace/save", requireAuth, requireWorkspaceEdit, async (req, r
   }
 });
 
-app.get("/api/cs-workspace/orders", requireAuth, async (req, res) => {
+app.get("/api/cs-workspace/orders", requireAuth, requireCsWorkspaceAccess, async (req, res) => {
   try {
     const filters = resolveCsWorkspaceFilters(req.query);
     const page = Math.max(parseInt(req.query.page, 10) || 1, 1);
@@ -4572,7 +4582,7 @@ app.get("/api/cs-workspace/orders", requireAuth, async (req, res) => {
   }
 });
 
-app.get("/api/cs-workspace/export", requireAuth, async (req, res) => {
+app.get("/api/cs-workspace/export", requireAuth, requireCsWorkspaceAccess, async (req, res) => {
   try {
     const filters = resolveCsWorkspaceFilters(req.query);
     const stamp = getIndiaDateKey(new Date());
@@ -4611,9 +4621,9 @@ app.get("/api/cs-workspace/export", requireAuth, async (req, res) => {
   }
 });
 
-app.post("/api/cs-workspace/assign-ticket", requireAuth, async (req, res) => {
+app.post("/api/cs-workspace/assign-ticket", requireAuth, requireCsWorkspaceAccess, async (req, res) => {
   try {
-    if (!(req.user?.userRole === "ADMIN" || req.user?.workspacePermission === "EDIT")) {
+    if (!hasPermission(req.user, "csWorkspaceAccess")) {
       return res.status(403).json({ success: false, error: "Workspace edit access required" });
     }
 
@@ -4645,9 +4655,9 @@ app.post("/api/cs-workspace/assign-ticket", requireAuth, async (req, res) => {
   }
 });
 
-app.post("/api/cs-workspace/unassign-ticket", requireAuth, async (req, res) => {
+app.post("/api/cs-workspace/unassign-ticket", requireAuth, requireCsWorkspaceAccess, async (req, res) => {
   try {
-    if (!(req.user?.userRole === "ADMIN" || req.user?.workspacePermission === "EDIT")) {
+    if (!hasPermission(req.user, "csWorkspaceAccess")) {
       return res.status(403).json({ success: false, error: "Workspace edit access required" });
     }
 
@@ -4682,9 +4692,9 @@ app.post("/api/cs-workspace/unassign-ticket", requireAuth, async (req, res) => {
   }
 });
 
-app.post("/api/cs-workspace/save", requireAuth, async (req, res) => {
+app.post("/api/cs-workspace/save", requireAuth, requireCsWorkspaceAccess, async (req, res) => {
   try {
-    if (!(req.user?.userRole === "ADMIN" || req.user?.workspacePermission === "EDIT")) {
+    if (!hasPermission(req.user, "csWorkspaceAccess")) {
       return res.status(403).json({ success: false, error: "Workspace edit access required" });
     }
 
@@ -4766,7 +4776,7 @@ function isUuid(value) {
   return /^[0-9a-f]{8}-[0-9a-f]{4}-[1-5][0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$/i.test(String(value || ""));
 }
 
-app.delete("/api/workspace/actions/:actionId", requireAuth, requireAdminRemarkDeleteAccess, async (req, res) => {
+app.delete("/api/workspace/actions/:actionId", requireAuth, requireRemarkDeleteAccess, async (req, res) => {
   try {
     const actionId = String(req.params.actionId || "").trim();
     const orderId = String(req.body?.order_id_clean || "").trim();
@@ -5330,7 +5340,7 @@ async function refreshReportFacts({ orderIds = null, fromDate = null, toDate = n
   clearPnlCache();
 }
 
-app.get("/api/reports/agents", requireAuth, requireReportView, async (req, res) => {
+app.get("/api/reports/agents", requireAuth, requireAnyReportAccess, async (req, res) => {
   try {
     const { data, error } = await supabase
       .from("employee_users")
@@ -5384,7 +5394,7 @@ app.get("/api/team-performance/dashboard", requireAuth, requireTeamPerformanceAc
   }
 });
 
-app.post("/api/team-performance/assignments", requireAuth, requireTeamPerformanceAccess, async (req, res) => {
+app.post("/api/team-performance/assignments", requireAuth, requireTeamPerformanceOrFounderAccess, async (req, res) => {
   try {
     const assignmentDate = String(req.body?.assignment_date || "").trim();
     const agentUserId = String(req.body?.agent_user_id || "").trim();
@@ -5468,7 +5478,7 @@ app.post("/api/team-performance/assignments", requireAuth, requireTeamPerformanc
   }
 });
 
-app.patch("/api/team-performance/assignments/:id", requireAuth, requireTeamPerformanceAccess, async (req, res) => {
+app.patch("/api/team-performance/assignments/:id", requireAuth, requireTeamPerformanceOrFounderAccess, async (req, res) => {
   try {
     const assignmentId = String(req.params.id || "").trim();
     const teamCode = String(req.body?.team_code || "").trim();
@@ -5509,7 +5519,7 @@ app.patch("/api/team-performance/assignments/:id", requireAuth, requireTeamPerfo
   }
 });
 
-app.delete("/api/team-performance/assignments/:id", requireAuth, requireTeamPerformanceAccess, async (req, res) => {
+app.delete("/api/team-performance/assignments/:id", requireAuth, requireTeamPerformanceOrFounderAccess, async (req, res) => {
   try {
     const assignmentId = String(req.params.id || "").trim();
     if (!assignmentId) {
@@ -5529,7 +5539,7 @@ app.delete("/api/team-performance/assignments/:id", requireAuth, requireTeamPerf
   }
 });
 
-app.get("/api/incentive-engine/settings", requireAuth, requireIncentiveEngineAccess, async (req, res) => {
+app.get("/api/incentive-engine/settings", requireAuth, requireFounderDashboardAccess, async (req, res) => {
   try {
     const { monthKey, monthStart } = parseFounderMonthKey(req.query.month);
     const settings = await loadIncentiveSettings(monthStart);
@@ -5539,7 +5549,7 @@ app.get("/api/incentive-engine/settings", requireAuth, requireIncentiveEngineAcc
   }
 });
 
-app.post("/api/incentive-engine/settings", requireAuth, requireIncentiveEngineAccess, async (req, res) => {
+app.post("/api/incentive-engine/settings", requireAuth, requireFounderDashboardAccess, async (req, res) => {
   try {
     const fromRaw = req.body?.from_month || req.body?.month;
     const toRaw = req.body?.to_month || req.body?.month;
@@ -5571,7 +5581,21 @@ app.post("/api/incentive-engine/settings", requireAuth, requireIncentiveEngineAc
   }
 });
 
-app.get("/api/incentive-engine/report", requireAuth, requireIncentiveEngineAccess, async (req, res) => {
+app.get("/api/incentive-engine/agents", requireAuth, requireFounderDashboardAccess, async (req, res) => {
+  try {
+    const { data, error } = await supabase
+      .from("employee_users")
+      .select("id, employee_name")
+      .eq("is_active", true)
+      .order("employee_name", { ascending: true });
+    if (error) throw error;
+    res.json({ success: true, agents: (data || []).map(row => ({ id: row.id, name: row.employee_name || "" })) });
+  } catch (err) {
+    res.status(500).json({ success: false, error: err.message });
+  }
+});
+
+app.get("/api/incentive-engine/report", requireAuth, requireFounderDashboardAccess, async (req, res) => {
   try {
     const monthKeys = expandMonthRange(req.query.from_month, req.query.to_month);
     const months = [];
@@ -5641,7 +5665,7 @@ app.get("/api/incentive-engine/report", requireAuth, requireIncentiveEngineAcces
   }
 });
 
-app.get("/api/reports/operations-summary", requireAuth, requireReportView, async (req, res) => {
+app.get("/api/reports/operations-summary", requireAuth, requireAnyReportAccess, async (req, res) => {
   const startedAt = Date.now();
   let queryMs = 0;
   let rowCount = 0;
@@ -5674,7 +5698,7 @@ app.get("/api/reports/operations-summary", requireAuth, requireReportView, async
   }
 });
 
-app.get("/api/reports/agent-performance", requireAuth, requireReportView, async (req, res) => {
+app.get("/api/reports/agent-performance", requireAuth, requireOpsReportAccess, async (req, res) => {
   const startedAt = Date.now();
   let queryMs = 0;
   let rowCount = 0;
@@ -5724,7 +5748,7 @@ app.get("/api/reports/agent-performance", requireAuth, requireReportView, async 
   }
 });
 
-app.get("/api/reports/recent-transitions", requireAuth, requireReportView, async (req, res) => {
+app.get("/api/reports/recent-transitions", requireAuth, requireOfdNdrRtoReportAccess, async (req, res) => {
   const startedAt = Date.now();
   let queryMs = 0;
   let rowCount = 0;
@@ -5767,7 +5791,7 @@ app.get("/api/reports/recent-transitions", requireAuth, requireReportView, async
   }
 });
 
-app.get("/api/reports/operations", requireAuth, requireReportView, async (req, res) => {
+app.get("/api/reports/operations", requireAuth, requireOpsReportAccess, async (req, res) => {
   const startedAt = Date.now();
   let queryMs = 0;
   let rowCount = 0;
@@ -5813,7 +5837,7 @@ app.get("/api/reports/operations", requireAuth, requireReportView, async (req, r
   }
 });
 
-app.get("/api/reports/cod-team", requireAuth, requireReportView, async (req, res) => {
+app.get("/api/reports/cod-team", requireAuth, requireCodReportAccess, async (req, res) => {
   const startedAt = Date.now();
   let queryMs = 0;
   let rowCount = 0;
@@ -5873,7 +5897,7 @@ app.get("/api/reports/cod-team", requireAuth, requireReportView, async (req, res
   }
 });
 
-app.get("/api/reports/abc-team", requireAuth, requireReportView, async (req, res) => {
+app.get("/api/reports/abc-team", requireAuth, requireAbcReportAccess, async (req, res) => {
   const startedAt = Date.now();
   let queryMs = 0;
   let rowCount = 0;
@@ -5933,7 +5957,7 @@ app.get("/api/reports/abc-team", requireAuth, requireReportView, async (req, res
   }
 });
 
-app.get("/api/reports/ops-team", requireAuth, requireReportView, async (req, res) => {
+app.get("/api/reports/ops-team", requireAuth, requireOpsReportAccess, async (req, res) => {
   const startedAt = Date.now();
   let queryMs = 0;
   let rowCount = 0;
@@ -5993,7 +6017,7 @@ app.get("/api/reports/ops-team", requireAuth, requireReportView, async (req, res
   }
 });
 
-app.get("/api/reports/ofd-ndr-rto", requireAuth, requireReportView, async (req, res) => {
+app.get("/api/reports/ofd-ndr-rto", requireAuth, requireOfdNdrRtoReportAccess, async (req, res) => {
   const startedAt = Date.now();
   let queryMs = 0;
   let rowCount = 0;
@@ -6501,7 +6525,7 @@ function buildNdrCsv(records) {
   return "\uFEFF" + lines.join("\r\n") + "\r\n";
 }
 
-app.get("/api/reports/ndr-work-export", requireAuth, requireReportFull, async (req, res) => {
+app.get("/api/reports/ndr-work-export", requireAuth, requireOfdNdrRtoReportAccess, async (req, res) => {
   const startedAt = Date.now();
   let queryMs = 0;
   let rowCount = 0;
