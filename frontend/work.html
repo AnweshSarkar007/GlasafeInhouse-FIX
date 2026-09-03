@@ -2297,10 +2297,13 @@
     applyUserAccess();
   }
 
+  function hasCurrentCaseEditAccess() {
+    return currentUser?.ndrOfdRtoAccess === true && currentRow?.assignedToMe === true;
+  }
+
   function applyUserAccess() {
     const canEdit = currentUser?.ndrOfdRtoAccess === true;
-    const assignedToMe = currentRow?.assignedToMe === true;
-    const canEditCurrentCase = canEdit && assignedToMe;
+    const canEditCurrentCase = hasCurrentCaseEditAccess();
 
     csSection.style.display = canEdit ? "block" : "none";
     const canUseRto = canEdit && currentView === "RTO";
@@ -3082,6 +3085,7 @@
 
       const shouldSaveRedispatch = currentView === "RTO";
       const newCaseData = {};
+      const canEditCurrentCase = hasCurrentCaseEditAccess();
       if (canEditCurrentCase) {
         newCaseData.cs_remarks = csRemarks.value;
         newCaseData.cs_notes = csNotes.value.trim();
