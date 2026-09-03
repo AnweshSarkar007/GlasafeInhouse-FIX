@@ -4391,6 +4391,7 @@ app.post("/api/workspace/save", requireAuth, requireNdrOfdRtoAccess, async (req,
     const { order_id_clean, newData: requestedNewData } = req.body;
     const submitted = requestedNewData || {};
     const agentName = req.user.employeeName;
+    const agentRole = req.user.userRole || null;
     const actionId = crypto.randomUUID();
 
     if (!order_id_clean) {
@@ -4506,7 +4507,7 @@ app.post("/api/workspace/save", requireAuth, requireNdrOfdRtoAccess, async (req,
       actionId,
       agentName,
       agentUserId: req.user.id,
-      agentRole: role,
+      agentRole,
       queueType,
       statusAtAction,
       awbAtAction,
@@ -4528,7 +4529,7 @@ app.post("/api/workspace/save", requireAuth, requireNdrOfdRtoAccess, async (req,
         p_order_id_clean: order_id_clean,
         p_action_id: actionId,
         p_employee_name: agentName,
-        p_employee_role: role
+        p_employee_role: agentRole
       });
       if (journeyError) journeyWarning = journeyError.message;
     }

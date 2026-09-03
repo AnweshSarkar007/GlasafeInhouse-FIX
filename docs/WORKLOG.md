@@ -12,6 +12,12 @@ Append-only, newest entry first. Per `CLAUDE.md`'s Worklog protocol: after each 
 
 ---
 
+## 2026-09-03 - Fix undefined workspace role metadata
+- What: Fixed the NDR/OFD/RTO save route using an undefined `role` variable after role-based access checks were removed. The authenticated role is now passed only as audit metadata, while access remains permission-based.
+- Files: `backend/server.js`, `docs/WORKLOG.md`
+- Verification: `node --check backend/server.js`; `git diff --check`; `npm.cmd test` (58 passing).
+- Commit(s): not committed
+
 ## 2026-09-03 - Fix NDR remark save scope error
 - What: Fixed the NDR/OFD/RTO Save handler referencing a local permission variable from `applyUserAccess()`. Shared current-case edit access is now calculated by a helper used by both UI state and save logic.
 - Files: `frontend/work.html`, `docs/WORKLOG.md`
