@@ -6,6 +6,19 @@ require("dotenv").config({
     : path.join(__dirname, "..", ".env")
 });
 
+// Several modules (services/authCore.js among them) build a Supabase client at their own
+// module load, and createClient throws a bare "supabaseUrl is required." when the env is
+// unset - which on a serverless host surfaces only as an opaque FUNCTION_INVOCATION_FAILED.
+// The startup log at the bottom sits inside the `require.main === module` guard and never
+// runs there, so name the missing variables here, before the first require that can throw.
+if (!process.env.SUPABASE_URL || !process.env.SUPABASE_SERVICE_ROLE_KEY || !process.env.JWT_SECRET) {
+  console.error("[startup] Missing required environment variables:", [
+    process.env.SUPABASE_URL ? "" : "SUPABASE_URL",
+    process.env.SUPABASE_SERVICE_ROLE_KEY ? "" : "SUPABASE_SERVICE_ROLE_KEY",
+    process.env.JWT_SECRET ? "" : "JWT_SECRET"
+  ].filter(Boolean).join(", "));
+}
+
 const express = require("express");
 const multer = require("multer");
 const csv = require("csv-parser");
@@ -15,6 +28,7 @@ const bcrypt = require("bcryptjs");
 const jwt = require("jsonwebtoken");
 const cookieParser = require("cookie-parser");
 const cors = require("cors");
+const http = require("http");
 const { createClient } = require("@supabase/supabase-js");
 const reportEngine = require("./services/reportEngine");
 const {
@@ -39,6 +53,17 @@ const {
 } = require("./services/syncService");
 const founderMetrics = require("./services/founderMetrics");
 const incentiveEngine = require("./services/incentiveEngine");
+const {
+  AUTH_COOKIE_NAME,
+  SESSION_MAX_AGE,
+  EMPLOYEE_SELECT_COLUMNS,
+  normalizeUserRole,
+  getJwtSecret,
+  safeUser,
+  loadEmployeeById
+} = require("./services/authCore");
+const chatCore = require("./services/chatCore");
+const { initSocket, emitToUser } = require("./services/socket");
 
 const app = express();
 const PORT = process.env.PORT || 5000;
@@ -179,6 +204,127 @@ function sendFrontendFile(fileName) {
   };
 }
 
+app.get("/api/chat/directory", requireAuth, async (req, res) => {
+  try {
+    const directory = await chatCore.getDirectory(req.user.id);
+    const withPresence = directory.map(emp => ({
+      ...emp,
+      online: onlineUsers.has(emp.id) && onlineUsers.get(emp.id).size > 0
+    }));
+    res.json({ success: true, data: withPresence });
+  } catch (err) {
+    res.status(500).json({ success: false, error: err.message });
+  }
+});
+
+app.get("/api/chat/conversations", requireAuth, async (req, res) => {
+  try {
+    const [conversations, directory] = await Promise.all([
+      chatCore.getConversations(req.user.id),
+      chatCore.getDirectory(req.user.id)
+    ]);
+    const enriched = conversations.map(convo => {
+      const emp = directory.find(e => e.id === convo.peerId);
+      return {
+        ...convo,
+        employee_name: emp ? emp.employee_name : "Unknown",
+        designation: emp ? emp.designation : "",
+        online: onlineUsers.has(convo.peerId) && onlineUsers.get(convo.peerId).size > 0
+      };
+    });
+    res.json({ success: true, data: enriched });
+  } catch (err) {
+    res.status(500).json({ success: false, error: err.message });
+  }
+});
+
+// Hides the conversation from this user's list only. Despite the DELETE verb it
+// removes nothing from chat_messages - the history stays intact.
+app.delete("/api/chat/conversations/:peerId", requireAuth, async (req, res) => {
+  try {
+    await chatCore.hideConversation(req.user.id, req.params.peerId);
+    res.json({ success: true });
+  } catch (err) {
+    res.status(400).json({ success: false, error: err.message });
+  }
+});
+
+app.get("/api/chat/threads/:peerId", requireAuth, async (req, res) => {
+  try {
+    const { peerId } = req.params;
+    const { before, limit } = req.query;
+    const messages = await chatCore.getThreadMessages(req.user.id, peerId, {
+      limit: Math.min(parseInt(limit) || 50, 100),
+      before: before || null
+    });
+    res.json({ success: true, data: messages });
+  } catch (err) {
+    res.status(500).json({ success: false, error: err.message });
+  }
+});
+
+app.get("/api/chat/unread-count", requireAuth, async (req, res) => {
+  try {
+    const counts = await chatCore.getUnreadCounts(req.user.id);
+    res.json({ success: true, ...counts });
+  } catch (err) {
+    res.status(500).json({ success: false, error: err.message });
+  }
+});
+
+app.get("/api/chat/tasks", requireAuth, async (req, res) => {
+  try {
+    const scope = req.query.scope || "assigned-to-me";
+    const assignedToMe = scope === "assigned-to-me";
+    const tasks = await chatCore.getTasks(req.user.id, { assignedToMe });
+    res.json({ success: true, data: tasks });
+  } catch (err) {
+    res.status(500).json({ success: false, error: err.message });
+  }
+});
+
+app.post("/api/chat/messages", requireAuth, async (req, res) => {
+  try {
+    const { recipientId, body } = req.body;
+    const msg = await chatCore.sendMessage(req.user.id, recipientId, body);
+    // Mirrors the socket message:send handler - without this the recipient is
+    // never told, so no badge and no notification.
+    emitToUser(recipientId, "message:new", msg);
+    emitToUser(req.user.id, "message:new", msg);
+    res.json({ success: true, data: msg });
+  } catch (err) {
+    res.status(400).json({ success: false, error: err.message });
+  }
+});
+
+app.post("/api/chat/tasks", requireAuth, async (req, res) => {
+  try {
+    const { recipientId, body } = req.body;
+    const task = await chatCore.assignTask(req.user.id, recipientId, body);
+    emitToUser(recipientId, "task:new", task);
+    // A personal task has the same sender and recipient - emitting to both
+    // rooms would deliver it to the same socket twice.
+    if (recipientId !== req.user.id) {
+      emitToUser(req.user.id, "task:new", task);
+    }
+    res.json({ success: true, data: task });
+  } catch (err) {
+    res.status(400).json({ success: false, error: err.message });
+  }
+});
+
+app.patch("/api/chat/tasks/:id/complete", requireAuth, async (req, res) => {
+  try {
+    const { id } = req.params;
+    const completed = await chatCore.completeTask(id, req.user.id);
+    emitToUser(completed.sender_id, "task:updated", completed);
+    emitToUser(completed.recipient_id, "task:updated", completed);
+    res.json({ success: true, data: completed });
+  } catch (err) {
+    res.status(400).json({ success: false, error: err.message });
+  }
+});
+
 app.get("/", sendFrontendFile("login.html"));
 
 async function requirePageAuth(req, res, next) {
@@ -251,20 +397,7 @@ app.use(express.static(FRONTEND_DIR, {
   }
 }));
 
-const AUTH_COOKIE_NAME = "glasafe_auth";
-const SESSION_MAX_AGE = 12 * 60 * 60 * 1000;
 const VALID_ROLES = ["ADMIN", "NON_ADMIN"];
-
-function normalizeUserRole(value) {
-  return String(value || "").trim().toUpperCase() === "ADMIN" ? "ADMIN" : "NON_ADMIN";
-}
-
-function getJwtSecret() {
-  if (!process.env.JWT_SECRET) {
-    throw new Error("JWT_SECRET missing");
-  }
-  return process.env.JWT_SECRET;
-}
 
 function normalizeEmail(email) {
   return String(email || "").trim().toLowerCase();
@@ -272,41 +405,6 @@ function normalizeEmail(email) {
 
 function normalizeBoolean(value) {
   return value === true || value === "true" || value === "YES" || value === "1";
-}
-
-function safeUser(row) {
-  const userRole = normalizeUserRole(row.user_role);
-  const isAdmin = userRole === "ADMIN";
-  const flag = (column) => isAdmin || row[column] === true;
-  return {
-    id: row.id,
-    employeeName: row.employee_name || "",
-    email: row.email || "",
-    designation: row.designation || "",
-    userRole,
-    uploadPortalAccess: flag("upload_portal_access"),
-    ndrOfdRtoAccess: flag("ndr_ofd_rto_access"),
-    opsWorkspaceAccess: flag("ops_workspace_access"),
-    codWorkspaceAccess: flag("cod_workspace_access"),
-    abcWorkspaceAccess: flag("abc_workspace_access"),
-    csWorkspaceAccess: flag("cs_workspace_access"),
-    codReportAccess: flag("cod_report_access"),
-    abcReportAccess: flag("abc_report_access"),
-    opsReportAccess: flag("ops_report_access"),
-    ofdNdrRtoReportAccess: flag("ofd_ndr_rto_report_access"),
-    userManagementAccess: flag("user_management_access"),
-    remarkDeleteAccess: flag("remark_delete_access"),
-    teamPerformanceAccess: flag("team_performance_access"),
-    founderDashboardAccess: flag("founder_dashboard_access"),
-    isActive: row.is_active === true,
-    codReportTags: Array.isArray(row.cod_report_tags) ? row.cod_report_tags : [],
-    abcReportTags: Array.isArray(row.abc_report_tags) ? row.abc_report_tags : [],
-    codC2pTags: Array.isArray(row.cod_c2p_tags) ? row.cod_c2p_tags : [],
-    csTags: Array.isArray(row.cs_tags) ? row.cs_tags : [],
-    lastLoginAt: row.last_login_at || "",
-    createdAt: row.created_at || "",
-    updatedAt: row.updated_at || ""
-  };
 }
 
 function employeeListRow(row) {
@@ -341,16 +439,7 @@ function employeeListRow(row) {
   };
 }
 
-async function loadEmployeeById(id) {
-  const { data, error } = await supabase
-    .from("employee_users")
-    .select("id, employee_name, email, designation, user_role, upload_portal_access, ndr_ofd_rto_access, ops_workspace_access, cod_workspace_access, abc_workspace_access, cs_workspace_access, cod_report_access, abc_report_access, ops_report_access, ofd_ndr_rto_report_access, user_management_access, remark_delete_access, team_performance_access, founder_dashboard_access, is_active, cod_report_tags, abc_report_tags, cod_c2p_tags, cs_tags, last_login_at, created_at, updated_at")
-    .eq("id", id)
-    .single();
-
-  if (error || !data || data.is_active !== true) return null;
-  return data;
-}
+const onlineUsers = new Map();
 
 async function requireAuth(req, res, next) {
   try {
@@ -437,8 +526,24 @@ function clearAuthCookie(res) {
 }
 
 // Ensure the upload directory exists before multer tries to write to it.
-const uploadDir = path.join(__dirname, "csv", "uploads");
-fs.mkdirSync(uploadDir, { recursive: true });
+// UPLOAD_DIR lets a host with a read-only filesystem point this somewhere writable.
+// Failure to create it must not crash module load - CSV upload is one route, not the
+// whole app.
+// multer's DiskStorage runs its own mkdirSync on `dest`, so the directory must actually
+// exist by the time multer() is called - catching our own mkdir is not enough. Fall back
+// to the OS temp dir when the configured path cannot be created.
+let uploadDir = process.env.UPLOAD_DIR || path.join(__dirname, "csv", "uploads");
+try {
+  fs.mkdirSync(uploadDir, { recursive: true });
+} catch (err) {
+  const fallbackDir = path.join(require("os").tmpdir(), "glasafe-uploads");
+  console.error(
+    "[startup] Could not create upload directory", uploadDir, "-", err.message,
+    "- falling back to", fallbackDir
+  );
+  uploadDir = fallbackDir;
+  fs.mkdirSync(uploadDir, { recursive: true });
+}
 
 const upload = multer({
   dest: uploadDir
@@ -6582,8 +6687,11 @@ app.get("/api/reports/ndr-work-export", requireAuth, requireOfdNdrRtoReportAcces
   }
 });
 
+const server = http.createServer(app);
+initSocket(server);
+
 if (require.main === module) {
-  app.listen(PORT, () => {
+  server.listen(PORT, () => {
     const missingEnvVars = getMissingRequiredEnvVars();
     console.log(`Portal running at http://localhost:${PORT}`);
     if (missingEnvVars.length) {

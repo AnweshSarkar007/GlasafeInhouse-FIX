@@ -1,11 +1,12 @@
-<!DOCTYPE html>
+﻿<!DOCTYPE html>
 <html lang="en">
 <head>
   <meta charset="UTF-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1.0" />
   <title>ABC Workspace</title>
-  <link rel="stylesheet" href="./css/premium-ux.css?v=20260827">
-  <link rel="stylesheet" href="./css/workspace-theme.css?v=20260827">
+  <link rel="stylesheet" href="./css/premium-ux.css?v=20260909">
+  <link rel="stylesheet" href="./css/workspace-theme.css?v=20260909">
+  <link rel="stylesheet" href="./css/chat.css?v=20260909">
   <style>
     * { box-sizing: border-box; margin: 0; padding: 0; }
     /* Author rule so the hidden attribute wins over .field/.panel display rules. */
@@ -786,7 +787,7 @@
             </div>
             <div class="field" id="rcNotesField" style="grid-column: 1 / -1;" hidden>
               <label for="rcNotesInput">Call Notes</label>
-              <textarea id="rcNotesInput" placeholder="Call-count notes — how many times you tried, what happened, next steps"></textarea>
+              <textarea id="rcNotesInput" placeholder="Call-count notes â€” how many times you tried, what happened, next steps"></textarea>
             </div>
             <div class="form-actions">
               <span class="select-count" id="rcSaveStatus">Assign this ticket to yourself before saving.</span>
@@ -807,8 +808,8 @@
   </div>
 </div>
 
-<script src="./js/premium-ux.js?v=20260827"></script>
-<script src="./js/helpers.js?v=20260827"></script>
+<script src="./js/premium-ux.js?v=20260909"></script>
+<script src="./js/helpers.js?v=20260909"></script>
 <script>
   const { escapeHtml, formatMoney, debounce, meetsSearchThreshold } = window.WorkspaceUtils;
 
@@ -2323,5 +2324,10 @@
     await loadOrders({ source: "initial" });
   })();
 </script>
+  <script src="/socket.io/socket.io.js"></script>
+  <script src="./js/chat.js?v=20260909"></script>
 </body>
 </html>
+
+
+

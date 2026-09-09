@@ -207,6 +207,9 @@
 
   window.PremiumUX = {
     toast,
+    // Exported so chat.js can render its richer message popup into the same
+    // bottom-right stack; two stacks would overlap each other.
+    ensureToastStack,
     setButtonLoading,
     setSectionLoading,
     animateRemoval,

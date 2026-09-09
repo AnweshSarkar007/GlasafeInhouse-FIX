@@ -16,7 +16,7 @@ Internal order-operations dashboard for Glasafe, a D2C e-commerce brand (India; 
   - `customers/` - Shopify customer sync flow, currently `customerSync.js`.
   - `storeCredit/` - store-credit-specific enrichment, currently `storeCreditService.js`.
   - `shared/` - helpers reused by multiple Shopify flows, currently `syncConfig.js` and `money.js`.
-- `backend/sql/` - 42 `.sql` files defining the live Postgres schema: one file per RPC/table/view plus shared helper functions. One-off migrations (add-column, backfill, index, diagnostic, cron-setup scripts) are intentionally NOT kept in the repo - they were applied manually and the columns/objects they created are documented by the RPCs that reference them. **Applied manually** - see the hazard callout in [Database](#database-supabase).
+- `backend/sql/` - 39 `.sql` files defining the live Postgres schema: one file per RPC/table/view plus shared helper functions. One-off migrations (add-column, backfill, index, diagnostic, cron-setup scripts) are intentionally NOT kept in the repo - they were applied manually and the columns/objects they created are documented by the RPCs that reference them. **Applied manually** - see the hazard callout in [Database](#database-supabase).
 - `frontend/*.html` - 10 pages, each with shared `<link>`/`<script>` tags plus one large inline `<style>` and one large inline `<script>` (inline-per-page is the accepted status quo - do not extract).
 - `frontend/js/premium-ux.js` -> `window.PremiumUX` / `window.apiFetch` - transport (fetch wrapper with credentials, JSON helper) + UX chrome (toasts, button/section loading states, dialog handling, nav-link highlighting).
 - `frontend/js/helpers.js` -> `window.WorkspaceUtils` - shared formatting/parsing utilities (`escapeHtml`, `formatMoney`, `formatDate`, `parseDbTimestamp`, `debounce`, sort-direction persistence).
@@ -36,6 +36,7 @@ Internal order-operations dashboard for Glasafe, a D2C e-commerce brand (India; 
 | `backend/scripts/fetch-shopify-customers.js` | CLI/server entrypoint for Shopify customer sync | `scripts/` is for runnable commands and wrappers |
 | `backend/scripts/refresh-report-facts.js` | Month-wise live-DB backfill for `report_order_facts`, chunked to avoid timeout-prone full-table refreshes | `scripts/` is for runnable operational commands, and this one is intentionally operator-run |
 | `backend/scripts/test-work-ui.js` | Safe jsdom harness that loads `work.html`, stubs `fetch`, and checks client-side workspace behavior without touching Supabase | It is a manual verification harness, not an application service and not part of the regular test runner |
+| `backend/scripts/test-chat-notify.js` | Safe jsdom harness that boots `chat.js` against a stubbed socket/Notification API and checks the focused-vs-unfocused notification split, cross-tab de-duplication, notification shape, in-page popup, and permission affordances | It is a manual verification harness, not an application service and not part of the regular test runner |
 | `backend/scripts/test-founder-ui.js` | Safe jsdom harness that loads `founder-dashboard.html`, stubs dashboard responses, and checks cancellation-breakdown expansion, refresh preservation, and zero-safe values | It is a manual verification harness, not an application service and not part of the regular test runner |
 | `backend/scripts/test-reports.js` | Manual end-to-end report harness that boots the app, seeds synthetic data in live Supabase, and checks report behavior | It is an operator test script with side effects, so it stays in `scripts/` and outside `npm test` |
 | `backend/scripts/test-workspace-save.js` | Manual live-DB harness for workspace save flows, including temporary users, order mutations, and cleanup | It is a deliberate operational test entrypoint with side effects, not reusable runtime logic |
@@ -85,13 +86,14 @@ From `backend/`:
 - `npm start` -> `node server.js` (Express 5, `PORT` env, default 5000)
 - `npm test` -> `node --test test/*.test.js` (Node's built-in test runner)
 - `node scripts/test-founder-ui.js` -> safe jsdom Founder Dashboard cancellation-breakdown harness (no network/DB access)
+- `node scripts/test-chat-notify.js` -> safe jsdom chat-notification harness (no network/DB access)
 - `npm run sync` -> `node scripts/sync.js` (manual CSV/courier sync)
 - `node scripts/refresh-report-facts.js [--from YYYY-MM] [--to YYYY-MM]` -> month-wise live-DB backfill for `report_order_facts` (deliberate operational script; chunks refresh RPC calls to stay under statement timeouts)
 
 `.env` resolution: `backend/.env` if present, else repo-root `.env` (see `server.js` top).
 
 **Manual harness safety** (`backend/scripts/`, not part of `npm test`):
-- `test-work-ui.js` - **safe**: jsdom-only, `fetch` fully stubbed, no network/DB access.
+- `test-work-ui.js`, `test-chat-notify.js` - **safe**: jsdom-only, `fetch`/socket fully stubbed, no network/DB access.
 - `test-reports.js`, `test-workspace-save.js` - **hit the live Supabase DB** (insert synthetic rows, then clean up). Run only deliberately, never as a routine check.
 - `refresh-report-facts.js` - **hits the live Supabase DB** and can run for several minutes on a full backfill. Use only when explicitly backfilling `report_order_facts`.
 
@@ -101,12 +103,15 @@ From `backend/`:
 - **All deploy config (build/start command, root dir, env vars) lives only in the Render dashboard** - nothing in this repo describes it.
 - **Pushing to `origin/main` auto-deploys.** Commit locally; pushing is always an explicit human decision, never done automatically by an agent.
 - Supabase runs a `pg_cron` job that HTTP-POSTs to `POST /api/internal/sync-shopify-customers` (guarded by `requireCronAuth` / Bearer `CRON_SECRET`) at the Render URL every 12h.
+- **Status check before assuming this is live:** as of 2026-09-09, `glasafe-ops-2.onrender.com`
+  returns `x-render-routing: no-server`, meaning no Render service is currently bound to that
+  hostname. Confirm the service is up before treating it as the running deploy.
 
 ## Database (Supabase)
 
-Postgres, accessed via the service-role key (`@supabase/supabase-js`). Key tables: `employee_users`, `master_orders`, `order_journey_logs`, `order_logs`, `abc_leads`, `report_order_facts`, `daily_agent_team_assignments`, `founder_dashboard_targets`, `founder_monthly_inputs`, `incentive_engine_settings`, `deleted_journey_events`, `shopify`, `shopify_customers`, `delhivery`, `shiprocket`.
+Postgres, accessed via the service-role key (`@supabase/supabase-js`). Key tables: `employee_users`, `master_orders`, `order_journey_logs`, `order_logs`, `abc_leads`, `report_order_facts`, `daily_agent_team_assignments`, `founder_dashboard_targets`, `founder_monthly_inputs`, `incentive_engine_settings`, `deleted_journey_events`, `shopify`, `shopify_customers`, `delhivery`, `shiprocket`, `chat_messages`, `chat_completed_tasks`, `chat_hidden_conversations`.
 
-RPCs (defined in `backend/sql/`, called via `.rpc()`): `get_workspace_orders_paginated`, `get_abc_workspace_orders_paginated`, `save_abc_workspace_case`, `delete_abc_workspace_case`, `get_cod_confirmation_orders_paginated`, `get_ops_workspace_orders_paginated`, `save_workspace_case`, `get_cs_workspace_orders_paginated_v2`, `save_cs_workspace_case`, `record_manual_rto_transition`, `delete_workspace_action`, `update_master_orders`, `update_order_journey_logs`, `update_shopify_customers_last_order_date`, `refresh_report_order_facts`, `get_team_performance_dashboard_v2`, `get_report_summary`, `get_agent_performance_report`, `get_recent_transitions_report`, `get_operations_report`, `get_cod_team_report_v2`, `get_abc_team_report_v2`, `get_ops_team_report`, `get_ofd_ndr_rto_report`, `get_founder_orders_dashboard`, `get_founder_products_dashboard`, `get_founder_customers_dashboard`, `get_founder_pnl_dashboard`, `save_founder_orders_targets`, `get_daily_ndr_work_report`, `get_repeat_customers_paginated`, `save_repeat_customer_case`, `delete_repeat_customer_case`.
+RPCs (defined in `backend/sql/`, called via `.rpc()`): `get_workspace_orders_paginated`, `get_abc_workspace_orders_paginated`, `save_abc_workspace_case`, `delete_abc_workspace_case`, `get_cod_confirmation_orders_paginated`, `get_ops_workspace_orders_paginated`, `save_workspace_case`, `get_cs_workspace_orders_paginated_v2`, `save_cs_workspace_case`, `record_manual_rto_transition`, `delete_workspace_action`, `update_master_orders`, `update_order_journey_logs`, `update_shopify_customers_last_order_date`, `refresh_report_order_facts`, `get_team_performance_dashboard_v2`, `get_report_summary`, `get_agent_performance_report`, `get_recent_transitions_report`, `get_operations_report`, `get_cod_team_report_v2`, `get_abc_team_report_v2`, `get_ops_team_report`, `get_ofd_ndr_rto_report`, `get_founder_orders_dashboard`, `get_founder_products_dashboard`, `get_founder_customers_dashboard`, `get_founder_pnl_dashboard`, `save_founder_orders_targets`, `get_daily_ndr_work_report`, `get_repeat_customers_paginated`, `save_repeat_customer_case`, `delete_repeat_customer_case`, `complete_chat_task`.
 
 > **HAZARD:** `backend/sql/*.sql` is applied **manually** in the Supabase SQL editor - there is no migration runner. Editing a `.sql` file in this repo does **not** change the database. Any RPC/schema change requires running the updated file in the Supabase SQL editor as a separate step, and keeping the file and the deployed function in sync.
 
