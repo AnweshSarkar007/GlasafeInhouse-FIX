@@ -68,7 +68,8 @@ const {
   emitToUser,
   emitToConversation,
   joinConversationRoom,
-  leaveConversationRoom
+  leaveConversationRoom,
+  isUserOnline
 } = require("./services/socket");
 
 const app = express();
@@ -215,7 +216,7 @@ app.get("/api/chat/directory", requireAuth, async (req, res) => {
     const directory = await chatCore.getDirectory(req.user.id);
     const withPresence = directory.map(emp => ({
       ...emp,
-      online: onlineUsers.has(emp.id) && onlineUsers.get(emp.id).size > 0
+      online: isUserOnline(emp.id)
     }));
     res.json({ success: true, data: withPresence });
   } catch (err) {
@@ -239,7 +240,7 @@ async function enrichWithDirectory(conversations, viewerId) {
           userId: id,
           employeeName: emp ? emp.employee_name : "Unknown",
           designation: emp ? emp.designation : "",
-          online: onlineUsers.has(id) && onlineUsers.get(id).size > 0
+          online: isUserOnline(id)
         };
       });
 
@@ -258,7 +259,7 @@ async function enrichWithDirectory(conversations, viewerId) {
       peerId: convo.peerId,
       employee_name: peer ? peer.employee_name : "Unknown",
       designation: peer ? peer.designation : "",
-      online: convo.peerId && onlineUsers.has(convo.peerId) && onlineUsers.get(convo.peerId).size > 0,
+      online: convo.peerId && isUserOnline(convo.peerId),
       members: memberProfiles
     };
   });
@@ -337,10 +338,10 @@ app.post("/api/chat/conversations/:id/leave", requireAuth, async (req, res) => {
 
 app.get("/api/chat/conversations/:id/members", requireAuth, async (req, res) => {
   try {
-    const members = await chatConversations.getConversationMembers(req.params.id);
+    const members = await chatConversations.getConversationMembers(req.params.id, req.user.id);
     res.json({ success: true, data: members });
   } catch (err) {
-    res.status(500).json({ success: false, error: err.message });
+    res.status(/Not a member/i.test(err.message || "") ? 403 : 500).json({ success: false, error: err.message });
   }
 });
 
@@ -360,12 +361,13 @@ app.get("/api/chat/threads/:id", requireAuth, async (req, res) => {
     const { id } = req.params;
     const { before, limit } = req.query;
     const messages = await chatConversations.getThreadMessages(id, {
+      viewerId: req.user.id,
       limit: Math.min(parseInt(limit) || 50, 100),
       before: before || null
     });
     res.json({ success: true, data: messages });
   } catch (err) {
-    res.status(500).json({ success: false, error: err.message });
+    res.status(/Not a member/i.test(err.message || "") ? 403 : 500).json({ success: false, error: err.message });
   }
 });
 
@@ -378,11 +380,22 @@ app.get("/api/chat/unread-count", requireAuth, async (req, res) => {
   }
 });
 
+app.post("/api/chat/conversations/:id/read", requireAuth, async (req, res) => {
+  try {
+    await chatConversations.markConversationRead(req.params.id, req.user.id);
+    res.json({ success: true });
+  } catch (err) {
+    res.status(400).json({ success: false, error: err.message });
+  }
+});
+
 app.get("/api/chat/tasks", requireAuth, async (req, res) => {
   try {
-    const scope = req.query.scope || "assigned-to-me";
-    const assignedToMe = scope === "assigned-to-me";
-    const tasks = await chatCore.getTasks(req.user.id, { assignedToMe });
+    const scope = String(req.query.scope || "assigned-to-me");
+    if (!["self", "assigned-to-me", "others"].includes(scope)) {
+      return res.status(400).json({ success: false, error: "Invalid task scope" });
+    }
+    const tasks = await chatCore.getTasks(req.user.id, { scope });
     res.json({ success: true, data: tasks });
   } catch (err) {
     res.status(500).json({ success: false, error: err.message });
@@ -399,6 +412,29 @@ app.post("/api/chat/messages", requireAuth, async (req, res) => {
     res.json({ success: true, data: msg });
   } catch (err) {
     res.status(400).json({ success: false, error: err.message });
+  }
+});
+
+// Order lookup for task tags. The prefix is deliberately limited to digits so
+// the endpoint can use the indexed order_id_clean prefix search safely.
+app.get("/api/chat/order-search", requireAuth, async (req, res) => {
+  try {
+    const query = String(req.query.q || "").replace(/[^0-9]/g, "");
+    if (query.length < 3) return res.json({ success: true, data: [] });
+    const exact = req.query.exact === "1";
+    let builder = supabase
+      .from("master_orders")
+      .select("order_id_clean, order_id, customer_name, shopify_status, current_status")
+      .order("order_id_clean", { ascending: true })
+      .limit(10);
+    builder = exact
+      ? builder.eq("order_id_clean", query)
+      : builder.ilike("order_id_clean", `${query}%`);
+    const { data, error } = await builder;
+    if (error) throw error;
+    res.json({ success: true, data: data || [] });
+  } catch (err) {
+    res.status(500).json({ success: false, error: err.message });
   }
 });
 
@@ -437,22 +473,33 @@ app.post("/api/chat/messages/attachment", requireAuth, (req, res) => {
         return res.status(400).json({ success: false, error: "Conversation is required" });
       }
 
-      const key = await uploadChatAttachment(conversationId, req.file);
+      // Authorize before allocating a Storage object. Failed authorization
+      // must not leave a public/orphaned upload behind.
+      await chatConversations.requireMembership(conversationId, req.user.id);
 
-      const msg = await chatConversations.sendAttachmentMessage(req.user.id, conversationId, {
-        caption,
-        path: key,
-        name: req.file.originalname,
-        type: req.file.mimetype,
-        size: req.file.size
-      });
-      const attachment_url = chatConversations.attachmentPublicUrl(key);
-      const payload = { ...msg, attachment_url };
+      let key = null;
+      try {
+        key = await uploadChatAttachment(conversationId, req.file);
+        const msg = await chatConversations.sendAttachmentMessage(req.user.id, conversationId, {
+          caption,
+          path: key,
+          name: req.file.originalname,
+          type: req.file.mimetype,
+          size: req.file.size
+        });
+        const attachment_url = await chatConversations.attachmentSignedUrl(key);
+        const payload = { ...msg, attachment_url };
 
-      // Mirrors the existing /api/chat/messages route - the socket handler
-      // renders message:new payloads directly without re-fetching the thread.
-      emitToConversation(conversationId, "message:new", payload);
-      res.json({ success: true, data: payload });
+        // Mirrors the existing /api/chat/messages route - the socket handler
+        // renders message:new payloads directly without re-fetching the thread.
+        emitToConversation(conversationId, "message:new", payload);
+        res.json({ success: true, data: payload });
+      } catch (err) {
+        if (key) {
+          await supabase.storage.from(chatConversations.ATTACHMENT_BUCKET).remove([key]).catch(() => {});
+        }
+        throw err;
+      }
     } catch (err) {
       res.status(400).json({ success: false, error: err.message });
     }
@@ -461,8 +508,11 @@ app.post("/api/chat/messages/attachment", requireAuth, (req, res) => {
 
 app.post("/api/chat/tasks", requireAuth, async (req, res) => {
   try {
-    const { recipientId, body, conversationId } = req.body;
-    const task = await chatCore.assignTask(req.user.id, recipientId, body, conversationId || null);
+    const { recipientId, body, conversationId, linkedOrderId } = req.body;
+    if (conversationId) {
+      await chatConversations.requireDirectConversation(conversationId, req.user.id, recipientId);
+    }
+    const task = await chatCore.assignTask(req.user.id, recipientId, body, conversationId || null, null, linkedOrderId || null);
     emitToUser(recipientId, "task:new", task);
     // A personal task has the same sender and recipient - emitting to both
     // rooms would deliver it to the same socket twice.
@@ -484,7 +534,7 @@ app.post("/api/chat/tasks/attachment", requireAuth, (req, res) => {
       return res.status(400).json({ success: false, error: chatUploadErrorMessage(uploadErr) });
     }
     try {
-      const { recipientId, conversationId, caption } = req.body;
+      const { recipientId, conversationId, caption, linkedOrderId } = req.body;
       // Every allowed attachment type can be a task file; chatUpload's filter
       // has already rejected anything else (req.file is then missing).
       if (!req.file) {
@@ -498,22 +548,30 @@ app.post("/api/chat/tasks/attachment", requireAuth, (req, res) => {
       }
       // The file is stored under this conversation's prefix, so the sender has
       // to actually be in it before anything is written to Storage.
-      await chatConversations.requireMembership(conversationId, req.user.id);
+      await chatConversations.requireDirectConversation(conversationId, req.user.id, recipientId);
 
-      const key = await uploadChatAttachment(conversationId, req.file);
-      const task = await chatCore.assignTask(req.user.id, recipientId, caption, conversationId, {
-        path: key,
-        name: req.file.originalname,
-        type: req.file.mimetype,
-        size: req.file.size
-      });
-      const payload = { ...task, attachment_url: chatConversations.attachmentPublicUrl(key) };
+      let key = null;
+      try {
+        key = await uploadChatAttachment(conversationId, req.file);
+        const task = await chatCore.assignTask(req.user.id, recipientId, caption, conversationId, {
+          path: key,
+          name: req.file.originalname,
+          type: req.file.mimetype,
+          size: req.file.size
+        }, linkedOrderId || null);
+        const payload = { ...task, attachment_url: await chatConversations.attachmentSignedUrl(key) };
 
-      emitToUser(recipientId, "task:new", payload);
-      if (recipientId !== req.user.id) {
-        emitToUser(req.user.id, "task:new", payload);
+        emitToUser(recipientId, "task:new", payload);
+        if (recipientId !== req.user.id) {
+          emitToUser(req.user.id, "task:new", payload);
+        }
+        res.json({ success: true, data: payload });
+      } catch (err) {
+        if (key) {
+          await supabase.storage.from(chatConversations.ATTACHMENT_BUCKET).remove([key]).catch(() => {});
+        }
+        throw err;
       }
-      res.json({ success: true, data: payload });
     } catch (err) {
       res.status(400).json({ success: false, error: err.message });
     }
@@ -523,10 +581,23 @@ app.post("/api/chat/tasks/attachment", requireAuth, (req, res) => {
 app.patch("/api/chat/tasks/:id/complete", requireAuth, async (req, res) => {
   try {
     const { id } = req.params;
-    const completed = await chatCore.completeTask(id, req.user.id);
+    const completed = await chatCore.completeTask(id, req.user.id, req.body?.completionNote);
     emitToUser(completed.sender_id, "task:updated", completed);
-    emitToUser(completed.recipient_id, "task:updated", completed);
+    if (completed.recipient_id !== completed.sender_id) emitToUser(completed.recipient_id, "task:updated", completed);
     res.json({ success: true, data: completed });
+  } catch (err) {
+    res.status(400).json({ success: false, error: err.message });
+  }
+});
+
+app.post("/api/chat/tasks/:id/acknowledge", requireAuth, async (req, res) => {
+  try {
+    const acknowledged = await chatCore.acknowledgeTask(req.params.id, req.user.id);
+    emitToUser(acknowledged.sender_id, "task:updated", acknowledged);
+    if (acknowledged.recipient_id !== acknowledged.sender_id) {
+      emitToUser(acknowledged.recipient_id, "task:updated", acknowledged);
+    }
+    res.json({ success: true, data: acknowledged });
   } catch (err) {
     res.status(400).json({ success: false, error: err.message });
   }
@@ -645,8 +716,6 @@ function employeeListRow(row) {
     updated_at: row.updated_at || ""
   };
 }
-
-const onlineUsers = new Map();
 
 async function requireAuth(req, res, next) {
   try {

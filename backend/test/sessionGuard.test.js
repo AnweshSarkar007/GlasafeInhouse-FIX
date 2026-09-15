@@ -31,11 +31,11 @@ function runGuard({ navType, legacyType, pathname = "/work.html", search = "?x=1
   return { calls, style };
 }
 
-test("a reload sends the tab to login with the page as next, before page scripts run", () => {
+test("a reload preserves the authenticated page session", () => {
   const { calls, style } = runGuard({ navType: "reload" });
-  assert.deepEqual(calls.replace, ["/login.html?next=%2Fwork.html%3Fx%3D1"]);
-  assert.equal(calls.stop, 1);
-  assert.equal(style.visibility, "hidden");
+  assert.deepEqual(calls.replace, []);
+  assert.equal(calls.stop, 0);
+  assert.equal(style.visibility, undefined);
 });
 
 test("ordinary navigation, new tabs and Back/Forward are left alone", () => {
@@ -47,8 +47,8 @@ test("ordinary navigation, new tabs and Back/Forward are left alone", () => {
   }
 });
 
-test("browsers without Navigation Timing L2 fall back to performance.navigation", () => {
-  assert.deepEqual(runGuard({ legacyType: 1 }).calls.replace, ["/login.html?next=%2Fwork.html%3Fx%3D1"]);
+test("browsers without Navigation Timing L2 also preserve refresh sessions", () => {
+  assert.deepEqual(runGuard({ legacyType: 1 }).calls.replace, []);
   assert.deepEqual(runGuard({ legacyType: 0 }).calls.replace, []);
   assert.deepEqual(runGuard({}).calls.replace, []);
 });

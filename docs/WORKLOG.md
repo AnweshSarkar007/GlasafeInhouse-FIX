@@ -10,6 +10,47 @@ Append-only, newest entry first. Per `CLAUDE.md`'s Worklog protocol: after each 
 - Commit(s): <hash> <subject>
 ```
 
+## 2026-09-15 - Preserve sessions on page refresh and remove upload cache
+- What: Removed the refresh-to-login behavior from the compatibility session guard and updated its regression tests. Deleted 191 ignored temporary CSV upload artifacts from `backend/csv/uploads` (~314 MB); reusable source, schema, test, and application files were retained.
+- Files: `frontend/js/session-guard.js`, `frontend/*.html`, `backend/test/sessionGuard.test.js`, `backend/csv/uploads/`, `docs/WORKLOG.md`
+- Verification: `npm.cmd test` from `backend/`; `git diff --check`.
+- Commit(s): not committed
+
+## 2026-09-15 - Keep chat open while selecting linked orders
+- What: Prevented order suggestion and linked-order chip clicks from reaching the panel outside-click closer, so selecting or removing an order link no longer closes the chat window.
+- Files: `frontend/js/chat.js`, `docs/WORKLOG.md`
+- Verification: `node --check frontend/js/chat.js`; `node scripts/test-chat-notify.js` from `backend/` (127 passed, 0 failed); `git diff --check`.
+- Commit(s): not committed
+
+## 2026-09-15 - Add order-linked task workflow and completion review
+- What: Reused `chat_messages` and `chat_completed_tasks` to add optional order links, order-prefix search, Self/Assigned-to-me/Others task views, completion notes, and assigner acknowledgement for delegated work. Added the migration RPCs/indexes without introducing a task table.
+- Files: `backend/services/chatCore.js`, `backend/services/socket.js`, `backend/server.js`, `backend/sql/add_chat_task_metadata.sql`, `frontend/js/chat.js`, `frontend/css/chat.css`, `frontend/*.html`, `CLAUDE.md`
+- Verification: `node --check` for changed JS; `npm.cmd test` from `backend/` (77 passed); `git diff --check`.
+- Commit(s): not committed
+
+## 2026-09-15 - Fix stale chat thread rendering during navigation
+- What: Chat now clears the previous thread immediately, shows a loading state, and discards late responses from older conversation requests. Older-message pagination also captures its conversation/cursor before fetching so a quick thread switch cannot render results into the wrong chat.
+- Files: `frontend/js/chat.js`, `frontend/css/chat.css`, `docs/WORKLOG.md`
+- Verification: `node --check frontend/js/chat.js`; `node scripts/test-chat-notify.js` from `backend/` (127 passed, 0 failed); `git diff --check`.
+- Commit(s): not committed
+
+## 2026-09-15 - Refine chat panel visual design and resizing
+- What: Reworked the chat panel into a compact 420x600 surface with calmer typography, spacing, rounded surfaces, lighter borders, a single-line growing composer, and a more restrained hierarchy for conversations, messages, tasks, and controls. Removed the left and bottom resize edges; the bottom-left corner grip now resizes both dimensions and is hidden on mobile, where chat remains full-screen.
+- Files: `frontend/css/chat.css`, `frontend/js/chat.js`, `frontend/*.html`, `backend/scripts/test-chat-notify.js`
+- Verification: `node --check frontend/js/chat.js`; `npm.cmd test` from `backend/` (77 passed); `node scripts/test-chat-notify.js` from `backend/` (127 passed, 0 failed); `git diff --check`.
+- Commit(s): not committed
+
+## 2026-09-15 - Implement chat security, performance, storage, and UX fixes
+- What: Hardened conversation/member authorization, task conversation checks, private signed attachment URLs with orphan cleanup, atomic text-message/unread RPC paths, shared presence state, lazy Socket.IO loading, cached auth lookup, and local socket state updates that avoid redundant reloads. Tightened the responsive chat panel/composer, added input length guards, documented the new SQL/env setup, and updated the notification harness for assignee-only task-list refreshes.
+- Files: `backend/server.js`, `backend/services/chatConversations.js`, `backend/services/chatCore.js`, `backend/services/socket.js`, `backend/sql/get_chat_unread_counts.sql`, `backend/sql/send_chat_message.sql`, `backend/sql/add_chat_message_attachments.sql`, `backend/.env.example`, `frontend/js/chat.js`, `frontend/js/premium-ux.js`, `frontend/css/chat.css`, `frontend/*.html`, `README.md`, `CLAUDE.md`, `backend/scripts/test-chat-notify.js`
+- Verification: `npm.cmd test` from `backend/` (77 passed); `node backend/scripts/test-chat-notify.js` (129 passed, 0 failed); Node syntax checks for changed JS files. SQL changes are not live until manually run in Supabase.
+- Commit(s): not committed
+
+## 2026-09-15 - Audit chat architecture, performance, schema, and UX
+- What: Completed a read-only end-to-end review of the shared chat widget, REST and Socket.IO flows, Supabase data layer/SQL, attachment storage, tests, and responsive/accessibility design. Confirmed high-priority authorization gaps on thread/member reads, N+1 unread queries and redundant client refreshes, a split presence-state bug, public attachment exposure, non-atomic conversation/message writes, legacy code/schema/indexes, and several UX/error-state weaknesses; no application code or production data was changed.
+- Files: `frontend/js/chat.js`, `frontend/css/chat.css`, `frontend/*.html`, `backend/server.js`, `backend/services/chatCore.js`, `backend/services/chatConversations.js`, `backend/services/socket.js`, `backend/sql/*chat*.sql`, `backend/test/chatConversations.test.js`, `backend/scripts/test-chat-notify.js`, `README.md`, `docs/WORKLOG.md`
+- Verification: `npm.cmd test` (77 passed); `node scripts/test-chat-notify.js` (129 passed); read-only live Supabase schema/count/bucket and aggregate integrity checks (no message bodies printed). Dedicated browser rendering was unavailable in this session, so visual findings are source- and harness-based rather than a live screenshot review.
+- Commit(s): not committed
 
 ## 2026-09-15 - Fix the 6 failing [RESIZE] checks in the chat harness
 - What: Two `[RESIZE]` blocks in `test-chat-notify.js` opened the panel, stored a 384x540 baseline, then clicked `#chatToggle` once "to re-open" - but the toggle closes an open panel, so the baseline was never applied and the drag started from chat.js's hard-coded 768x1080 fallback (848px / 658px instead of 464px / 540px). It passed before only because that fallback used to be 384x540, until the panel defaults were doubled. The tests now click close then open. No app behaviour change; also corrected the stale "(384x540)" defaults comment in `chat.js`.

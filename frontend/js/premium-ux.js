@@ -1,5 +1,6 @@
 (function () {
   const prefersReducedMotion = window.matchMedia && window.matchMedia("(prefers-reduced-motion: reduce)").matches;
+  let currentUserPromise = null;
 
   function ensureToastStack() {
     let stack = document.querySelector(".ux-toast-stack");
@@ -118,6 +119,8 @@
   // GET /api/auth/me -> user object, or null if unauthenticated/unreachable.
   // Never redirects, never throws.
   async function fetchCurrentUser() {
+    if (currentUserPromise) return currentUserPromise;
+    currentUserPromise = (async () => {
     try {
       const res = await apiFetch("/api/auth/me");
       const result = await res.json();
@@ -126,6 +129,8 @@
     } catch {
       return null;
     }
+    })();
+    return currentUserPromise;
   }
 
   // Show/hide the shared nav links based on the current user's permissions.

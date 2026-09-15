@@ -1,5 +1,6 @@
 ((window) => {
   let socket = null;
+  let socketClientPromise = null;
   let currentUser = null;
   // currentThread.id is a conversation id (not a peer id) everywhere in this
   // file now. For a 1:1 thread, currentThread.peerId carries the other
@@ -10,6 +11,11 @@
   let conversations = [];
   let unreadCounts = { totalUnread: 0, byConversation: {} };
   let tasks = [];
+  let taskScope = "assigned-to-me";
+  let threadLinkedOrder = null;
+  let personalLinkedOrder = null;
+  let orderSearchTimer = null;
+  let orderSearchVersion = 0;
   let hasConnectedOnce = false;
   let directoryLoaded = false;
   let unreadPollTimer = null;
@@ -18,6 +24,9 @@
   let oldestMessageCursor = null;
   let hasMoreOlderMessages = true;
   let isLoadingOlderMessages = false;
+  // Monotonically invalidates thread fetches when the user switches chats or
+  // a newer refresh starts before an older response returns.
+  let threadLoadVersion = 0;
   // Checked state for the group-creation modal's member list.
   let selectedGroupMemberIds = new Set();
   // The file staged for the next send (from the attach button or a drop) -
@@ -348,6 +357,8 @@
             </button>
             <input type="file" id="chatAttachInput" accept=".pdf,.csv,.xls,.xlsx,image/png,image/jpeg,image/gif,image/webp" hidden>
           </div>
+          <div class="chat-order-chip" id="chatOrderChip" hidden></div>
+          <div class="chat-order-suggestions" id="chatOrderSuggestions" hidden></div>
           <div class="chat-attach-preview" id="chatAttachPreview" hidden></div>
           <div class="chat-thread-actions">
             <button type="button" class="chat-send-btn chat-btn-outline" id="chatAssignBtn">Assign Task</button>
@@ -369,15 +380,20 @@
       </div>
     </div>
     <div class="chat-panel__body" data-view="tasks" style="display: none;">
+      <div class="chat-task-tabs" id="chatTaskTabs" role="tablist" aria-label="Task views">
+        <button type="button" class="chat-task-tab" data-task-scope="self">Self</button>
+        <button type="button" class="chat-task-tab active" data-task-scope="assigned-to-me">Assigned to me</button>
+        <button type="button" class="chat-task-tab" data-task-scope="others">Others</button>
+      </div>
       <div class="chat-task-new" id="chatTaskNew" hidden>
         <input type="text" class="chat-input-field" id="chatTaskInput" placeholder="New task...">
         <button class="chat-send-btn" id="chatTaskSave">Save</button>
       </div>
+      <div class="chat-order-chip" id="chatPersonalOrderChip" hidden></div>
+      <div class="chat-order-suggestions" id="chatPersonalOrderSuggestions" hidden></div>
       <div class="chat-tasks-list" id="chatTasksList"></div>
     </div>
-    <button type="button" class="chat-resize-handle chat-resize-handle--left" data-resize="left" aria-hidden="true" tabindex="-1" title="Drag to widen"></button>
-    <button type="button" class="chat-resize-handle chat-resize-handle--bottom" data-resize="bottom" aria-hidden="true" tabindex="-1" title="Drag to grow taller"></button>
-    <button type="button" class="chat-resize-handle chat-resize-handle--corner" data-resize="corner" aria-hidden="true" tabindex="-1" title="Drag to resize"></button>
+    <button type="button" class="chat-resize-handle chat-resize-handle--corner" aria-hidden="true" tabindex="-1" title="Drag to resize"></button>
   </div>
 </div>
     `;
@@ -405,6 +421,7 @@
     const taskNew = document.getElementById("chatTaskNew");
     const taskInput = document.getElementById("chatTaskInput");
     const taskSave = document.getElementById("chatTaskSave");
+    const taskTabs = document.querySelectorAll(".chat-task-tab");
     const participantsToggle = document.getElementById("chatParticipantsToggle");
     const groupBtn = document.getElementById("chatGroupBtn");
     const groupModal = document.getElementById("chatGroupModal");
@@ -424,6 +441,7 @@
     });
 
     document.addEventListener("click", (e) => {
+      if (e.target && e.target.closest && e.target.closest(".chat-order-suggestions, .chat-order-chip")) return;
       if (widget.classList.contains("open") && !widget.contains(e.target)) {
         closeChatPanel();
       }
@@ -443,6 +461,8 @@
       switchToView("tasks");
       taskNew.hidden = false;
       taskInput.value = "";
+      personalLinkedOrder = null;
+      renderOrderChip("personal");
       taskInput.focus();
     });
 
@@ -455,6 +475,11 @@
         hideNewTaskRow();
       }
     });
+    taskTabs.forEach((tab) => tab.addEventListener("click", () => {
+      taskScope = tab.dataset.taskScope;
+      taskTabs.forEach((item) => item.classList.toggle("active", item === tab));
+      renderTasksList();
+    }));
 
     threadBack.addEventListener("click", () => {
       currentThread = null;
@@ -514,6 +539,13 @@
 
     sendBtn.addEventListener("click", sendMessage);
     assignBtn.addEventListener("click", assignFromThread);
+    const resizeComposer = () => {
+      msgInput.style.height = "44px";
+      msgInput.style.height = `${Math.min(msgInput.scrollHeight, 96)}px`;
+    };
+    msgInput.addEventListener("input", resizeComposer);
+    msgInput.addEventListener("input", () => searchOrderSuggestions(msgInput, "thread"));
+    taskInput.addEventListener("input", () => searchOrderSuggestions(taskInput, "personal"));
     msgInput.addEventListener("keydown", (e) => {
       if (e.key === "Enter" && !e.shiftKey) {
         e.preventDefault();
@@ -604,28 +636,27 @@
 
   // ---- Manual panel resize --------------------------------------------------
 
-  // The panel is right- and top-anchored (`.chat-panel` in chat.css), so "wide"
-  // means its left edge moving left and "tall" means its bottom edge moving
-  // down. Everything here touches only #chatPanel's two sizing custom
-  // properties and localStorage - no other feature reads either.
+  // The panel is right- and top-anchored (`.chat-panel` in chat.css), so the
+  // bottom-left corner grows it left and down. Everything here touches only
+  // #chatPanel's two sizing custom properties and localStorage.
 
   // Ceiling for width uses the live viewport: at mount (or on a later window
-  // resize) a stored 920px on a 1024px screen with the nav's other buttons
+  // resize) a stored 560px on a 1024px screen with the nav's other buttons
   // still needs room, so the stored value is a preference, never a guarantee.
   function panelSizeCeilings() {
     const vw = window.innerWidth || 0;
     const vh = window.innerHeight || 0;
     return {
-      w: Math.min(920, Math.max(0, vw - 40)),
-      h: Math.min(980, Math.max(0, vh - 110))
+      w: Math.min(560, Math.max(0, vw - 40)),
+      h: Math.min(760, Math.max(0, vh - 110))
     };
   }
 
   function clampPanelSize(w, h) {
     const ceil = panelSizeCeilings();
     return {
-      w: Math.min(ceil.w, Math.max(320, Math.round(w))),
-      h: Math.min(ceil.h, Math.max(360, Math.round(h)))
+      w: Math.min(ceil.w, Math.max(340, Math.round(w))),
+      h: Math.min(ceil.h, Math.max(420, Math.round(h)))
     };
   }
 
@@ -637,7 +668,7 @@
   }
 
   // Read once per widget mount; a malformed or clamped-out stored value simply
-  // falls through to the CSS defaults (768x1080).
+  // falls through to the CSS defaults (420x600).
   function applyStoredPanelSize() {
     try {
       const raw = window.localStorage.getItem(PANEL_SIZE_KEY);
@@ -677,10 +708,6 @@
     }
   }
 
-  function panelResizeCursorClass(dir) {
-    return dir === "left" ? "chat-resizing-ew" : dir === "bottom" ? "chat-resizing-ns" : "chat-resizing-nwse";
-  }
-
   // Pointer Events rather than mouse events: one code path covers mouse,
   // touch and pen (the handles also carry touch-action: none so a touch drag
   // is never mistaken for a page scroll).
@@ -691,26 +718,26 @@
     panel.dataset.resizeWired = "true";
 
     const start = { x: 0, y: 0, w: 0, h: 0 };
-    let active = null;
+    let active = false;
 
     const onMove = (e) => {
       if (!active) return;
-      const dx = start.x - e.clientX; // left handle: wider = further left
-      const dy = e.clientY - start.y; // bottom handle: taller = further down
+      const dx = start.x - e.clientX;
+      const dy = e.clientY - start.y;
       const next = clampPanelSize(
-        active === "bottom" ? start.w : start.w + dx,
-        active === "left" ? start.h : start.h + dy
+        start.w + dx,
+        start.h + dy
       );
       applyPanelSize(next.w, next.h);
     };
 
     const onUp = () => {
       if (!active) return;
-      const width = parseFloat(panel.style.getPropertyValue("--chat-panel-w")) || 768;
-      const height = parseFloat(panel.style.getPropertyValue("--chat-panel-h")) || 1080;
-      active = null;
+      const width = parseFloat(panel.style.getPropertyValue("--chat-panel-w")) || 420;
+      const height = parseFloat(panel.style.getPropertyValue("--chat-panel-h")) || 600;
+      active = false;
       panel.classList.remove("chat-panel--resizing");
-      document.body.classList.remove("chat-resizing-ew", "chat-resizing-ns", "chat-resizing-nwse");
+      document.body.classList.remove("chat-resizing-nwse");
       try {
         document.removeEventListener("pointermove", onMove);
         document.removeEventListener("pointerup", onUp);
@@ -721,28 +748,26 @@
       storePanelSize(width, height);
     };
 
-    const onDown = (dir) => (e) => {
+    const onDown = (e) => {
       if (e.button !== undefined && e.button !== 0) return;
       // Match the drag origin against the CURRENT size (the inline custom
       // property, not a stale start snapshot).
-      const width = parseFloat(panel.style.getPropertyValue("--chat-panel-w")) || panel.offsetWidth || 768;
-      const height = parseFloat(panel.style.getPropertyValue("--chat-panel-h")) || panel.offsetHeight || 1080;
+      const width = parseFloat(panel.style.getPropertyValue("--chat-panel-w")) || panel.offsetWidth || 420;
+      const height = parseFloat(panel.style.getPropertyValue("--chat-panel-h")) || panel.offsetHeight || 600;
       start.x = e.clientX;
       start.y = e.clientY;
       start.w = width;
       start.h = height;
-      active = dir;
+      active = true;
       panel.classList.add("chat-panel--resizing");
-      document.body.classList.add(panelResizeCursorClass(dir));
+      document.body.classList.add("chat-resizing-nwse");
       document.addEventListener("pointermove", onMove);
       document.addEventListener("pointerup", onUp);
       document.addEventListener("pointercancel", onUp);
       e.preventDefault();
     };
 
-    panel.querySelectorAll(".chat-resize-handle").forEach((handle) => {
-      handle.addEventListener("pointerdown", onDown(handle.dataset.resize));
-    });
+    panel.querySelector(".chat-resize-handle--corner")?.addEventListener("pointerdown", onDown);
   }
 
   function closeChatPanel() {
@@ -796,6 +821,8 @@
     const input = document.getElementById("chatTaskInput");
     if (row) row.hidden = true;
     if (input) input.value = "";
+    personalLinkedOrder = null;
+    renderOrderChip("personal");
   }
 
   // The Chat tab has three mutually exclusive sub-views; keeping the toggling in
@@ -1185,6 +1212,111 @@
     }
   }
 
+  function orderToken(value) {
+    const match = String(value || "").match(/(?:^|\s)\/(\d{3,})$/);
+    return match ? match[1] : null;
+  }
+
+  function renderOrderChip(type) {
+    const selected = type === "thread" ? threadLinkedOrder : personalLinkedOrder;
+    const chip = document.getElementById(type === "thread" ? "chatOrderChip" : "chatPersonalOrderChip");
+    if (!chip) return;
+    chip.hidden = !selected;
+    chip.innerHTML = selected ? `Linked order <strong>#${escapeHtml(selected.order_id_clean)}</strong><button type="button" aria-label="Remove order link">&times;</button>` : "";
+    if (selected) chip.querySelector("button").addEventListener("click", (event) => {
+      event.preventDefault();
+      event.stopPropagation();
+      if (type === "thread") threadLinkedOrder = null; else personalLinkedOrder = null;
+      renderOrderChip(type);
+    });
+  }
+
+  function hideOrderSuggestions(type) {
+    const el = document.getElementById(type === "thread" ? "chatOrderSuggestions" : "chatPersonalOrderSuggestions");
+    if (el) { el.hidden = true; el.innerHTML = ""; }
+  }
+
+  async function searchOrderSuggestions(input, type) {
+    const prefix = orderToken(input.value);
+    const el = document.getElementById(type === "thread" ? "chatOrderSuggestions" : "chatPersonalOrderSuggestions");
+    if (!el || !prefix || prefix.length < 3) { hideOrderSuggestions(type); return; }
+    clearTimeout(orderSearchTimer);
+    const version = ++orderSearchVersion;
+    orderSearchTimer = setTimeout(async () => {
+      try {
+        const res = await window.PremiumUX.apiJson(`/api/chat/order-search?q=${encodeURIComponent(prefix)}`);
+        if (version !== orderSearchVersion) return;
+        const rows = res.data || [];
+        el.innerHTML = rows.length ? rows.map((row) => `<button type="button" data-order="${escapeHtml(row.order_id_clean)}"><strong>#${escapeHtml(row.order_id_clean)}</strong><span>${escapeHtml(row.customer_name || row.shopify_status || "Order")}</span></button>`).join("") : '<div class="chat-order-empty">No matching orders</div>';
+        el.hidden = false;
+        el.querySelectorAll("button[data-order]").forEach((button) => button.addEventListener("click", (event) => {
+          event.preventDefault();
+          event.stopPropagation();
+          const row = rows.find((item) => item.order_id_clean === button.dataset.order);
+          if (type === "thread") threadLinkedOrder = row; else personalLinkedOrder = row;
+          input.value = input.value.replace(/(?:^|\s)\/\d{3,}$/, "").trimEnd() + " ";
+          hideOrderSuggestions(type); renderOrderChip(type); input.focus();
+        }));
+      } catch (_) { hideOrderSuggestions(type); }
+    }, 250);
+  }
+
+  async function resolveTaskOrder(value, selected) {
+    if (selected) return selected.order_id_clean;
+    const token = orderToken(value);
+    if (!token) return null;
+    const res = await window.PremiumUX.apiJson(`/api/chat/order-search?q=${encodeURIComponent(token)}&exact=1`);
+    if ((res.data || []).length !== 1) throw new Error("Select a matching order before assigning the task");
+    return res.data[0].order_id_clean;
+  }
+
+  function renderTaskOrder(task) {
+    return task.linked_order_id ? `<div class="chat-task-order">Order #${escapeHtml(task.linked_order_id)}</div>` : "";
+  }
+
+  function wireTaskAcknowledgements(container) {
+    container.querySelectorAll(".chat-task-acknowledge").forEach((button) => button.addEventListener("click", () => acknowledgeTask(button.dataset.taskId)));
+  }
+
+  // Socket events already contain enough data to update the sidebar. Keep the
+  // current tab responsive and avoid re-fetching every conversation/count on
+  // every message (the old path produced an N+1 query storm).
+  function applyMessageToLocalState(msg) {
+    if (!msg || !msg.conversation_id) return;
+    const convo = conversations.find((item) => item.id === msg.conversation_id);
+    if (!convo) {
+      loadConversations();
+      loadUnreadCounts();
+      return;
+    }
+    convo.lastMessage = msg.body || (msg.attachment_name ? `📎 ${msg.attachment_name}` : "");
+    convo.lastMessageAt = msg.created_at;
+    convo.lastMessageSenderId = msg.sender_id;
+    const isOpen = currentThread && currentThread.id === msg.conversation_id;
+    if (msg.sender_id !== currentUser.id && !isOpen) {
+      convo.unread = (convo.unread || 0) + 1;
+      unreadCounts.totalUnread += 1;
+      unreadCounts.byConversation[msg.conversation_id] =
+        (unreadCounts.byConversation[msg.conversation_id] || 0) + 1;
+      updateBadge();
+    }
+    renderConversations();
+  }
+
+  async function markCurrentConversationRead(conversationId) {
+    if (!conversationId) return;
+    try {
+      if (socket && socket.connected) {
+        socket.emit("thread:read", { conversationId });
+      } else {
+        await window.PremiumUX.apiJson(`/api/chat/conversations/${conversationId}/read`, { method: "POST" });
+        await loadUnreadCounts();
+      }
+    } catch (err) {
+      console.error("[chat] mark read error:", err);
+    }
+  }
+
   function updateBadge() {
     const badge = document.getElementById("chatBadge");
     if (unreadCounts.totalUnread > 0) {
@@ -1339,8 +1471,15 @@
     oldestMessageCursor = null;
     hasMoreOlderMessages = true;
     isLoadingOlderMessages = false;
+    threadLinkedOrder = null;
+    renderOrderChip("thread");
     clearStagedFile();
     showChatSubview("thread");
+    const msgsEl = document.getElementById("chatThreadMessages");
+    if (msgsEl) {
+      msgsEl.setAttribute("aria-busy", "true");
+      msgsEl.innerHTML = '<div class="chat-empty-state chat-loading-state">Loading messages…</div>';
+    }
     document.getElementById("chatHeaderAvatar").textContent = initials(name);
     document.getElementById("chatThreadName").textContent = name;
 
@@ -1410,12 +1549,19 @@
   }
 
   async function loadThreadMessages() {
+    const conversationId = currentThread && currentThread.id;
+    if (!conversationId) return;
+    const requestVersion = ++threadLoadVersion;
     try {
       const res = await window.PremiumUX.apiJson(
-        `/api/chat/threads/${currentThread.id}?limit=${THREAD_PAGE_SIZE}`
+        `/api/chat/threads/${conversationId}?limit=${THREAD_PAGE_SIZE}`
       );
       const messages = res.data || [];
       const msgsEl = document.getElementById("chatThreadMessages");
+      // A different thread may have been opened while this request was in
+      // flight. Never let the older response paint over the active thread.
+      if (requestVersion !== threadLoadVersion || !currentThread || currentThread.id !== conversationId) return;
+      msgsEl.setAttribute("aria-busy", "false");
       // A full page back means there may be more; a short page means we've
       // already hit the start of the thread.
       hasMoreOlderMessages = messages.length === THREAD_PAGE_SIZE;
@@ -1430,12 +1576,17 @@
         .map((msg) => renderMessage(msg))
         .join("");
       wireTaskCheckboxes(msgsEl);
+      wireTaskAcknowledgements(msgsEl);
       msgsEl.scrollTop = msgsEl.scrollHeight;
 
-      if (socket && socket.connected) {
-        socket.emit("thread:read", { conversationId: currentThread.id });
-      }
+      await markCurrentConversationRead(conversationId);
     } catch (err) {
+      if (requestVersion !== threadLoadVersion || !currentThread || currentThread.id !== conversationId) return;
+      const msgsEl = document.getElementById("chatThreadMessages");
+      if (msgsEl) {
+        msgsEl.setAttribute("aria-busy", "false");
+        msgsEl.innerHTML = '<div class="chat-empty-state">Could not load messages</div>';
+      }
       console.error("[chat] loadThreadMessages error:", err);
     }
   }
@@ -1446,14 +1597,17 @@
   async function loadOlderMessages() {
     if (isLoadingOlderMessages || !hasMoreOlderMessages || !currentThread || !oldestMessageCursor) return;
     isLoadingOlderMessages = true;
+    const conversationId = currentThread.id;
+    const before = oldestMessageCursor;
     const msgsEl = document.getElementById("chatThreadMessages");
     const prevScrollHeight = msgsEl.scrollHeight;
     const prevScrollTop = msgsEl.scrollTop;
     try {
       const res = await window.PremiumUX.apiJson(
-        `/api/chat/threads/${currentThread.id}?limit=${THREAD_PAGE_SIZE}&before=${encodeURIComponent(oldestMessageCursor)}`
+        `/api/chat/threads/${conversationId}?limit=${THREAD_PAGE_SIZE}&before=${encodeURIComponent(before)}`
       );
       const messages = res.data || [];
+      if (!currentThread || currentThread.id !== conversationId || oldestMessageCursor !== before) return;
       hasMoreOlderMessages = messages.length === THREAD_PAGE_SIZE;
       if (messages.length) {
         oldestMessageCursor = messages[0].created_at;
@@ -1501,6 +1655,9 @@
     <span>${heading}</span>
   </label>
   ${renderAttachment(msg)}
+  ${renderTaskOrder(msg)}
+  ${isDone && msg.completion_note ? `<div class="chat-task-completion">${escapeHtml(msg.completion_note)}</div>` : ""}
+  ${isOwn && isDone && msg.sender_id !== msg.recipient_id ? `<button type="button" class="chat-task-acknowledge" data-task-id="${msg.id}">Acknowledge</button>` : ""}
   <div class="chat-task-meta">
     <span class="chat-status-pill ${isDone ? "done" : "open"}">${isDone ? "Done" : "Open"}</span>
     <span class="chat-message-time">${time}</span>
@@ -1564,8 +1721,8 @@
   // conversationId is optional and cosmetic - it is what makes a task assigned
   // from an open 1:1 thread also render inline in that thread (getThreadMessages
   // filters strictly by conversation_id). A personal task passes none.
-  async function createTask(recipientId, body, conversationId) {
-    const payload = { recipientId, body, conversationId: conversationId || null };
+  async function createTask(recipientId, body, conversationId, linkedOrderId) {
+    const payload = { recipientId, body, conversationId: conversationId || null, linkedOrderId: linkedOrderId || null };
     if (socket && socket.connected) {
       await new Promise((resolve, reject) => {
         socket.emit("task:assign", payload, (res) => {
@@ -1598,19 +1755,23 @@
     try {
       const payload = { conversationId: currentThread.id, body };
       if (socket && socket.connected) {
-        socket.emit("message:send", payload, (res) => {
-          if (!res.success) {
-            window.PremiumUX.toast("Failed to send message", "error");
-          }
+        await new Promise((resolve, reject) => {
+          socket.emit("message:send", payload, (res) => {
+            if (res && res.success) resolve(res.data);
+            else reject(new Error((res && res.error) || "Failed to send message"));
+          });
         });
       } else {
         await window.PremiumUX.apiJson("/api/chat/messages", { method: "POST", body: JSON.stringify(payload) });
+        await loadThreadMessages();
+        await loadConversations();
       }
       input.value = "";
-      await loadThreadMessages();
-      loadConversations();
+      input.style.height = "44px";
+      threadLinkedOrder = null;
+      renderOrderChip("thread");
     } catch (err) {
-      window.PremiumUX.toast("Error sending message", "error");
+      window.PremiumUX.toast(err.message || "Error sending message", "error");
     } finally {
       setComposerBusy(false);
     }
@@ -1643,9 +1804,12 @@
       }
 
       input.value = "";
+      input.style.height = "44px";
       clearStagedFile();
-      await loadThreadMessages();
-      loadConversations();
+      if (!(socket && socket.connected)) {
+        await loadThreadMessages();
+        await loadConversations();
+      }
     } catch (err) {
       window.PremiumUX.toast(err.message || "Error sending attachment", "error");
     } finally {
@@ -1666,10 +1830,16 @@
 
     setComposerBusy(true);
     try {
-      await createTask(currentThread.peerId, body, currentThread.id);
+      const linkedOrderId = await resolveTaskOrder(body, threadLinkedOrder);
+      await createTask(currentThread.peerId, body, currentThread.id, linkedOrderId);
       input.value = "";
-      await loadThreadMessages();
-      loadConversations();
+      input.style.height = "44px";
+      threadLinkedOrder = null;
+      renderOrderChip("thread");
+      if (!(socket && socket.connected)) {
+        await loadThreadMessages();
+        await loadConversations();
+      }
     } catch (err) {
       window.PremiumUX.toast("Error assigning task", "error");
     } finally {
@@ -1691,6 +1861,8 @@
       formData.append("recipientId", currentThread.peerId);
       formData.append("conversationId", currentThread.id);
       formData.append("caption", caption);
+      const linkedOrderId = await resolveTaskOrder(caption, threadLinkedOrder);
+      if (linkedOrderId) formData.append("linkedOrderId", linkedOrderId);
       formData.append("file", file);
 
       const response = await window.apiFetch("/api/chat/tasks/attachment", {
@@ -1703,13 +1875,16 @@
       }
 
       input.value = "";
+      input.style.height = "44px";
       clearStagedFile();
+      threadLinkedOrder = null;
+      renderOrderChip("thread");
       // With the socket up, the route's task:new event already reloads this
       // thread and the Tasks list (socket.on("task:new")) - refreshing here too
       // would fetch both twice. Tasks don't touch the conversation list.
       if (!(socket && socket.connected)) {
         await loadThreadMessages();
-        renderTasksList();
+        await renderTasksList();
       }
     } catch (err) {
       window.PremiumUX.toast(err.message || "Error assigning task", "error");
@@ -1731,8 +1906,11 @@
     btn.disabled = true;
     try {
       // A personal task is assigned to yourself.
-      await createTask(currentUser.id, body);
-      await renderTasksList();
+      const linkedOrderId = await resolveTaskOrder(body, personalLinkedOrder);
+      await createTask(currentUser.id, body, null, linkedOrderId);
+      personalLinkedOrder = null;
+      renderOrderChip("personal");
+      if (!(socket && socket.connected)) await renderTasksList();
     } catch (err) {
       window.PremiumUX.toast("Error saving task", "error");
     } finally {
@@ -1743,7 +1921,7 @@
   async function renderTasksList() {
     const el = document.getElementById("chatTasksList");
     try {
-      const assigned = await window.PremiumUX.apiJson("/api/chat/tasks?scope=assigned-to-me");
+      const assigned = await window.PremiumUX.apiJson(`/api/chat/tasks?scope=${encodeURIComponent(taskScope)}`);
       tasks = assigned.data || [];
       updateTasksBadge();
 
@@ -1753,21 +1931,24 @@
       }
       el.innerHTML = tasks
         .map((task) => {
-          // Completed tasks are archived and deleted, so every row here is open.
-          // A personal task is assigned to yourself, so there is no "from".
           const isPersonal = task.sender_id === task.recipient_id;
-          const from = isPersonal ? "Personal" : `From: ${escapeHtml(peerName(task.sender_id))}`;
+          const isDone = task.task_status === "done";
+          const canMarkDone = !isDone && task.recipient_id === currentUser.id;
+          const from = isPersonal ? "Personal" : (task.sender_id === currentUser.id ? `Assigned to: ${escapeHtml(peerName(task.recipient_id))}` : `From: ${escapeHtml(peerName(task.sender_id))}`);
           const time = formatChatTime(task.created_at);
           return `
 <div class="chat-task-item">
   <div class="chat-task-item-from">${from}</div>
   <label class="chat-task-check">
-    <input type="checkbox" data-task-id="${task.id}">
+    <input type="checkbox" data-task-id="${task.id}" ${isDone ? "checked disabled" : canMarkDone ? "" : "disabled"}>
     <span class="chat-task-item-body">${task.body ? escapeHtml(task.body) : taskFileLabel(task.attachment_type).row}</span>
   </label>
   ${renderAttachment(task)}
+  ${renderTaskOrder(task)}
+  ${isDone && task.completion_note ? `<div class="chat-task-completion">${escapeHtml(task.completion_note)}</div>` : ""}
+  ${taskScope === "others" && isDone ? `<button type="button" class="chat-task-acknowledge" data-task-id="${task.id}">Acknowledge</button>` : ""}
   <div class="chat-task-meta">
-    <span class="chat-status-pill open">Open</span>
+    <span class="chat-status-pill ${isDone ? "done" : "open"}">${isDone ? "Done · review pending" : "Open"}</span>
     <span class="chat-message-time">${time}</span>
   </div>
 </div>
@@ -1775,6 +1956,7 @@
         })
         .join("");
       wireTaskCheckboxes(el);
+      wireTaskAcknowledgements(el);
     } catch (err) {
       console.error("[chat] renderTasksList error:", err);
       el.innerHTML = '<div class="chat-empty-state">Error loading tasks</div>';
@@ -1809,17 +1991,19 @@
   }
 
   async function markTaskDone(taskId) {
+    const completionNote = window.prompt("What was completed? (optional)", "");
+    if (completionNote === null) { revertTaskCheckbox(); return; }
     try {
       if (socket && socket.connected) {
         // task:updated refreshes the thread and the list for both sides.
-        socket.emit("task:complete", { taskId }, (res) => {
+        socket.emit("task:complete", { taskId, completionNote: completionNote.trim() || null }, (res) => {
           if (!res || !res.success) {
             reportTaskDoneFailure(res && res.error);
             revertTaskCheckbox();
           }
         });
       } else {
-        await window.PremiumUX.apiJson(`/api/chat/tasks/${taskId}/complete`, { method: "PATCH" });
+        await window.PremiumUX.apiJson(`/api/chat/tasks/${taskId}/complete`, { method: "PATCH", body: JSON.stringify({ completionNote: completionNote.trim() || null }) });
         if (currentThread) await loadThreadMessages();
         renderTasksList();
       }
@@ -1829,16 +2013,43 @@
     }
   }
 
-  function connectSocket() {
+  async function acknowledgeTask(taskId) {
+    try {
+      if (socket && socket.connected) {
+        await new Promise((resolve, reject) => socket.emit("task:acknowledge", { taskId }, (res) => res && res.success ? resolve(res.data) : reject(new Error((res && res.error) || "Could not acknowledge task"))));
+      } else {
+        await window.PremiumUX.apiJson(`/api/chat/tasks/${taskId}/acknowledge`, { method: "POST" });
+      }
+      await renderTasksList();
+      if (currentThread) await loadThreadMessages();
+    } catch (err) { window.PremiumUX.toast(err.message || "Could not acknowledge task", "error"); }
+  }
+
+  function loadSocketClient() {
+    if (typeof io === "function") return Promise.resolve(true);
+    if (socketClientPromise) return socketClientPromise;
+    socketClientPromise = new Promise((resolve) => {
+      const script = document.createElement("script");
+      script.src = "/socket.io/socket.io.js";
+      script.async = true;
+      script.onload = () => resolve(typeof io === "function");
+      script.onerror = () => resolve(false);
+      document.head.appendChild(script);
+    });
+    return socketClientPromise;
+  }
+
+  async function connectSocket() {
     if (socket) return;
 
-    // /socket.io/socket.io.js is served by the socket.io server, which only
-    // exists on a long-running host. Bail out quietly rather than throwing.
-    if (typeof io !== "function") {
+    const loaded = await loadSocketClient();
+    if (!loaded) {
       console.warn("[chat] socket.io client unavailable - realtime chat disabled");
       return;
     }
 
+    // /socket.io/socket.io.js is served by the socket.io server, which only
+    // exists on a long-running host. Bail out quietly rather than throwing.
     socket = io({ withCredentials: true });
 
     socket.on("connect", () => {
@@ -1882,12 +2093,13 @@
         const msgsEl = document.getElementById("chatThreadMessages");
         msgsEl.insertAdjacentHTML("beforeend", renderMessage(msg));
         wireTaskCheckboxes(msgsEl);
+        wireTaskAcknowledgements(msgsEl);
         msgsEl.scrollTop = msgsEl.scrollHeight;
+        // Receiving while the thread is visible should clear the watermark,
+        // including when this message arrived after the initial thread load.
+        markCurrentConversationRead(conversationId);
       }
-      loadUnreadCounts();
-      // Unconditional: the list and its unread counts must be right the instant
-      // the panel opens, so this is deliberately not gated on visibility.
-      loadConversations();
+      applyMessageToLocalState(msg);
 
       if (!isOwn) {
         // The socket only ever delivers this into rooms the viewer is a member
@@ -1929,9 +2141,9 @@
       ) {
         loadThreadMessages();
       }
-      // Unconditional: this is what refreshes the Tasks badge, which matters
-      // most while the user is looking at some other tab.
-      renderTasksList();
+      // Only the assignee's task list changes. The sender still gets the
+      // thread refresh above, but fetching their unchanged Tasks tab is wasted.
+      if (task.recipient_id === currentUser.id) renderTasksList();
 
       if (task.recipient_id === currentUser.id && task.sender_id !== currentUser.id) {
         loadUnreadCounts();

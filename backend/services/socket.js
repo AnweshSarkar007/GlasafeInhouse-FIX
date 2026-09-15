@@ -7,11 +7,12 @@ const {
   loadEmployeeById,
   safeUser
 } = require("./authCore");
-const { assignTask, completeTask } = require("./chatCore");
+const { assignTask, completeTask, acknowledgeTask } = require("./chatCore");
 const {
   sendMessage: sendConversationMessage,
   markConversationRead,
-  getUnreadCounts
+  getUnreadCounts,
+  requireDirectConversation
 } = require("./chatConversations");
 const { supabase } = require("./authCore");
 
@@ -23,6 +24,10 @@ let ioRef = null;
 
 function conversationRoom(conversationId) {
   return `conversation:${conversationId}`;
+}
+
+function isUserOnline(userId) {
+  return onlineUsers.has(userId) && onlineUsers.get(userId).size > 0;
 }
 
 async function joinUserToTheirConversations(socket, userId) {
@@ -89,7 +94,14 @@ function initSocket(httpServer) {
     const userRoom = `user:${userId}`;
 
     socket.join(userRoom);
-    joinUserToTheirConversations(socket, userId).catch(() => {});
+    joinUserToTheirConversations(socket, userId).catch((err) => {
+      console.error("[chat] conversation room join failed", { userId, message: err.message });
+      // A transient Supabase failure must not leave a connected client
+      // permanently deaf to group/direct broadcasts.
+      setTimeout(() => {
+        if (socket.connected) joinUserToTheirConversations(socket, userId).catch(() => {});
+      }, 2000);
+    });
 
     if (!onlineUsers.has(userId)) {
       onlineUsers.set(userId, new Set());
@@ -115,8 +127,11 @@ function initSocket(httpServer) {
 
     socket.on("task:assign", async (payload, callback) => {
       try {
-        const { recipientId, body, conversationId } = payload;
-        const task = await assignTask(userId, recipientId, body, conversationId || null);
+        const { recipientId, body, conversationId, linkedOrderId } = payload;
+        if (conversationId) {
+          await requireDirectConversation(conversationId, userId, recipientId);
+        }
+        const task = await assignTask(userId, recipientId, body, conversationId || null, null, linkedOrderId || null);
 
         // A personal task has the same sender and recipient - emitting to both
         // rooms would deliver it to the same socket twice.
@@ -133,17 +148,30 @@ function initSocket(httpServer) {
 
     socket.on("task:complete", async (payload, callback) => {
       try {
-        const { taskId } = payload;
-        // The task is archived and deleted by this call; `updated` is the archive
-        // record, which carries sender_id/recipient_id purely for routing.
-        const updated = await completeTask(taskId, userId);
+        const { taskId, completionNote } = payload;
+        // Delegated tasks stay live as done until the assigner acknowledges them;
+        // personal tasks are archived immediately. Both payloads carry routing IDs.
+        const updated = await completeTask(taskId, userId, completionNote);
 
         const senderRoom = `user:${updated.sender_id}`;
         const recipientRoom = `user:${updated.recipient_id}`;
 
         io.to(senderRoom).emit("task:updated", updated);
-        io.to(recipientRoom).emit("task:updated", updated);
+        if (updated.recipient_id !== updated.sender_id) io.to(recipientRoom).emit("task:updated", updated);
 
+        if (callback) callback({ success: true, data: updated });
+      } catch (err) {
+        if (callback) callback({ success: false, error: err.message });
+      }
+    });
+
+    socket.on("task:acknowledge", async (payload, callback) => {
+      try {
+        const updated = await acknowledgeTask(payload.taskId, userId);
+        io.to(`user:${updated.sender_id}`).emit("task:updated", updated);
+        if (updated.recipient_id !== updated.sender_id) {
+          io.to(`user:${updated.recipient_id}`).emit("task:updated", updated);
+        }
         if (callback) callback({ success: true, data: updated });
       } catch (err) {
         if (callback) callback({ success: false, error: err.message });
@@ -214,4 +242,4 @@ function leaveConversationRoom(conversationId, userId) {
   ioRef.in(`user:${userId}`).socketsLeave(conversationRoom(conversationId));
 }
 
-module.exports = { initSocket, emitToUser, emitToConversation, joinConversationRoom, leaveConversationRoom };
+module.exports = { initSocket, emitToUser, emitToConversation, joinConversationRoom, leaveConversationRoom, isUserOnline };

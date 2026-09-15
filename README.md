@@ -4,7 +4,7 @@ This document covers only the chat feature: direct messages, task assignments, p
 
 ## What the chat provides
 
-- One-to-one employee conversations. Group channels are not supported.
+- One-to-one employee conversations and named group conversations.
 - Live direct messages with Socket.IO.
 - Task assignment from a conversation or as a personal task.
 - An open-task list with recipient-only completion.
@@ -25,6 +25,7 @@ The chat widget is injected into authenticated application pages by `frontend/js
 | Path | Responsibility |
 |---|---|
 | `backend/services/chatCore.js` | Supabase reads/writes and chat business rules |
+| `backend/services/chatConversations.js` | Conversation membership, group/direct threads, pagination, unread state, and signed attachment URLs |
 | `backend/services/socket.js` | Socket.IO authentication, rooms, presence, and live events |
 | `backend/server.js` | Authenticated REST endpoints and Socket.IO server startup |
 | `frontend/js/chat.js` | Chat widget, rendering, REST calls, Socket.IO listeners, and UI actions |
@@ -32,8 +33,12 @@ The chat widget is injected into authenticated application pages by `frontend/js
 | `backend/sql/create_chat_messages.sql` | Live message and task table plus indexes |
 | `backend/sql/create_chat_completed_tasks.sql` | Completed-task archive and atomic completion RPC |
 | `backend/sql/create_chat_hidden_conversations.sql` | Per-user conversation dismissal table |
+| `backend/sql/create_chat_conversations.sql` | Direct/group conversation rows and denormalized sidebar preview |
+| `backend/sql/create_chat_conversation_members.sql` | Membership, roles, read watermarks, and per-user hiding |
+| `backend/sql/get_chat_unread_counts.sql` | Single-query unread-count RPC |
+| `backend/sql/send_chat_message.sql` | Atomic text-message insert and sidebar-preview update |
 
-Every authenticated page that exposes the shared chat widget loads `chat.css`, `/socket.io/socket.io.js`, and `chat.js`.
+Every authenticated page that exposes the shared chat widget loads `chat.css` and `chat.js`. The Socket.IO client is loaded lazily only when the Chat panel is opened.
 
 ## Data model
 
@@ -52,6 +57,7 @@ This is the live table for both messages and tasks.
 | `read_at` | Timestamp when a recipient-side item was marked read |
 | `created_at` | Creation timestamp |
 | `completed_at` | Legacy/task completion timestamp when present |
+| `conversation_id` | Direct or group conversation containing the item; null only for personal tasks or legacy rows |
 
 Tasks remain in `chat_messages` while open. Completion moves them atomically to `chat_completed_tasks` and removes them from the live table, so completed tasks disappear from the Tasks tab and thread.
 
@@ -71,6 +77,8 @@ The `complete_chat_task(p_task_id, p_user_id)` Postgres function:
 
 This stores `(user_id, peer_id, hidden_at)` for a conversation dismissed from one user's list. It never deletes messages. If a newer message arrives after `hidden_at`, the conversation automatically appears again.
 
+This is retained only for legacy peer-based rows. Active conversation hiding uses `chat_conversation_members.hidden_at`.
+
 ## Message and task flows
 
 ### Sending a message
@@ -78,7 +86,7 @@ This stores `(user_id, peer_id, hidden_at)` for a conversation dismissed from on
 1. The user opens an existing conversation or selects an employee from the compose picker.
 2. `chat.js` sends `message:send` over Socket.IO when connected.
 3. If Socket.IO is unavailable, it sends `POST /api/chat/messages`.
-4. `chatCore.sendMessage()` validates the body and recipient, then inserts a `kind='message'` row.
+4. `send_chat_message()` validates membership and atomically inserts the row plus updates the conversation preview (with a compatibility fallback until the RPC is installed).
 5. Socket.IO emits `message:new` to both user rooms.
 6. The recipient's thread, unread count, conversation preview, toast, and optional browser notification update.
 
@@ -103,7 +111,7 @@ The server calls `complete_chat_task`. Completion is atomic, and `task:updated` 
 
 ## Conversation behavior
 
-`getConversations()` reads up to the newest 500 messages involving the current user, folds them into one row per peer, and keeps the newest message as the preview. Results include:
+`getConversationsForUser()` reads the user's conversation memberships and denormalized previews. Unread totals use `get_chat_unread_counts()` when installed, with a compatibility fallback. Results include:
 
 - Peer ID and employee name.
 - Last message text and timestamp.
@@ -125,11 +133,13 @@ All endpoints require the normal authenticated session cookie.
 | `GET` | `/api/chat/directory` | Active employees other than the current user, with presence |
 | `GET` | `/api/chat/conversations` | Current user's recent conversations, enriched with employee details and presence |
 | `DELETE` | `/api/chat/conversations/:peerId` | Hide one conversation from the current user's list |
-| `GET` | `/api/chat/threads/:peerId` | Fetch a thread; supports `limit` and `before` query parameters |
+| `GET` | `/api/chat/conversations/:id/members` | Fetch members, only for a current member |
+| `POST` | `/api/chat/conversations/:id/read` | Mark a current member's conversation read (REST fallback) |
+| `GET` | `/api/chat/threads/:id` | Fetch a member's thread; supports `limit` and `before` query parameters |
 | `GET` | `/api/chat/unread-count` | Return `totalUnread` and unread counts grouped by sender |
 | `GET` | `/api/chat/tasks?scope=assigned-to-me` | Fetch open tasks assigned to the current user |
 | `GET` | `/api/chat/tasks?scope=assigned-by-me` | Fetch open tasks assigned by the current user |
-| `POST` | `/api/chat/messages` | Create a direct message with `{ recipientId, body }` |
+| `POST` | `/api/chat/messages` | Create a conversation message with `{ conversationId, body }` |
 | `POST` | `/api/chat/tasks` | Create a task with `{ recipientId, body }` |
 | `PATCH` | `/api/chat/tasks/:id/complete` | Complete a task as its recipient |
 
@@ -149,10 +159,10 @@ The server authenticates the `glasafe_auth` cookie during the Socket.IO handshak
 
 | Event | Payload | Purpose |
 |---|---|---|
-| `message:send` | `{ recipientId, body }` | Send a direct message |
+| `message:send` | `{ conversationId, body }` | Send a conversation message |
 | `task:assign` | `{ recipientId, body }` | Assign an open task |
 | `task:complete` | `{ taskId }` | Complete a task as the recipient |
-| `thread:read` | `{ peerId }` | Mark the current two-person thread read |
+| `thread:read` | `{ conversationId }` | Mark the current member's conversation read |
 
 The first three events accept acknowledgement callbacks shaped like:
 
@@ -170,10 +180,10 @@ or:
 
 | Event | Payload | Purpose |
 |---|---|---|
-| `message:new` | Inserted `chat_messages` row | Refresh a thread, conversation list, and unread counts |
+| `message:new` | Inserted `chat_messages` row | Patch the open thread/sidebar and update unread state locally |
 | `task:new` | Inserted task row | Refresh task list and notify the recipient |
 | `task:updated` | Archived task plus routing IDs | Remove a completed task from live views |
-| `unread:sync` | `{ totalUnread, byPeer }` | Synchronize unread badges |
+| `unread:sync` | `{ totalUnread, byConversation }` | Synchronize unread badges |
 | `presence:update` | `{ userId, online }` | Update directory and conversation presence |
 
 Presence is tracked in memory with a map of connected socket IDs. A user is online while at least one socket is connected.
@@ -182,11 +192,13 @@ Presence is tracked in memory with a map of connected socket IDs. A user is onli
 
 The chat SQL files are applied manually in the Supabase SQL editor:
 
-1. Run `create_chat_messages.sql`.
-2. Run `create_chat_completed_tasks.sql`.
-3. Run `create_chat_hidden_conversations.sql`.
+1. Run the existing conversation/table SQL in its documented order: `create_chat_conversations.sql`, `create_chat_conversation_members.sql`, then `create_chat_messages.sql`.
+2. Run the attachment SQL files and the existing `create_chat_completed_tasks.sql` function setup.
+3. Run `get_chat_unread_counts.sql`.
+4. Run `send_chat_message.sql`.
+5. Set the `GlasafeOPS` Storage bucket private (or create a private bucket and set `CHAT_ATTACHMENT_BUCKET` in Render). Chat responses now use five-minute signed URLs.
 
-The SQL must be applied before using task completion or conversation dismissal. Editing the files in the repository does not update the live database automatically.
+The SQL must be applied before using the optimized paths. Editing the files in the repository does not update the live database automatically. Keep the Storage bucket private before considering attachment access protected.
 
 The optional backfill at the bottom of `create_chat_completed_tasks.sql` moves legacy rows where `kind='task'` and `task_status='done'` into the archive. It deletes those live rows, so it should only be run deliberately.
 

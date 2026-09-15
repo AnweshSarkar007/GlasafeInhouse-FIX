@@ -377,16 +377,15 @@ async function run() {
     check("stored height applied (clamped to the viewport ceiling)",
       panel.style.getPropertyValue("--chat-panel-h") === "658px",
       panel.style.getPropertyValue("--chat-panel-h"));
-    check("resize handles exist (left/bottom/corner)", panel.querySelectorAll(".chat-resize-handle").length === 3,
+    check("one corner resize handle exists", panel.querySelectorAll(".chat-resize-handle").length === 1,
       panel.querySelectorAll(".chat-resize-handle").length);
     check("other storage keys untouched", t.storage.getItem("glasafe-chat-notified") === null,
       t.storage.getItem("glasafe-chat-notified"));
     t.win.close();
   }
 
-  // Dragging the left handle right→left widens the panel leftward (its right
-  // edge is anchored under the Chat button); the bottom handle grows downward.
-  console.log("\n[RESIZE] dragging the left and bottom edges resizes and persists");
+  // The panel's single bottom-left corner handle changes both dimensions.
+  console.log("\n[RESIZE] corner drag resizes and persists");
   {
     const t = await buildTab();
     const doc = t.doc;
@@ -400,46 +399,33 @@ async function run() {
     // is re-applied to the inline vars before the drag starts. The toggle is a
     // toggle: the panel is open here, so it takes a close click then an open
     // click. A single click only closes it, leaving the drag to start from
-    // chat.js's 768x1080 fallback instead of this baseline.
-    t.storage.setItem("glasafe-chat-panel-size", JSON.stringify({ w: 384, h: 540 }));
+    // chat.js's 420x600 fallback instead of this baseline.
+    t.storage.setItem("glasafe-chat-panel-size", JSON.stringify({ w: 420, h: 600 }));
     doc.getElementById("chatToggle").click();
     doc.getElementById("chatToggle").click();
     await delay(10);
-    pointerDownOn(t.win, panel.querySelector(".chat-resize-handle--left"), 500, 100);
-    firePointer(t.win, doc, "pointermove", 420, 130);
+    pointerDownOn(t.win, panel.querySelector(".chat-resize-handle--corner"), 500, 500);
+    firePointer(t.win, doc, "pointermove", 420, 530);
     firePointer(t.win, doc, "pointerup", 0, 0);
     await delay(10);
-    check("left-edge drag widens the panel", panel.style.getPropertyValue("--chat-panel-w") === "464px",
+    check("corner drag widens the panel", panel.style.getPropertyValue("--chat-panel-w") === "500px",
       panel.style.getPropertyValue("--chat-panel-w"));
-    check("left-edge drag does not change the height", panel.style.getPropertyValue("--chat-panel-h") === "540px",
+    check("corner drag grows the panel taller", panel.style.getPropertyValue("--chat-panel-h") === "630px",
       panel.style.getPropertyValue("--chat-panel-h"));
-    check("dragged size persisted", t.storage.getItem("glasafe-chat-panel-size") === JSON.stringify({ w: 464, h: 540 }),
+    check("dragged size persisted", t.storage.getItem("glasafe-chat-panel-size") === JSON.stringify({ w: 500, h: 630 }),
       t.storage.getItem("glasafe-chat-panel-size"));
 
-    pointerDownOn(t.win, panel.querySelector(".chat-resize-handle--bottom"), 100, 500);
-    firePointer(t.win, doc, "pointermove", 130, 620);
-    firePointer(t.win, doc, "pointerup", 0, 0);
-    await delay(10);
-    // 540 + 120 = 660, clamped to the 658px viewport ceiling (1024x768 jsdom).
-    check("bottom-edge drag grows the panel taller", panel.style.getPropertyValue("--chat-panel-h") === "658px",
-      panel.style.getPropertyValue("--chat-panel-h"));
-    check("bottom-edge drag does not change the width", panel.style.getPropertyValue("--chat-panel-w") === "464px",
-      panel.style.getPropertyValue("--chat-panel-w"));
-
-    // Corner drag right+up shrinks both axes (left edge follows right, bottom
-    // edge follows up). Baseline after the bottom drag above is 464x658.
+    // A second drag right and up shrinks both dimensions from the new baseline.
     pointerDownOn(t.win, panel.querySelector(".chat-resize-handle--corner"), 500, 500);
     firePointer(t.win, doc, "pointermove", 560, 440);
     firePointer(t.win, doc, "pointerup", 0, 0);
     await delay(10);
-    check("corner drag resizes both axes", panel.style.getPropertyValue("--chat-panel-w") === "404px" &&
-      panel.style.getPropertyValue("--chat-panel-h") === "598px",
+    check("corner drag shrinks both axes", panel.style.getPropertyValue("--chat-panel-w") === "440px" &&
+      panel.style.getPropertyValue("--chat-panel-h") === "570px",
       panel.style.getPropertyValue("--chat-panel-w") + " x " + panel.style.getPropertyValue("--chat-panel-h"));
 
     check("resizing flag cleared after pointerup", panel.classList.contains("chat-panel--resizing") === false);
-    check("cursor class cleared after pointerup", doc.body.classList.contains("chat-resizing-ew") === false &&
-      doc.body.classList.contains("chat-resizing-ns") === false &&
-      doc.body.classList.contains("chat-resizing-nwse") === false);
+    check("cursor class cleared after pointerup", doc.body.classList.contains("chat-resizing-nwse") === false);
     t.win.close();
   }
 
@@ -454,7 +440,7 @@ async function run() {
     doc.getElementById("chatToggle").click();
     await delay(20);
 
-    pointerDownOn(t.win, panel.querySelector(".chat-resize-handle--left"), 500, 100, 2);
+    pointerDownOn(t.win, panel.querySelector(".chat-resize-handle--corner"), 500, 100, 2);
     firePointer(t.win, doc, "pointermove", 300, 130);
     firePointer(t.win, doc, "pointerup", 0, 0);
     await delay(10);
@@ -463,23 +449,23 @@ async function run() {
 
     // Close then re-open (see the note in the previous block) so the stored
     // baseline is actually applied before dragging.
-    t.storage.setItem("glasafe-chat-panel-size", JSON.stringify({ w: 384, h: 540 }));
+    t.storage.setItem("glasafe-chat-panel-size", JSON.stringify({ w: 420, h: 600 }));
     doc.getElementById("chatToggle").click();
     doc.getElementById("chatToggle").click();
     await delay(10);
-    pointerDownOn(t.win, panel.querySelector(".chat-resize-handle--left"), 500, 100);
-    // jsdom's viewport is 1024x768, so the ceilings are 920x914 - both clamps
+    pointerDownOn(t.win, panel.querySelector(".chat-resize-handle--corner"), 500, 100);
+    // jsdom's viewport is 1024x768, so the ceilings are 560x658 - both clamps
     // below land on the fixed minimum/maximum, not a viewport edge.
-    firePointer(t.win, doc, "pointermove", 5000, 130);   // far right: past the 320px minimum
+    firePointer(t.win, doc, "pointermove", 5000, 130);   // far right: past the 340px minimum
     await delay(5);
-    check("width clamped to the 320px minimum", panel.style.getPropertyValue("--chat-panel-w") === "320px",
+    check("width clamped to the 340px minimum", panel.style.getPropertyValue("--chat-panel-w") === "340px",
       panel.style.getPropertyValue("--chat-panel-w"));
-    firePointer(t.win, doc, "pointermove", -200, 130);   // far left: past the 920px maximum
+    firePointer(t.win, doc, "pointermove", -200, 130);   // far left: past the 560px maximum
     firePointer(t.win, doc, "pointerup", 0, 0);
     await delay(10);
-    check("width clamped to the 920px maximum", panel.style.getPropertyValue("--chat-panel-w") === "920px",
+    check("width clamped to the 560px maximum", panel.style.getPropertyValue("--chat-panel-w") === "560px",
       panel.style.getPropertyValue("--chat-panel-w"));
-    check("clamped size persisted", t.storage.getItem("glasafe-chat-panel-size") === JSON.stringify({ w: 920, h: 540 }),
+    check("clamped size persisted", t.storage.getItem("glasafe-chat-panel-size") === JSON.stringify({ w: 560, h: 630 }),
       t.storage.getItem("glasafe-chat-panel-size"));
 
     const corruptBefore = t.storage.getItem("glasafe-chat-panel-size");
@@ -641,7 +627,8 @@ async function run() {
     // Tasks list until that event arrives, exactly as in a real browser.
     check("no duplicate refresh while the socket is connected",
       !t.doc.querySelector("#chatTasksList .chat-task-item"));
-    t.fire("task:new", { ...imageTask, id: "img-task-sent", sender_id: ME, recipient_id: PEER });
+    // Tasks are listed only for the assignee; simulate the recipient's socket event.
+    t.fire("task:new", { ...imageTask, id: "img-task-sent", sender_id: PEER, recipient_id: ME });
     await waitFor(() => t.doc.querySelector("#chatTasksList .chat-task-item"));
     const taskRow = t.doc.querySelector("#chatTasksList .chat-task-item");
     check("Tasks tab row shows the image", !!(taskRow && taskRow.querySelector(`img[src="${IMAGE_URL}"]`)));
@@ -692,7 +679,7 @@ async function run() {
     check("the PDF is sent unchanged (never shrunk)", sent && sent.name === "invoice.pdf" && sent.type === "application/pdf" && sent.size === 900 * 1024);
     check("the assignee is the thread's peer", call && call.options.body.get("recipientId") === PEER);
 
-    t.fire("task:new", { ...pdfTask, id: "pdf-task-sent", sender_id: ME, recipient_id: PEER });
+    t.fire("task:new", { ...pdfTask, id: "pdf-task-sent", sender_id: PEER, recipient_id: ME });
     await waitFor(() => t.doc.querySelector("#chatTasksList .chat-task-item"));
     const row = t.doc.querySelector("#chatTasksList .chat-task-item");
     check("Tasks tab row shows the PDF card", !!(row && row.querySelector(`a.chat-attachment-file[href="${PDF_URL}"]`)));
@@ -785,7 +772,7 @@ async function run() {
     check("rejection toast names the allowed types", t.toasts.some((x) => /images, PDF, CSV and Excel/.test(x.msg)),
       t.toasts.map((x) => x.msg).join(" | "));
 
-    t.fire("task:new", { ...sheetTask, id: "sheet-task-sent", sender_id: ME, recipient_id: PEER });
+    t.fire("task:new", { ...sheetTask, id: "sheet-task-sent", sender_id: PEER, recipient_id: ME });
     await waitFor(() => t.doc.querySelector("#chatTasksList .chat-task-item"));
     const row = t.doc.querySelector("#chatTasksList .chat-task-item");
     check("caption-less Tasks tab row reads 'Spreadsheet task'",

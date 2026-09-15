@@ -5,12 +5,10 @@
 // updated. Everything here is keyed by chat_conversations.id, not a peer id.
 const { supabase } = require("./authCore");
 
-// Public bucket (created by hand in the Supabase dashboard, same "applied
-// manually" convention as backend/sql/*.sql) - object keys are still
-// namespaced under chat-attachments/ since the bucket is shared with whatever
-// else ends up in GlasafeOPS, and are random-UUID-prefixed (see server.js),
-// so a public URL is no easier to guess than a signed one would have been.
-const ATTACHMENT_BUCKET = "GlasafeOPS";
+// Private bucket (created/configured by hand in the Supabase dashboard, same
+// "applied manually" convention as backend/sql/*.sql). Object keys are still
+// namespaced under chat-attachments/ and random-UUID-prefixed (see server.js).
+const ATTACHMENT_BUCKET = process.env.CHAT_ATTACHMENT_BUCKET || "GlasafeOPS";
 const ATTACHMENT_KEY_PREFIX = "chat-attachments";
 
 // Everything the chat accepts as an attachment - and, since every one of
@@ -84,6 +82,29 @@ async function requireMembership(conversationId, userId) {
   return data.role;
 }
 
+// Tasks are deliberately 1:1-only. Keep this check shared by REST and
+// Socket.IO so a task cannot be attached to an arbitrary group/thread.
+async function requireDirectConversation(conversationId, senderId, recipientId) {
+  if (!conversationId) throw new Error("Conversation is required");
+  const { data: conversation, error: conversationError } = await supabase
+    .from("chat_conversations")
+    .select("is_group")
+    .eq("id", conversationId)
+    .maybeSingle();
+  if (conversationError) throw conversationError;
+  if (!conversation || conversation.is_group) throw new Error("Tasks are only available in direct conversations");
+  const { data: members, error: membersError } = await supabase
+    .from("chat_conversation_members")
+    .select("user_id")
+    .eq("conversation_id", conversationId)
+    .in("user_id", [senderId, recipientId]);
+  if (membersError) throw membersError;
+  const memberIds = new Set((members || []).map((row) => row.user_id));
+  if (!memberIds.has(senderId) || !memberIds.has(recipientId)) {
+    throw new Error("Both task participants must belong to the conversation");
+  }
+}
+
 // Get-or-create a 1:1 conversation. dm_key's unique index makes this safe
 // under a concurrent double-click: the loser of the insert race just re-reads
 // the winner's row instead of erroring.
@@ -99,7 +120,14 @@ async function createDirectConversation(userId, peerId) {
     .eq("dm_key", key)
     .maybeSingle();
   if (findError) throw findError;
-  if (existing) return existing;
+  if (existing) {
+    const { error: ensureError } = await supabase.from("chat_conversation_members").upsert([
+      { conversation_id: existing.id, user_id: userId },
+      { conversation_id: existing.id, user_id: peerId }
+    ], { onConflict: "conversation_id,user_id", ignoreDuplicates: true });
+    if (ensureError) throw ensureError;
+    return existing;
+  }
 
   const { data: created, error: insertError } = await supabase
     .from("chat_conversations")
@@ -115,6 +143,11 @@ async function createDirectConversation(userId, peerId) {
         .eq("dm_key", key)
         .single();
       if (raceError) throw raceError;
+      const { error: ensureError } = await supabase.from("chat_conversation_members").upsert([
+        { conversation_id: raceWinner.id, user_id: userId },
+        { conversation_id: raceWinner.id, user_id: peerId }
+      ], { onConflict: "conversation_id,user_id", ignoreDuplicates: true });
+      if (ensureError) throw ensureError;
       return raceWinner;
     }
     throw insertError;
@@ -124,7 +157,10 @@ async function createDirectConversation(userId, peerId) {
     { conversation_id: created.id, user_id: userId },
     { conversation_id: created.id, user_id: peerId }
   ]);
-  if (membersError) throw membersError;
+  if (membersError) {
+    await supabase.from("chat_conversations").delete().eq("id", created.id);
+    throw membersError;
+  }
 
   return created;
 }
@@ -148,7 +184,10 @@ async function createGroupConversation(userId, { title, memberIds = [] } = {}) {
     ...uniqueMemberIds.map((id) => ({ conversation_id: conversation.id, user_id: id, role: "member" }))
   ];
   const { error: membersError } = await supabase.from("chat_conversation_members").insert(rows);
-  if (membersError) throw membersError;
+  if (membersError) {
+    await supabase.from("chat_conversations").delete().eq("id", conversation.id);
+    throw membersError;
+  }
 
   return conversation;
 }
@@ -190,7 +229,8 @@ async function leaveConversation(conversationId, userId) {
   if (error) throw error;
 }
 
-async function getConversationMembers(conversationId) {
+async function getConversationMembers(conversationId, viewerId) {
+  await requireMembership(conversationId, viewerId);
   const { data, error } = await supabase
     .from("chat_conversation_members")
     .select("user_id, role, joined_at, employee_users(employee_name, designation)")
@@ -261,45 +301,44 @@ async function getConversationsForUser(userId) {
     });
 }
 
-// The bucket is public, so this is a pure URL build (no network call, never
-// expires). Still resolved at read time rather than stored, so moving the
-// bucket or project later only means changing ATTACHMENT_BUCKET, not
-// rewriting every stored row.
-function attachmentPublicUrl(path) {
+// Resolve at read time rather than storing a URL. Signed links expire quickly,
+// so moving the bucket or project later only means changing ATTACHMENT_BUCKET,
+// not rewriting every stored row.
+async function attachmentSignedUrl(path) {
   if (!path) return null;
-  const { data } = supabase.storage.from(ATTACHMENT_BUCKET).getPublicUrl(path);
-  return data ? data.publicUrl : null;
+  const { data, error } = await supabase.storage
+    .from(ATTACHMENT_BUCKET)
+    .createSignedUrl(path, 300);
+  if (error) throw error;
+  return data?.signedUrl || null;
 }
 
 async function sendMessage(senderId, conversationId, body) {
-  if (!body || !body.trim()) throw new Error("Message body is required");
+  if (typeof body !== "string" || !body.trim()) throw new Error("Message body is required");
+  if (body.length > 4000) throw new Error("Message body must be 4000 characters or fewer");
   if (!conversationId) throw new Error("Conversation is required");
-  await requireMembership(conversationId, senderId);
+  const rpc = await supabase.rpc("send_chat_message", {
+    p_sender_id: senderId,
+    p_conversation_id: conversationId,
+    p_body: body.trim()
+  });
+  if (!rpc.error) return rpc.data;
+  if (!/function|schema cache|could not find/i.test(String(rpc.error.message || ""))) throw rpc.error;
 
+  // Compatibility fallback until the manually applied RPC is deployed.
+  await requireMembership(conversationId, senderId);
   const trimmed = body.trim();
   const { data: message, error: insertError } = await supabase
     .from("chat_messages")
-    .insert({
-      sender_id: senderId,
-      recipient_id: null,
-      conversation_id: conversationId,
-      kind: "message",
-      body: trimmed
-    })
+    .insert({ sender_id: senderId, recipient_id: null, conversation_id: conversationId, kind: "message", body: trimmed })
     .select()
     .single();
   if (insertError) throw insertError;
-
   const { error: updateError } = await supabase
     .from("chat_conversations")
-    .update({
-      last_message_at: message.created_at,
-      last_message_body: trimmed,
-      last_message_sender_id: senderId
-    })
+    .update({ last_message_at: message.created_at, last_message_body: trimmed, last_message_sender_id: senderId })
     .eq("id", conversationId);
   if (updateError) throw updateError;
-
   return message;
 }
 
@@ -310,6 +349,8 @@ async function sendAttachmentMessage(senderId, conversationId, { caption, path, 
   if (!path) throw new Error("Attachment is required");
   await requireMembership(conversationId, senderId);
 
+  if (caption != null && typeof caption !== "string") throw new Error("Caption must be text");
+  if (typeof caption === "string" && caption.length > 4000) throw new Error("Caption must be 4000 characters or fewer");
   const trimmedCaption = (caption || "").trim();
   const { data: message, error: insertError } = await supabase
     .from("chat_messages")
@@ -342,7 +383,8 @@ async function sendAttachmentMessage(senderId, conversationId, { caption, path, 
   return message;
 }
 
-async function getThreadMessages(conversationId, { limit = 50, before = null } = {}) {
+async function getThreadMessages(conversationId, { viewerId, limit = 50, before = null } = {}) {
+  await requireMembership(conversationId, viewerId);
   let query = supabase
     .from("chat_messages")
     .select("*")
@@ -355,13 +397,14 @@ async function getThreadMessages(conversationId, { limit = 50, before = null } =
   const { data, error } = await query;
   if (error) throw error;
 
-  const rows = (data || []).map((row) =>
-    row.attachment_path ? { ...row, attachment_url: attachmentPublicUrl(row.attachment_path) } : row
-  );
+  const rows = await Promise.all((data || []).map(async (row) =>
+    row.attachment_path ? { ...row, attachment_url: await attachmentSignedUrl(row.attachment_path) } : row
+  ));
   return rows.reverse();
 }
 
 async function markConversationRead(conversationId, userId) {
+  await requireMembership(conversationId, userId);
   const { error } = await supabase
     .from("chat_conversation_members")
     .update({ last_read_at: new Date().toISOString() })
@@ -376,6 +419,10 @@ async function markConversationRead(conversationId, userId) {
 // keeps this file free of a Postgres function the way the rest of the
 // migration stays additive-SQL-only.
 async function getUnreadCounts(userId) {
+  const rpc = await supabase.rpc("get_chat_unread_counts", { p_user_id: userId });
+  if (!rpc.error) return rpc.data || { totalUnread: 0, byConversation: {} };
+  if (!/function|schema cache|could not find/i.test(String(rpc.error.message || ""))) throw rpc.error;
+
   const { data: memberships, error: membershipError } = await supabase
     .from("chat_conversation_members")
     .select("conversation_id, last_read_at")
@@ -408,6 +455,7 @@ async function getUnreadCounts(userId) {
 }
 
 async function hideConversation(conversationId, userId) {
+  await requireMembership(conversationId, userId);
   const { error } = await supabase
     .from("chat_conversation_members")
     .update({ hidden_at: new Date().toISOString() })
@@ -420,6 +468,7 @@ module.exports = {
   dmKey,
   isConversationVisible,
   requireMembership,
+  requireDirectConversation,
   createDirectConversation,
   createGroupConversation,
   addMember,
@@ -429,7 +478,7 @@ module.exports = {
   getConversationsForUser,
   sendMessage,
   sendAttachmentMessage,
-  attachmentPublicUrl,
+  attachmentSignedUrl,
   ATTACHMENT_BUCKET,
   ATTACHMENT_KEY_PREFIX,
   CHAT_ATTACHMENT_TYPES,

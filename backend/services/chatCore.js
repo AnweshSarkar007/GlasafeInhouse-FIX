@@ -12,10 +12,13 @@
 // image). It reuses chat_messages' attachment_* columns - the same ones an
 // attachment message uses - so task rows need no schema of their own.
 const { supabase } = require("./authCore");
-const { attachmentPublicUrl } = require("./chatConversations");
+const { attachmentSignedUrl } = require("./chatConversations");
+
+const TASK_SELECT = "id, sender_id, recipient_id, conversation_id, kind, body, task_status, created_at, completed_at, linked_order_id, completion_note, acknowledged_at, attachment_path, attachment_name, attachment_type, attachment_size";
 
 async function sendMessage(senderId, recipientId, body) {
-  if (!body || !body.trim()) throw new Error("Message body is required");
+  if (typeof body !== "string" || !body.trim()) throw new Error("Message body is required");
+  if (body.length > 4000) throw new Error("Message body must be 4000 characters or fewer");
   if (!recipientId) throw new Error("Recipient is required");
 
   const { data, error } = await supabase
@@ -44,10 +47,24 @@ async function sendMessage(senderId, recipientId, body) {
 // image-only task stores body "" rather than null, the same way
 // sendAttachmentMessage does, so it keeps satisfying the `not null` check on
 // both chat_messages and chat_completed_tasks.
-async function assignTask(senderId, recipientId, body, conversationId = null, attachment = null) {
+async function assignTask(senderId, recipientId, body, conversationId = null, attachment = null, linkedOrderId = null) {
+  if (body != null && typeof body !== "string") throw new Error("Task body must be text");
+  if (typeof body === "string" && body.length > 4000) throw new Error("Task body must be 4000 characters or fewer");
   const trimmed = (body || "").trim();
   if (!trimmed && !attachment) throw new Error("Task body is required");
   if (!recipientId) throw new Error("Recipient is required");
+
+  let normalizedOrderId = linkedOrderId == null ? null : String(linkedOrderId).trim();
+  if (normalizedOrderId) {
+    const { data: order, error: orderError } = await supabase
+      .from("master_orders")
+      .select("order_id_clean")
+      .eq("order_id_clean", normalizedOrderId)
+      .maybeSingle();
+    if (orderError) throw orderError;
+    if (!order) throw new Error("The linked order was not found");
+    normalizedOrderId = order.order_id_clean;
+  }
 
   const row = {
     sender_id: senderId,
@@ -55,7 +72,8 @@ async function assignTask(senderId, recipientId, body, conversationId = null, at
     conversation_id: conversationId,
     kind: "task",
     task_status: "open",
-    body: trimmed
+    body: trimmed,
+    linked_order_id: normalizedOrderId
   };
   if (attachment) {
     row.attachment_path = attachment.path;
@@ -67,7 +85,7 @@ async function assignTask(senderId, recipientId, body, conversationId = null, at
   const { data, error } = await supabase
     .from("chat_messages")
     .insert(row)
-    .select()
+    .select(TASK_SELECT)
     .single();
 
   if (error) throw error;
@@ -77,14 +95,25 @@ async function assignTask(senderId, recipientId, body, conversationId = null, at
 // Archiving is an insert plus a delete, which supabase-js cannot do in one
 // transaction - so the whole move lives in a Postgres function. The three
 // authorization checks moved in there with it.
-async function completeTask(taskId, userId) {
+async function completeTask(taskId, userId, completionNote = null) {
   const { data, error } = await supabase.rpc("complete_chat_task", {
     p_task_id: taskId,
-    p_user_id: userId
+    p_user_id: userId,
+    p_completion_note: completionNote == null ? null : String(completionNote).slice(0, 4000)
   });
 
   // Surface the Postgres exception text ("Not a task" / "Unauthorized" /
   // "Task not found") rather than a generic RPC failure.
+  if (error) throw new Error(error.message);
+  if (!data) throw new Error("Task not found");
+  return data;
+}
+
+async function acknowledgeTask(taskId, userId) {
+  const { data, error } = await supabase.rpc("acknowledge_chat_task", {
+    p_task_id: taskId,
+    p_user_id: userId
+  });
   if (error) throw new Error(error.message);
   if (!data) throw new Error("Task not found");
   return data;
@@ -142,19 +171,22 @@ async function getUnreadCounts(userId) {
   return { totalUnread, byPeer: unreadByPeer };
 }
 
-async function getTasks(userId, { assignedToMe = true } = {}) {
-  // Completed tasks are archived and deleted, so everything live is open.
+async function getTasks(userId, { assignedToMe = true, scope = null } = {}) {
+  const taskScope = scope || (assignedToMe ? "assigned-to-me" : "others");
   let query = supabase
     .from("chat_messages")
-    .select("*")
+    .select(TASK_SELECT)
     .eq("kind", "task")
-    .eq("task_status", "open")
     .order("created_at", { ascending: false });
 
-  if (assignedToMe) {
-    query = query.eq("recipient_id", userId);
+  if (taskScope === "self") {
+    query = query.eq("sender_id", userId).eq("recipient_id", userId).eq("task_status", "open");
+  } else if (taskScope === "assigned-to-me") {
+    query = query.eq("recipient_id", userId).neq("sender_id", userId).eq("task_status", "open");
+  } else if (taskScope === "others") {
+    query = query.eq("sender_id", userId).neq("recipient_id", userId);
   } else {
-    query = query.eq("sender_id", userId);
+    throw new Error("Invalid task scope");
   }
 
   const { data, error } = await query;
@@ -162,9 +194,9 @@ async function getTasks(userId, { assignedToMe = true } = {}) {
   if (error) throw error;
   // Same read-time URL build as chatConversations.getThreadMessages - without
   // it the Tasks tab would show an image task as "Attachment unavailable".
-  return (data || []).map((row) =>
-    row.attachment_path ? { ...row, attachment_url: attachmentPublicUrl(row.attachment_path) } : row
-  );
+  return Promise.all((data || []).map(async (row) =>
+    row.attachment_path ? { ...row, attachment_url: await attachmentSignedUrl(row.attachment_path) } : row
+  ));
 }
 
 // Hides a conversation from this user's list only. Deletes no messages -
@@ -262,6 +294,7 @@ module.exports = {
   sendMessage,
   assignTask,
   completeTask,
+  acknowledgeTask,
   markThreadRead,
   getThreadMessages,
   getUnreadCounts,
