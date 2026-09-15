@@ -1,12 +1,13 @@
-﻿<!DOCTYPE html>
+<!DOCTYPE html>
 <html lang="en">
 <head>
   <meta charset="UTF-8" />
+  <script src="./js/session-guard.js?v=20260911"></script>
   <meta name="viewport" content="width=device-width, initial-scale=1.0" />
   <title>ABC Workspace</title>
   <link rel="stylesheet" href="./css/premium-ux.css?v=20260909">
   <link rel="stylesheet" href="./css/workspace-theme.css?v=20260909">
-  <link rel="stylesheet" href="./css/chat.css?v=20260909">
+  <link rel="stylesheet" href="./css/chat.css?v=20260918">
   <style>
     * { box-sizing: border-box; margin: 0; padding: 0; }
     /* Author rule so the hidden attribute wins over .field/.panel display rules. */
@@ -787,7 +788,7 @@
             </div>
             <div class="field" id="rcNotesField" style="grid-column: 1 / -1;" hidden>
               <label for="rcNotesInput">Call Notes</label>
-              <textarea id="rcNotesInput" placeholder="Call-count notes â€” how many times you tried, what happened, next steps"></textarea>
+              <textarea id="rcNotesInput" placeholder="Call-count notes — how many times you tried, what happened, next steps"></textarea>
             </div>
             <div class="form-actions">
               <span class="select-count" id="rcSaveStatus">Assign this ticket to yourself before saving.</span>
@@ -2325,7 +2326,7 @@
   })();
 </script>
   <script src="/socket.io/socket.io.js"></script>
-  <script src="./js/chat.js?v=20260909"></script>
+  <script src="./js/chat.js?v=20260916"></script>
 </body>
 </html>
 

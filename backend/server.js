@@ -1,4 +1,4 @@
-const fs = require("fs");
+﻿const fs = require("fs");
 const path = require("path");
 require("dotenv").config({
   path: fs.existsSync(path.join(__dirname, ".env"))
@@ -55,7 +55,6 @@ const founderMetrics = require("./services/founderMetrics");
 const incentiveEngine = require("./services/incentiveEngine");
 const {
   AUTH_COOKIE_NAME,
-  SESSION_MAX_AGE,
   EMPLOYEE_SELECT_COLUMNS,
   normalizeUserRole,
   getJwtSecret,
@@ -63,7 +62,14 @@ const {
   loadEmployeeById
 } = require("./services/authCore");
 const chatCore = require("./services/chatCore");
-const { initSocket, emitToUser } = require("./services/socket");
+const chatConversations = require("./services/chatConversations");
+const {
+  initSocket,
+  emitToUser,
+  emitToConversation,
+  joinConversationRoom,
+  leaveConversationRoom
+} = require("./services/socket");
 
 const app = express();
 const PORT = process.env.PORT || 5000;
@@ -217,22 +223,122 @@ app.get("/api/chat/directory", requireAuth, async (req, res) => {
   }
 });
 
-app.get("/api/chat/conversations", requireAuth, async (req, res) => {
-  try {
-    const [conversations, directory] = await Promise.all([
-      chatCore.getConversations(req.user.id),
-      chatCore.getDirectory(req.user.id)
-    ]);
-    const enriched = conversations.map(convo => {
-      const emp = directory.find(e => e.id === convo.peerId);
+// Directory lookup used to enrich conversations with names/presence, keyed by
+// user id - shared by the 1:1-peer case and by every group member.
+async function enrichWithDirectory(conversations, viewerId) {
+  const directory = await chatCore.getDirectory(viewerId);
+  const byId = new Map(directory.map((emp) => [emp.id, emp]));
+  byId.set(viewerId, { employee_name: "You", designation: "" });
+
+  return conversations.map((convo) => {
+    const memberProfiles = convo.memberIds
+      .filter((id) => id !== viewerId)
+      .map((id) => {
+        const emp = byId.get(id);
+        return {
+          userId: id,
+          employeeName: emp ? emp.employee_name : "Unknown",
+          designation: emp ? emp.designation : "",
+          online: onlineUsers.has(id) && onlineUsers.get(id).size > 0
+        };
+      });
+
+    if (convo.isGroup) {
+      const lastSender = byId.get(convo.lastMessageSenderId);
       return {
         ...convo,
-        employee_name: emp ? emp.employee_name : "Unknown",
-        designation: emp ? emp.designation : "",
-        online: onlineUsers.has(convo.peerId) && onlineUsers.get(convo.peerId).size > 0
+        members: memberProfiles,
+        lastMessageSenderName: lastSender ? lastSender.employee_name : null
       };
-    });
+    }
+
+    const peer = byId.get(convo.peerId);
+    return {
+      ...convo,
+      peerId: convo.peerId,
+      employee_name: peer ? peer.employee_name : "Unknown",
+      designation: peer ? peer.designation : "",
+      online: convo.peerId && onlineUsers.has(convo.peerId) && onlineUsers.get(convo.peerId).size > 0,
+      members: memberProfiles
+    };
+  });
+}
+
+app.get("/api/chat/conversations", requireAuth, async (req, res) => {
+  try {
+    const conversations = await chatConversations.getConversationsForUser(req.user.id);
+    const enriched = await enrichWithDirectory(conversations, req.user.id);
     res.json({ success: true, data: enriched });
+  } catch (err) {
+    res.status(500).json({ success: false, error: err.message });
+  }
+});
+
+// Get-or-create the 1:1 conversation with peerId. The compose picker only
+// knows a person, not a conversation id, so it calls this before opening a thread.
+app.post("/api/chat/conversations/direct", requireAuth, async (req, res) => {
+  try {
+    const { peerId } = req.body;
+    const conversation = await chatConversations.createDirectConversation(req.user.id, peerId);
+    // Pulls both members' already-connected sockets into the room immediately,
+    // so a newly created thread realtimes without either side reloading.
+    joinConversationRoom(conversation.id, req.user.id);
+    joinConversationRoom(conversation.id, peerId);
+    res.json({ success: true, data: conversation });
+  } catch (err) {
+    res.status(400).json({ success: false, error: err.message });
+  }
+});
+
+app.post("/api/chat/conversations/group", requireAuth, async (req, res) => {
+  try {
+    const { title, memberIds } = req.body;
+    const conversation = await chatConversations.createGroupConversation(req.user.id, { title, memberIds });
+    joinConversationRoom(conversation.id, req.user.id);
+    for (const id of memberIds || []) joinConversationRoom(conversation.id, id);
+    res.json({ success: true, data: conversation });
+  } catch (err) {
+    res.status(400).json({ success: false, error: err.message });
+  }
+});
+
+// Any current member may add someone else to a group.
+app.post("/api/chat/conversations/:id/members", requireAuth, async (req, res) => {
+  try {
+    const { userId } = req.body;
+    await chatConversations.addMember(req.params.id, userId, req.user.id);
+    joinConversationRoom(req.params.id, userId);
+    res.json({ success: true });
+  } catch (err) {
+    res.status(400).json({ success: false, error: err.message });
+  }
+});
+
+// Only a conversation admin may remove someone else.
+app.delete("/api/chat/conversations/:id/members/:userId", requireAuth, async (req, res) => {
+  try {
+    await chatConversations.removeMember(req.params.id, req.params.userId, req.user.id);
+    leaveConversationRoom(req.params.id, req.params.userId);
+    res.json({ success: true });
+  } catch (err) {
+    res.status(400).json({ success: false, error: err.message });
+  }
+});
+
+app.post("/api/chat/conversations/:id/leave", requireAuth, async (req, res) => {
+  try {
+    await chatConversations.leaveConversation(req.params.id, req.user.id);
+    leaveConversationRoom(req.params.id, req.user.id);
+    res.json({ success: true });
+  } catch (err) {
+    res.status(400).json({ success: false, error: err.message });
+  }
+});
+
+app.get("/api/chat/conversations/:id/members", requireAuth, async (req, res) => {
+  try {
+    const members = await chatConversations.getConversationMembers(req.params.id);
+    res.json({ success: true, data: members });
   } catch (err) {
     res.status(500).json({ success: false, error: err.message });
   }
@@ -240,20 +346,20 @@ app.get("/api/chat/conversations", requireAuth, async (req, res) => {
 
 // Hides the conversation from this user's list only. Despite the DELETE verb it
 // removes nothing from chat_messages - the history stays intact.
-app.delete("/api/chat/conversations/:peerId", requireAuth, async (req, res) => {
+app.delete("/api/chat/conversations/:id", requireAuth, async (req, res) => {
   try {
-    await chatCore.hideConversation(req.user.id, req.params.peerId);
+    await chatConversations.hideConversation(req.params.id, req.user.id);
     res.json({ success: true });
   } catch (err) {
     res.status(400).json({ success: false, error: err.message });
   }
 });
 
-app.get("/api/chat/threads/:peerId", requireAuth, async (req, res) => {
+app.get("/api/chat/threads/:id", requireAuth, async (req, res) => {
   try {
-    const { peerId } = req.params;
+    const { id } = req.params;
     const { before, limit } = req.query;
-    const messages = await chatCore.getThreadMessages(req.user.id, peerId, {
+    const messages = await chatConversations.getThreadMessages(id, {
       limit: Math.min(parseInt(limit) || 50, 100),
       before: before || null
     });
@@ -265,7 +371,7 @@ app.get("/api/chat/threads/:peerId", requireAuth, async (req, res) => {
 
 app.get("/api/chat/unread-count", requireAuth, async (req, res) => {
   try {
-    const counts = await chatCore.getUnreadCounts(req.user.id);
+    const counts = await chatConversations.getUnreadCounts(req.user.id);
     res.json({ success: true, ...counts });
   } catch (err) {
     res.status(500).json({ success: false, error: err.message });
@@ -285,22 +391,78 @@ app.get("/api/chat/tasks", requireAuth, async (req, res) => {
 
 app.post("/api/chat/messages", requireAuth, async (req, res) => {
   try {
-    const { recipientId, body } = req.body;
-    const msg = await chatCore.sendMessage(req.user.id, recipientId, body);
-    // Mirrors the socket message:send handler - without this the recipient is
-    // never told, so no badge and no notification.
-    emitToUser(recipientId, "message:new", msg);
-    emitToUser(req.user.id, "message:new", msg);
+    const { conversationId, body } = req.body;
+    const msg = await chatConversations.sendMessage(req.user.id, conversationId, body);
+    // Mirrors the socket message:send handler - without this, a sender on the
+    // REST fallback path (socket down) never tells the room a message arrived.
+    emitToConversation(conversationId, "message:new", msg);
     res.json({ success: true, data: msg });
   } catch (err) {
     res.status(400).json({ success: false, error: err.message });
   }
 });
 
+// sanitizeAttachmentName strips path separators/control characters so the
+// original filename can safely appear inside a Storage object key.
+function sanitizeAttachmentName(name) {
+  return String(name || "file").replace(/[/\\]/g, "_").slice(-150) || "file";
+}
+
+function chatUploadErrorMessage(err) {
+  return err.code === "LIMIT_FILE_SIZE" ? "File is larger than the 10 MB limit" : err.message || "Upload failed";
+}
+
+// Shared by attachment messages and image tasks: both store the file under
+// the conversation it was sent from and return the bucket-relative key.
+async function uploadChatAttachment(conversationId, file) {
+  const key = `${chatConversations.ATTACHMENT_KEY_PREFIX}/${conversationId}/${crypto.randomUUID()}-${sanitizeAttachmentName(file.originalname)}`;
+  const { error } = await supabase.storage
+    .from(chatConversations.ATTACHMENT_BUCKET)
+    .upload(key, file.buffer, { contentType: file.mimetype });
+  if (error) throw error;
+  return key;
+}
+
+app.post("/api/chat/messages/attachment", requireAuth, (req, res) => {
+  chatUpload.single("file")(req, res, async (uploadErr) => {
+    if (uploadErr) {
+      return res.status(400).json({ success: false, error: chatUploadErrorMessage(uploadErr) });
+    }
+    try {
+      const { conversationId, caption } = req.body;
+      if (!req.file) {
+        return res.status(400).json({ success: false, error: "Only images, PDF, CSV and Excel files are allowed" });
+      }
+      if (!conversationId) {
+        return res.status(400).json({ success: false, error: "Conversation is required" });
+      }
+
+      const key = await uploadChatAttachment(conversationId, req.file);
+
+      const msg = await chatConversations.sendAttachmentMessage(req.user.id, conversationId, {
+        caption,
+        path: key,
+        name: req.file.originalname,
+        type: req.file.mimetype,
+        size: req.file.size
+      });
+      const attachment_url = chatConversations.attachmentPublicUrl(key);
+      const payload = { ...msg, attachment_url };
+
+      // Mirrors the existing /api/chat/messages route - the socket handler
+      // renders message:new payloads directly without re-fetching the thread.
+      emitToConversation(conversationId, "message:new", payload);
+      res.json({ success: true, data: payload });
+    } catch (err) {
+      res.status(400).json({ success: false, error: err.message });
+    }
+  });
+});
+
 app.post("/api/chat/tasks", requireAuth, async (req, res) => {
   try {
-    const { recipientId, body } = req.body;
-    const task = await chatCore.assignTask(req.user.id, recipientId, body);
+    const { recipientId, body, conversationId } = req.body;
+    const task = await chatCore.assignTask(req.user.id, recipientId, body, conversationId || null);
     emitToUser(recipientId, "task:new", task);
     // A personal task has the same sender and recipient - emitting to both
     // rooms would deliver it to the same socket twice.
@@ -311,6 +473,51 @@ app.post("/api/chat/tasks", requireAuth, async (req, res) => {
   } catch (err) {
     res.status(400).json({ success: false, error: err.message });
   }
+});
+
+// A file (image, PDF, CSV or Excel) assigned as a task from a 1:1 composer. REST-only for the same
+// reason as /api/chat/messages/attachment (multipart doesn't fit socket.io),
+// so it does the task:new fan-out itself, exactly like POST /api/chat/tasks.
+app.post("/api/chat/tasks/attachment", requireAuth, (req, res) => {
+  chatUpload.single("file")(req, res, async (uploadErr) => {
+    if (uploadErr) {
+      return res.status(400).json({ success: false, error: chatUploadErrorMessage(uploadErr) });
+    }
+    try {
+      const { recipientId, conversationId, caption } = req.body;
+      // Every allowed attachment type can be a task file; chatUpload's filter
+      // has already rejected anything else (req.file is then missing).
+      if (!req.file) {
+        return res.status(400).json({ success: false, error: "Only images, PDF, CSV and Excel files can be assigned as tasks" });
+      }
+      if (!recipientId) {
+        return res.status(400).json({ success: false, error: "Recipient is required" });
+      }
+      if (!conversationId) {
+        return res.status(400).json({ success: false, error: "Conversation is required" });
+      }
+      // The file is stored under this conversation's prefix, so the sender has
+      // to actually be in it before anything is written to Storage.
+      await chatConversations.requireMembership(conversationId, req.user.id);
+
+      const key = await uploadChatAttachment(conversationId, req.file);
+      const task = await chatCore.assignTask(req.user.id, recipientId, caption, conversationId, {
+        path: key,
+        name: req.file.originalname,
+        type: req.file.mimetype,
+        size: req.file.size
+      });
+      const payload = { ...task, attachment_url: chatConversations.attachmentPublicUrl(key) };
+
+      emitToUser(recipientId, "task:new", payload);
+      if (recipientId !== req.user.id) {
+        emitToUser(req.user.id, "task:new", payload);
+      }
+      res.json({ success: true, data: payload });
+    } catch (err) {
+      res.status(400).json({ success: false, error: err.message });
+    }
+  });
 });
 
 app.patch("/api/chat/tasks/:id/complete", requireAuth, async (req, res) => {
@@ -508,12 +715,15 @@ function requireAdmin(req, res, next) {
   next();
 }
 
+// Deliberately a session cookie (no maxAge/expires): closing the browser ends
+// the login. The JWT's own 12h `expiresIn` (handleLogin) is still the absolute
+// cap for a browser that stays open. Note Chrome keeps session cookies across a
+// restart when "Continue where you left off" or background mode is on.
 function setAuthCookie(res, token) {
   res.cookie(AUTH_COOKIE_NAME, token, {
     httpOnly: true,
     sameSite: usesCrossOriginCookies() ? "none" : "lax",
-    secure: process.env.NODE_ENV === "production",
-    maxAge: SESSION_MAX_AGE
+    secure: process.env.NODE_ENV === "production"
   });
 }
 
@@ -547,6 +757,23 @@ try {
 
 const upload = multer({
   dest: uploadDir
+});
+
+// Chat attachments go straight to Supabase Storage, never to local disk -
+// Render's filesystem is ephemeral, so memory storage (not the disk-backed
+// `upload` above) is what makes the file survive a redeploy/restart.
+// Allowed types (images, PDF, CSV, Excel) live in chatConversations.js. The
+// filter also normalises file.mimetype - multer keeps this same object as
+// req.file - so a CSV/Excel file the browser sent as octet-stream is stored in
+// Storage under its real type.
+const chatUpload = multer({
+  storage: multer.memoryStorage(),
+  limits: { fileSize: 10 * 1024 * 1024 },
+  fileFilter: (_req, file, cb) => {
+    const type = chatConversations.chatAttachmentType(file.mimetype, file.originalname);
+    if (type) file.mimetype = type;
+    cb(null, !!type);
+  }
 });
 
 app.get("/health", (_req, res) => {

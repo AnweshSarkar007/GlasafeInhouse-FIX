@@ -7,22 +7,35 @@ const {
   loadEmployeeById,
   safeUser
 } = require("./authCore");
+const { assignTask, completeTask } = require("./chatCore");
 const {
-  sendMessage,
-  assignTask,
-  completeTask,
-  markThreadRead,
-  getThreadMessages,
-  getUnreadCounts,
-  getTasks,
-  getDirectory
-} = require("./chatCore");
+  sendMessage: sendConversationMessage,
+  markConversationRead,
+  getUnreadCounts
+} = require("./chatConversations");
+const { supabase } = require("./authCore");
 
 const onlineUsers = new Map();
 
 // The REST chat routes need to broadcast too, but they run outside initSocket's
-// closure. Holding the instance here lets emitToUser() reach it.
+// closure. Holding the instance here lets emitToUser()/emitToConversation() reach it.
 let ioRef = null;
+
+function conversationRoom(conversationId) {
+  return `conversation:${conversationId}`;
+}
+
+async function joinUserToTheirConversations(socket, userId) {
+  const { data, error } = await supabase
+    .from("chat_conversation_members")
+    .select("conversation_id")
+    .eq("user_id", userId);
+  if (error) throw error;
+
+  for (const row of data || []) {
+    socket.join(conversationRoom(row.conversation_id));
+  }
+}
 
 function initSocket(httpServer) {
   const io = new Server(httpServer, {
@@ -76,6 +89,7 @@ function initSocket(httpServer) {
     const userRoom = `user:${userId}`;
 
     socket.join(userRoom);
+    joinUserToTheirConversations(socket, userId).catch(() => {});
 
     if (!onlineUsers.has(userId)) {
       onlineUsers.set(userId, new Set());
@@ -84,13 +98,14 @@ function initSocket(httpServer) {
 
     io.emit("presence:update", { userId, online: true });
 
+    // Legacy 1:1-by-recipient send, kept for the REST/legacy task path.
+    // Group and conversation-aware sends go through message:send below.
     socket.on("message:send", async (payload, callback) => {
       try {
-        const { recipientId, body } = payload;
-        const msg = await sendMessage(userId, recipientId, body);
+        const { conversationId, body } = payload;
+        const msg = await sendConversationMessage(userId, conversationId, body);
 
-        io.to(`user:${recipientId}`).emit("message:new", msg);
-        io.to(userRoom).emit("message:new", msg);
+        io.to(conversationRoom(conversationId)).emit("message:new", msg);
 
         if (callback) callback({ success: true, data: msg });
       } catch (err) {
@@ -100,8 +115,8 @@ function initSocket(httpServer) {
 
     socket.on("task:assign", async (payload, callback) => {
       try {
-        const { recipientId, body } = payload;
-        const task = await assignTask(userId, recipientId, body);
+        const { recipientId, body, conversationId } = payload;
+        const task = await assignTask(userId, recipientId, body, conversationId || null);
 
         // A personal task has the same sender and recipient - emitting to both
         // rooms would deliver it to the same socket twice.
@@ -137,8 +152,8 @@ function initSocket(httpServer) {
 
     socket.on("thread:read", async (payload) => {
       try {
-        const { peerId } = payload;
-        await markThreadRead(userId, peerId);
+        const { conversationId } = payload;
+        await markConversationRead(conversationId, userId);
 
         const unreadCounts = await getUnreadCounts(userId);
         io.to(userRoom).emit("unread:sync", unreadCounts);
@@ -171,4 +186,32 @@ function emitToUser(userId, event, payload) {
   ioRef.to(`user:${userId}`).emit(event, payload);
 }
 
-module.exports = { initSocket, emitToUser };
+// Same mirroring purpose as emitToUser(), for the conversation-room broadcast
+// shape the socket message:send handler above uses.
+function emitToConversation(conversationId, event, payload) {
+  if (!ioRef || !conversationId) return;
+  ioRef.to(conversationRoom(conversationId)).emit(event, payload);
+}
+
+// A member added to a group mid-session needs their already-connected sockets
+// pulled into the room immediately, or they get nothing until they reload -
+// socket.io v4's adapter-level socketsJoin/socketsLeave do this without the
+// member's own socket having to ask. io.in(`user:${userId}`) targets every
+// socket that user currently has open (multi-tab), same as emitToUser's room.
+//
+// Both calls are synchronous with the default in-memory adapter (this app is
+// one Render service, no Redis/cluster adapter) - only a clustered adapter
+// makes them return a Promise worth awaiting. If this ever moves behind a
+// cluster adapter, the route handlers that call these need to await them
+// before responding, or a message sent immediately after can race the join.
+function joinConversationRoom(conversationId, userId) {
+  if (!ioRef) return;
+  ioRef.in(`user:${userId}`).socketsJoin(conversationRoom(conversationId));
+}
+
+function leaveConversationRoom(conversationId, userId) {
+  if (!ioRef) return;
+  ioRef.in(`user:${userId}`).socketsLeave(conversationRoom(conversationId));
+}
+
+module.exports = { initSocket, emitToUser, emitToConversation, joinConversationRoom, leaveConversationRoom };

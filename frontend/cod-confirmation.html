@@ -1,12 +1,13 @@
-﻿<!DOCTYPE html>
+<!DOCTYPE html>
 <html lang="en">
 <head>
   <meta charset="UTF-8" />
+  <script src="./js/session-guard.js?v=20260911"></script>
   <meta name="viewport" content="width=device-width, initial-scale=1.0" />
   <title>COD Confirmation</title>
   <link rel="stylesheet" href="./css/premium-ux.css?v=20260909">
   <link rel="stylesheet" href="./css/workspace-theme.css?v=20260909">
-  <link rel="stylesheet" href="./css/chat.css?v=20260909">
+  <link rel="stylesheet" href="./css/chat.css?v=20260918">
   <style>
     * { box-sizing: border-box; margin: 0; padding: 0; }
     :root {
@@ -882,7 +883,7 @@
   function getAssignmentLabel(row) {
     if (!row?.cod_assigned_to_user_id) return "Unassigned";
     const name = row.cod_assigned_to_name || "Another agent";
-    const view = row.cod_assigned_view ? ` â€¢ ${row.cod_assigned_view}` : "";
+    const view = row.cod_assigned_view ? ` • ${row.cod_assigned_view}` : "";
     return `${name}${view}`;
   }
 
@@ -976,7 +977,7 @@
     const canDelete = currentUser?.remarkDeleteAccess === true;
     const segments = [
       `<span class="log-seg-item"><span class="log-field">Remark</span> ${escapeHtml(ctx.remark || "-")}</span>`,
-      `<span class="log-sep">Â·</span>`,
+      `<span class="log-sep">·</span>`,
       `<span class="log-seg-item"><span class="log-field">Notes</span> ${escapeHtml(ctx.note || "-")}</span>`
     ].join("");
     return `
@@ -1706,7 +1707,7 @@
   })();
 </script>
   <script src="/socket.io/socket.io.js"></script>
-  <script src="./js/chat.js?v=20260909"></script>
+  <script src="./js/chat.js?v=20260916"></script>
 </body>
 </html>
 

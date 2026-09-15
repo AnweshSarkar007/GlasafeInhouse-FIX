@@ -1,5 +1,14 @@
 -- Per-user dismissal of a conversation from the chat list.
 --
+-- LEGACY as of the group-messaging migration: new code no longer writes to
+-- this table. Hiding for any conversation_id-bearing row (see
+-- create_chat_conversations.sql) now uses chat_conversation_members.hidden_at
+-- instead, which is the same timestamp-not-boolean trick applied per
+-- conversation instead of per peer. This table is kept, not dropped, because
+-- chatCore.js's legacy hideConversation()/getHiddenConversations() (the 1:1
+-- task/dead-code path, see chatCore.js's own header) still read/write it and
+-- rollback safety depends on it staying intact.
+--
 -- This hides a person from YOUR "Messages" list only. It deletes nothing from
 -- chat_messages -- reopen the thread through the compose picker and the whole
 -- history is still there.

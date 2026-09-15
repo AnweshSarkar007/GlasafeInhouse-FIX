@@ -15,7 +15,11 @@ create table chat_completed_tasks (
   completed_by_name text not null,                      -- always equals recipient_name today
   body text not null,
   assigned_at timestamptz not null,                     -- the original created_at
-  completed_at timestamptz not null default now()
+  completed_at timestamptz not null default now(),
+  -- image tasks only (see add_chat_completed_task_attachments.sql); null for text tasks
+  attachment_path text,                                 -- Storage object key, not a URL
+  attachment_name text,
+  attachment_type text
 );
 
 create index chat_completed_tasks_recipient_idx on chat_completed_tasks (recipient_name, completed_at desc);
@@ -59,8 +63,11 @@ begin
   select employee_name into v_sender_name from employee_users where id = v_task.sender_id;
   select employee_name into v_recipient_name from employee_users where id = v_task.recipient_id;
 
+  -- The attachment_* columns must already exist on chat_completed_tasks - run
+  -- add_chat_completed_task_attachments.sql before re-running this function.
   insert into chat_completed_tasks (
-    source_message_id, sender_name, recipient_name, completed_by_name, body, assigned_at
+    source_message_id, sender_name, recipient_name, completed_by_name, body, assigned_at,
+    attachment_path, attachment_name, attachment_type
   )
   values (
     v_task.id,
@@ -68,7 +75,10 @@ begin
     coalesce(v_recipient_name, 'Unknown'),
     coalesce(v_recipient_name, 'Unknown'),
     v_task.body,
-    v_task.created_at
+    v_task.created_at,
+    v_task.attachment_path,
+    v_task.attachment_name,
+    v_task.attachment_type
   )
   returning * into v_archived;
 

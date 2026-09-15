@@ -21,35 +21,172 @@
   display: inline-flex;
   align-items: center;
   justify-content: center;
-  min-width: 18px;
-  height: 18px;
-  padding: 0 4px;
+  min-width: 28px;
+  height: 28px;
+  padding: 0 7px;
   margin-left: 4px;
   background: var(--ui-danger, linear-gradient(180deg, #dc2626 0%, #b91c1c 100%));
   color: #fff;
-  font-size: 10px;
+  font-size: 13px;
   font-weight: 700;
-  border-radius: 9px;
+  border-radius: 14px;
 }
 
 .chat-widget.open .chat-panel {
   display: flex;
 }
 
+/* Sizing is driven entirely by the two --chat-panel-w/h custom properties so
+   the JS resizer only ever writes two values. Defaults are the original fixed
+   384x540 doubled to sit alongside the doubled chat font (any user-chosen
+   size in localStorage still wins); drag-resizing stores pixel sizes there,
+   which the resizer writes back into these vars as inline styles. */
 .chat-panel {
   display: none;
   flex-direction: column;
   position: absolute;
   top: calc(100% + 6px);
   right: 0;
-  width: 384px;
-  height: 540px;
+  width: var(--chat-panel-w, 768px);
+  height: var(--chat-panel-h, 1080px);
+  min-width: 320px;
+  min-height: 360px;
+  max-width: min(92vw, 920px);
+  max-height: min(90vh, 980px);
   background: var(--ui-surface, #ffffff);
   border: 1px solid var(--ui-border, rgba(148, 163, 184, 0.45));
   border-radius: 10px;
   box-shadow: 0 16px 34px rgba(15, 23, 42, 0.16);
   z-index: 200;
   overflow: hidden;
+}
+
+/* ---- Manual resize -------------------------------------------------------- */
+
+/* Dragging the panel's left edge widens it leftward (the panel is
+   right-anchored, so left is its only free edge) and the bottom edge grows it
+   downward; the bottom-left grip does both at once. The handles are 6px strips
+   pinned to the border line itself, inset just inside the rounded corners, so
+   the drag zone is literally the border line - not a wide slab - and clicks
+   meant for content are never eaten. The panel's overflow: hidden clips their
+   own hover visual, which is intentional. */
+/* premium-ux.css floors every <button> at min-width: 88px / min-height: 40px.
+   Those min-* floors clamp the used size no matter how specific the width/
+   height rules below are - without these two zeroes the 6px left strip renders
+   as an 88px-wide slab (and the corner as 88x40), which is exactly the "wide
+   grey area" bug PICS/DRAG.png captured. Same defence as .chat-header-back.
+   transform/box-shadow are also reset so the shared button:hover lift cannot
+   ghost a shadow around an otherwise invisible strip. */
+.chat-resize-handle {
+  position: absolute;
+  z-index: 20;
+  padding: 0;
+  margin: 0;
+  border: none;
+  background: none;
+  min-width: 0;
+  min-height: 0;
+  width: auto;
+  transform: none;
+  box-shadow: none;
+}
+
+.chat-resize-handle--left {
+  top: 12px;
+  bottom: 12px;
+  left: 0;
+  width: 6px;
+  cursor: ew-resize;
+  touch-action: none;
+}
+
+.chat-resize-handle--bottom {
+  left: 12px;
+  right: 12px;
+  bottom: 0;
+  height: 6px;
+  cursor: ns-resize;
+  touch-action: none;
+}
+
+.chat-resize-handle--corner {
+  left: 0;
+  bottom: 0;
+  width: 16px;
+  height: 16px;
+  cursor: nwse-resize;
+  touch-action: none;
+}
+
+/* Hover affordance: a faint accent edge for the strips, three grip dots for
+   the corner. background: none above keeps them invisible otherwise. */
+.chat-resize-handle--left:hover,
+.chat-resize-handle--bottom:hover {
+  background: var(--chat-accent-soft, rgba(37, 99, 235, 0.25));
+}
+
+/* premium-ux.css's `button:hover` lift (translateY + shadow) out-specifies the
+   base reset above, so it must be neutralised here too - a lifted, shadowed
+   ghost around an invisible 6px strip reads as a floating grey rectangle. */
+.chat-resize-handle:hover {
+  transform: none;
+  box-shadow: none;
+}
+
+.chat-resize-handle--corner::after {
+  content: "";
+  position: absolute;
+  left: 4px;
+  bottom: 4px;
+  width: 7px;
+  height: 7px;
+  background: linear-gradient(
+    135deg,
+    transparent 0 25%,
+    var(--chat-accent, #2563eb) 25% 40%,
+    transparent 40% 55%,
+    var(--chat-accent, #2563eb) 55% 70%,
+    transparent 70%
+  );
+  opacity: 0.55;
+}
+
+.chat-resize-handle--corner:hover::after {
+  opacity: 1;
+}
+
+/* While dragging, freeze text selection, iframe pointer capture and the
+   composer textarea's own resize behaviour so nothing fights the pointer. */
+.chat-panel--resizing {
+  user-select: none;
+}
+
+.chat-panel--resizing * {
+  pointer-events: none;
+}
+
+.chat-panel--resizing .chat-resize-handle--left,
+.chat-panel--resizing .chat-resize-handle--bottom,
+.chat-panel--resizing .chat-resize-handle--corner {
+  pointer-events: auto;
+}
+
+body.chat-resizing-ew {
+  cursor: ew-resize;
+}
+
+body.chat-resizing-ns {
+  cursor: ns-resize;
+}
+
+body.chat-resizing-nwse {
+  cursor: nwse-resize;
+}
+
+body.chat-resizing-ew,
+body.chat-resizing-ns,
+body.chat-resizing-nwse {
+  user-select: none;
 }
 
 /* The tab row doubles as the thread header, so it centres mixed-height children. */
@@ -80,14 +217,14 @@
 }
 
 .chat-header-name {
-  font-size: 12px;
+  font-size: 16px;
   font-weight: 600;
   color: var(--ui-ink, #0f172a);
   white-space: nowrap;
   overflow: hidden;
   text-overflow: ellipsis;
   min-width: 0;
-  max-width: 56px;
+  max-width: 112px;
 }
 
 /* Icon-only. Kept separate from .chat-thread-back, which is still the picker's
@@ -102,8 +239,8 @@
   display: inline-flex;
   align-items: center;
   justify-content: center;
-  width: 28px;
-  height: 28px;
+  width: 44px;
+  height: 44px;
   min-width: 0;
   min-height: 0;
   padding: 0;
@@ -111,7 +248,7 @@
   border: none;
   border-radius: 6px;
   color: var(--ui-ink-soft, #334155);
-  font-size: 14px;
+  font-size: 19px;
   line-height: 1;
   cursor: pointer;
   flex-shrink: 0;
@@ -128,21 +265,21 @@
   display: inline-flex;
   align-items: center;
   justify-content: center;
-  width: 28px;
-  height: 28px;
+  width: 52px;
+  height: 52px;
   border-radius: 50%;
   background: var(--ui-primary, linear-gradient(180deg, #17233a 0%, #0f172a 100%));
   color: #fff;
-  font-size: 11px;
+  font-size: 15px;
   font-weight: 700;
   letter-spacing: 0.3px;
   flex-shrink: 0;
 }
 
 .chat-avatar-sm {
-  width: 22px;
-  height: 22px;
-  font-size: 9px;
+  width: 42px;
+  height: 42px;
+  font-size: 12px;
 }
 
 /* Deliberately NO `min-width: 0` here. The flex default of `min-width: auto`
@@ -151,10 +288,10 @@
    `white-space: nowrap` keeps the label and its badge on one line. */
 .chat-tab {
   flex: 1;
-  padding: 10px 12px;
+  padding: 12px 14px;
   background: none;
   border: none;
-  font-size: 13px;
+  font-size: 17px;
   font-weight: 600;
   color: var(--ui-ink-soft, #334155);
   cursor: pointer;
@@ -185,13 +322,19 @@
   background: var(--chat-accent, #2563eb);
 }
 
-/* Sits beside the Tasks tab; not a tab itself, so it must not flex-grow. */
+/* Sits beside the Tasks tab; not a tab itself, so it must not flex-grow.
+   Explicit width because index.html's own inline <style> sets a bare
+   `button { width: 100% }`, and with `flex: 0 0 auto` (flex-basis: auto)
+   that percentage width applies as this button's flex basis, blowing it up
+   to the panel's full width and starving .chat-header-peer down to ~0 -
+   which visually spills the back arrow and avatar onto the Chat tab. */
 .chat-tab-add {
   flex: 0 0 auto;
-  padding: 10px 12px;
+  width: auto;
+  padding: 12px 14px;
   background: none;
   border: none;
-  font-size: 16px;
+  font-size: 21px;
   line-height: 1;
   font-weight: 700;
   color: var(--ui-ink-soft, #334155);
@@ -216,15 +359,15 @@
   display: inline-flex;
   align-items: center;
   justify-content: center;
-  min-width: 16px;
-  height: 16px;
-  padding: 0 3px;
+  min-width: 24px;
+  height: 24px;
+  padding: 0 6px;
   margin-left: 3px;
   background: var(--ui-danger, linear-gradient(180deg, #dc2626 0%, #b91c1c 100%));
   color: #fff;
-  font-size: 9px;
+  font-size: 12px;
   font-weight: 700;
-  border-radius: 8px;
+  border-radius: 12px;
 }
 
 .chat-panel__body {
@@ -232,6 +375,9 @@
   overflow: hidden;
   display: flex;
   flex-direction: column;
+  /* Anchors .chat-group-modal to just this pane, not the whole floating
+     .chat-panel (which is also positioned). */
+  position: relative;
 }
 
 .chat-panel__body[data-view] {
@@ -251,12 +397,12 @@
 }
 
 .chat-directory-item {
-  padding: 8px 10px;
+  padding: 10px 12px;
   border-radius: 6px;
   cursor: pointer;
   transition: background-color var(--ux-speed-med, 180ms) ease;
   margin-bottom: 4px;
-  font-size: 13px;
+  font-size: 17px;
 }
 
 .chat-directory-item:hover {
@@ -268,10 +414,11 @@
   align-items: center;
   gap: 6px;
   font-weight: 500;
+  font-size: 17px;
 }
 
 .chat-directory-item-designation {
-  font-size: 11px;
+  font-size: 15px;
   color: var(--ui-ink-soft, #334155);
   margin-top: 2px;
 }
@@ -297,6 +444,9 @@
   display: flex;
   flex-direction: column;
   overflow: hidden;
+  /* Anchors .chat-participants-panel to just this pane, not the whole
+     floating .chat-panel (which is also positioned). */
+  position: relative;
 }
 
 /* Only the picker uses this now - the thread's own back control is
@@ -306,7 +456,7 @@
   border: none;
   color: var(--ui-ink-soft, #334155);
   cursor: pointer;
-  font-size: 13px;
+  font-size: 17px;
   padding: 2px 0;
   margin-bottom: 4px;
 }
@@ -321,9 +471,9 @@
 }
 
 .chat-message {
-  padding: 8px 12px;
+  padding: 10px 14px;
   border-radius: 14px;
-  font-size: 12px;
+  font-size: 16px;
   line-height: 1.45;
   word-wrap: break-word;
 }
@@ -352,7 +502,7 @@
 }
 
 .chat-message-time {
-  font-size: 10px;
+  font-size: 13px;
   color: var(--ui-ink-soft, #334155);
   margin-top: 2px;
   opacity: 0.7;
@@ -360,6 +510,15 @@
 
 .chat-message.own .chat-message-time {
   color: rgba(255, 255, 255, 0.7);
+}
+
+/* linkifyText() wraps a pasted URL in an anchor - inherit the bubble's own
+   text color (own bubble is white-on-dark, other is dark-on-light) and break
+   long URLs the same way the bubble's own word-wrap already does. */
+.chat-message a {
+  color: inherit;
+  text-decoration: underline;
+  word-break: break-all;
 }
 
 /* Status is carried by the checkbox and the pill, so the card itself stays
@@ -380,9 +539,9 @@
 .chat-status-pill {
   display: inline-flex;
   align-items: center;
-  padding: 2px 8px;
+  padding: 3px 12px;
   border-radius: 999px;
-  font-size: 10px;
+  font-size: 13px;
   font-weight: 700;
   line-height: 1.6;
   flex-shrink: 0;
@@ -418,11 +577,12 @@
   appearance: none;
   -webkit-appearance: none;
   position: relative;
-  width: 18px;
-  height: 18px;
-  min-width: 18px;
+  width: 28px;
+  height: 28px;
+  min-width: 28px;
+  min-height: 28px;
   padding: 0;
-  margin: 0 8px 0 0;
+  margin: 0 10px 0 0;
   border: 2px solid var(--ui-border-strong, rgba(100, 116, 139, 0.6));
   border-radius: 5px;
   background: #fff;
@@ -440,10 +600,10 @@
 .chat-task-check input[type="checkbox"]:checked::after {
   content: "";
   position: absolute;
-  left: 4px;
+  left: 7px;
   top: 0;
-  width: 4px;
-  height: 9px;
+  width: 6px;
+  height: 14px;
   border: solid #fff;
   border-width: 0 2px 2px 0;
   transform: rotate(45deg);
@@ -468,22 +628,170 @@
 
 .chat-input-field {
   flex: 1;
-  padding: 6px 8px;
+  padding: 8px 10px;
   border: 1px solid var(--ui-border, rgba(148, 163, 184, 0.45));
   border-radius: 6px;
-  font-size: 12px;
+  font-size: 16px;
   font-family: inherit;
   resize: none;
   max-height: 60px;
 }
 
+/* Textarea on the left, attach button beside it on the right (outside the
+   text box). The textarea absorbs panel-width changes; the button stays fixed. */
+.chat-composer-input-wrap {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+}
+
+.chat-composer-input-wrap.dragover {
+  outline: 2px dashed var(--chat-accent, #2563eb);
+  outline-offset: 2px;
+  border-radius: 8px;
+}
+
+.chat-composer-input-wrap.dragover .chat-input-field {
+  background: rgba(37, 99, 235, 0.06);
+}
+
+/* min-width/min-height override premium-ux.css's bare `button { min-width: 88px }`,
+   which otherwise stretches this into a pill. */
+.chat-attach-btn {
+  flex: 0 0 44px;
+  width: 44px;
+  height: 44px;
+  min-width: 44px;
+  min-height: 44px;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  padding: 0;
+  border: none;
+  border-radius: 50%;
+  background: var(--ui-surface-soft, #f1f5f9);
+  color: var(--ui-ink-soft, #334155);
+  cursor: pointer;
+  transition: background-color var(--ux-speed-med, 180ms) ease, color var(--ux-speed-med, 180ms) ease;
+}
+
+.chat-attach-btn:hover {
+  background: var(--ui-border, rgba(148, 163, 184, 0.45));
+  color: var(--ui-ink, #0f172a);
+}
+
+/* Staged-file chip, shown between the composer and the Send/Assign row while
+   a file is picked but not yet sent. */
+.chat-attach-preview {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  padding: 7px 10px;
+  border-radius: 6px;
+  background: var(--ui-surface-soft, #f8fafc);
+  border: 1px solid var(--ui-border, rgba(148, 163, 184, 0.45));
+  font-size: 15px;
+}
+
+.chat-attach-preview__name {
+  flex: 1;
+  min-width: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+  font-weight: 600;
+  color: var(--ui-ink, #0f172a);
+}
+
+.chat-attach-preview__size {
+  flex-shrink: 0;
+  color: var(--ui-ink-soft, #334155);
+  opacity: 0.75;
+}
+
+.chat-attach-preview__remove {
+  flex-shrink: 0;
+  width: 28px;
+  height: 28px;
+  padding: 0;
+  border: none;
+  border-radius: 50%;
+  background: transparent;
+  color: var(--ui-ink-soft, #334155);
+  cursor: pointer;
+  font-size: 19px;
+  line-height: 1;
+}
+
+.chat-attach-preview__remove:hover {
+  background: var(--ui-border, rgba(148, 163, 184, 0.45));
+}
+
+/* Attachments inside a rendered message bubble. */
+.chat-attachment-image {
+  display: block;
+  margin-bottom: 4px;
+}
+
+.chat-attachment-image img {
+  display: block;
+  max-width: 100%;
+  max-height: 300px;
+  border-radius: 8px;
+  object-fit: cover;
+}
+
+.chat-attachment-file {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  padding: 10px 12px;
+  margin-bottom: 4px;
+  border-radius: 8px;
+  background: rgba(148, 163, 184, 0.16);
+  color: inherit;
+  text-decoration: none;
+}
+
+.chat-attachment-file:hover {
+  background: rgba(148, 163, 184, 0.28);
+}
+
+.chat-attachment-file__info {
+  display: flex;
+  flex-direction: column;
+  min-width: 0;
+}
+
+.chat-attachment-file__name {
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+  font-weight: 600;
+}
+
+.chat-attachment-file__size {
+  font-size: 13px;
+  opacity: 0.75;
+}
+
+.chat-attachment-file--expired {
+  font-style: italic;
+  opacity: 0.7;
+}
+
 /* Pages set their own `textarea { min-height }` - 110px on some, nothing on
    others - and min-height beats max-height. Pin it so the composer is the same
-   height on all 9 pages. */
+   height on all 9 pages. Height was sized for the earlier 24px chat font; the
+   font is now 16px, so this leaves room for more visible lines. */
 .chat-thread-input .chat-input-field {
-  height: 64px;
-  min-height: 64px;
-  max-height: 64px;
+  height: 132px;
+  min-height: 132px;
+  max-height: 132px;
+  flex: 1 1 auto;
+  width: auto;
+  min-width: 0;
+  box-sizing: border-box;
 }
 
 .chat-thread-actions {
@@ -497,7 +805,7 @@
 .chat-thread-actions .chat-send-btn {
   flex: 1;
   min-height: 0;
-  padding: 8px 10px;
+  padding: 10px 12px;
 }
 
 .chat-input-field:focus {
@@ -507,12 +815,12 @@
 }
 
 .chat-send-btn {
-  padding: 6px 10px;
+  padding: 8px 12px;
   background: var(--ui-ink, #0f172a);
   color: #fff;
   border: none;
   border-radius: 6px;
-  font-size: 12px;
+  font-size: 16px;
   font-weight: 600;
   cursor: pointer;
   transition: background-color var(--ux-speed-med, 180ms) ease;
@@ -562,13 +870,13 @@
   background: var(--ui-surface-soft, #f8fafc);
   border: 1px solid var(--ui-border, rgba(148, 163, 184, 0.45));
   border-radius: 10px;
-  font-size: 12px;
+  font-size: 16px;
 }
 
 .chat-task-item-from {
   font-weight: 600;
   color: var(--ui-ink, #0f172a);
-  font-size: 12px;
+  font-size: 16px;
 }
 
 .chat-task-item-body {
@@ -581,13 +889,26 @@
   margin-top: 4px;
 }
 
+/* A task's image or PDF card, under the checkbox line - indented to line up
+   with the task text rather than the checkbox (18px box + 8px gap). */
+.chat-message.task .chat-attachment-image,
+.chat-task-item .chat-attachment-image,
+.chat-message.task .chat-attachment-file,
+.chat-task-item .chat-attachment-file {
+  margin: 6px 0 0 38px;
+}
+
+.chat-task-item .chat-attachment-image img {
+  max-height: 240px;
+}
+
 .chat-empty-state {
   flex: 1;
   display: flex;
   align-items: center;
   justify-content: center;
   color: var(--ui-ink-soft, #334155);
-  font-size: 12px;
+  font-size: 16px;
   text-align: center;
   padding: 16px;
 }
@@ -598,7 +919,7 @@
   justify-content: space-between;
   padding: 6px 8px 6px 12px;
   border-bottom: 1px solid var(--ui-border, rgba(148, 163, 184, 0.45));
-  font-size: 12px;
+  font-size: 16px;
   font-weight: 700;
   color: var(--ui-ink-soft, #334155);
   flex-shrink: 0;
@@ -631,12 +952,12 @@
 }
 
 .chat-conversation-item {
-  padding: 8px 10px;
+  padding: 10px 12px;
   border-radius: 6px;
   cursor: pointer;
   transition: background-color var(--ux-speed-med, 180ms) ease;
   margin-bottom: 4px;
-  font-size: 13px;
+  font-size: 17px;
 }
 
 .chat-conversation-item:hover {
@@ -645,7 +966,7 @@
 
 .chat-conversation-preview {
   margin-top: 2px;
-  font-size: 11px;
+  font-size: 15px;
   color: var(--ui-ink-soft, #334155);
   white-space: nowrap;
   overflow: hidden;
@@ -691,7 +1012,7 @@
   background: none;
   border: none;
   border-radius: 4px;
-  font-size: 14px;
+  font-size: 19px;
   line-height: 1.4;
   font-weight: 600;
   color: var(--ui-ink-soft, #334155);
@@ -721,14 +1042,14 @@
 .chat-notify-pill {
   display: inline-flex;
   align-items: center;
-  gap: 5px;
+  gap: 8px;
   margin-right: 8px;
-  padding: 5px 11px;
+  padding: 6px 14px;
   border: 1px solid var(--chat-accent, #2563eb);
   border-radius: 999px;
   background: var(--chat-accent-soft, rgba(37, 99, 235, 0.08));
   color: var(--chat-accent, #2563eb);
-  font-size: 12px;
+  font-size: 16px;
   font-weight: 600;
   line-height: 1.2;
   cursor: pointer;
@@ -743,11 +1064,11 @@
 /* A denied permission cannot be re-prompted from script, so the only useful
    thing left is telling the user where to undo it. */
 .chat-notify-hint {
-  padding: 8px 12px;
+  padding: 10px 14px;
   border-bottom: 1px solid var(--ui-border, rgba(148, 163, 184, 0.45));
   background: #fef3c7;
   color: #78350f;
-  font-size: 11px;
+  font-size: 15px;
   line-height: 1.45;
 }
 
@@ -759,9 +1080,9 @@
   display: flex;
   align-items: center;
   gap: 10px;
-  min-width: 260px;
-  max-width: 420px;
-  padding: 11px 12px;
+  min-width: 420px;
+  max-width: 640px;
+  padding: 13px 14px;
   border-radius: 14px;
   background: #0f172a;
   color: #fff;
@@ -791,12 +1112,12 @@
 }
 
 .chat-toast__name {
-  font-size: 12px;
+  font-size: 16px;
   font-weight: 700;
 }
 
 .chat-toast__preview {
-  font-size: 12px;
+  font-size: 16px;
   color: rgba(255, 255, 255, 0.78);
   overflow: hidden;
   text-overflow: ellipsis;
@@ -809,7 +1130,7 @@
   border: 0;
   background: none;
   color: rgba(255, 255, 255, 0.6);
-  font-size: 16px;
+  font-size: 21px;
   line-height: 1;
   cursor: pointer;
 }
@@ -824,4 +1145,164 @@
     transform: none;
     opacity: 1;
   }
+}
+
+/* ---- Group messaging ------------------------------------------------------ */
+
+.chat-group-badge {
+  display: inline-flex;
+  align-items: center;
+  padding: 2px 10px;
+  border-radius: 4px;
+  background: var(--chat-accent-soft, rgba(37, 99, 235, 0.08));
+  color: var(--chat-accent, #2563eb);
+  font-size: 12px;
+  font-weight: 700;
+  letter-spacing: 0.3px;
+}
+
+/* Overlapping initials discs for a group row - later avatars sit on top and
+   pull left, mirroring the stacked-avatar treatment used elsewhere in the app. */
+.chat-avatar-stack {
+  display: inline-flex;
+  flex-shrink: 0;
+}
+
+.chat-avatar-stack .chat-avatar {
+  border: 2px solid var(--ui-surface, #ffffff);
+  margin-left: -16px;
+}
+
+.chat-avatar-stack .chat-avatar:first-child {
+  margin-left: 0;
+}
+
+.chat-message-sender {
+  font-size: 13px;
+  font-weight: 700;
+  color: var(--ui-ink-soft, #334155);
+  margin-bottom: 2px;
+}
+
+/* Participant side panel: an overlay within the thread pane rather than a
+   fourth chat-panel__body sub-view, since it only ever applies to the thread
+   that's already open. */
+.chat-participants-panel {
+  position: absolute;
+  inset: 0;
+  background: var(--ui-surface, #ffffff);
+  overflow-y: auto;
+  padding: 8px;
+  z-index: 5;
+}
+
+.chat-participant-row {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  padding: 8px 6px;
+  font-size: 16px;
+  border-bottom: 1px solid var(--ui-border, rgba(148, 163, 184, 0.45));
+}
+
+.chat-participant-name {
+  flex: 1;
+  min-width: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.chat-participant-remove {
+  padding: 1px 6px;
+  min-width: 0;
+  width: auto;
+  height: auto;
+  background: none;
+  border: none;
+  border-radius: 4px;
+  font-size: 19px;
+  font-weight: 600;
+  color: var(--ui-ink-soft, #334155);
+  cursor: pointer;
+}
+
+.chat-participant-remove:hover {
+  background: var(--ui-surface-warm, #eef2f7);
+  color: #b91c1c;
+}
+
+/* New-group modal, positioned the same way as the participants panel - an
+   overlay within the Chat tab's body rather than a fourth sub-view. */
+.chat-group-modal {
+  position: absolute;
+  inset: 0;
+  background: var(--ui-surface, #ffffff);
+  z-index: 10;
+  display: flex;
+  flex-direction: column;
+}
+
+.chat-group-modal__body {
+  flex: 1;
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+  padding: 8px;
+  overflow: hidden;
+}
+
+.chat-group-modal__header {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  font-size: 16px;
+  font-weight: 700;
+  color: var(--ui-ink-soft, #334155);
+}
+
+.chat-directory-item--checkable {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+}
+
+/* Explicit sizing for the same reason .chat-task-check's checkbox needs it:
+   several pages carry a bare `input { width: 100%; padding: 12px }` in their
+   own inline <style>, which otherwise stretches this checkbox to fill the row
+   and shoves the name/avatar off to the right, out of view. */
+.chat-group-member-checkbox {
+  appearance: none;
+  -webkit-appearance: none;
+  position: relative;
+  width: 28px;
+  height: 28px;
+  min-width: 28px;
+  min-height: 28px;
+  padding: 0;
+  margin: 0;
+  border: 2px solid var(--ui-border-strong, rgba(100, 116, 139, 0.6));
+  border-radius: 5px;
+  background: #fff;
+  cursor: pointer;
+  flex-shrink: 0;
+  transition: background-color var(--ux-speed-med, 180ms) ease,
+    border-color var(--ux-speed-med, 180ms) ease;
+}
+
+.chat-group-member-checkbox:checked {
+  background: var(--chat-accent, #2563eb);
+  border-color: var(--chat-accent, #2563eb);
+}
+
+.chat-group-member-checkbox:checked::after {
+  content: "";
+  position: absolute;
+  left: 7px;
+  top: 0;
+  width: 6px;
+  height: 14px;
+  border: solid #fff;
+  border-width: 0 2px 2px 0;
+  transform: rotate(45deg);
 }
