@@ -1,11 +1,12 @@
-<!DOCTYPE html>
+﻿<!DOCTYPE html>
 <html lang="en">
 <head>
   <meta charset="UTF-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1.0" />
   <title>NDR-OFD-RTO Workspace</title>
-  <link rel="stylesheet" href="./css/premium-ux.css?v=20260827">
-  <link rel="stylesheet" href="./css/workspace-theme.css?v=20260827">
+  <link rel="stylesheet" href="./css/premium-ux.css?v=20260909">
+  <link rel="stylesheet" href="./css/workspace-theme.css?v=20260909">
+  <link rel="stylesheet" href="./css/chat.css?v=20260909">
 
   <style>
     * { box-sizing: border-box; margin: 0; padding: 0; }
@@ -811,15 +812,6 @@
     @media (max-width: 650px) {
       .tabs, .form-grid, .rto-fields, .filter-row { grid-template-columns: 1fr; }
       .nav-link, .primary-btn, .ghost-btn { width: 100%; text-align: center; }
-    }
-
-    .topbar-removed { /* placeholder to preserve line structure */ }
-      padding: 16px 18px;
-      border: 1px solid rgba(219, 227, 238, 0.9);
-      border-radius: 16px;
-      background: rgba(255, 255, 255, 0.88);
-      box-shadow: var(--shadow-soft);
-      backdrop-filter: blur(12px);
     }
 
     .topbar h1 {
@@ -1811,8 +1803,8 @@
   </div>
 </div>
 
-<script src="./js/premium-ux.js?v=20260827"></script>
-<script src="./js/helpers.js?v=20260827"></script>
+<script src="./js/premium-ux.js?v=20260909"></script>
+<script src="./js/helpers.js?v=20260909"></script>
 <script>
   const { escapeHtml, debounce, meetsSearchThreshold } = window.WorkspaceUtils;
   const parseTimestamp = window.WorkspaceUtils.parseDbTimestamp;
@@ -2403,7 +2395,7 @@
       PremiumUX.setSectionLoading(orderList, false);
       updatePaginationControls();
       orderList.innerHTML = `<div class="error-state-card">${escapeHtml(err.message)}</div>`;
-      orderList.innerHTML = `<div class="history-empty">❌ ${escapeHtml(err.message)}</div>`;
+      orderList.innerHTML = `<div class="history-empty">âŒ ${escapeHtml(err.message)}</div>`;
     } finally {
       if (loadRowsAbortController === abortController) {
         loadRowsAbortController = null;
@@ -2571,7 +2563,7 @@
         ? `<button type="button" class="unassign-ticket-btn" data-order-id="${escapeHtml(row.order_id_clean || row.order || "")}">Unassign</button>`
         : "";
       const ndrToRtoChip = (currentView === "RTO" || currentView === "SEARCH") && row.ndrToRto === true
-        ? `<span class="ndr-rto-chip">NDR → RTO</span>`
+        ? `<span class="ndr-rto-chip">NDR â†’ RTO</span>`
         : "";
       const transitionBadges = renderTransitionBadges(row.transitionTags);
       const transitLine = shouldShowTransitControls()
@@ -2706,7 +2698,7 @@
       ? `${currentRow.lastRemark}${currentRow.lastRemarkBy ? ` (${currentRow.lastRemarkBy})` : ""}`
       : "-";
     document.getElementById("detailJourney").innerHTML = Array.isArray(currentRow.transitionTags) && currentRow.transitionTags.length > 0
-      ? `<span class="ndr-rto-chip">Journey: NDR → RTO</span>`
+      ? `<span class="ndr-rto-chip">Journey: NDR â†’ RTO</span>`
       : "-";
 
     document.getElementById("detailJourney").innerHTML =
@@ -2770,7 +2762,7 @@
       currentJourneyRows = result.journey || [];
       renderHistory(result.data || []);
     } catch (err) {
-      historyList.innerHTML = `<div class="history-empty">❌ ${escapeHtml(err.message)}</div>`;
+      historyList.innerHTML = `<div class="history-empty">âŒ ${escapeHtml(err.message)}</div>`;
     }
   }
 
@@ -2836,16 +2828,16 @@
 
       const segments = visibleChanges.map(h => {
         const meta = fieldMeta(h.field_name);
-        const newVal = String(h.new_value ?? "").trim() || "—";
+        const newVal = String(h.new_value ?? "").trim() || "â€”";
         return `<span class="log-seg-item"><span class="log-field">${escapeHtml(meta.label)}</span>` +
-          `<span class="arrow">→</span><span class="new">${escapeHtml(newVal)}</span></span>`;
-      }).join(`<span class="log-sep">·</span>`);
+          `<span class="arrow">â†’</span><span class="new">${escapeHtml(newVal)}</span></span>`;
+      }).join(`<span class="log-sep">Â·</span>`);
 
       const tooltip = visibleChanges.map(h => {
         const meta = fieldMeta(h.field_name);
-        const newVal = String(h.new_value ?? "").trim() || "—";
-        return `${meta.label} → ${newVal}`;
-      }).join("   ·   ");
+        const newVal = String(h.new_value ?? "").trim() || "â€”";
+        return `${meta.label} â†’ ${newVal}`;
+      }).join("   Â·   ");
 
       const canDelete = Boolean(group.action_id && currentUser?.remarkDeleteAccess === true);
       const deleteButton = canDelete
@@ -2948,12 +2940,12 @@
     const fieldsHtml = visibleChanges.length
       ? `<div class="summary-fields">` + visibleChanges.map(h => {
           const label = fieldMeta(h.field_name).label;
-          const oldV = String(h.old_value ?? "").trim() || "—";
-          const newV = String(h.new_value ?? "").trim() || "—";
+          const oldV = String(h.old_value ?? "").trim() || "â€”";
+          const newV = String(h.new_value ?? "").trim() || "â€”";
           return `<div class="summary-field-row"><span class="summary-field-name">${escapeHtml(label)}</span>` +
-            `<span class="summary-field-change">${escapeHtml(oldV)}<span class="arrow">→</span>${escapeHtml(newV)}</span></div>`;
+            `<span class="summary-field-change">${escapeHtml(oldV)}<span class="arrow">â†’</span>${escapeHtml(newV)}</span></div>`;
         }).join("") + `</div>`
-      : `<span class="summary-value">—</span>`;
+      : `<span class="summary-value">â€”</span>`;
 
     deleteActionSummary.innerHTML = `
       <div class="summary-item"><span class="summary-label">Order ID</span><span class="summary-value">${escapeHtml(group.order_id_clean || "-")}</span></div>
@@ -3285,8 +3277,13 @@
   updateFilterVisibility();
   loadCurrentUser().then(loadRows);
 </script>
+  <script src="/socket.io/socket.io.js"></script>
+  <script src="./js/chat.js?v=20260909"></script>
 </body>
 </html>
+
+
+
 
 
 

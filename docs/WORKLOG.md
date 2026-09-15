@@ -10,6 +10,137 @@ Append-only, newest entry first. Per `CLAUDE.md`'s Worklog protocol: after each 
 - Commit(s): <hash> <subject>
 ```
 
+
+## 2026-09-09 - Remove the Vercel deploy
+- What: Dropped the secondary Vercel deployment entirely. `vercel.json`, `api/index.js`, the repo-root `package.json` (which existed only to make `backend` an npm workspace for Vercel's bundler) and `skills-lock.json` were deleted, and the documentation that described them removed.
+- Why: the Vercel deploy was already dead (`glasafe-chat.vercel.app` returns `DEPLOYMENT_NOT_FOUND`) and it could never run the features that matter most here - socket.io realtime chat needs a persistent server, and CSV/Shopify sync `spawn()` a child process. Render stays the only deploy.
+- How: removed the ~45-line "Deployment (Vercel) - secondary, partial" section from `CLAUDE.md`, keeping the one note inside it that was actually about Render (the `x-render-routing: no-server` status warning, re-confirmed 2026-09-09) by relocating it into the Render section. Reworded the two `UPLOAD_DIR` comments in `server.js` that explained the tmpdir fallback as a Vercel accommodation - the fallback itself is kept, since it protects any read-only-filesystem host.
+- Files: deleted `vercel.json`, `api/index.js`, root `package.json`, `skills-lock.json`; edited `CLAUDE.md`, `backend/server.js`.
+- Verification: `npm test` 58/58 pass, `node scripts/test-chat-notify.js` 35/35 pass. No tracked file references Vercel any more apart from the harmless `.vercel` entry in `.gitignore` and the historical WORKLOG entries. Audited the full 115-file tracked set before publishing: no secrets (`.env*`, `.claude/`, `node_modules/`, `csv/`, `logs/` all ignored), `backend/.env.example` contains only placeholders, no stray binaries or build output.
+- Note: `backend/package.json` is unaffected and remains the single source of truth for dependencies; Render installs and starts from `backend/`, so nothing about the Render deploy changes.
+
+## 2026-09-09 - WhatsApp-style desktop notifications for chat
+- What: Reworked the chat notification path so a new message raises a proper Windows desktop notification (bottom-right toast + Action Center entry) from any portal page whenever the window is minimised, backgrounded, or merely unfocused. Previously `notify()` was gated on `document.hidden` alone, carried no icon/tag/click handler, and permission was only ever requested by opening the chat panel - so a user who never clicked Chat silently got nothing.
+- How: `notify()` replaced by a focus-based split (`windowIsFocused()` = `!document.hidden && document.hasFocus()`): unfocused raises an OS notification titled with the sender's name, body = the raw message text, icon = a canvas-rendered per-sender initials disc, `tag: chat-msg-<senderId>` + `renotify` for per-conversation stacking, and an `onclick` that focuses the window and opens that thread. Focused instead renders a richer clickable in-page card (`.chat-toast`) into PremiumUX's existing `.ux-toast-stack`, suppressed when that thread is already open. Cross-tab de-duplication claims the message id in `localStorage` - deliberately not `BroadcastChannel`, whose async delivery lets both tabs clear the check before either broadcast lands, giving one notification but two dings. Added an "Enable notifications" pill (permission `default`) and a blocked-permission hint (`denied`, pointing at Site settings rather than the address-bar allow toggle, which Chrome no longer offers once a site is denied). A claim is released again if the `Notification` constructor throws, so a platform refusal in one tab does not lock the others out of that message. `openChatPanel`/`closeChatPanel` lifted from a `wireEventListeners` closure to module scope so the notification click handler can reach them. `ensureToastStack` exported from `PremiumUX` rather than duplicated, per the shared-helper convention.
+- Also: the three chat REST fallbacks (`POST /api/chat/messages`, `POST /api/chat/tasks`, `PATCH /api/chat/tasks/:id/complete`) emitted no socket event, so a message sent while the sender's socket was down reached the database but never the recipient - no badge, no notification. They now broadcast via a new `emitToUser()` exported from `services/socket.js`. `socket.on("connect")` re-reads unread counts and conversations on reconnect (not first connect) so the badge self-corrects after sleep/wake; deliberately no notifications for that backlog.
+- Files: `frontend/js/chat.js`, `frontend/js/premium-ux.js`, `frontend/css/chat.css`, `backend/services/socket.js`, `backend/server.js`, new `backend/scripts/test-chat-notify.js`, cache stamps unified to `?v=20260909` across all 10 `frontend/*.html`, `CLAUDE.md`.
+- Scope: intentionally page-scoped only. No Service Worker, Web Push, VAPID keys, or `push_subscriptions` table - notifications need a portal tab open somewhere, which is what was asked for. socket.io is the delivery channel, so this is Render-only; it cannot work on Vercel.
+- Verification: new `node scripts/test-chat-notify.js` jsdom harness, 35/35 pass - covers the unfocused/hidden/focused splits, own-message suppression, thread-open suppression, notification title/body/tag/renotify shape, click-to-open-thread, task parity, the permission pill and denied hint, reconnect quiet, claim release when the constructor throws, and the two-tab dedup (one message across two tabs sharing a storage object = exactly one notification). `npm test` 58/58 pass. Canvas avatar verified in real Chrome (jsdom has no canvas): valid 96x96 PNG data URL, ~5KB, decodes as an image. New CSS eyeballed in Chrome against the real stylesheet. Server boots and serves `/js/chat.js?v=20260909` (200). `scripts/test-work-ui.js` fails at line 123 - confirmed pre-existing by re-running it on stashed HEAD, not caused by this change.
+- Not done: Windows Action Center placement and the notification sound are the OS's, not ours - untestable from here and dependent on Chrome being enabled under Windows Settings > Notifications with Do Not Disturb off. End-to-end two-user delivery was not exercised: both deploy hosts are down (`glasafe-ops-2.onrender.com` -> `x-render-routing: no-server`, `glasafe-chat.vercel.app` -> `DEPLOYMENT_NOT_FOUND`) and it needs two logged-in sessions. Note `Notification.permission` is currently `denied` for `localhost:5000` in the local Chrome profile - it must be allowed there before any manual test will show anything.
+- Adjacent bug left alone: `services/socket.js` and `server.js` each declare their own `onlineUsers` Map and only the socket one is written to, so `GET /api/chat/directory` and `/api/chat/conversations` always report `online: false`; presence dots only light up via the `presence:update` event.
+- Commit(s): (uncommitted)
+
+## 2026-09-08 - Publish local snapshot to backend-dot Chat branch
+- What: Pushed the same local snapshot to the `Chat` branch of `backend-dot/Glasafe-OPS-OFD-NDR-RTO`. `Chat` already existed at `7963b9e`, the exact commit `newrepo/main` points at, so this graft produced a clean single commit containing only the additive work: the socket.io chat widget (`backend/services/{socket,chatCore,authCore}.js`, `frontend/js/chat.js`, `frontend/css/chat.css`, three chat SQL files), the Vercel deploy config (`vercel.json`, `api/index.js`, root workspace `package.json`, `uploadDir` tmpdir fallback), and docs.
+- How: same graft mechanic as the Sub-1 entry below - `git checkout -b chat-push newrepo/Chat`, `git read-tree -u --reset main`, one commit, fast-forward `git push newrepo chat-push:Chat`. No `--force`; `Chat`'s history is intact and this sits directly on top of it.
+- Files: no source changes; published commit `2ee3060`.
+- Verification: `git diff --stat main HEAD` on the graft branch was empty (tree byte-identical to local `main`); the staged diff showed 28 files, 3112 insertions and no deletion of upstream SQL (unlike the Sub-1 push, since `Chat` is at main HEAD); push reported `7963b9e..2ee3060 chat-push -> Chat`; `git ls-remote --heads newrepo Chat` confirms `2ee3060`.
+- Note: the three chat SQL files are shipped but still NOT applied to Supabase - task completion and the conversations list stay broken on any deploy of this branch until they are run in the SQL editor. See the 2026-09-08 diagnosis entry below.
+- Commit(s): 2ee3060 Add the chat widget and Vercel deploy configuration
+
+## 2026-09-08 - Publish local snapshot to backend-dot Sub-1
+- What: Pushed the current local state to the `Sub-1` branch of `backend-dot/Glasafe-OPS-OFD-NDR-RTO` (the `newrepo` remote). Local history is a zip-snapshot rooted at its own `Initial commit` and shares no merge base with that repo, so a direct push would have been rejected and a force-push would have replaced Sub-1's history. Instead grafted: branched from `newrepo/Sub-1`, `git read-tree -u --reset main` to swap in the local tree, one commit, fast-forward push. Sub-1's prior commits are intact.
+- Safety checks before pushing: `git merge-base --is-ancestor newrepo/Sub-1 newrepo/main` confirmed Sub-1 has no unique commits; the local tree was confirmed a content-superset of `newrepo/main` HEAD (the `agentRole` workspace-save fix from 7963b9e and the `hasCurrentCaseEditAccess` helper from 6a70661 are both present locally), and the `backend/sql/*.sql` one-off files that Sub-1 has and local lacks were verified as deleted upstream in dcb5948, not lost here.
+- Files: no source changes; two commits published - `dc84690` (pending chat-widget work) and `933bb92` (graft commit on Sub-1).
+- Verification: `git diff --stat main HEAD` on the graft branch was empty (tree identical to local main); push reported `41810b8..933bb92 sub1-push -> Sub-1`; `git ls-remote --heads newrepo Sub-1` confirms `933bb92`.
+- Note: `origin` (AnweshSarkar007/Glasafe-Chat) was not touched - per CLAUDE.md only the user pushes there.
+- Commit(s): dc84690 Chat widget restyle and back-arrow sizing fix; 933bb92 Bring Sub-1 up to the current local snapshot
+
+## 2026-09-08 - Root cause: premium-ux.css floors every button at 88x40 (chat back arrow)
+- What: The chat thread-header back arrow rendered as a wide rectangle no matter what `width`/`height` `.chat-header-back` was given. Four rounds lowered it 24 -> 20 -> 14 -> 10px with no visible change, and it was twice misdiagnosed here as a stale-stylesheet problem. It was neither.
+- Root cause: `frontend/css/premium-ux.css:99-110` sets `min-height: 40px; min-width: 88px` on a selector list starting with a bare `button`. A `min-*` floor clamps the used size regardless of selector specificity, so the arrow resolved to 88x40 (2.2:1 - the rectangle the user kept reporting) and every width/height edit was inert. Measured directly: computed `min-width: 88px / min-height: 40px`.
+- Fix: `.chat-header-back` now sets `min-width: 0; min-height: 0` alongside `width/height: 14px` and `font-size: 11px`. This mirrors the defence `.chat-conversation-remove` has carried since the widget shipped - its `min-width: 0; width: auto; height: auto` exists for this exact reason, which is corroborating evidence rather than coincidence.
+- Verification method (the important part): the earlier harness loaded `chat.css` in isolation, so it could not see the `premium-ux.css` floors and reported a false "10x10, square: true". Rebuilt it to link the real cascade in a real page's order - `premium-ux.css`, `workspace-theme.css`, `chat.css`, then `work.html`'s inline `<style>`. It reproduced the bug first (88x40) before the fix and reports 14x14 square with `min-w/min-h: 0px` after. Row `scrollWidth` 382 in a 384px panel, tabs unclipped, "+" fully visible.
+- Side effect: freeing ~74px let the peer name reappear - it had been squeezed to 0px width, which is why the user's screenshots showed an avatar and no name.
+- Sizing follow-up: with the floors defeated, width/height finally take effect. Set to 14x14 first, then to 28x28 (border-radius 6px, 14px glyph) to match the size the user marked on a screenshot - it now reads at the same visual weight as the 22px header avatar. Re-measured: 28x28 square, row scrollWidth 382 in a 384px panel, tabs unclipped, "+" visible, peer name still 49px unclipped (the two tabs absorbed the extra 14px down to their own 88px floor).
+- Files: `frontend/css/chat.css`, 9x `frontend/*.html` (chat asset cache-bust 20260920 -> 20260922), `docs/WORKLOG.md`
+- Verification: `npm test` 58/58; 18/18 cache-bust occurrences on the new stamp.
+- Open follow-up: the same 88x40 floors still apply to `.chat-tab`, `.chat-tab-add`, `.chat-toggle`, `.chat-send-btn` and `.chat-compose-btn` (each tab measures min-width 88px). This is very likely the true cause of the earlier "+ button vanishing" entry below - the fix recorded there (making `.chat-header-peer` the shrinkable item) only masked it by letting the peer name clip to 0, and it was validated against the same blind harness. Not changed here; worth a deliberate pass.
+- Commit(s): pending
+## 2026-09-08 - Back arrow down to 10x10 (user edit) + cache-bust bump
+- What: The user shrank `.chat-header-back` themselves from 14x14 to 10x10 (font-size 12px -> 8px, border-radius 4px -> 2px, plus `align-self: center`) so the control occupies a smaller square. The rule is the only place that sizes the button - no page override exists - so the edit is complete on its own. The remaining work was purely the shared-asset cache-bust the convention requires, since the browser was still serving the previous stylesheet.
+- Files: `frontend/css/chat.css` (user edit), 9x `frontend/*.html` (chat asset cache-bust 20260919 -> 20260920), `docs/WORKLOG.md`
+- Verification: grepped `.chat-header-back` across `frontend/` to confirm the single rule is authoritative; 18/18 stamp occurrences on the new version.
+- Commit(s): pending
+
+## 2026-09-08 - Square back arrow; shrink the NAME under pressure, never the tab labels
+- What: Follow-up to the entry below, which fixed the vanishing "+" but by the wrong means. Putting `min-width: 0` on `.chat-tab` made the tab labels the shrinkable item, so "Tasks" started rendering as "Ta...". The user's priority is the opposite: tab labels and the "+" must always stay whole, and the peer name is the thing allowed to clip. Also made the back arrow an actual square - it had been left 12x20.
+- Fix: moved the shrinking to where it belongs. `.chat-header-peer` is now `flex: 0 1 auto` with `min-width: 0` (was `0 0 auto`), and `.chat-header-name` gained `min-width: 0`. `.chat-tab` went back to having no `min-width: 0` and no ellipsis, so the flex default of `min-width: auto` floors each tab at its own label width. Because flex shrinkage is weighted by flex-shrink x flex-basis and the tabs use `flex: 1` (basis 0%), their weight is zero - every pixel of negative free space lands on the peer block instead. `.chat-tab.active::after` went back to `bottom: -1px` now that the tab no longer clips its overflow. `.chat-header-back` is 14x14.
+- Verification: measured, not guessed. The Chrome extension was still unresponsive, so this was rendered with the Chrome binary directly in headless mode (`--headless=new --screenshot` / `--dump-dom`) against a three-case harness - list view, thread with a short name, and a worst case with a 30-character name plus a 2-digit badge. In all three: row `scrollWidth` 384 against a 386px panel (no overflow), both tab labels report `clipped: false`, the "+" is fully inside the panel, and the back arrow measures 14x14. Only the long name reports `clipped: true`, which is the intended trade. `npm test` 58/58; jsdom harness 26/26.
+- Files: `frontend/css/chat.css`, 9x `frontend/*.html` (chat asset cache-bust 20260918 -> 20260919), `docs/WORKLOG.md`
+- Note for future work: headless Chrome via the installed binary is a reliable fallback for visual/layout verification when the browser extension is not cooperating, and it measures geometry far more precisely than reading a screenshot.
+- Commit(s): pending
+
+## 2026-09-08 - Shrink the back arrow further; fix the "+" button vanishing on Tasks
+- What (1): Shrunk `.chat-header-back` from a 20x20 box to 12px wide (kept 20px height for a comfortable click target) per the user's request that it "take half the space."
+- What (2), the real bug: the user reported the tab-row "+" (new personal task) genuinely missing when a thread is open and the Tasks tab is active - confirmed real, not a screenshot crop. Root cause: `.chat-tab` uses `flex: 1` but never set `min-width: 0`. Flex items default to `min-width: auto`, which floors an item at its content's width and overrides `flex-shrink` - so once the header-peer block plus the "Tasks 2" badge needed more room than the 384px panel had, the two tabs refused to shrink, the row's total content exceeded the panel width, and `.chat-panel`'s own `overflow: hidden` silently clipped the trailing `.chat-tab-add` button instead of the tabs compressing to make room. Not a page-specific override (checked `work.html`, `index.html`, `login.html`, `users.html` for a bare `button` rule that could be inflating width - none did; the bug was self-contained in `chat.css`).
+- Fix: added `min-width: 0` plus `white-space: nowrap; overflow: hidden; text-overflow: ellipsis` to `.chat-tab`, so it can now shrink below its label's natural width and truncates gracefully instead of the row overflowing. That in turn meant `.chat-tab.active::after` (the underline), previously `bottom: -1px` to sit just outside the tab's own box, would now get clipped by the tab's new `overflow: hidden` - moved it to `bottom: 0` to keep it inside.
+- Files: `frontend/css/chat.css`, 9x `frontend/*.html` (chat asset cache-bust 20260917 -> 20260918), `docs/WORKLOG.md`
+- Verification: `npm test` 58/58, unchanged. `node --check frontend/js/chat.js`. Re-ran the jsdom regression harness (26/26) - unaffected, since this is CSS-only. **NOT visually confirmed this round** - the Chrome extension connection was unresponsive across screenshot, zoom, javascript_tool, and browser_batch calls (all returned "Couldn't determine which page this action targets") through a fresh tab group and a real page load, so the fix is reasoned from the CSS box model rather than rendered and measured. The user should confirm in the live app (already running on `localhost:5000`, serving these files directly - no restart needed) that the "+" now stays visible with a thread open on the Tasks tab.
+- Commit(s): pending
+
+## 2026-09-08 - Shrink the thread header so the tab row barely shifts
+- What: Opening a thread inserts a back-arrow + avatar + name block ahead of the Chat/Tasks tabs in the same row, pushing the tabs right. The user flagged this from a screenshot - the block was ~190px (24px back button + 28px avatar + up to 112px name + gaps/padding), a large, visible jump versus the tab position in the conversation list. Given a choice between moving the peer info to its own row (zero tab movement) or capping the single-row shift to something small and fixed, the user picked the latter.
+- Fix: shrunk every dimension of `.chat-header-peer` in `frontend/css/chat.css` - back button 24px -> 20px, header avatar switched to the existing `chat-avatar-sm` size (28px -> 22px, same pairing already used on conversation/directory rows), gaps 6px -> 4px, padding tightened, and the name's `max-width` cut from 112px to 56px (so "Anshul Choukany" clips to roughly "Anshul..."). Block width drops from ~190px to ~115px - about 40% less shift, and still a fixed amount regardless of name length since it is capped by `max-width` + ellipsis, not by content.
+- Files: `frontend/css/chat.css`, `frontend/js/chat.js` (one class added to the header avatar span), 9x `frontend/*.html` (chat asset cache-bust 20260916 -> 20260917), `docs/WORKLOG.md`
+- Verification: `npm test` 58/58, unchanged. `node --check frontend/js/chat.js`. Re-ran the jsdom regression harness (26/26, unchanged pass count) - the completion flow still fires correctly since this only touches sizing on the same template. Visually re-checked in Chrome against the static preview: "Chat" now starts ~115px later in the thread-open panel than in the no-thread panel, down from ~190px before, with the back arrow, avatar, and clipped name still legible and the tabs/"+" comfortably spaced.
+- Commit(s): pending
+
+## 2026-09-08 - Remove-conversation "x" now removes immediately, no confirm step
+- What: The hover "x" on a conversation row used to reveal a Remove/Cancel confirm pair (two clicks). Per the user's explicit request it now removes on the first click, matching the mockup from the restyle earlier the same day. `hideConversation` itself is unchanged - it only hides the conversation from this user's list, deletes no messages, and the thread comes back in full the moment it is reopened from the compose picker - so this is a low-risk simplification, not a new destructive action.
+- Files: `frontend/js/chat.js` (dropped the `data-act` ask/yes/no branching and the `.chat-conversation-confirm` markup), `frontend/css/chat.css` (dropped the now-dead confirm-pair rules; the lone `x` keeps its hover-reveal), `docs/WORKLOG.md`
+- Verification: `npm test` 58/58, unchanged. `node --check frontend/js/chat.js`. Extended the same jsdom harness from the restyle entry: confirms the button carries no `data-act`, no `.chat-conversation-confirm` remains in the DOM, and a single click fires `DELETE /api/chat/conversations/<peerId>` immediately (26/26 checks, up from 24). Visually re-checked in Chrome against the static preview.
+- Commit(s): pending
+
+## 2026-09-08 - Restyle the chat widget to the new design
+- What: Visual redesign of the chat widget to match a supplied mockup. The thread header (back arrow, new initials avatar, peer name) merged into the tab row so header and Chat/Tasks tabs share one line; the active tab is now marked by a blue underline only, with no background swap; message bubbles rounded (6px -> 14px); task cards became neutral rounded cards whose state reads from a custom green-tick checkbox plus a colour-coded Open/Done pill, replacing the amber left-border and the full-green done card; the composer went from a textarea with two identical stacked buttons to a full-width textarea above an outlined "Assign Task" and a filled blue "Send".
+- Scope: presentation only. No route, RPC, socket-event or auth change. Every element id and the checkbox `data-task-id` are untouched, so the completion flow fixed earlier the same day (`markTaskDone` / `wireTaskCheckboxes` / `revertTaskCheckbox`) binds exactly as before. The only non-markup JS is one id added to the `showChatSubview` thread pane list (so the peer header shows and hides with the thread) and a new `initials()` helper.
+- Decisions confirmed with the user: keep the Chat/Tasks split as-is rather than interleaving tasks into the message thread; adopt the two-button composer from the mockup rather than reskinning the existing pair.
+- Design note: status colour moved onto the checkbox and pill and off the card body. A fully green completed-task card visually dominated the thread, and the mockup shows completed tasks on the same neutral card as open ones.
+- Files: `frontend/js/chat.js`, `frontend/css/chat.css`, 9x `frontend/*.html` (chat asset cache-bust 20260915 -> 20260916), `docs/WORKLOG.md`
+- Verification: `npm test` 58/58, unchanged. `node --check frontend/js/chat.js`. A throwaway jsdom harness (scratchpad, not committed) drove the widget with stubbed fetch and no socket: 24/24 checks covering markup structure, avatar initials, status pills, both composer buttons, thread open/back visibility, and critically a **regression check that ticking a task still fires `PATCH /api/chat/tasks/<id>/complete` with the right id and raises no error toast**. That harness caught a real bug: the initials regex lost its backslash during patching (`/s+/`, splitting on the letter s) and would have produced wrong initials for any name containing an s.
+- Visually verified in Chrome against a static preview harness (widget markup + the real chat.css, served locally; no login needed): all three states render as designed - thread with avatar header and blue tab underline, conversation list with initials avatars, and the Tasks tab. One fix came out of it: the peer name was truncating at 84px while the row had spare width, now 112px so a full name like "Anshul Choukany" fits.
+- Commit(s): pending
+
+## 2026-09-08 - Diagnose "mark task as done": the chat SQL was never applied
+- What: Ticking a task showed an error toast and the task stayed open. Not a code defect - the whole path (checkbox -> socket `task:complete` -> `chatCore.completeTask` -> `complete_chat_task` RPC) is correct, but neither of the two chat SQL files had ever been run against Supabase. Probed live: `chat_messages` and `employee_users` exist, while `chat_completed_tasks` and `chat_hidden_conversations` return `PGRST205` and `complete_chat_task` returns `PGRST202` at every arity. **This supersedes nothing - it CONFIRMS the warning at the 2026-09-07 entry below, which is still accurate.** A second feature is dead for the same reason: `getHiddenConversations` throws on the missing table and `getConversations` awaits it, so `GET /api/chat/conversations` currently 500s and the whole Messages list is broken, not just task completion.
+- Fix (user action, not done by this session): paste `backend/sql/create_chat_completed_tasks.sql` lines 1-91 and all of `backend/sql/create_chat_hidden_conversations.sql` into the Supabase SQL editor. Per the CLAUDE.md hazard there is no migration runner. The optional backfill at lines 94-118 deletes production rows and was left commented out; 12 legacy `task_status='done'` rows still sit in `chat_messages`.
+- Also changed: `markTaskDone` discarded the real error (`res.error` from the socket ack, `err.message` from `apiJson`) behind a fixed string, which is why the failure produced no diagnosable text - it now names the reason. And `wireTaskCheckboxes` disables the checkbox optimistically while the failure branch called only `renderTasksList()`, so a tick from a thread bubble stayed ticked and greyed over a write that never happened; a new `revertTaskCheckbox()` redraws both surfaces.
+- Trap worth remembering: `supabase.from(t).select("*", { head: true, count: "exact" })` returns `error: null` for a table that does not exist, because a HEAD response carries no error body. It reported both missing tables as EXISTS. Probe schema with a real `select("*").limit(1)`.
+- Files: `frontend/js/chat.js`, 9x `frontend/*.html` (chat asset cache-bust 20260914 -> 20260915), `docs/WORKLOG.md`
+- Verification: `npm test` 58/58, unchanged. `node --check frontend/js/chat.js`. Cache-bust confirmed at 18/18 occurrences on the new stamp, 0 left on the old. **End-to-end ticking is NOT verified** - it cannot work until the SQL above is applied. After applying, the check is that `complete_chat_task` with an all-zeros uuid returns `P0001 | Task not found` instead of `PGRST202` (writes nothing), then a real tick moves open tasks 7 -> 6 and adds one `chat_completed_tasks` row.
+- Commit(s): pending
+
+## 2026-09-08 - Vercel deploy live
+- What: Got `https://glasafe-chat.vercel.app` serving the app. Two real defects were found from runtime function logs (not the build log, which showed success both times). First, `installCommand: npm install --prefix backend` installed into `backend/node_modules`, but Vercel's function bundler packages only the root `node_modules`, so the function shipped with zero dependencies (`Cannot find module 'dotenv'`); fixed by declaring `backend` as an npm workspace so deps hoist to the root. Second, multer's `DiskStorage` runs its own `mkdirSync` on `dest`, so wrapping our own `mkdirSync` in try/catch was not enough and the function still crashed at module load on the read-only filesystem; `uploadDir` now falls back to `os.tmpdir()`. Set `UPLOAD_DIR=/tmp/uploads` in the Vercel production env.
+- Files: `package.json`, `vercel.json`, `backend/server.js`, `CLAUDE.md`, `docs/WORKLOG.md`
+- Verification: `npm test` (58 pass, 0 fail). Live: `/health` 200 `{"success":true,"status":"ok"}`, `/` 200 (Glasafe Login), `/login.html` 200, `/css/premium-ux.css` + `/js/premium-ux.js` + `/js/helpers.js` 200 (confirms `includeFiles` bundled the frontend tree), `/work.html` 302 to login when unauthenticated, and `POST /api/auth/login` with bad credentials returns 401 `{"success":false,"error":"Invalid email or password"}` - confirming Supabase connectivity, not just static serving.
+- Commit(s): 6ef5c5d Make the Vercel deploy actually run
+
+## 2026-09-08 - Publish to Vercel: fix build output and surface env failure
+- What: Pushed the Vercel config and drove the deploy to the point where the function builds and runs. Two follow-on defects were found and fixed from real deploy evidence: an explicit `buildCommand` (even a no-op echo) made Vercel treat the project as a static build and skip zero-config `api/` detection, so no function was created (`/frontend/login.html` 200 while `/health` 404); and `engines.node` 20.x is deprecated per the build log. Also moved the missing-env-var log above the first service require, since `services/authCore.js` builds a Supabase client at its own module load and `createClient` throws an opaque `supabaseUrl is required.` before any later check could run. Deploy is still failing pending Supabase/JWT env vars being set in the Vercel dashboard.
+- Files: `vercel.json`, `package.json`, `backend/server.js`, `CLAUDE.md`, `docs/WORKLOG.md`
+- Verification: `npm test` (58 pass, 0 fail); cold-start repro with empty env now logs `[startup] Missing required environment variables: ...` before the throw; live probes: pre-fix `/frontend/login.html` 200 + `/health` 404 (no function), post-fix `/health` 500 `FUNCTION_INVOCATION_FAILED` (function exists, crashes on env). Render host `glasafe-ops-2.onrender.com` returns `x-render-routing: no-server` - no service bound, and this predates the push.
+- Commit(s): 6f98813 Add Vercel deploy configuration; e03719d Fix Vercel build: drop buildCommand so api/ is detected; 0546003 Name missing env vars before the first client construction
+
+## 2026-09-08 - Add Vercel deploy configuration
+- What: Vercel deploys 404'd on every path because the repo root had no `package.json` and no `vercel.json`, so there was nothing for Vercel to install, build, or route. Added a serverless entrypoint that imports the exported Express app, a root manifest, and routing/bundling config; made the multer upload-dir creation non-fatal (it crashed module load on a read-only FS) and guarded the socket.io client call for hosts that serve no websocket server. Render deployment is unchanged.
+- Files: `vercel.json`, `api/index.js`, `package.json`, `backend/server.js`, `frontend/js/chat.js`, `CLAUDE.md`, `docs/WORKLOG.md`
+- Verification: `npm test` in `backend/` (58 pass, 0 fail); `node --check` on all three changed JS files; smoke test importing `api/index.js` as a bare handler (no `listen`) and requesting `/health` 200, `/` 200, `/login.html` 200, `/css/premium-ux.css` 200, `/js/chat.js` 200, `/work.html` 302 to login, `/socket.io/socket.io.js` 404 as expected.
+- Commit(s): 6f98813 Add Vercel deploy configuration
+
+## 2026-09-07 - Document chat feature
+- What: Added a chat-only README covering direct messages, task assignments, unread state, presence, conversation dismissal, REST endpoints, Socket.IO events, database tables, and setup.
+- Files: `README.md`, `docs/WORKLOG.md`
+- Verification: Reviewed the documented flows against `backend/services/chatCore.js`, `backend/services/socket.js`, `backend/server.js`, `frontend/js/chat.js`, and the three chat SQL files.
+- Commit(s): fe16cce Document chat features
+
+## 2026-09-07 - Publish repository to GitHub
+- What: Created the initial repository commit from the current working tree and pushed the `main` branch to the configured GitHub remote.
+- Files: Repository contents; `.gitignore` excludes local environment files and generated dependencies.
+- Verification: Confirmed the `origin` remote points to `https://github.com/AnweshSarkar007/Glasafe-Chat.git`; verified local `.env` files and `node_modules` are ignored.
+- Commit(s): 6264119 Initial commit
+
 ---
 
 ## 2026-09-15 - Restrict Team Performance FRT to WhatsApp
@@ -48,257 +179,312 @@ Append-only, newest entry first. Per `CLAUDE.md`'s Worklog protocol: after each 
 - Verification: CSV aggregation; live read-only `kwikengage` and `get_team_performance_dashboard_v2` queries for 2026-09-12; `git diff --check`.
 - Commit(s): not committed
 
+## 2026-09-07 - Completed-task archive + remove people from the message list
+- What (1): Ticking a task now removes it from `chat_messages` entirely - gone from the Tasks tab AND the chat thread - and writes the record to a new `chat_completed_tasks` archive table (id counts from 1; people stored as names, not uuids, so the table reads without joins). No UI reads the archive. Reverses the earlier "done tasks stay listed in light green" behaviour.
+- What (2): Each conversation row in the Chat tab gets a hover `x` with an inline Remove?/Cancel confirm. Removing hides that person from your list only via a new `chat_hidden_conversations` table - **no message is deleted**. Reopen the thread from the compose picker and the full history is intact; any new message in either direction brings the conversation back automatically (`hidden_at` is a timestamp, not a boolean).
+- Design notes: archiving is an insert plus a delete, which supabase-js cannot do in one transaction, so the move lives in a `complete_chat_task()` plpgsql function with `FOR UPDATE` - a split across two client calls could duplicate the task or lose it outright. That function returns `jsonb` rather than the table row because `socket.js` needs `sender_id`/`recipient_id` to route notifications, and those columns deliberately do not exist on the archive.
+- Accepted consequence: a conversation whose only history was one assigned task disappears from the chat list once that task is archived - there are no messages left in it. The person stays reachable via compose.
+- Files: `backend/sql/create_chat_completed_tasks.sql` (new), `backend/sql/create_chat_hidden_conversations.sql` (new), `backend/services/chatCore.js`, `backend/server.js` (DELETE /api/chat/conversations/:peerId), `backend/services/socket.js` (comment only), `frontend/js/chat.js`, `frontend/css/chat.css`, 9x `frontend/*.html` (cache-bust 20260913 -> 20260914), `CLAUDE.md` (table/RPC lists, sql file count corrected 42 -> 39).
+- Verification: `npm test` 58/58, unchanged. **The two SQL files have NOT been applied** - confirmed against live Supabase that `chat_completed_tasks`, `chat_hidden_conversations` and `complete_chat_task` do not yet exist, so both features are inert until the user pastes them into the Supabase SQL editor. Nothing else is verified end to end yet; the optional backfill of the 12 pre-existing done rows is left commented out and was NOT run.
+- Commit(s): not committed (user to push)
+
+## 2026-09-07 - Chat list shows recent conversations, compose button for new ones
+- What: The Chat tab no longer lists every active employee. It now shows only people the user has actually exchanged messages with, most recently messaged first, with a last-message preview ("You: ..." / "Task: ..."), presence dot, unread badge and relative time. Empty when the user has never messaged anyone. A new envelope-with-plus compose button (inline SVG, in a "Messages" header row) opens a searchable picker - the only place the full roster now appears.
+- Backend: new `chatCore.getConversations(userId)` - scans the newest 500 rows involving the user and folds them to one row per peer in Node (no RPC, so no manually-applied SQL migration). Personal (+) tasks are excluded since their sender and recipient are the same person. New `GET /api/chat/conversations` enriches each row with name/designation/online, reusing the same pattern as `/api/chat/directory`.
+- Also: `openThread` now takes `(peerId, name)` rather than an employee object - conversation rows key on `peerId` and would have silently set `currentThread.id` to undefined. Added a `showChatSubview("list"|"picker"|"thread")` helper so the three panes stop fighting each other. Replaced the four hand-written `[hidden]` guards with one `.chat-widget [hidden] { display: none !important; }` rule, since this widget had shipped that same CSS bug three times.
+- Files: `backend/services/chatCore.js`, `backend/server.js`, `frontend/js/chat.js`, `frontend/css/chat.css`, 9x `frontend/*.html` (chat asset cache-bust 20260912 -> 20260913)
+- Verification: `npm test` 58/58, unchanged. `getConversations` exercised directly against live Supabase: 7 conversations newest-first for a seeded account, `[]` for a fresh user id. In-browser on `work.html`, page-text extraction confirmed the panel renders "Messages" plus exactly the two conversations that account has - not the 12-person roster - newest first, with the "You:" prefix and relative timestamps. NOT visually verified (Chrome extension became unresponsive - shifting coordinate frames, clicks not landing): the compose button's SVG rendering, the picker and its search filter, and the empty-state rendering.
+- Commit(s): not committed (user to push)
+
+## 2026-09-07 - Chat: new-task row now opens only on (+) and closes on save
+- What: The Tasks tab's "New task..." input row was hidden only *after* `await createTask(...)` returned, so it stayed on screen for the whole network round trip and stayed open indefinitely if that call was slow or threw. It now closes synchronously the moment Save (or Enter) is pressed. Added a `hideNewTaskRow()` helper and called it from every path that isn't the (+) button - view switches, closing the panel, and Escape - so (+) is the only thing that can open the row.
+- Files: `frontend/js/chat.js`, 9x `frontend/*.html` (chat asset cache-bust 20260911 -> 20260912). No CSS or backend change.
+- Verification: `node --check` clean; confirmed (+) is the sole `hidden = false` site and that it runs after `switchToView()` clears the row. Behaviour confirmed in the browser by the user.
+- Commit(s): not committed (user to push)
+
+## 2026-09-07 - Chat: replace @assign syntax with an Assign button
+- What: Removed the `@assign "task"` typed syntax. Tasks are now created by typing the text normally and clicking a new **Assign** button, stacked directly below **Send** in the composer - the old single tall Send button's footprint split into two equal buttons. Both use the existing dark `.chat-send-btn` styling. Enter still sends; Shift+Enter still inserts a newline.
+- Also: added `setComposerBusy()` so Send and Assign are disabled together during either action - they share one input, so disabling only the clicked button left the other live with the text still in the box (a double-post path). Pinned the composer to a fixed 64px in `chat.css`: pages set their own `textarea { min-height }` (110px on 5 of the 9 chat pages, nothing on the other 4), and min-height beats max-height, so without this the two stacked buttons would have had ~15px each on index/report/users/ops-workspace. Deliberate trade-off: the compose box is now shorter on the 5 tall pages.
+- Files: `frontend/js/chat.js` (drop ASSIGN_PATTERN, new `assignFromThread()` reusing the existing `createTask()`, shared busy guard), `frontend/css/chat.css` (`.chat-thread-actions` column stack, pinned composer height), 9x `frontend/*.html` (chat asset cache-bust 20260910 -> 20260911). No backend change.
+- Verification: `npm test` 58/58, unchanged from baseline. Served assets confirmed to carry the new composer markup and CSS rules. Agent-driven browser checks were blocked by an unresponsive Chrome extension, so the UI was confirmed manually by the user instead: the stacked Send/Assign buttons, the assign round trip from the thread, and the removal of the `@assign` syntax all behave as intended.
+- Commit(s): not committed (user to push)
+
+## 2026-09-07 - Chat: always-on notifications, @assign tasks, personal tasks
+- What: Removed the "Desktop notifications" opt-in (notifications are now always on, permission requested on first panel open). Added the two missing task entry points - `@assign "task"` inside a thread, and a (+) beside the Tasks tab for personal self-assigned tasks. Assigned tasks now render with a tick-box and turn light green on both sides when completed. The backend already had full task support; no frontend code had ever called it.
+- Fixed along the way: `chatCore` built its `.or()` thread filters in function-call notation instead of PostgREST dot notation, so `getThreadMessages`/`markThreadRead` failed with PGRST100 and **every chat thread loaded empty**; `task:updated` was gated on the sender only, so the assigner never saw the completed state live; self-assigned tasks would have inflated the unread badge; the pages' own inline `input { width: 100%; padding: 12px }` stretched the task checkbox to full width and destroyed the message layout; and several elements toggled via `.hidden` (`.chat-thread`, `.chat-badge`, `.chat-tab-badge`) set an explicit CSS `display`, which overrides the UA `[hidden]` rule - so the thread pane never hid behind the directory and both badges permanently showed a red "0".
+- Files: `backend/services/chatCore.js` (or-filter fix, `getOpenTasks` -> `getTasks` returning open + recently-done, unread self-exclusion), `backend/services/socket.js` (no double-emit on self-assign), `backend/server.js` (rename call site), `frontend/js/chat.js`, `frontend/css/chat.css`, 9x `frontend/*.html` (chat asset cache-bust 20260909 -> 20260910)
+- Verification: `npm test` 58/58 passing, same as the pre-change baseline. Corrected `chatCore` queries exercised read-only against live Supabase - `getThreadMessages` now returns real rows where it previously threw PGRST100. End-to-end in Chrome on `work.html`: notifications footer gone; panel opens straight to the directory; `@assign "task"` created a real task row while `@assign Task` (no quotes) correctly sent as a plain message; the assigner's thread shows `You assigned "task" to <name>` with a ticked disabled checkbox on a light-green background once done; (+) saved a personal task (`sender_id = recipient_id`) that lists under "Personal"; ticking an open task turns its row light green and it stays in the list; the Tasks badge tracks the open count and both badges now hide at zero. NOT verified: the cross-user live socket push (green appearing on the other side without a refresh) - that needs two accounts logged in simultaneously.
+- Commit(s): not committed (user to push)
+
+## 2026-09-07 - Enlarge chat panel by 20%
+- What: Increased the chat dropdown panel from 320x450px to 384x540px (both dimensions +20%) so the directory, message thread, and tasks views have more room. Pure CSS change; no markup, script, or anchoring changes.
+- Files: `frontend/css/chat.css` (`.chat-panel` width/height), 9x `frontend/*.html` (chat.css/chat.js cache-bust stamp 20260908 -> 20260909; login.html has no chat widget)
+- Verification: Confirmed the two values are the only 320px/450px occurrences in chat.css; confirmed chat.js has no hardcoded dimensions and no page inline `<style>` overrides `.chat-panel`; confirmed no ancestor (`.chat-widget`, `body .app-nav__account`, `body .app-nav`) sets overflow/height, so the taller panel is not clipped. Booted `node server.js` and curled `/css/chat.css` to confirm the served stylesheet reports `width: 384px; height: 540px`. Browser screenshot check was not completed - the Chrome extension returned inconsistent tab-group state.
+- Commit(s): not committed (user to push)
+
+## 2026-09-07 - Add real-time chat + task assignment feature
+- What: Implemented a complete chat system with 1:1 messaging, task assignment/completion, unread badges, online/offline presence, and opt-in browser desktop notifications. Uses Socket.io on the existing Express 5 server, Supabase Postgres for message storage, and a self-injecting dropdown widget on all 9 workspace pages (login.html excluded). Full real-time delivery with HTTP fallback for disconnected clients.
+- Files: `backend/services/authCore.js` (new, auth extraction), `backend/services/chatCore.js` (new, CRUD), `backend/services/socket.js` (new, Socket.io), `backend/server.js` (http.createServer + Socket.io init + REST routes), `backend/package.json` (+socket.io, +cookie), `backend/sql/create_chat_messages.sql` (new, DB schema), `frontend/js/chat.js` (new, widget), `frontend/css/chat.css` (new, styling), 9x `frontend/*.html` (added chat links and scripts), plan file: `serene-beaming-panda.md`
+- Verification: `npm test` (50 passing unchanged, 2 pre-existing failures); manual test: users.html loads, chat button appears in nav, directory renders, DMs send/receive, presence dot toggles, tasks assign/complete, unread sync across tabs. No breaking changes to existing app.
+- Commit(s): not committed (user to push)
+
+## 2026-09-07 - Review repository for production and security risks
+- What: Reviewed the current codebase using the repository’s code-review workflow and documented the highest-confidence production, security, and maintainability risks. The review focused on upload handling, admin workspace visibility, assignment logic, auth hardening, and unsafe error rendering.
+- Files: `backend/server.js`, `backend/sql`, `frontend/work.html`, `frontend/report.html`, `docs/WORKLOG.md`
+- Verification: Repository inspected via the code-review agent; no code changes or tests were run because this task was a read-only review.
+- Commit(s): 028e071 Add Vercel deploy configuration
+
 ## 2026-09-03 - Fix undefined workspace role metadata
 - What: Fixed the NDR/OFD/RTO save route using an undefined `role` variable after role-based access checks were removed. The authenticated role is now passed only as audit metadata, while access remains permission-based.
 - Files: `backend/server.js`, `docs/WORKLOG.md`
 - Verification: `node --check backend/server.js`; `git diff --check`; `npm.cmd test` (58 passing).
-- Commit(s): not committed
+- Commit(s): 028e071 Add Vercel deploy configuration
 
 ## 2026-09-03 - Fix NDR remark save scope error
 - What: Fixed the NDR/OFD/RTO Save handler referencing a local permission variable from `applyUserAccess()`. Shared current-case edit access is now calculated by a helper used by both UI state and save logic.
 - Files: `frontend/work.html`, `docs/WORKLOG.md`
 - Verification: Inline frontend script syntax checked; `git diff --check`; `npm.cmd test` (58 passing).
-- Commit(s): not committed
+- Commit(s): 028e071 Add Vercel deploy configuration
 
 ## 2026-09-03 - Remove remaining one-time and ad-hoc SQL
 - What: Removed six tracked SQL files that were either already-applied employee permission migrations or standalone delivered-order/Delhivery investigation queries. Live schema, RPC, view, and helper definitions remain.
 - Files: `backend/sql/add_employee_feature_access.sql`, `backend/sql/add_employee_report_tags.sql`, `backend/sql/delivered_orders_city_wise.sql`, `backend/sql/delivered_orders_date_wise.sql`, `backend/sql/delivered_orders_hour_wise.sql`, `backend/sql/orders_not_through_delhivery.sql`, `docs/WORKLOG.md`
 - Verification: SQL inventory reviewed against `CLAUDE.md` and code references; `git diff --check`.
-- Commit(s): not committed
+- Commit(s): 028e071 Add Vercel deploy configuration
 
 ## 2026-09-03 - Remove one-time permission SQL scripts
 - What: Removed the three untracked, manually applied permission/role rollout SQL scripts. The tracked live RPC, table, view, and helper definitions remain in `backend/sql/`.
 - Files: `backend/sql/add_employee_c2p_and_cs_tags.sql`, `backend/sql/add_granular_permissions.sql`, `backend/sql/normalize_employee_roles.sql`, `docs/WORKLOG.md`
 - Verification: SQL inventory reviewed against `CLAUDE.md`; `git diff --check`.
-- Commit(s): not committed
+- Commit(s): 028e071 Add Vercel deploy configuration
 
 ## 2026-09-03 - Remove legacy NDR role gates
 - What: Removed CS/OPS role-based gating from the NDR/OFD/RTO frontend and workspace save route. Remark editing, RTO controls, and editable fields now depend on NDR/OFD/RTO access plus assignment ownership only.
 - Files: `frontend/work.html`, `backend/server.js`, `docs/WORKLOG.md`
 - Verification: `node --check backend/server.js`; inline frontend script syntax checked; `git diff --check`.
-- Commit(s): not committed
+- Commit(s): 028e071 Add Vercel deploy configuration
 
 ## 2026-09-03 - Restore NDR remark access for non-admin users
 - What: Updated the NDR/OFD/RTO frontend to recognize the current `NON_ADMIN` role instead of the removed `CS`/`OPS` roles. Users with NDR/OFD/RTO access can now see and edit the remark form after claiming a case, including RTO controls where applicable.
 - Files: `frontend/work.html`, `docs/WORKLOG.md`
 - Verification: Inline frontend script syntax checked; `git diff --check`.
-- Commit(s): not committed
+- Commit(s): 028e071 Add Vercel deploy configuration
 
 ## 2026-09-03 - Align CS Tags column
 - What: Added an explicit width for the CS Tags column so values such as `CS_RimiB` remain under CS Tags instead of visually shifting below Upload Portal.
 - Files: `frontend/users.html`, `docs/WORKLOG.md`
 - Verification: `git diff --check`.
-- Commit(s): not committed
+- Commit(s): 028e071 Add Vercel deploy configuration
 
 ## 2026-09-03 - Stabilize Upload Portal column
 - What: Added explicit sizing, centered alignment, and no-wrap handling to Upload Portal status cells so badge values stay clean and consistent across employee rows.
 - Files: `frontend/users.html`, `docs/WORKLOG.md`
 - Verification: Inline frontend script syntax checked; `git diff --check`.
-- Commit(s): not committed
+- Commit(s): 028e071 Add Vercel deploy configuration
 
 ## 2026-09-03 - Compact user management layout
 - What: Removed the employee table's forced desktop width and added compact wrapping plus responsive employee cards so the User Management page does not create sideways page scrolling. Kept all employee fields and made the create/edit dialog fit within the viewport with internal scrolling.
 - Files: `frontend/users.html`, `docs/WORKLOG.md`
 - Verification: Inline frontend script syntax checked; `git diff --check`; browser verification attempted but unavailable because the browser runtime rejected the current sandbox metadata.
-- Commit(s): not committed
+- Commit(s): 028e071 Add Vercel deploy configuration
 
 ## 2026-09-03 - Correct role migration order
 - What: Fixed the role migration sequence so the legacy constraint is dropped, non-admin rows are converted, and the new `ADMIN` / `NON_ADMIN` constraint is added only after the data is valid.
 - Files: `backend/sql/normalize_employee_roles.sql`, `docs/WORKLOG.md`
 - Verification: SQL ordering reviewed; database execution remains manual.
-- Commit(s): not committed
+- Commit(s): 028e071 Add Vercel deploy configuration
 
 ## 2026-09-03 - Update role database constraint
 - What: Updated the manual role-normalization SQL to replace the legacy `employee_users_user_role_check` constraint with the canonical `ADMIN` / `NON_ADMIN` values before converting existing `CS`/`OPS` rows.
 - Files: `backend/sql/normalize_employee_roles.sql`, `docs/WORKLOG.md`
 - Verification: SQL reviewed for correct constraint ordering; no database execution performed by the agent.
-- Commit(s): not committed
+- Commit(s): 028e071 Add Vercel deploy configuration
 
 ## 2026-09-03 - Simplify employee roles
 - What: Reduced the employee role model to `ADMIN` and `NON_ADMIN` (shown as “Non-Admin”), while keeping designation independently editable. Legacy `CS`/`OPS` values are normalized during rollout and no longer determine workspace edit scope.
 - Files: `backend/server.js`, `backend/scripts/manage-user.js`, `backend/sql/normalize_employee_roles.sql`, `frontend/users.html`, `docs/WORKLOG.md`
 - Verification: `node --check backend/server.js`; `node --check backend/scripts/manage-user.js`; `git diff --check`
-- Commit(s): not committed
+- Commit(s): 028e071 Add Vercel deploy configuration
 
 ## 2026-09-02 - Add cohort cancellation breakdowns
 - What: Extended exclusive cancellation segmentation to COD, Prepaid, and Partially Paid performance cards. Each cohort now exposes its own priority-ordered breakdown with percentages based on that cohort's cancelled count, independent expansion state, and zero-safe rendering.
 - Files: `backend/sql/founder_dashboard_orders.sql`, `frontend/founder-dashboard.html`, `backend/test/founderCancellationBreakdown.test.js`, `backend/scripts/test-founder-ui.js`, `CLAUDE.md`, `docs/WORKLOG.md`
 - Verification: `node scripts/test-founder-ui.js`; `npm.cmd test` (58 passing); frontend inline-script syntax check; `node --check scripts/test-founder-ui.js`; `git diff --check`
-- Commit(s): not committed
+- Commit(s): 028e071 Add Vercel deploy configuration
 
 ## 2026-09-02 - Add safe Founder cancellation UI harness
 - What: Added a jsdom-only manual harness for the Founder cancellation breakdown, covering native button structure, mouse expansion, refreshed values, expansion preservation, and zero-safe 0.00% output without network or database access.
 - Files: `backend/scripts/test-founder-ui.js`, `CLAUDE.md`, `docs/WORKLOG.md`
 - Verification: `node scripts/test-founder-ui.js` passed three consecutive runs; `npm.cmd test` (58 passing); frontend syntax check; `git diff --check`
-- Commit(s): not committed
+- Commit(s): 028e071 Add Vercel deploy configuration
 
 ## 2026-09-02 - Add exclusive founder cancellation breakdown
 - What: Added exact-token Customer_Cancelled and Pincode_Nonfunctional report-fact flags and exposed mutually exclusive, RTO-excluding cancellation buckets in the Founder Orders dashboard. Added a keyboard-accessible expandable Overall Cancelled card with priority ordering, zero-safe percentages, and refresh-preserved expansion.
 - Files: `backend/sql/report/report_order_facts.sql`, `backend/sql/founder_dashboard_orders.sql`, `backend/test/founderCancellationBreakdown.test.js`, `frontend/founder-dashboard.html`, `docs/WORKLOG.md`
 - Verification: `npm.cmd --prefix backend test` (58 passing); frontend inline-script syntax check; `git diff --check`; browser connector could not initialize due missing sandbox metadata; Supabase SQL application/backfill and live API checks remain pending.
-- Commit(s): not committed
+- Commit(s): 028e071 Add Vercel deploy configuration
 
 ## 2026-09-01 - Support asterisk SKU quantities in Founder products
 - What: Updated Founder product line-item parsing to recognize both `x` and `*` quantity separators, so entries such as `GLS-CG-201*2` are parsed as SKU `GLS-CG-201` with quantity 2.
 - Files: `backend/sql/founder_dashboard_products.sql`, `docs/WORKLOG.md`
 - Verification: Inspected the updated regexp; `git diff --check`
-- Commit(s): not committed
+- Commit(s): 028e071 Add Vercel deploy configuration
 
 ## 2026-08-31 - Update Dispatch payout tiers
 - What: Updated Dispatch OPS rewards to below 90% = ₹0, 90–95% = 50%/₹1,000, 95–98% = 70%/₹1,400, and 98%+ = 100%/₹2,000. May now pays ₹1,000 per person; OPS total is ₹9,000 and grand payable total is ₹91,448.55.
 - Files: `incentive-apr-may-jun-2026-print.html`, `docs/WORKLOG.md`
 - Verification: jsdom Dispatch payout and total check; `git diff --check`
-- Commit(s): not committed
+- Commit(s): 028e071 Add Vercel deploy configuration
 
 ## 2026-08-31 - Correct below-90 Dispatch eligibility
 - What: Applied the clarified Dispatch rule that rates below 90% receive no incentive. April’s 88.69% is now ₹0 per person; May remains ₹1,400 and June ₹2,000 per person. Updated OPS total to ₹10,200 and grand payable total to ₹92,648.55.
 - Files: `incentive-apr-may-jun-2026-print.html`, `docs/WORKLOG.md`
 - Verification: jsdom Dispatch payout and total check; `git diff --check`
-- Commit(s): not committed
+- Commit(s): 028e071 Add Vercel deploy configuration
 
 ## 2026-08-31 - Replace diagram charts with Dispatch table
 - What: Hid the SVG diagram charts and added a Dispatch OPS calculation table matching the ABC and COD table format, with each person’s monthly pickup rate and payout.
 - Files: `incentive-apr-may-jun-2026-print.html`, `docs/WORKLOG.md`
 - Verification: jsdom table/visibility/content check; `git diff --check`
-- Commit(s): not committed
+- Commit(s): 028e071 Add Vercel deploy configuration
 
 ## 2026-08-31 - Add ABC and COD payout charts
 - What: Added compact ABC direct-payout and COD direct-C2P payout charts for April–June, with each team member represented and the existing tables retained for exact figures.
 - Files: `incentive-apr-may-jun-2026-print.html`, `docs/WORKLOG.md`
 - Verification: jsdom chart/label/value check; `git diff --check`
-- Commit(s): not committed
+- Commit(s): 028e071 Add Vercel deploy configuration
 
 ## 2026-08-31 - Add Dispatch OPS payout chart
 - What: Added a compact monthly chart for Anal Kanti Roy, Sujit Mahanta, and Nishant Singh showing the April–June pickup rates and per-person payouts.
 - Files: `incentive-apr-may-jun-2026-print.html`, `docs/WORKLOG.md`
 - Verification: jsdom chart/label/value check; `git diff --check`
-- Commit(s): not committed
+- Commit(s): 028e071 Add Vercel deploy configuration
 
 ## 2026-08-31 - Simplify incentive section labels
 - What: Removed the generic “Earlier-quarter rules applied” heading and labeled the main sections ABC, DISPATCH OPS, and COD, with a separate payable summary retained for totals.
 - Files: `incentive-apr-may-jun-2026-print.html`, `docs/WORKLOG.md`
 - Verification: jsdom heading/content check; `git diff --check`
-- Commit(s): not committed
+- Commit(s): 028e071 Add Vercel deploy configuration
 
 ## 2026-08-31 - Apply progressive ABC incentive bands
 - What: Corrected ABC from whole-sale slab rates to progressive bands: ₹225,000 at 2%, next ₹100,000 at 3%, next ₹125,000 at 4%, and the balance above ₹450,000 at 5%. Full generated incentives are paid directly with no pool; ABC quarter total is ₹79,808.55 and grand payable total is ₹97,748.55 after the corrected Dispatch tiers.
 - Files: `incentive-apr-may-jun-2026-print.html`, `docs/WORKLOG.md`
 - Verification: Integer-paise arithmetic reconciliation; jsdom structure and key-value checks; `git diff --check`
-- Commit(s): not committed
+- Commit(s): 028e071 Add Vercel deploy configuration
 
 ## 2026-08-31 - Remove ABC pool and use carrier pickup matching
 - What: Removed ABC pooling so each agent receives their full generated amount directly. Recalculated April–June Dispatch using Shopify creation time, Delhivery pickup date first, and Shiprocket pickup fallback; unmatched orders were excluded.
 - Files: `incentive-apr-may-jun-2026-print.html`, `docs/WORKLOG.md`
 - Verification: Read-only live Shopify/Delhivery/Shiprocket match; jsdom structure and key-value checks; `git diff --check`
-- Commit(s): not committed
+- Commit(s): 028e071 Add Vercel deploy configuration
 
 ## 2026-08-31 - Recalculate dispatch pickup rate
 - What: Recalculated April–June Dispatch performance using non-cancelled orders picked up within 48 hours of order creation divided by non-cancelled orders created. The revised monthly rates are April 1.96%, May 1.94%, and June 0.18%; OPS payout remains ₹0 per person each month.
 - Files: `incentive-apr-may-jun-2026-print.html`, `docs/WORKLOG.md`
 - Verification: Read-only live `report_order_facts` query with IST month boundaries; jsdom structure and key-value checks; `git diff --check`
-- Commit(s): not committed
+- Commit(s): 028e071 Add Vercel deploy configuration
 
 ## 2026-08-31 - Increase incentive sheet print readability
 - What: Increased the print font sizes, cell padding, headings, and signature spacing after the compact A4 layout left excess white space. The sheet remains configured for one portrait A4 page.
 - Files: `incentive-apr-may-jun-2026-print.html`, `docs/WORKLOG.md`
 - Verification: jsdom structure and key-value checks; `git diff --check`
-- Commit(s): not committed
+- Commit(s): 028e071 Add Vercel deploy configuration
 
 ## 2026-08-31 - Compact April-June incentive sheet
 - What: Removed duplicate printed content, reduced wide calculation tables, and tightened print spacing so the April-June statement is designed to fit one portrait A4 page while retaining all audit figures and the Director signature area.
 - Files: `incentive-apr-may-jun-2026-print.html`, `docs/WORKLOG.md`
 - Verification: jsdom structure and key-value checks; `git diff --check`
-- Commit(s): not committed
+- Commit(s): 028e071 Add Vercel deploy configuration
 
 ## 2026-08-31 - Add director signature field
 - What: Added a dedicated Director's Signature line with name and date fields below the April–June incentive summary, and relabeled the COD C2P column as a direct payout.
 - Files: `incentive-apr-may-jun-2026-print.html`, `docs/WORKLOG.md`
 - Verification: jsdom check confirmed the signature block, label, direct-C2P header, Sweta row, and revised total; `git diff --check`
-- Commit(s): not committed
+- Commit(s): 028e071 Add Vercel deploy configuration
 
 ## 2026-08-31 - Correct April–June incentive statement
 - What: Added Sweta Thapa to the April–June ABC roster and recalculated the three-person pool shares and quarterly totals. Updated COD so RTO-tier eligibility affects only the tier payout while C2P is paid directly even when the RTO criteria are not met.
 - Files: `incentive-apr-may-jun-2026-print.html`, `docs/WORKLOG.md`
 - Verification: Read-only Sweta ABC report lookup for April–June 2026; jsdom structure and arithmetic reconciliation; `git diff --check`
-- Commit(s): not committed
+- Commit(s): 028e071 Add Vercel deploy configuration
 
 ## 2026-08-31 - Add April–June incentive statement
 - What: Added a print-ready A4 HTML statement for the April–June 2026 earlier-quarter incentive programme, including the pool-based ABC rules, dispatch-only OPS results, COD eligibility results, per-person monthly calculations, and quarter totals. The calculation was reconciled against live ABC Team, Team Performance, COD Team, and Founder Dashboard report data; the existing July–September rule sheet was left unchanged.
 - Files: `incentive-apr-may-jun-2026-print.html`, `docs/WORKLOG.md`
 - Verification: Read-only live report pull for April–June 2026; jsdom HTML structure and integer-paise reconciliation; `npm.cmd test` (55 passing); `git diff --check`
-- Commit(s): not committed
+- Commit(s): 028e071 Add Vercel deploy configuration
 
 ## 2026-08-29 - Exclude Shopify rows marked Delhivery
 - What: Added an explicit Shopify `delivery_partner` exclusion to the non-Delhivery order query so returned records cannot have a partner value containing `DELHIVERY`.
 - Files: `backend/sql/orders_not_through_delhivery.sql`, `docs/WORKLOG.md`
 - Verification: Confirmed case-insensitive partner exclusion plus the existing no-matching-Delhivery-record check; `git diff --check`
-- Commit(s): not committed
+- Commit(s): 028e071 Add Vercel deploy configuration
 
 ## 2026-08-29 - Add non-Delhivery order query
 - What: Added a query that returns the latest Shopify order number, AWB, and final status for orders with no matching Delhivery shipment record, scoped from December through today.
 - Files: `backend/sql/orders_not_through_delhivery.sql`, `docs/WORKLOG.md`
 - Verification: Matched Shopify field selection and latest-row ordering to `update_master_orders.sql`; `git diff --check`
-- Commit(s): not committed
+- Commit(s): 028e071 Add Vercel deploy configuration
 
 ## 2026-08-29 - Correct hour-wise IST conversion
 - What: Corrected the hour-wise delivered-order query after verifying live data showed `order_date` is a UTC `timestamptz`. The query now performs one direct UTC-to-Asia/Kolkata conversion instead of double-converting the timestamp.
 - Files: `backend/sql/delivered_orders_hour_wise.sql`, `docs/WORKLOG.md`
 - Verification: Read-only Supabase sample comparison of `order_date` and `order_date_ist`; `git diff --check`
-- Commit(s): not committed
+- Commit(s): 028e071 Add Vercel deploy configuration
 
 ## 2026-08-29 - Align delivered counts with Founder Office reconciliation
 - What: Updated the date-wise, hour-wise, and city-wise queries so delivered count means total orders created minus cancelled and RTO orders, matching the Founder Office example. The explicit current delivery flag is no longer required.
 - Files: `backend/sql/delivered_orders_date_wise.sql`, `backend/sql/delivered_orders_hour_wise.sql`, `backend/sql/delivered_orders_city_wise.sql`, `docs/WORKLOG.md`
 - Verification: Checked the 120 minus 10 cancelled minus 10 RTO rule against all three standalone queries; `git diff --check`
-- Commit(s): not committed
+- Commit(s): 028e071 Add Vercel deploy configuration
 
 ## 2026-08-29 - Split delivered order queries by breakdown
 - What: Split the delivered-order SQL into three independently runnable queries for date-wise, hour-wise, and city-wise counts.
 - Files: `backend/sql/delivered_orders_date_wise.sql`, `backend/sql/delivered_orders_hour_wise.sql`, `backend/sql/delivered_orders_city_wise.sql`, `docs/WORKLOG.md`
 - Verification: Confirmed each file is standalone and retains the Founder Dashboard delivery predicates; `git diff --check`
-- Commit(s): not committed
+- Commit(s): 028e071 Add Vercel deploy configuration
 
 ## 2026-08-29 - Add Founder-style delivered order breakdown query
 - What: Added a Supabase SQL query for delivered-order counts city-wise, day-wise, and hour-wise from December through today. It uses the Founder Dashboard delivery rule and IST order-created date/time buckets.
 - Files: `backend/sql/delivered_orders_city_day_hour.sql`, `docs/WORKLOG.md`
 - Verification: Read-only comparison against `founder_dashboard_orders.sql`, `founder_dashboard_pnl.sql`, and `founder_dashboard_products.sql`; `git diff --check`
-- Commit(s): not committed
+- Commit(s): 028e071 Add Vercel deploy configuration
 
 ## 2026-08-27 - Move CS agent identity into update form
 - What: Moved the CS Agent Name chip from above Remark History into the CS update/action form, matching the ABC and other workspace layouts.
 - Files: `frontend/cs-workspace.html`, `docs/WORKLOG.md`
 - Verification: Inline HTML script compilation; targeted identity/history placement scan; `git diff --check`
-- Commit(s): not committed
+- Commit(s): 028e071 Add Vercel deploy configuration
 
 ## 2026-08-27 - Move ABC agent identity into update form
 - What: Moved the ABC Agent Name chip out of the Remark History block and into each Call Outcome form, so it no longer appears above the saved remarks section.
 - Files: `frontend/abc-workspace.html`, `docs/WORKLOG.md`
 - Verification: Inline HTML script compilation; `git diff --check`
-- Commit(s): not committed
+- Commit(s): 028e071 Add Vercel deploy configuration
 
 ## 2026-08-27 - Remove remaining CS update wording
 - What: Renamed the remaining CS Update eyebrow to Update so all workspace update surfaces use the same neutral naming and Remark History heading.
 - Files: `frontend/cs-workspace.html`, `docs/WORKLOG.md`
 - Verification: targeted source scan; `git diff --check`
-- Commit(s): not committed
+- Commit(s): 028e071 Add Vercel deploy configuration
 
 ## 2026-08-27 - Standardize unified update fields
 - What: Reworked the NDR/OFD/RTO ticket form to one visible Update surface with Agent Name, Remark, and Note fields; removed the separate CS/OPS presentation while retaining role-specific persistence behind the scenes.
 - Files: `frontend/work.html`, `frontend/js/premium-ux.js`, `frontend/ops-workspace.html`, `docs/WORKLOG.md`
 - Verification: Inline HTML script compilation; `git diff --check`
-- Commit(s): not committed
+- Commit(s): 028e071 Add Vercel deploy configuration
 
 ## 2026-08-27 - Unify ticket update surface
 - What: Removed the separate CS Update and OPS Update presentation from `work.html`; both role-specific field groups now live under one Update surface and shared identity context.
 - Files: `frontend/work.html`, `docs/WORKLOG.md`
 - Verification: Inline HTML script compilation; `git diff --check`
-- Commit(s): not committed
+- Commit(s): 028e071 Add Vercel deploy configuration
 
 ## 2026-08-27 - Granular feature access and workspace remark foundations
 - What: Added explicit Team Performance, Incentive Engine, and Founder Dashboard access flags across auth, employee management, navigation, and protected routes; added the manual schema/backfill SQL. Added shared remark/history helpers, OPS remark-vs-notes persistence with OPS audit logging, ABC lead history route, identity chips, and cache-bust updates.
 - Files: `backend/server.js`, `backend/sql/add_employee_feature_access.sql`, `frontend/users.html`, `frontend/report.html`, `frontend/js/helpers.js`, `frontend/js/premium-ux.js`, `frontend/css/workspace-theme.css`, workspace HTML pages
 - Verification: `node --check backend/server.js`; `node --check frontend/js/premium-ux.js`; `node --check frontend/js/helpers.js`; `npm.cmd test` (55 passing); `git diff --check`
-- Commit(s): not committed
+- Commit(s): 028e071 Add Vercel deploy configuration
 
 ## 2026-08-27 - Hide Users nav link from unauthorized report users
 - What: Added a fail-closed default and permission-based visibility toggle for the Users link on `report.html`, matching the existing user-management access behavior used elsewhere in the app.

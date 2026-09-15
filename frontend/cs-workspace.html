@@ -1,11 +1,12 @@
-<!DOCTYPE html>
+﻿<!DOCTYPE html>
 <html lang="en">
 <head>
   <meta charset="UTF-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1.0" />
   <title>CS Workspace</title>
-  <link rel="stylesheet" href="./css/premium-ux.css?v=20260827">
-  <link rel="stylesheet" href="./css/workspace-theme.css?v=20260827">
+  <link rel="stylesheet" href="./css/premium-ux.css?v=20260909">
+  <link rel="stylesheet" href="./css/workspace-theme.css?v=20260909">
+  <link rel="stylesheet" href="./css/chat.css?v=20260909">
   <style>
     * { box-sizing: border-box; margin: 0; padding: 0; }
     :root {
@@ -628,8 +629,8 @@
 
 <div id="toast" class="toast">Saved</div>
 
-<script src="./js/premium-ux.js?v=20260827"></script>
-<script src="./js/helpers.js?v=20260827"></script>
+<script src="./js/premium-ux.js?v=20260909"></script>
+<script src="./js/helpers.js?v=20260909"></script>
 <script>
   const ACTION_LABELS = {
     LEAD_REPLACEMENT: "Lead Replacement",
@@ -721,7 +722,7 @@
     if (value === null || value === undefined || value === "") return "-";
     const number = Number(value);
     if (!Number.isFinite(number)) return String(value);
-    return `₹${number.toFixed(2)}`;
+    return `â‚¹${number.toFixed(2)}`;
   }
 
   function formatStoreCredit(value) {
@@ -980,7 +981,7 @@
       else historyList.innerHTML = `<div class="history-empty">Select an order to view history.</div>`;
     } catch (err) {
       if (err?.name === "AbortError") return;
-      orderList.innerHTML = `<div class="history-empty">❌ ${escapeHtml(err.message)}</div>`;
+      orderList.innerHTML = `<div class="history-empty">âŒ ${escapeHtml(err.message)}</div>`;
     } finally {
       if (requestSeq === ordersRequestSeq) {
         activeOrdersController = null;
@@ -1022,7 +1023,7 @@
     document.getElementById("detailOrderTotal").textContent = row.order_total ? formatAmount(row.order_total) : "-";
     document.getElementById("detailStoreCredit").textContent = formatStoreCredit(row.store_credit);
     document.getElementById("detailAssignment").textContent = csAssignmentLabel(row);
-    document.getElementById("detailLatestWork").textContent = `${currentActionLabel(row)}${row.cs_latest_action_summary ? ` • ${row.cs_latest_action_summary}` : ""}`;
+    document.getElementById("detailLatestWork").textContent = `${currentActionLabel(row)}${row.cs_latest_action_summary ? ` â€¢ ${row.cs_latest_action_summary}` : ""}`;
 
     actionType.value = row.cs_latest_action_type || "LEAD_REPLACEMENT";
     syncActionSections();
@@ -1044,7 +1045,7 @@
       if (!res.ok || !result.success) throw new Error(result.error || "Failed to load history");
       renderHistory(result.data || []);
     } catch (err) {
-      historyList.innerHTML = `<div class="history-empty">❌ ${escapeHtml(err.message)}</div>`;
+      historyList.innerHTML = `<div class="history-empty">âŒ ${escapeHtml(err.message)}</div>`;
     }
   }
 
@@ -1071,7 +1072,7 @@
       const visible = group.changes.filter(change => !String(change.field_name || "").endsWith("_by") && !String(change.field_name || "").endsWith("_by_user_id") && !String(change.field_name || "").endsWith("_at"));
       const label = getHistoryActionLabel(visible);
       const chips = visible.map(change => {
-        const newVal = String(change.new_value ?? "").trim() || "—";
+        const newVal = String(change.new_value ?? "").trim() || "â€”";
         return `<span class="change-chip"><b>${escapeHtml(getFieldLabel(change.field_name))}</b> ${escapeHtml(newVal)}</span>`;
       }).join("");
       const canDelete = Boolean(group.action_id && currentUser?.remarkDeleteAccess === true);
@@ -1261,5 +1262,10 @@
 
   init();
 </script>
+  <script src="/socket.io/socket.io.js"></script>
+  <script src="./js/chat.js?v=20260909"></script>
 </body>
 </html>
+
+
+
