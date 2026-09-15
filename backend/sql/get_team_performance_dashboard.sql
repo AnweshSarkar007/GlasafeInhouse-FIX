@@ -71,44 +71,54 @@ oz_prod as (
 ),
 kwik as (
   select
-    public.normalize_agent_name(k.agent_name) as name_key,
-    count(distinct k.ticket_id) filter (
-      where k.first_assigned_at >= (select ts_start from ist_bounds)
-        and k.first_assigned_at < (select ts_end_exclusive from ist_bounds)
+    public.normalize_agent_name(a.agent_name) as name_key,
+    count(distinct a.assignment_key) filter (
+      where a.first_assigned_at >= (select ts_start from ist_bounds)
+        and a.first_assigned_at < (select ts_end_exclusive from ist_bounds)
     )::int as kwik_assigned,
-    count(distinct k.ticket_id) filter (
-      where k.last_resolution_time >= (select ts_start from ist_bounds)
-        and k.last_resolution_time < (select ts_end_exclusive from ist_bounds)
+    count(distinct a.assignment_key) filter (
+      where coalesce(a.resolved, false)
+        and a.first_assigned_at >= (select ts_start from ist_bounds)
+        and a.first_assigned_at < (select ts_end_exclusive from ist_bounds)
     )::int as kwik_resolved,
-    round(avg(k.frt_seconds) filter (
-      where k.frt_seconds is not null
-        and k.first_assigned_at >= (select ts_start from ist_bounds)
-        and k.first_assigned_at < (select ts_end_exclusive from ist_bounds)
+    round(avg(
+      coalesce(
+        extract(epoch from (a.first_agent_message_time - a.first_assigned_at)),
+        a.frt_seconds
+      )
+    ) filter (
+      where a.first_agent_message_time is not null
+        and lower(trim(coalesce(a.channel, ''))) = 'whatsapp'
+        and a.first_assigned_at >= (select ts_start from ist_bounds)
+        and a.first_assigned_at < (select ts_end_exclusive from ist_bounds)
     ))::int as avg_frt_seconds,
-    count(k.ticket_id) filter (
+    count(distinct a.ticket_id) filter (
       where k.rating is not null
-        and coalesce(k.last_resolution_time, k.ticket_updated_at) >= (select ts_start from ist_bounds)
-        and coalesce(k.last_resolution_time, k.ticket_updated_at) < (select ts_end_exclusive from ist_bounds)
+        and coalesce(k.ticket_updated_at, k.ticket_created_at) >= (select ts_start from ist_bounds)
+        and coalesce(k.ticket_updated_at, k.ticket_created_at) < (select ts_end_exclusive from ist_bounds)
     )::int as rated_ticket_count,
     round(avg(k.rating) filter (
       where k.rating is not null
-        and coalesce(k.last_resolution_time, k.ticket_updated_at) >= (select ts_start from ist_bounds)
-        and coalesce(k.last_resolution_time, k.ticket_updated_at) < (select ts_end_exclusive from ist_bounds)
+        and coalesce(k.ticket_updated_at, k.ticket_created_at) >= (select ts_start from ist_bounds)
+        and coalesce(k.ticket_updated_at, k.ticket_created_at) < (select ts_end_exclusive from ist_bounds)
     ), 2) as average_rating,
     round(
-      100.0 * count(k.ticket_id) filter (
+      100.0 * count(distinct a.ticket_id) filter (
         where k.rating >= 4
-          and coalesce(k.last_resolution_time, k.ticket_updated_at) >= (select ts_start from ist_bounds)
-          and coalesce(k.last_resolution_time, k.ticket_updated_at) < (select ts_end_exclusive from ist_bounds)
+          and coalesce(k.ticket_updated_at, k.ticket_created_at) >= (select ts_start from ist_bounds)
+          and coalesce(k.ticket_updated_at, k.ticket_created_at) < (select ts_end_exclusive from ist_bounds)
       )::numeric
-      / nullif(count(k.ticket_id) filter (
+      / nullif(count(distinct a.ticket_id) filter (
         where k.rating is not null
-          and coalesce(k.last_resolution_time, k.ticket_updated_at) >= (select ts_start from ist_bounds)
-          and coalesce(k.last_resolution_time, k.ticket_updated_at) < (select ts_end_exclusive from ist_bounds)
+          and coalesce(k.ticket_updated_at, k.ticket_created_at) >= (select ts_start from ist_bounds)
+          and coalesce(k.ticket_updated_at, k.ticket_created_at) < (select ts_end_exclusive from ist_bounds)
       ), 0)
     , 2) as csat_percentage
-  from public.kwikengage k
-  where nullif(trim(coalesce(k.agent_name, '')), '') is not null
+  from public.kwikengage_agent_assignments a
+  left join public.kwikengage k
+    on k.ticket_id = a.ticket_id
+   and public.normalize_agent_name(k.agent_name) = public.normalize_agent_name(a.agent_name)
+  where nullif(trim(coalesce(a.agent_name, '')), '') is not null
   group by 1
 ),
 cod_scope_orders as (

@@ -16,7 +16,7 @@ Internal order-operations dashboard for Glasafe, a D2C e-commerce brand (India; 
   - `customers/` - Shopify customer sync flow, currently `customerSync.js`.
   - `storeCredit/` - store-credit-specific enrichment, currently `storeCreditService.js`.
   - `shared/` - helpers reused by multiple Shopify flows, currently `syncConfig.js` and `money.js`.
-- `backend/sql/` - 42 `.sql` files defining the live Postgres schema: one file per RPC/table/view plus shared helper functions. One-off migrations (add-column, backfill, index, diagnostic, cron-setup scripts) are intentionally NOT kept in the repo - they were applied manually and the columns/objects they created are documented by the RPCs that reference them. **Applied manually** - see the hazard callout in [Database](#database-supabase).
+- `backend/sql/` - `.sql` files defining the live Postgres schema: one file per RPC/table/view plus shared helper functions. One-off migrations (add-column, backfill, index, diagnostic, cron-setup scripts) are intentionally NOT kept in the repo - they were applied manually and the columns/objects they created are documented by the RPCs that reference them. **Applied manually** - see the hazard callout in [Database](#database-supabase).
 - `frontend/*.html` - 10 pages, each with shared `<link>`/`<script>` tags plus one large inline `<style>` and one large inline `<script>` (inline-per-page is the accepted status quo - do not extract).
 - `frontend/js/premium-ux.js` -> `window.PremiumUX` / `window.apiFetch` - transport (fetch wrapper with credentials, JSON helper) + UX chrome (toasts, button/section loading states, dialog handling, nav-link highlighting).
 - `frontend/js/helpers.js` -> `window.WorkspaceUtils` - shared formatting/parsing utilities (`escapeHtml`, `formatMoney`, `formatDate`, `parseDbTimestamp`, `debounce`, sort-direction persistence).
@@ -104,7 +104,7 @@ From `backend/`:
 
 ## Database (Supabase)
 
-Postgres, accessed via the service-role key (`@supabase/supabase-js`). Key tables: `employee_users`, `master_orders`, `order_journey_logs`, `order_logs`, `abc_leads`, `report_order_facts`, `daily_agent_team_assignments`, `founder_dashboard_targets`, `founder_monthly_inputs`, `incentive_engine_settings`, `deleted_journey_events`, `shopify`, `shopify_customers`, `delhivery`, `shiprocket`.
+Postgres, accessed via the service-role key (`@supabase/supabase-js`). Key tables: `employee_users`, `master_orders`, `order_journey_logs`, `order_logs`, `abc_leads`, `kwikengage`, `kwikengage_agent_assignments`, `report_order_facts`, `daily_agent_team_assignments`, `founder_dashboard_targets`, `founder_monthly_inputs`, `incentive_engine_settings`, `deleted_journey_events`, `shopify`, `shopify_customers`, `delhivery`, `shiprocket`.
 
 RPCs (defined in `backend/sql/`, called via `.rpc()`): `get_workspace_orders_paginated`, `get_abc_workspace_orders_paginated`, `save_abc_workspace_case`, `delete_abc_workspace_case`, `get_cod_confirmation_orders_paginated`, `get_ops_workspace_orders_paginated`, `save_workspace_case`, `get_cs_workspace_orders_paginated_v2`, `save_cs_workspace_case`, `record_manual_rto_transition`, `delete_workspace_action`, `update_master_orders`, `update_order_journey_logs`, `update_shopify_customers_last_order_date`, `refresh_report_order_facts`, `get_team_performance_dashboard_v2`, `get_report_summary`, `get_agent_performance_report`, `get_recent_transitions_report`, `get_operations_report`, `get_cod_team_report_v2`, `get_abc_team_report_v2`, `get_ops_team_report`, `get_ofd_ndr_rto_report`, `get_founder_orders_dashboard`, `get_founder_products_dashboard`, `get_founder_customers_dashboard`, `get_founder_pnl_dashboard`, `save_founder_orders_targets`, `get_daily_ndr_work_report`, `get_repeat_customers_paginated`, `save_repeat_customer_case`, `delete_repeat_customer_case`.
 
@@ -121,7 +121,7 @@ Also used: `PORT`, `NODE_ENV`, `FRONTEND_URL` (enables cross-origin cookie mode)
 
 ## Data ingestion
 
-CSV uploads (via `POST /api/upload`, multer -> `backend/csv/uploads/`, gitignored) for Delhivery, Shiprocket, ABC leads, Kwikengage (chat + CSAT), Ozontel (call summary + agent login) are parsed by the spawned `backend/scripts/sync.js`, deduped by row-hash, upserted into per-source tables, then merged into `master_orders` via the `update_master_orders` RPC. Shopify orders/customers sync via GraphQL scripts triggered from the upload portal or cron. `services/courierStatus.js` normalizes raw courier statuses into: In Transit -> OFD (Out For Delivery) -> DELIVERED, or exception paths NDR *n* (numbered by attempt) and RTO / RTO In Transit.
+CSV uploads (via `POST /api/upload`, multer -> `backend/csv/uploads/`, gitignored) for Delhivery, Shiprocket, ABC leads, Kwikengage (ticket-level CSAT plus assignment-level agent history), Ozontel (call summary + agent login) are parsed by the spawned `backend/scripts/sync.js`, deduped by source-specific keys, upserted into per-source tables, then merged into `master_orders` via the `update_master_orders` RPC. Shopify orders/customers sync via GraphQL scripts triggered from the upload portal or cron. `services/courierStatus.js` normalizes raw courier statuses into: In Transit -> OFD (Out For Delivery) -> DELIVERED, or exception paths NDR *n* (numbered by attempt) and RTO / RTO In Transit.
 
 ## Deploy invariants - do NOT change without explicit confirmation
 

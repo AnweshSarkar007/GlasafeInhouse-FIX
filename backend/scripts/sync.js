@@ -11,6 +11,10 @@ const {
   getShiprocketFinalStatus,
   isDelhiveryTerminalStatus
 } = require("../services/courierStatus");
+const {
+  buildAssignmentKey,
+  dedupeAssignments
+} = require("../services/kwikengageAssignments");
 
 dotenv.config({
   path: fs.existsSync(path.join(__dirname, "..", ".env"))
@@ -553,8 +557,9 @@ function mapAbcLead(row) {
 
 function mapKwikengageAgentReport(row) {
   const ticketId = clean(getRowValue(row, ["Ticket ID"]));
-  return {
+  const mapped = {
     ticket_id: ticketId,
+    channel: clean(getRowValue(row, ["Channel"])),
     agent_name: clean(getRowValue(row, ["Agent Name"])),
     first_assigned_at: parseCsvDateTime(getRowValue(row, ["First Assigned At"])),
     first_agent_message_time: parseCsvDateTime(getRowValue(row, ["First Agent Message Time"])),
@@ -576,13 +581,21 @@ function mapKwikengageAgentReport(row) {
     agent_report_imported_at: new Date().toISOString(),
     row_updated_at: new Date().toISOString()
   };
+
+  return {
+    assignment_key: buildAssignmentKey(mapped),
+    ...mapped
+  };
 }
 
 function mapKwikengageCsatReport(row) {
   const ticketId = clean(getRowValue(row, ["Ticket ID"]));
   return {
     ticket_id: ticketId,
+    agent_name: clean(getRowValue(row, ["Agent Name"])),
     rating: toNumber(getRowValue(row, ["Rating"])),
+    ticket_created_at: parseCsvDateTime(getRowValue(row, ["Created At"])),
+    ticket_updated_at: parseCsvDateTime(getRowValue(row, ["Updated At"])),
     csat_report_source_file: path.basename(files.kwikengageCsatReport),
     csat_report_imported_at: new Date().toISOString(),
     row_updated_at: new Date().toISOString()
@@ -674,16 +687,11 @@ async function syncKwikengageAgentReport() {
   }
 
   const mappedRows = validRows.map(mapKwikengageAgentReport).filter(row => row.ticket_id);
-  const dedupedRows = Object.values(
-    mappedRows.reduce((acc, row) => {
-      acc[row.ticket_id] = row;
-      return acc;
-    }, {})
-  );
+  const dedupedRows = dedupeAssignments(mappedRows);
 
   console.log(`Kwikengage agent report parsed: ${validRows.length} rows`);
   console.log(`Kwikengage agent report deduped: ${dedupedRows.length} rows`);
-  await upsertRowsInChunks("kwikengage", dedupedRows, "ticket_id", 250);
+  await upsertRowsInChunks("kwikengage_agent_assignments", dedupedRows, "assignment_key", 250);
 
   console.log(`Kwikengage agent report synced: ${dedupedRows.length} rows`);
   return dedupedRows.length;

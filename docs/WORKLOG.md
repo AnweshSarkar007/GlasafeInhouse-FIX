@@ -12,6 +12,42 @@ Append-only, newest entry first. Per `CLAUDE.md`'s Worklog protocol: after each 
 
 ---
 
+## 2026-09-15 - Restrict Team Performance FRT to WhatsApp
+- What: Updated Kwikengage assignment ingestion and Team Performance so FRT averages include only rows with `channel = whatsapp`; Assigned and Resolved remain channel-independent. Added a safe `channel` column addition for the existing assignment table.
+- Files: `backend/scripts/sync.js`, `backend/sql/kwikengage_agent_assignments.sql`, `backend/sql/get_team_performance_dashboard.sql`, `docs/WORKLOG.md`
+- Verification: `node --check scripts/sync.js`; `node --check services/kwikengageAssignments.js`; `npm.cmd test` (61 passing); `git diff --check`. Live SQL and reimport intentionally not run.
+- Commit(s): not committed
+
+## 2026-09-15 - Isolate WhatsApp FRT from email
+- What: Analyzed the latest 14 Sep agent export by channel. Confirmed current FRT includes both WhatsApp and email; WhatsApp-only averages are approximately 00:01:03 for Saptarishi and 00:00:47 for Rimi, while email rows materially inflate the combined values.
+- Files: `tellephant-logs-agent_report-bM9vE.csv`, `backend/sql/get_team_performance_dashboard.sql`, `backend/sql/kwikengage_agent_assignments.sql`, `docs/WORKLOG.md`
+- Verification: Channel-level CSV aggregation; no code, SQL, or data reimport executed.
+- Commit(s): not committed
+
+## 2026-09-15 - Align Kwikengage resolved and CSAT metrics
+- What: Changed Team Performance Resolved to use the Kwikengage agent-report `resolved` flag within the assignment-date cohort. CSAT imports now retain agent and rating timestamps, and the dashboard joins/ranges ratings using those CSAT fields; Glasafe COD calculations remain unchanged because they use order facts.
+- Files: `backend/scripts/sync.js`, `backend/sql/get_team_performance_dashboard.sql`, `docs/WORKLOG.md`
+- Verification: CSV prediction for 2026-09-14 (`85/86` resolved; Saptarishi one CSAT rating and Rimi three); `node --check scripts/sync.js`; `node --check services/kwikengageAssignments.js`; `npm.cmd test` (61 passing); `git diff --check`. Live SQL and reimport intentionally not run.
+- Commit(s): not committed
+
+## 2026-09-15 - Reconcile latest Kwikengage exports
+- What: Compared the latest agent-report and CSAT CSVs against the 14 Sep Team Performance output and live COD facts. Confirmed Assigned and FRT already match the native report; identified Resolved as a boolean-versus-resolution-timestamp mismatch and CSAT as an importer/join-key issue. Glasafe COD values are sourced from order facts and are not comparable to Kwikengage’s COD section.
+- Files: `tellephant-logs-agent_report-bM9vE.csv`, `tellephant-logs-csatRatingBulkExport-wZTZi.csv`, `backend/sql/get_team_performance_dashboard.sql`, `backend/scripts/sync.js`, `docs/WORKLOG.md`
+- Verification: CSV aggregation for 2026-09-14; read-only Supabase checks of report-order COD attribution; no code, SQL, or data reimport executed.
+- Commit(s): not committed
+
+## 2026-09-14 - Preserve Kwikengage agent assignment history
+- What: Implemented assignment-level Kwikengage ingestion so transferred tickets are no longer overwritten by ticket-level deduplication. Team Performance now reads assignment history, calculates FRT from assignment-to-first-agent-message timestamps, and retains ticket-level CSAT compatibility.
+- Files: `backend/services/kwikengageAssignments.js`, `backend/scripts/sync.js`, `backend/sql/kwikengage_agent_assignments.sql`, `backend/sql/get_team_performance_dashboard.sql`, `backend/test/kwikengageAssignments.test.js`, `CLAUDE.md`, `docs/WORKLOG.md`
+- Verification: `node --check services/kwikengageAssignments.js`; `node --check scripts/sync.js`; `npm.cmd test` (61 passing); `git diff --check`. Live SQL was not applied and no reimport was run.
+- Commit(s): not committed
+
+## 2026-09-14 - Diagnose Kwikengage team-performance discrepancy
+- What: Compared the supplied 12 Sep Kwikengage agent CSV, importer, Team Performance SQL, and live Supabase RPC. Confirmed that ticket-level deduplication by `ticket_id`, timestamp-based Assigned/Resolved filters, and untrimmed native-platform comparison explain the discrepancy; no application code was changed.
+- Files: `agent report.csv`, `backend/scripts/sync.js`, `backend/sql/get_team_performance_dashboard.sql`, `frontend/report.html`, `docs/WORKLOG.md`
+- Verification: CSV aggregation; live read-only `kwikengage` and `get_team_performance_dashboard_v2` queries for 2026-09-12; `git diff --check`.
+- Commit(s): not committed
+
 ## 2026-09-03 - Fix undefined workspace role metadata
 - What: Fixed the NDR/OFD/RTO save route using an undefined `role` variable after role-based access checks were removed. The authenticated role is now passed only as audit metadata, while access remains permission-based.
 - Files: `backend/server.js`, `docs/WORKLOG.md`
