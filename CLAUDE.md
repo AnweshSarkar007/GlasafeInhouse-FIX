@@ -132,6 +132,142 @@ Also used: `PORT`, `NODE_ENV`, `FRONTEND_URL` (enables cross-origin cookie mode)
 
 CSV uploads (via `POST /api/upload`, multer -> `backend/csv/uploads/`, gitignored) for Delhivery, Shiprocket, ABC leads, Kwikengage (ticket-level CSAT plus assignment-level agent history), Ozontel (call summary + agent login) are parsed by the spawned `backend/scripts/sync.js`, deduped by source-specific keys, upserted into per-source tables, then merged into `master_orders` via the `update_master_orders` RPC. Shopify orders/customers sync via GraphQL scripts triggered from the upload portal or cron. `services/courierStatus.js` normalizes raw courier statuses into: In Transit -> OFD (Out For Delivery) -> DELIVERED, or exception paths NDR *n* (numbered by attempt) and RTO / RTO In Transit.
 
+## Collaborative development & branching strategy
+
+**Team members:** Abhra, Anwesh. Each person works on separate feature branches to avoid conflicts; merges happen via pull requests to `main`.
+
+### Branch naming and lifecycle
+
+Use kebab-case branch names following this pattern:
+- `abhra/<feature-name>` - for Abhra's work
+- `anwesh/<feature-name>` - for Anwesh's work
+
+Examples: `abhra/founder-dashboard-bottles`, `anwesh/chat-improvements`
+
+### Workflow - how to avoid conflicts
+
+**1. Create and switch to your branch (once per feature):**
+```bash
+git checkout -b abhra/your-feature-name
+```
+
+**2. Keep your branch in sync with main (do this regularly, at least daily):**
+```bash
+# Fetch latest main from GitHub
+git fetch origin main
+
+# Rebase your work on top of the latest main
+git rebase origin/main
+
+# If there are conflicts (rare if you coordinate), git will pause and tell you which files
+# Fix conflicts in your editor, then:
+git add .
+git rebase --continue
+```
+
+Rebasing keeps history linear and prevents messy merge commits.
+
+**3. When your feature is done, push and ask for a merge review:**
+```bash
+git push origin abhra/your-feature-name
+```
+
+Then create a pull request on GitHub for review before merging to `main`.
+
+**4. After merge, delete your local branch:**
+```bash
+git branch -d abhra/your-feature-name
+```
+
+### How to avoid conflicts in the first place
+
+Conflicts happen when two people edit the same lines in the same file. Follow these rules:
+
+| Area | Abhra | Anwesh |
+|------|-------|--------|
+| **Founder Dashboard** | Lead changes to products/bottles categorization, founder-facing metrics | Lead changes to orders/COD/payment workflows |
+| **Chat features** | Attachments, task metadata, group notifications | Message UI, conversation features, presence |
+| **Backend services** | `founderMetrics.js`, `reportEngine.js` | `chatCore.js`, `chatConversations.js`, `socket.js` |
+| **Pages** | `founder-dashboard.html` | `work.html`, `chat.html`, `chat-notify.js` |
+
+If you need to edit the same file (e.g., `backend/server.js`):
+- Coordinate with the other person via chat BEFORE you start
+- Keep your changes in separate, non-overlapping line ranges (e.g., different route groups)
+- One person finishes and merges first, then the other rebases on top
+
+### Example workflow
+
+**Abhra's workflow:**
+```bash
+# Start a new feature
+git checkout -b abhra/add-product-filtering
+# ... make your changes, commit regularly ...
+git add .
+git commit -m "Add product filtering to founder dashboard"
+
+# Before submitting, sync with main (daily or weekly)
+git fetch origin main
+git rebase origin/main
+
+# Push and open a PR
+git push origin abhra/add-product-filtering
+# Open PR on GitHub: "Add product filtering to founder dashboard"
+
+# After your PR is merged, clean up
+git checkout main
+git pull origin main
+git branch -d abhra/add-product-filtering
+```
+
+**Anwesh's workflow (at the same time):**
+```bash
+# Start a different feature
+git checkout -b anwesh/improve-chat-notifications
+# ... make your changes, commit regularly ...
+
+# Sync with main (won't have conflicts because you edited different files)
+git fetch origin main
+git rebase origin/main
+
+# Push and open a PR
+git push origin anwesh/improve-chat-notifications
+```
+
+### Conflict resolution (if it happens)
+
+If you get a rebase conflict:
+```bash
+# Git stops and shows which files have conflicts
+# Open each file and look for markers like:
+# <<<<<<< HEAD
+# your change
+# =======
+# their change
+# >>>>>>> branch-name
+
+# Edit the file to keep what you want (or both, if compatible)
+# Then:
+git add .
+git rebase --continue
+```
+
+### Pull requests before merging
+
+**Never merge directly to `main`.** Always:
+1. Push your branch: `git push origin abhra/your-feature`
+2. Open a PR on GitHub
+3. Wait for the other person to review
+4. Merge via GitHub's "Squash and merge" button
+
+This keeps history clean and gives a chance to catch issues.
+
+### Remember
+
+- **Commit often** (multiple small commits are better than one giant commit)
+- **Rebase regularly** (sync with main at least daily to catch conflicts early)
+- **Communicate** (tell the other person what files you're touching)
+- **Never push to main** (only via merged PRs)
+
 ## Deploy invariants - do NOT change without explicit confirmation
 
 - `backend/` is the app root Render deploys: `npm install` + `node server.js` run from there. Do not move `server.js`, `package.json`, or restructure `backend/` relative to the repo root.
