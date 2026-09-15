@@ -1,4 +1,18 @@
+// 1:1 chat data layer. Tasks (sendMessage/assignTask/completeTask/getTasks)
+// and the directory (getDirectory) stay owned by this file - tasks are
+// explicitly 1:1-only per the group-messaging migration, so nothing about
+// them changes. getConversations/getThreadMessages/getUnreadCounts/
+// hideConversation below are the pre-migration peer-pair implementations;
+// server.js no longer calls them (see services/chatConversations.js for the
+// conversation_id-based replacements), but they are left in place rather than
+// deleted for rollback safety, since backend/sql/*.sql is applied manually
+// and a revert should not require a schema change.
+//
+// A task may carry one image (assigned from a 1:1 composer with a staged
+// image). It reuses chat_messages' attachment_* columns - the same ones an
+// attachment message uses - so task rows need no schema of their own.
 const { supabase } = require("./authCore");
+const { attachmentPublicUrl } = require("./chatConversations");
 
 async function sendMessage(senderId, recipientId, body) {
   if (!body || !body.trim()) throw new Error("Message body is required");
@@ -19,19 +33,40 @@ async function sendMessage(senderId, recipientId, body) {
   return data;
 }
 
-async function assignTask(senderId, recipientId, body) {
-  if (!body || !body.trim()) throw new Error("Task body is required");
+// conversationId is optional and purely cosmetic: it lets a task assigned
+// from an open 1:1 thread (chat.js's Assign Task button) still render inline
+// in that thread's message list, the way it did before the group-messaging
+// migration split getThreadMessages() over to filtering by conversation_id.
+// Tasks stay 1:1-only regardless - recipientId is still the sole assignee,
+// and a personal task (savePersonalTask) passes no conversationId at all.
+//
+// attachment ({ path, name, type, size }) makes the text optional: an
+// image-only task stores body "" rather than null, the same way
+// sendAttachmentMessage does, so it keeps satisfying the `not null` check on
+// both chat_messages and chat_completed_tasks.
+async function assignTask(senderId, recipientId, body, conversationId = null, attachment = null) {
+  const trimmed = (body || "").trim();
+  if (!trimmed && !attachment) throw new Error("Task body is required");
   if (!recipientId) throw new Error("Recipient is required");
+
+  const row = {
+    sender_id: senderId,
+    recipient_id: recipientId,
+    conversation_id: conversationId,
+    kind: "task",
+    task_status: "open",
+    body: trimmed
+  };
+  if (attachment) {
+    row.attachment_path = attachment.path;
+    row.attachment_name = attachment.name || null;
+    row.attachment_type = attachment.type || null;
+    row.attachment_size = attachment.size || null;
+  }
 
   const { data, error } = await supabase
     .from("chat_messages")
-    .insert({
-      sender_id: senderId,
-      recipient_id: recipientId,
-      kind: "task",
-      task_status: "open",
-      body: body.trim()
-    })
+    .insert(row)
     .select()
     .single();
 
@@ -125,7 +160,11 @@ async function getTasks(userId, { assignedToMe = true } = {}) {
   const { data, error } = await query;
 
   if (error) throw error;
-  return data || [];
+  // Same read-time URL build as chatConversations.getThreadMessages - without
+  // it the Tasks tab would show an image task as "Attachment unavailable".
+  return (data || []).map((row) =>
+    row.attachment_path ? { ...row, attachment_url: attachmentPublicUrl(row.attachment_path) } : row
+  );
 }
 
 // Hides a conversation from this user's list only. Deletes no messages -
@@ -162,12 +201,17 @@ async function getHiddenConversations(userId) {
 const CONVERSATION_SCAN_LIMIT = 500;
 
 async function getConversations(userId) {
-  const { data, error } = await supabase
-    .from("chat_messages")
-    .select("id, sender_id, recipient_id, kind, body, created_at, read_at")
-    .or(`sender_id.eq.${userId},recipient_id.eq.${userId}`)
-    .order("created_at", { ascending: false })
-    .limit(CONVERSATION_SCAN_LIMIT);
+  // The message scan and the hidden-conversations lookup are independent -
+  // run them concurrently instead of waiting on one round-trip then the next.
+  const [{ data, error }, hiddenAtByPeer] = await Promise.all([
+    supabase
+      .from("chat_messages")
+      .select("id, sender_id, recipient_id, kind, body, created_at, read_at")
+      .or(`sender_id.eq.${userId},recipient_id.eq.${userId}`)
+      .order("created_at", { ascending: false })
+      .limit(CONVERSATION_SCAN_LIMIT),
+    getHiddenConversations(userId)
+  ]);
 
   if (error) throw error;
 
@@ -196,7 +240,6 @@ async function getConversations(userId) {
 
   // Drop peers hidden by this user, but only while their last message predates
   // the dismissal - any newer traffic brings the conversation back.
-  const hiddenAtByPeer = await getHiddenConversations(userId);
   return [...byPeer.values()].filter((convo) => {
     const hiddenAt = hiddenAtByPeer.get(convo.peerId);
     return !hiddenAt || new Date(convo.lastMessageAt) > new Date(hiddenAt);

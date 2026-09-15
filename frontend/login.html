@@ -50,6 +50,15 @@
     }
     button:disabled { opacity: .6; cursor: not-allowed; }
     .error { margin-top: 14px; color: #b91c1c; font-weight: 800; min-height: 20px; }
+    .notice {
+      margin: 0 0 16px;
+      padding: 10px 12px;
+      border-radius: 10px;
+      background: #fef3c7;
+      color: #92400e;
+      font-size: 13px;
+      font-weight: 700;
+    }
   </style>
 </head>
 <body>
@@ -57,6 +66,7 @@
     <img class="login-logo" src="./assets/glasafe-logo.png" alt="Glasafe Operations Portal">
     <h1>Operations Portal</h1>
     <p>Sign in with your employee account.</p>
+    <div class="notice" id="refreshNotice" hidden>You were signed out because the page was refreshed. Please log in again.</div>
     <label for="email">Email</label>
     <input id="email" name="email" type="email" autocomplete="email" required>
     <label for="password">Password</label>
@@ -79,8 +89,18 @@
       password.type = showPassword.checked ? "text" : "password";
     });
 
+    // ?next= is set by js/session-guard.js when a protected page is refreshed.
+    // Only a bare same-origin page path ("/report.html", optionally with a
+    // query) is honoured - never "//host" or a scheme, so it can't be used as an
+    // open redirect. Access to that page is still checked server-side
+    // (requirePagePermission redirects a user who lacks it).
+    const SAFE_NEXT = /^\/(?!login\.html)[a-z0-9-]+\.html(\?[^#]*)?$/i;
+    const nextParam = new URLSearchParams(location.search).get("next");
+    const nextPath = nextParam && SAFE_NEXT.test(nextParam) ? nextParam : null;
+    if (nextParam) document.getElementById("refreshNotice").hidden = false;
+
     function redirectFor(user) {
-      return PremiumUX.firstAvailablePortalUrl(user);
+      return nextPath || PremiumUX.firstAvailablePortalUrl(user);
     }
 
     form.addEventListener("submit", async e => {

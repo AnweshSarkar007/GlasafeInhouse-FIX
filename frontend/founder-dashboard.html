@@ -1,12 +1,13 @@
-﻿<!DOCTYPE html>
+<!DOCTYPE html>
 <html lang="en">
 <head>
   <meta charset="UTF-8" />
+  <script src="./js/session-guard.js?v=20260911"></script>
   <meta name="viewport" content="width=device-width, initial-scale=1.0" />
   <title>Founder Dashboard</title>
   <link rel="stylesheet" href="./css/premium-ux.css?v=20260909">
   <link rel="stylesheet" href="./css/workspace-theme.css?v=20260909">
-  <link rel="stylesheet" href="./css/chat.css?v=20260909">
+  <link rel="stylesheet" href="./css/chat.css?v=20260918">
   <style>
     * { box-sizing: border-box; }
     :root {
@@ -3571,11 +3572,11 @@
       const agentsPayload = await agentsResponse.json();
       if (!agentsResponse.ok || !agentsPayload.success) throw new Error(agentsPayload.error || "Unable to load incentive agents");
       state.incentiveAgents = agentsPayload.agents || [];
-      const money = value => `â‚¹${Number(value || 0).toLocaleString("en-IN", {maximumFractionDigits: 2})}`;
+      const money = value => `₹${Number(value || 0).toLocaleString("en-IN", {maximumFractionDigits: 2})}`;
       const pct = value => `${Number(value || 0).toLocaleString("en-IN", {maximumFractionDigits: 2})}%`;
       const agents = pool => (pool?.agents || []).map(agent => `<tr><td>${escapeHtml(agent.agent_name || agent.agent_user_id || "Unknown")}</td><td>${money(agent.share)}</td>${agent.c2pCount == null ? "" : `<td>${Number(agent.c2pCount || 0).toLocaleString("en-IN")}</td>`}</tr>`).join("");
-      const poolCard = (title, pool, metric, teamCode) => { const assigned = new Set((pool?.agents || []).map(agent => String(agent.agent_user_id))); const options = state.incentiveAgents.filter(agent => !assigned.has(String(agent.id))).map(agent => `<option value="${escapeHtml(agent.id)}">${escapeHtml(agent.name)}</option>`).join(""); return `<article class="panel"><div class="panel-head"><div><h3>${title}</h3><div class="muted">${metric}</div></div><strong>${money(pool?.totalPool)}</strong></div><div class="panel-body"><div class="muted">Agents: ${Number(pool?.agentCount || 0).toLocaleString("en-IN")} Â· Per agent: ${pool?.perAgent == null ? "â€”" : money(pool.perAgent)}</div>${pool?.agents?.length ? `<table><thead><tr><th>Agent</th><th>Payout</th>${pool.agents[0]?.c2pCount == null ? "" : "<th>C2P</th>"}</tr></thead><tbody>${agents(pool)}</tbody></table>` : `<p class="muted">No agents assigned for this month.</p>`}<div style="display:flex;gap:8px;margin-top:12px"><select data-incentive-agent="${teamCode}"><option value="">Add agent</option>${options}</select><button type="button" class="btn secondary" data-incentive-add="${teamCode}">Add</button></div></div></article>`; };
-      el.incentiveEngineContent.innerHTML = (payload.months || []).map(monthData => `<article class="panel" style="margin-top:14px"><div class="panel-head"><h3>${escapeHtml(monthData.periodMonth || "Month")}</h3><span class="muted">${monthData.isDefaultSettings ? "Default settings" : "Saved settings"}</span></div><div class="panel-body" style="display:grid;grid-template-columns:repeat(auto-fit,minmax(280px,1fr));gap:14px">${poolCard("ABC", monthData.abc, "Individual target payout")}${poolCard("OPS + NDR/RTO", monthData.opsNdr, `RTO: ${pct(monthData.opsNdr?.actualRtoPct)}`)}${poolCard("CS + COD", monthData.csCod, `COD RTO: ${pct(monthData.csCod?.metric?.codRtoPct)} Â· CSAT: ${Number(monthData.csCod?.metric?.csAvgCsat || 0).toFixed(2)}`)}</div><details style="margin-top:14px"><summary>Settings</summary><div class="form-grid" data-incentive-settings="${escapeHtml(monthData.periodMonth || "")}">${Object.entries(monthData.settings || {}).filter(([key]) => key !== "updatedAt" && key !== "updatedByName").map(([key, value]) => `<label>${escapeHtml(key)}<input type="number" step="any" data-incentive-setting="${escapeHtml(key)}" value="${escapeHtml(value ?? "")}"></label>`).join("")}<label>Notes<input type="text" data-incentive-setting="notes" value="${escapeHtml(monthData.settings?.notes || "")}"></label><button type="button" class="btn primary" data-incentive-save="${escapeHtml(monthData.periodMonth || "")}">Save settings</button></div></details></article>`).join("") || "No months found.";
+      const poolCard = (title, pool, metric, teamCode) => { const assigned = new Set((pool?.agents || []).map(agent => String(agent.agent_user_id))); const options = state.incentiveAgents.filter(agent => !assigned.has(String(agent.id))).map(agent => `<option value="${escapeHtml(agent.id)}">${escapeHtml(agent.name)}</option>`).join(""); return `<article class="panel"><div class="panel-head"><div><h3>${title}</h3><div class="muted">${metric}</div></div><strong>${money(pool?.totalPool)}</strong></div><div class="panel-body"><div class="muted">Agents: ${Number(pool?.agentCount || 0).toLocaleString("en-IN")} · Per agent: ${pool?.perAgent == null ? "—" : money(pool.perAgent)}</div>${pool?.agents?.length ? `<table><thead><tr><th>Agent</th><th>Payout</th>${pool.agents[0]?.c2pCount == null ? "" : "<th>C2P</th>"}</tr></thead><tbody>${agents(pool)}</tbody></table>` : `<p class="muted">No agents assigned for this month.</p>`}<div style="display:flex;gap:8px;margin-top:12px"><select data-incentive-agent="${teamCode}"><option value="">Add agent</option>${options}</select><button type="button" class="btn secondary" data-incentive-add="${teamCode}">Add</button></div></div></article>`; };
+      el.incentiveEngineContent.innerHTML = (payload.months || []).map(monthData => `<article class="panel" style="margin-top:14px"><div class="panel-head"><h3>${escapeHtml(monthData.periodMonth || "Month")}</h3><span class="muted">${monthData.isDefaultSettings ? "Default settings" : "Saved settings"}</span></div><div class="panel-body" style="display:grid;grid-template-columns:repeat(auto-fit,minmax(280px,1fr));gap:14px">${poolCard("ABC", monthData.abc, "Individual target payout")}${poolCard("OPS + NDR/RTO", monthData.opsNdr, `RTO: ${pct(monthData.opsNdr?.actualRtoPct)}`)}${poolCard("CS + COD", monthData.csCod, `COD RTO: ${pct(monthData.csCod?.metric?.codRtoPct)} · CSAT: ${Number(monthData.csCod?.metric?.csAvgCsat || 0).toFixed(2)}`)}</div><details style="margin-top:14px"><summary>Settings</summary><div class="form-grid" data-incentive-settings="${escapeHtml(monthData.periodMonth || "")}">${Object.entries(monthData.settings || {}).filter(([key]) => key !== "updatedAt" && key !== "updatedByName").map(([key, value]) => `<label>${escapeHtml(key)}<input type="number" step="any" data-incentive-setting="${escapeHtml(key)}" value="${escapeHtml(value ?? "")}"></label>`).join("")}<label>Notes<input type="text" data-incentive-setting="notes" value="${escapeHtml(monthData.settings?.notes || "")}"></label><button type="button" class="btn primary" data-incentive-save="${escapeHtml(monthData.periodMonth || "")}">Save settings</button></div></details></article>`).join("") || "No months found.";
       el.incentiveEngineContent.querySelectorAll("[data-incentive-add]").forEach(button => button.addEventListener("click", async () => {
         const select = button.parentElement.querySelector("[data-incentive-agent]");
         const month = button.closest("article.panel").parentElement.parentElement.querySelector("h3")?.textContent?.trim();
@@ -3601,7 +3602,7 @@
         const pool = incentivePools[index];
         const bands = pool?.bands || pool?.codRateBands || pool?.csatBands || [];
         const active = new Set([].concat(pool?.activeIndex ?? [], pool?.activeIndices ?? []).flat(Infinity).map(Number));
-        const ladder = bands.length ? `<ul style="margin:10px 0;padding:0;list-style:none">${bands.map((band, bandIndex) => `<li class="${active.has(bandIndex) ? "badge" : "muted"}" style="display:flex;justify-content:space-between;padding:5px 8px"><span>${band.min == null ? (bandIndex ? `Above ${bands[bandIndex - 1].min ?? bands[bandIndex - 1].max}` : "Up to") : band.max == null ? `Above ${band.min}` : `${band.min}â€“${band.max}`}</span><strong>${band.value > 100 ? money(band.value) : pct(band.value)}</strong></li>`).join("")}</ul>` : "";
+        const ladder = bands.length ? `<ul style="margin:10px 0;padding:0;list-style:none">${bands.map((band, bandIndex) => `<li class="${active.has(bandIndex) ? "badge" : "muted"}" style="display:flex;justify-content:space-between;padding:5px 8px"><span>${band.min == null ? (bandIndex ? `Above ${bands[bandIndex - 1].min ?? bands[bandIndex - 1].max}` : "Up to") : band.max == null ? `Above ${band.min}` : `${band.min}–${band.max}`}</span><strong>${band.value > 100 ? money(band.value) : pct(band.value)}</strong></li>`).join("")}</ul>` : "";
         if (ladder) card.querySelector(".panel-body")?.insertAdjacentHTML("beforeend", `<div><div class="muted">Rate / target ladder</div>${ladder}</div>`);
         [...card.querySelectorAll("tbody tr")].forEach((row, rowIndex) => {
           const assignmentId = pool?.agents?.[rowIndex]?.assignment_id;
@@ -3740,7 +3741,7 @@
     ].map(([label, count]) => {
       const normalizedCount = Number(count || 0);
       const percentage = cancelledCount > 0 ? (normalizedCount / cancelledCount) * 100 : 0;
-      return `<div class="cancelled-breakdown-row"><span>${escapeHtml(label)}</span><span class="cancelled-breakdown-count">${escapeHtml(formatCount(normalizedCount))} Â· ${escapeHtml(percentage.toFixed(2))}%</span></div>`;
+      return `<div class="cancelled-breakdown-row"><span>${escapeHtml(label)}</span><span class="cancelled-breakdown-count">${escapeHtml(formatCount(normalizedCount))} · ${escapeHtml(percentage.toFixed(2))}%</span></div>`;
     }).join("");
     return state.cancelledBreakdownsExpanded[stateKey]
       ? `<div class="cancelled-breakdown" id="${escapeHtml(id)}" aria-label="${escapeHtml(stateKey)} cancelled breakdown">${rows}</div>`
@@ -3774,27 +3775,27 @@
       { title: "COD Orders", count: dashboard.cod.orders, percent: dashboard.cod.orderPercent, sub: "of total orders", accent: "rgba(180, 83, 9, 0.12)" },
       { title: "COD Confirmed", count: dashboard.cod.confirmed, percent: percentOf(dashboard.cod.confirmed, dashboard.cod.orders), sub: "of COD orders", accent: "rgba(37, 99, 235, 0.12)" },
       { title: "COD Delivered", count: dashboard.cod.delivered, percent: percentOf(dashboard.cod.delivered, dashboard.cod.orders), sub: "of COD orders", accent: "rgba(21, 128, 61, 0.12)" },
-      { title: "COD Cancelled", count: dashboard.cod.cancelled, percent: percentOf(dashboard.cod.cancelled, dashboard.cod.orders), sub: "of COD orders Â· click for breakdown", accent: "rgba(185, 28, 28, 0.12)", interactive: true, breakdownStateKey: "cod", breakdownId: "codCancelledBreakdown", breakdownHtml: renderCancellationBreakdown({ breakdown: dashboard.cod.cancelledBreakdown, cancelledCount: Number(dashboard.cod.cancelled || 0), id: "codCancelledBreakdown", stateKey: "cod" }) },
+      { title: "COD Cancelled", count: dashboard.cod.cancelled, percent: percentOf(dashboard.cod.cancelled, dashboard.cod.orders), sub: "of COD orders · click for breakdown", accent: "rgba(185, 28, 28, 0.12)", interactive: true, breakdownStateKey: "cod", breakdownId: "codCancelledBreakdown", breakdownHtml: renderCancellationBreakdown({ breakdown: dashboard.cod.cancelledBreakdown, cancelledCount: Number(dashboard.cod.cancelled || 0), id: "codCancelledBreakdown", stateKey: "cod" }) },
       { title: "COD RTO", count: dashboard.cod.rto, percent: percentOf(dashboard.cod.rto, dashboard.cod.orders), sub: "of COD orders", accent: "rgba(180, 83, 9, 0.12)" }
     ].forEach(card => renderCard(el.rowCod, card));
 
     [
       { title: "Prepaid Orders", count: dashboard.prepaid.orders, percent: dashboard.prepaid.orderPercent, sub: "of total orders", accent: "rgba(15, 118, 110, 0.12)" },
       { title: "Prepaid Delivered", count: dashboard.prepaid.delivered, percent: percentOf(dashboard.prepaid.delivered, dashboard.prepaid.orders), sub: "of prepaid orders", accent: "rgba(21, 128, 61, 0.12)" },
-      { title: "Prepaid Cancelled", count: dashboard.prepaid.cancelled, percent: percentOf(dashboard.prepaid.cancelled, dashboard.prepaid.orders), sub: "of prepaid orders Â· click for breakdown", accent: "rgba(185, 28, 28, 0.12)", interactive: true, breakdownStateKey: "prepaid", breakdownId: "prepaidCancelledBreakdown", breakdownHtml: renderCancellationBreakdown({ breakdown: dashboard.prepaid.cancelledBreakdown, cancelledCount: Number(dashboard.prepaid.cancelled || 0), id: "prepaidCancelledBreakdown", stateKey: "prepaid" }) },
+      { title: "Prepaid Cancelled", count: dashboard.prepaid.cancelled, percent: percentOf(dashboard.prepaid.cancelled, dashboard.prepaid.orders), sub: "of prepaid orders · click for breakdown", accent: "rgba(185, 28, 28, 0.12)", interactive: true, breakdownStateKey: "prepaid", breakdownId: "prepaidCancelledBreakdown", breakdownHtml: renderCancellationBreakdown({ breakdown: dashboard.prepaid.cancelledBreakdown, cancelledCount: Number(dashboard.prepaid.cancelled || 0), id: "prepaidCancelledBreakdown", stateKey: "prepaid" }) },
       { title: "Prepaid RTO", count: dashboard.prepaid.rto, percent: percentOf(dashboard.prepaid.rto, dashboard.prepaid.orders), sub: "of prepaid orders", accent: "rgba(180, 83, 9, 0.12)" }
     ].forEach(card => renderCard(el.rowPrepaid, card));
 
     [
       { title: "PP Orders", count: dashboard.partiallyPaid.orders, percent: dashboard.partiallyPaid.orderPercent, sub: "of total orders", accent: "rgba(202, 138, 4, 0.12)" },
       { title: "PP Delivered", count: dashboard.partiallyPaid.delivered, percent: percentOf(dashboard.partiallyPaid.delivered, dashboard.partiallyPaid.orders), sub: "of partially paid orders", accent: "rgba(21, 128, 61, 0.12)" },
-      { title: "PP Cancelled", count: dashboard.partiallyPaid.cancelled, percent: percentOf(dashboard.partiallyPaid.cancelled, dashboard.partiallyPaid.orders), sub: "of partially paid orders Â· click for breakdown", accent: "rgba(185, 28, 28, 0.12)", interactive: true, breakdownStateKey: "partiallyPaid", breakdownId: "partiallyPaidCancelledBreakdown", breakdownHtml: renderCancellationBreakdown({ breakdown: dashboard.partiallyPaid.cancelledBreakdown, cancelledCount: Number(dashboard.partiallyPaid.cancelled || 0), id: "partiallyPaidCancelledBreakdown", stateKey: "partiallyPaid" }) },
+      { title: "PP Cancelled", count: dashboard.partiallyPaid.cancelled, percent: percentOf(dashboard.partiallyPaid.cancelled, dashboard.partiallyPaid.orders), sub: "of partially paid orders · click for breakdown", accent: "rgba(185, 28, 28, 0.12)", interactive: true, breakdownStateKey: "partiallyPaid", breakdownId: "partiallyPaidCancelledBreakdown", breakdownHtml: renderCancellationBreakdown({ breakdown: dashboard.partiallyPaid.cancelledBreakdown, cancelledCount: Number(dashboard.partiallyPaid.cancelled || 0), id: "partiallyPaidCancelledBreakdown", stateKey: "partiallyPaid" }) },
       { title: "PP RTO", count: dashboard.partiallyPaid.rto, percent: percentOf(dashboard.partiallyPaid.rto, dashboard.partiallyPaid.orders), sub: "of partially paid orders", accent: "rgba(180, 83, 9, 0.12)" }
     ].forEach(card => renderCard(el.rowPartiallyPaid, card));
 
     [
       { title: "Overall Delivered", count: dashboard.overall.delivered, percent: dashboard.overall.deliveredPercent, sub: "of total orders", accent: "rgba(21, 128, 61, 0.12)", target: overallTargets.delivered },
-      { title: "Overall Cancelled", count: dashboard.overall.cancelled, percent: dashboard.overall.cancelledPercent, sub: "of total orders Â· click for breakdown", accent: "rgba(185, 28, 28, 0.12)", target: overallTargets.cancelled, interactive: true, breakdownStateKey: "overall", breakdownId: "overallCancelledBreakdown", breakdownHtml: renderCancellationBreakdown({ breakdown: dashboard.overall.cancelledBreakdown, cancelledCount: Number(dashboard.overall.cancelled || 0), id: "overallCancelledBreakdown", stateKey: "overall" }) },
+      { title: "Overall Cancelled", count: dashboard.overall.cancelled, percent: dashboard.overall.cancelledPercent, sub: "of total orders · click for breakdown", accent: "rgba(185, 28, 28, 0.12)", target: overallTargets.cancelled, interactive: true, breakdownStateKey: "overall", breakdownId: "overallCancelledBreakdown", breakdownHtml: renderCancellationBreakdown({ breakdown: dashboard.overall.cancelledBreakdown, cancelledCount: Number(dashboard.overall.cancelled || 0), id: "overallCancelledBreakdown", stateKey: "overall" }) },
       { title: "Overall RTO", count: dashboard.overall.rto, percent: dashboard.overall.rtoPercent, sub: "of total orders", accent: "rgba(180, 83, 9, 0.12)", target: overallTargets.rto }
     ].forEach(card => renderCard(el.rowOverall, card));
   }
@@ -4727,7 +4728,7 @@
   })();
 </script>
   <script src="/socket.io/socket.io.js"></script>
-  <script src="./js/chat.js?v=20260909"></script>
+  <script src="./js/chat.js?v=20260916"></script>
 </body>
 </html>
 

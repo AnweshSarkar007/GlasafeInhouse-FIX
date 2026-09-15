@@ -1,12 +1,13 @@
-﻿<!DOCTYPE html>
+<!DOCTYPE html>
 <html lang="en">
 <head>
   <meta charset="UTF-8" />
+  <script src="./js/session-guard.js?v=20260911"></script>
   <meta name="viewport" content="width=device-width, initial-scale=1.0" />
   <title>NDR-OFD-RTO Workspace</title>
   <link rel="stylesheet" href="./css/premium-ux.css?v=20260909">
   <link rel="stylesheet" href="./css/workspace-theme.css?v=20260909">
-  <link rel="stylesheet" href="./css/chat.css?v=20260909">
+  <link rel="stylesheet" href="./css/chat.css?v=20260918">
 
   <style>
     * { box-sizing: border-box; margin: 0; padding: 0; }
@@ -2563,7 +2564,7 @@
         ? `<button type="button" class="unassign-ticket-btn" data-order-id="${escapeHtml(row.order_id_clean || row.order || "")}">Unassign</button>`
         : "";
       const ndrToRtoChip = (currentView === "RTO" || currentView === "SEARCH") && row.ndrToRto === true
-        ? `<span class="ndr-rto-chip">NDR â†’ RTO</span>`
+        ? `<span class="ndr-rto-chip">NDR → RTO</span>`
         : "";
       const transitionBadges = renderTransitionBadges(row.transitionTags);
       const transitLine = shouldShowTransitControls()
@@ -2698,7 +2699,7 @@
       ? `${currentRow.lastRemark}${currentRow.lastRemarkBy ? ` (${currentRow.lastRemarkBy})` : ""}`
       : "-";
     document.getElementById("detailJourney").innerHTML = Array.isArray(currentRow.transitionTags) && currentRow.transitionTags.length > 0
-      ? `<span class="ndr-rto-chip">Journey: NDR â†’ RTO</span>`
+      ? `<span class="ndr-rto-chip">Journey: NDR → RTO</span>`
       : "-";
 
     document.getElementById("detailJourney").innerHTML =
@@ -2828,16 +2829,16 @@
 
       const segments = visibleChanges.map(h => {
         const meta = fieldMeta(h.field_name);
-        const newVal = String(h.new_value ?? "").trim() || "â€”";
+        const newVal = String(h.new_value ?? "").trim() || "—";
         return `<span class="log-seg-item"><span class="log-field">${escapeHtml(meta.label)}</span>` +
-          `<span class="arrow">â†’</span><span class="new">${escapeHtml(newVal)}</span></span>`;
-      }).join(`<span class="log-sep">Â·</span>`);
+          `<span class="arrow">→</span><span class="new">${escapeHtml(newVal)}</span></span>`;
+      }).join(`<span class="log-sep">·</span>`);
 
       const tooltip = visibleChanges.map(h => {
         const meta = fieldMeta(h.field_name);
-        const newVal = String(h.new_value ?? "").trim() || "â€”";
-        return `${meta.label} â†’ ${newVal}`;
-      }).join("   Â·   ");
+        const newVal = String(h.new_value ?? "").trim() || "—";
+        return `${meta.label} → ${newVal}`;
+      }).join("   ·   ");
 
       const canDelete = Boolean(group.action_id && currentUser?.remarkDeleteAccess === true);
       const deleteButton = canDelete
@@ -2940,12 +2941,12 @@
     const fieldsHtml = visibleChanges.length
       ? `<div class="summary-fields">` + visibleChanges.map(h => {
           const label = fieldMeta(h.field_name).label;
-          const oldV = String(h.old_value ?? "").trim() || "â€”";
-          const newV = String(h.new_value ?? "").trim() || "â€”";
+          const oldV = String(h.old_value ?? "").trim() || "—";
+          const newV = String(h.new_value ?? "").trim() || "—";
           return `<div class="summary-field-row"><span class="summary-field-name">${escapeHtml(label)}</span>` +
-            `<span class="summary-field-change">${escapeHtml(oldV)}<span class="arrow">â†’</span>${escapeHtml(newV)}</span></div>`;
+            `<span class="summary-field-change">${escapeHtml(oldV)}<span class="arrow">→</span>${escapeHtml(newV)}</span></div>`;
         }).join("") + `</div>`
-      : `<span class="summary-value">â€”</span>`;
+      : `<span class="summary-value">—</span>`;
 
     deleteActionSummary.innerHTML = `
       <div class="summary-item"><span class="summary-label">Order ID</span><span class="summary-value">${escapeHtml(group.order_id_clean || "-")}</span></div>
@@ -3278,7 +3279,7 @@
   loadCurrentUser().then(loadRows);
 </script>
   <script src="/socket.io/socket.io.js"></script>
-  <script src="./js/chat.js?v=20260909"></script>
+  <script src="./js/chat.js?v=20260916"></script>
 </body>
 </html>
 

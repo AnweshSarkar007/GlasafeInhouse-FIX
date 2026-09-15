@@ -1,12 +1,13 @@
-﻿<!DOCTYPE html>
+<!DOCTYPE html>
 <html lang="en">
 <head>
   <meta charset="UTF-8" />
+  <script src="./js/session-guard.js?v=20260911"></script>
   <meta name="viewport" content="width=device-width, initial-scale=1.0" />
   <title>CS Workspace</title>
   <link rel="stylesheet" href="./css/premium-ux.css?v=20260909">
   <link rel="stylesheet" href="./css/workspace-theme.css?v=20260909">
-  <link rel="stylesheet" href="./css/chat.css?v=20260909">
+  <link rel="stylesheet" href="./css/chat.css?v=20260918">
   <style>
     * { box-sizing: border-box; margin: 0; padding: 0; }
     :root {
@@ -722,7 +723,7 @@
     if (value === null || value === undefined || value === "") return "-";
     const number = Number(value);
     if (!Number.isFinite(number)) return String(value);
-    return `â‚¹${number.toFixed(2)}`;
+    return `₹${number.toFixed(2)}`;
   }
 
   function formatStoreCredit(value) {
@@ -1023,7 +1024,7 @@
     document.getElementById("detailOrderTotal").textContent = row.order_total ? formatAmount(row.order_total) : "-";
     document.getElementById("detailStoreCredit").textContent = formatStoreCredit(row.store_credit);
     document.getElementById("detailAssignment").textContent = csAssignmentLabel(row);
-    document.getElementById("detailLatestWork").textContent = `${currentActionLabel(row)}${row.cs_latest_action_summary ? ` â€¢ ${row.cs_latest_action_summary}` : ""}`;
+    document.getElementById("detailLatestWork").textContent = `${currentActionLabel(row)}${row.cs_latest_action_summary ? ` • ${row.cs_latest_action_summary}` : ""}`;
 
     actionType.value = row.cs_latest_action_type || "LEAD_REPLACEMENT";
     syncActionSections();
@@ -1072,7 +1073,7 @@
       const visible = group.changes.filter(change => !String(change.field_name || "").endsWith("_by") && !String(change.field_name || "").endsWith("_by_user_id") && !String(change.field_name || "").endsWith("_at"));
       const label = getHistoryActionLabel(visible);
       const chips = visible.map(change => {
-        const newVal = String(change.new_value ?? "").trim() || "â€”";
+        const newVal = String(change.new_value ?? "").trim() || "—";
         return `<span class="change-chip"><b>${escapeHtml(getFieldLabel(change.field_name))}</b> ${escapeHtml(newVal)}</span>`;
       }).join("");
       const canDelete = Boolean(group.action_id && currentUser?.remarkDeleteAccess === true);
@@ -1263,7 +1264,7 @@
   init();
 </script>
   <script src="/socket.io/socket.io.js"></script>
-  <script src="./js/chat.js?v=20260909"></script>
+  <script src="./js/chat.js?v=20260916"></script>
 </body>
 </html>
 

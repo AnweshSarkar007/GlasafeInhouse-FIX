@@ -1,12 +1,13 @@
-﻿<!DOCTYPE html>
+<!DOCTYPE html>
 <html lang="en">
 <head>
   <meta charset="UTF-8" />
+  <script src="./js/session-guard.js?v=20260911"></script>
   <meta name="viewport" content="width=device-width, initial-scale=1.0" />
   <title>Report Workspace</title>
   <link rel="stylesheet" href="./css/premium-ux.css?v=20260909">
   <link rel="stylesheet" href="./css/workspace-theme.css?v=20260909">
-  <link rel="stylesheet" href="./css/chat.css?v=20260909">
+  <link rel="stylesheet" href="./css/chat.css?v=20260918">
   <style>
     * { box-sizing: border-box; }
     :root {
@@ -2230,7 +2231,7 @@
       return Math.max(Math.round((end - start) / 86400000) + 1, 0);
     }
 
-    // â”€â”€ Team Performance helpers â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€
+    // ── Team Performance helpers ──────────────────────────────────────────────
 
     const TP_TEAM_DEFS = [
       { code: "DISPATCH_OPS", label: "DISPATCH OPS" },
@@ -2477,7 +2478,7 @@
       `;
       const opsBaseInput = document.getElementById(incentiveFieldKey("ops_ndr_per_agent_base"));
       if (opsBaseInput?.parentElement?.firstElementChild) {
-        opsBaseInput.parentElement.firstElementChild.textContent = "Quarterly pool (â‚¹)";
+        opsBaseInput.parentElement.firstElementChild.textContent = "Quarterly pool (₹)";
       }
       const opsFieldset = opsBaseInput?.closest("fieldset");
       const opsHint = opsFieldset?.querySelector(".hint");
@@ -2495,7 +2496,7 @@
         ? (start === end ? start : `${start} to ${end}`)
         : (start || end || "");
       const heading = dateLabel
-        ? `Team Performance Report â€” ${dateLabel}`
+        ? `Team Performance Report — ${dateLabel}`
         : "Team Performance Report";
       return `
         <div class="productivity-print-titlebar">
@@ -3634,49 +3635,49 @@
       const field = key => `<input type="number" step="any" id="${incentiveFieldKey(key)}" class="filter-input" value="${escapeAttr(settings?.[key] ?? "")}">`;
       el.incentiveSettingsForm.innerHTML = `
         <fieldset class="incentive-settings-group">
-          <legend>ABC â€” monthly net sales slabs</legend>
-          <span class="hint">Each agent's own delivered sales value (cancelled/RTO excluded) is converted to ex-GST sales first. There is no incentive up to â‚¹3.5 lakh; incentive starts on the portion above â‚¹3.5 lakh. The slabs below are progressive: each band is priced separately.</span>
-          <div class="incentive-rule-row"><span>No incentive up to â‚¹</span>${field("abc_slab1_max")}<span>â†’</span>${field("abc_slab_pct_1")}<span>%</span></div>
-          <div class="incentive-rule-row"><span>Next, up to â‚¹</span>${field("abc_slab2_max")}<span>â†’</span>${field("abc_slab_pct_2")}<span>%</span></div>
-          <div class="incentive-rule-row"><span>Next, up to â‚¹</span>${field("abc_slab3_max")}<span>â†’</span>${field("abc_slab_pct_3")}<span>%</span></div>
-          <div class="incentive-rule-row"><span>Next, up to â‚¹</span>${field("abc_slab4_max")}<span>â†’</span>${field("abc_slab_pct_4")}<span>%</span></div>
-          <div class="incentive-rule-row"><span>Above that â†’</span>${field("abc_slab_pct_5")}<span>%</span></div>
-          <div class="incentive-rule-row"><span>GST to deduct from sales before slabs â†’</span>${field("abc_gst_pct")}<span>%</span></div>
+          <legend>ABC — monthly net sales slabs</legend>
+          <span class="hint">Each agent's own delivered sales value (cancelled/RTO excluded) is converted to ex-GST sales first. There is no incentive up to ₹3.5 lakh; incentive starts on the portion above ₹3.5 lakh. The slabs below are progressive: each band is priced separately.</span>
+          <div class="incentive-rule-row"><span>No incentive up to ₹</span>${field("abc_slab1_max")}<span>→</span>${field("abc_slab_pct_1")}<span>%</span></div>
+          <div class="incentive-rule-row"><span>Next, up to ₹</span>${field("abc_slab2_max")}<span>→</span>${field("abc_slab_pct_2")}<span>%</span></div>
+          <div class="incentive-rule-row"><span>Next, up to ₹</span>${field("abc_slab3_max")}<span>→</span>${field("abc_slab_pct_3")}<span>%</span></div>
+          <div class="incentive-rule-row"><span>Next, up to ₹</span>${field("abc_slab4_max")}<span>→</span>${field("abc_slab_pct_4")}<span>%</span></div>
+          <div class="incentive-rule-row"><span>Above that →</span>${field("abc_slab_pct_5")}<span>%</span></div>
+          <div class="incentive-rule-row"><span>GST to deduct from sales before slabs →</span>${field("abc_gst_pct")}<span>%</span></div>
         </fieldset>
         <fieldset class="incentive-settings-group">
-          <legend>OPS + NDR/RTO â€” company RTO% â†’ team pool</legend>
+          <legend>OPS + NDR/RTO — company RTO% → team pool</legend>
           <span class="hint">The company-wide RTO% for the month picks one fixed pool below; that pool is split equally among the assigned OPS + NDR/RTO agents.</span>
-          <div class="incentive-rule-row"><span>RTO% up to</span>${field("ops_ndr_rto_band2_max")}<span>% â†’ â‚¹</span>${field("ops_ndr_pool_band1")}<span>pool</span></div>
-          <div class="incentive-rule-row"><span>RTO% up to</span>${field("ops_ndr_rto_band3_max")}<span>% â†’ â‚¹</span>${field("ops_ndr_pool_band2")}<span>pool</span></div>
-          <div class="incentive-rule-row"><span>RTO% up to</span>${field("ops_ndr_rto_band4_max")}<span>% â†’ â‚¹</span>${field("ops_ndr_pool_band3")}<span>pool</span></div>
-          <div class="incentive-rule-row"><span>RTO% up to</span>${field("ops_ndr_rto_band5_max")}<span>% â†’ â‚¹</span>${field("ops_ndr_pool_band4")}<span>pool</span></div>
-          <div class="incentive-rule-row"><span>RTO% up to</span>${field("ops_ndr_rto_band6_max")}<span>% â†’ â‚¹</span>${field("ops_ndr_pool_band5")}<span>pool</span></div>
-          <div class="incentive-rule-row"><span>RTO% above that â†’ â‚¹</span>${field("ops_ndr_pool_band6")}<span>pool</span></div>
+          <div class="incentive-rule-row"><span>RTO% up to</span>${field("ops_ndr_rto_band2_max")}<span>% → ₹</span>${field("ops_ndr_pool_band1")}<span>pool</span></div>
+          <div class="incentive-rule-row"><span>RTO% up to</span>${field("ops_ndr_rto_band3_max")}<span>% → ₹</span>${field("ops_ndr_pool_band2")}<span>pool</span></div>
+          <div class="incentive-rule-row"><span>RTO% up to</span>${field("ops_ndr_rto_band4_max")}<span>% → ₹</span>${field("ops_ndr_pool_band3")}<span>pool</span></div>
+          <div class="incentive-rule-row"><span>RTO% up to</span>${field("ops_ndr_rto_band5_max")}<span>% → ₹</span>${field("ops_ndr_pool_band4")}<span>pool</span></div>
+          <div class="incentive-rule-row"><span>RTO% up to</span>${field("ops_ndr_rto_band6_max")}<span>% → ₹</span>${field("ops_ndr_pool_band5")}<span>pool</span></div>
+          <div class="incentive-rule-row"><span>RTO% above that → ₹</span>${field("ops_ndr_pool_band6")}<span>pool</span></div>
         </fieldset>
         <fieldset class="incentive-settings-group">
-          <legend>COD â€” RTO% â†’ â‚¹ per confirmation, plus CODâ†’Prepaid conversion</legend>
-          <span class="hint">The month's company-wide COD RTO% picks the â‚¹ rate paid per COD confirmation for the whole month. C2P money is paid directly to the agent who completed each conversion.</span>
-          <div class="incentive-rule-row"><span>COD RTO% up to</span>${field("cod_rto_band1_max")}<span>% â†’ â‚¹</span>${field("cod_rate_band1")}<span>per confirmation</span></div>
-          <div class="incentive-rule-row"><span>COD RTO% up to</span>${field("cod_rto_band2_max")}<span>% â†’ â‚¹</span>${field("cod_rate_band2")}<span>per confirmation</span></div>
-          <div class="incentive-rule-row"><span>COD RTO% up to</span>${field("cod_rto_band3_max")}<span>% â†’ â‚¹</span>${field("cod_rate_band3")}<span>per confirmation</span></div>
-          <div class="incentive-rule-row"><span>COD RTO% up to</span>${field("cod_rto_band4_max")}<span>% â†’ â‚¹</span>${field("cod_rate_band4")}<span>per confirmation</span></div>
-          <div class="incentive-rule-row"><span>COD RTO% up to</span>${field("cod_rto_band5_max")}<span>% â†’ â‚¹</span>${field("cod_rate_band5")}<span>per confirmation</span></div>
-          <div class="incentive-rule-row"><span>COD RTO% above that â†’ â‚¹</span>${field("cod_rate_band6")}<span>per confirmation</span></div>
-          <div class="incentive-rule-row"><span>Each COD â†’ Prepaid conversion â†’ â‚¹</span>${field("cod_c2p_rate")}</div>
+          <legend>COD — RTO% → ₹ per confirmation, plus COD→Prepaid conversion</legend>
+          <span class="hint">The month's company-wide COD RTO% picks the ₹ rate paid per COD confirmation for the whole month. C2P money is paid directly to the agent who completed each conversion.</span>
+          <div class="incentive-rule-row"><span>COD RTO% up to</span>${field("cod_rto_band1_max")}<span>% → ₹</span>${field("cod_rate_band1")}<span>per confirmation</span></div>
+          <div class="incentive-rule-row"><span>COD RTO% up to</span>${field("cod_rto_band2_max")}<span>% → ₹</span>${field("cod_rate_band2")}<span>per confirmation</span></div>
+          <div class="incentive-rule-row"><span>COD RTO% up to</span>${field("cod_rto_band3_max")}<span>% → ₹</span>${field("cod_rate_band3")}<span>per confirmation</span></div>
+          <div class="incentive-rule-row"><span>COD RTO% up to</span>${field("cod_rto_band4_max")}<span>% → ₹</span>${field("cod_rate_band4")}<span>per confirmation</span></div>
+          <div class="incentive-rule-row"><span>COD RTO% up to</span>${field("cod_rto_band5_max")}<span>% → ₹</span>${field("cod_rate_band5")}<span>per confirmation</span></div>
+          <div class="incentive-rule-row"><span>COD RTO% above that → ₹</span>${field("cod_rate_band6")}<span>per confirmation</span></div>
+          <div class="incentive-rule-row"><span>Each COD → Prepaid conversion → ₹</span>${field("cod_c2p_rate")}</div>
         </fieldset>
         <fieldset class="incentive-settings-group">
-          <legend>CSAT â€” % of the COD money actually paid out to CS + COD</legend>
+          <legend>CSAT — % of the COD money actually paid out to CS + COD</legend>
           <span class="hint">The CS team's average CSAT applies only to the COD confirmation pool. Direct C2P payouts are paid to the completing agents regardless of this gate.</span>
-          <div class="incentive-rule-row"><span>CSAT at or above</span>${field("csat_band1_min")}<span>â†’</span>${field("csat_factor_band1")}<span>% of pool paid out</span></div>
-          <div class="incentive-rule-row"><span>CSAT at or above</span>${field("csat_band2_min")}<span>â†’</span>${field("csat_factor_band2")}<span>% of pool paid out</span></div>
-          <div class="incentive-rule-row"><span>CSAT at or above</span>${field("csat_band3_min")}<span>â†’</span>${field("csat_factor_band3")}<span>% of pool paid out</span></div>
-          <div class="incentive-rule-row"><span>CSAT below that â†’</span>${field("csat_factor_band4")}<span>% of pool paid out</span></div>
+          <div class="incentive-rule-row"><span>CSAT at or above</span>${field("csat_band1_min")}<span>→</span>${field("csat_factor_band1")}<span>% of pool paid out</span></div>
+          <div class="incentive-rule-row"><span>CSAT at or above</span>${field("csat_band2_min")}<span>→</span>${field("csat_factor_band2")}<span>% of pool paid out</span></div>
+          <div class="incentive-rule-row"><span>CSAT at or above</span>${field("csat_band3_min")}<span>→</span>${field("csat_factor_band3")}<span>% of pool paid out</span></div>
+          <div class="incentive-rule-row"><span>CSAT below that →</span>${field("csat_factor_band4")}<span>% of pool paid out</span></div>
         </fieldset>
         <label class="incentive-field">Notes<input type="text" id="incentive-setting-notes" class="filter-input" value="${escapeAttr(settings?.notes || "")}"></label>
       `;
     }
 
-    function incentiveMoney(value) { return `â‚¹${formatTpMoney(value)}`; }
+    function incentiveMoney(value) { return `₹${formatTpMoney(value)}`; }
     function activeIndexSet(activeIndex) {
       if (activeIndex instanceof Set) return activeIndex;
       if (Array.isArray(activeIndex)) return new Set(activeIndex.flat(Infinity));
@@ -3687,7 +3688,7 @@
       const rows = (bands || []).map((band, i) => {
         const label = i === 0 ? `Up to ${formatBoundary(band.max)}`
           : band.max == null ? `Above ${formatBoundary(bands[i - 1].max)}`
-            : `${formatBoundary(bands[i - 1].max)} â€“ ${formatBoundary(band.max)}`;
+            : `${formatBoundary(bands[i - 1].max)} – ${formatBoundary(band.max)}`;
         const renderedValue = Number(band.value) > 100 ? incentiveMoney(band.value) : formatValue(band.value);
         return `<li class="${active.has(i) ? "is-active" : ""}"><span>${label}</span><strong>${renderedValue}</strong></li>`;
       }).join("");
@@ -3703,21 +3704,21 @@
     }
     function incentiveCount(value) { return Number(value || 0).toLocaleString("en-IN"); }
     function abcPoolFormula(pool) {
-      if (!pool.agentCount) return "No ABC agents assigned this month â€” no target to hit.";
+      if (!pool.agentCount) return "No ABC agents assigned this month — no target to hit.";
       const lines = (pool.agents || []).map(agent => {
-        const terms = (agent.breakdown || []).map(b => `${incentiveMoney(b.amountInBand)} Ã— ${b.rate}%`).join(" + ");
-        return `${escapeHtml(agent.agent_name)}: ${incentiveMoney(agent.individualValue)} gross (${incentiveMoney(agent.exGstValue)} ex-GST) â†’ ${terms || "â‚¹0"} = <strong>${incentiveMoney(agent.share)}</strong>`;
+        const terms = (agent.breakdown || []).map(b => `${incentiveMoney(b.amountInBand)} × ${b.rate}%`).join(" + ");
+        return `${escapeHtml(agent.agent_name)}: ${incentiveMoney(agent.individualValue)} gross (${incentiveMoney(agent.exGstValue)} ex-GST) → ${terms || "₹0"} = <strong>${incentiveMoney(agent.share)}</strong>`;
       }).join("<br>");
       return `${lines}<br>Total pool = <strong>${incentiveMoney(pool.totalPool)}</strong>`;
     }
     function csCodPoolFormula(pool) {
-      return `(â‚¹${pool.rate} Ã— ${incentiveCount(pool.totalCodConfirmed)} confirmations) Ã— ${pool.csatFactor}% CSAT factor = ${incentiveMoney(pool.confirmationPool)} confirmation pool<br>+ direct C2P payout (â‚¹${pool.c2pRate} Ã— ${incentiveCount(pool.c2pCount)}) = <strong>${incentiveMoney(pool.c2pGenerated)}</strong><br>Total payout pool = <strong>${incentiveMoney(pool.totalPool)}</strong>`;
+      return `(₹${pool.rate} × ${incentiveCount(pool.totalCodConfirmed)} confirmations) × ${pool.csatFactor}% CSAT factor = ${incentiveMoney(pool.confirmationPool)} confirmation pool<br>+ direct C2P payout (₹${pool.c2pRate} × ${incentiveCount(pool.c2pCount)}) = <strong>${incentiveMoney(pool.c2pGenerated)}</strong><br>Total payout pool = <strong>${incentiveMoney(pool.totalPool)}</strong>`;
     }
     function opsNdrPoolFormula(pool) {
       const split = pool.agentCount
         ? `${incentiveMoney(pool.totalPool)} / ${incentiveCount(pool.agentCount)} agents = <strong>${incentiveMoney(pool.perAgent)}</strong>/agent`
         : "No agents assigned this month";
-      return `RTO target hit: ${escapeHtml(pool.targetLabel)} â†’ Pool = <strong>${incentiveMoney(pool.totalPool)}</strong><br>${split}`;
+      return `RTO target hit: ${escapeHtml(pool.targetLabel)} → Pool = <strong>${incentiveMoney(pool.totalPool)}</strong><br>${split}`;
     }
     function incentiveTeamOptions(teamCode) {
       const teams = teamCode === "OPS_NDR"
@@ -3737,10 +3738,10 @@
     function renderIncentivePool(title, pool, metricText, ladders, formula, showAgents = true, sectionCode = "ABC") {
       const byIndividualTarget = pool?.splitMethod === "individual-target";
       const renderedMetricText = sectionCode === "OPS_NDR"
-        ? `Actual RTO: ${formatTpPercent(pool.actualRtoPct)} (${incentiveCount(pool.rtoOrders)} RTO / ${incentiveCount(pool.ofdOrders)} orders) Â· Target: ${escapeHtml(pool.targetLabel)}`
+        ? `Actual RTO: ${formatTpPercent(pool.actualRtoPct)} (${incentiveCount(pool.rtoOrders)} RTO / ${incentiveCount(pool.ofdOrders)} orders) · Target: ${escapeHtml(pool.targetLabel)}`
         : metricText;
       const displayMetricText = sectionCode === "OPS_NDR"
-        ? `Actual RTO: ${formatTpPercent(pool.actualRtoPct)} (${incentiveCount(pool.rtoOrders)} RTO / ${incentiveCount(pool.metric?.totalOrders)} orders) Â· Target: ${escapeHtml(pool.targetLabel)}`
+        ? `Actual RTO: ${formatTpPercent(pool.actualRtoPct)} (${incentiveCount(pool.rtoOrders)} RTO / ${incentiveCount(pool.metric?.totalOrders)} orders) · Target: ${escapeHtml(pool.targetLabel)}`
         : renderedMetricText;
       const ladderHtml = (ladders || []).map(l => `<div style="margin-top:12px;"><div style="font-size:11px;font-weight:800;color:var(--muted);text-transform:uppercase;letter-spacing:.05em;">${escapeHtml(l.title)}</div>${l.html}</div>`).join("");
       const formulaHtml = formula ? `<div class="incentive-formula">${formula}</div>` : "";
@@ -3761,7 +3762,7 @@
             ? `<table class="report-table"><thead><tr><th>Agent</th><th class="num">Confirmation share</th><th class="num">C2P done</th><th class="num">C2P money</th><th class="num">Total payout</th><th>Action</th></tr></thead><tbody>${rows}</tbody></table>`
           : `<table class="report-table"><thead><tr><th>Agent</th><th class="num">Share</th><th>Action</th></tr></thead><tbody>${rows}</tbody></table>`;
         const splitStat = byIndividualTarget
-          ? `<span>Split: <strong>own sales Ã— own slab</strong></span>`
+          ? `<span>Split: <strong>own sales × own slab</strong></span>`
           : `<span>Per agent: <strong>${pool?.perAgent == null ? "--" : incentiveMoney(pool.perAgent)}</strong></span>`;
         const teamSelector = sectionCode === "ABC" ? "" : `<select class="filter-input" data-incentive-team-select="${sectionCode}" aria-label="Team">${incentiveTeamOptions(sectionCode)}</select>`;
         const addControl = `<div style="display:flex;gap:8px;align-items:flex-end;flex-wrap:wrap;margin-top:14px;"><label class="field-group" style="gap:6px;"><span class="field-label" style="margin:0;">Add Agent</span><select class="filter-input" data-incentive-agent-select="${sectionCode}" aria-label="Add agent">${incentiveAgentOptions(pool)}</select></label>${teamSelector}<button type="button" class="btn btn-ghost" data-incentive-add="${sectionCode}">Add</button></div>`;
@@ -3809,7 +3810,7 @@
     function renderIncentiveReport(data) {
       const months = data?.months || [];
       el.incentiveStatus.textContent = months.length ? `${months.length} month${months.length === 1 ? "" : "s"} loaded.` : "No months found.";
-      el.incentiveMonths.innerHTML = months.map(month => `<section class="panel"><div class="panel-head"><div><div class="panel-title">${escapeHtml(month.periodMonth)}</div><div class="panel-sub">${month.isDefaultSettings ? "Using default settings â€” save this month to freeze the rates." : `Saved settings${month.settings?.updatedByName ? ` by ${escapeHtml(month.settings.updatedByName)}` : ""}`}</div></div></div><div class="panel-body" style="display:grid;grid-template-columns:repeat(auto-fit,minmax(280px,1fr));gap:16px;">${renderIncentivePool("ABC", month.abc, `Each agent is judged against their own monthly target, individually`, [{ title: "Target ladder (per agent)", html: renderMaxBandLadder(month.abc.bands, (month.abc.agents || []).map(a => a.activeIndex), incentiveMoney, v => `${v}%`) }], abcPoolFormula(month.abc), true, "ABC")}${renderIncentivePool("OPS + NDR / RTO", month.opsNdr, `Overall RTO achieved: ${formatTpPercent(month.opsNdr.metric)} Â· Factor: ${month.opsNdr.factor}%`, [{ title: "RTO% target ladder", html: renderMaxBandLadder(month.opsNdr.bands, month.opsNdr.activeIndex, formatTpPercent, v => `${v}%`) }], opsNdrPoolFormula(month.opsNdr), true, "OPS_NDR")}${renderIncentivePool("CS + COD", month.csCod, `COD RTO achieved: ${formatTpPercent(month.csCod.metric.codRtoPct)} Â· CSAT achieved: ${formatTpRating(month.csCod.metric.csAvgCsat)} Â· COD rate: â‚¹${month.csCod.rate}`, [{ title: "COD RTO% target ladder", html: renderMaxBandLadder(month.csCod.codRateBands, month.csCod.rateIndex, formatTpPercent, v => `â‚¹${v}`) }, { title: "CSAT target ladder", html: renderMinBandLadder(month.csCod.csatBands, month.csCod.csatIndex, formatTpRating, v => `${v}%`) }], csCodPoolFormula(month.csCod), true, "CS_COD")}</div></section>`).join("");
+      el.incentiveMonths.innerHTML = months.map(month => `<section class="panel"><div class="panel-head"><div><div class="panel-title">${escapeHtml(month.periodMonth)}</div><div class="panel-sub">${month.isDefaultSettings ? "Using default settings — save this month to freeze the rates." : `Saved settings${month.settings?.updatedByName ? ` by ${escapeHtml(month.settings.updatedByName)}` : ""}`}</div></div></div><div class="panel-body" style="display:grid;grid-template-columns:repeat(auto-fit,minmax(280px,1fr));gap:16px;">${renderIncentivePool("ABC", month.abc, `Each agent is judged against their own monthly target, individually`, [{ title: "Target ladder (per agent)", html: renderMaxBandLadder(month.abc.bands, (month.abc.agents || []).map(a => a.activeIndex), incentiveMoney, v => `${v}%`) }], abcPoolFormula(month.abc), true, "ABC")}${renderIncentivePool("OPS + NDR / RTO", month.opsNdr, `Overall RTO achieved: ${formatTpPercent(month.opsNdr.metric)} · Factor: ${month.opsNdr.factor}%`, [{ title: "RTO% target ladder", html: renderMaxBandLadder(month.opsNdr.bands, month.opsNdr.activeIndex, formatTpPercent, v => `${v}%`) }], opsNdrPoolFormula(month.opsNdr), true, "OPS_NDR")}${renderIncentivePool("CS + COD", month.csCod, `COD RTO achieved: ${formatTpPercent(month.csCod.metric.codRtoPct)} · CSAT achieved: ${formatTpRating(month.csCod.metric.csAvgCsat)} · COD rate: ₹${month.csCod.rate}`, [{ title: "COD RTO% target ladder", html: renderMaxBandLadder(month.csCod.codRateBands, month.csCod.rateIndex, formatTpPercent, v => `₹${v}`) }, { title: "CSAT target ladder", html: renderMinBandLadder(month.csCod.csatBands, month.csCod.csatIndex, formatTpRating, v => `${v}%`) }], csCodPoolFormula(month.csCod), true, "CS_COD")}</div></section>`).join("");
       el.incentiveMonths.querySelectorAll("[data-incentive-add]").forEach(button => {
         button.addEventListener("click", () => {
           const sectionCode = button.dataset.incentiveAdd;
@@ -4028,7 +4029,7 @@
     })();
   </script>
   <script src="/socket.io/socket.io.js"></script>
-  <script src="./js/chat.js?v=20260909"></script>
+  <script src="./js/chat.js?v=20260916"></script>
 </body>
 </html>
 
