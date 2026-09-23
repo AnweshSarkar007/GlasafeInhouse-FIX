@@ -931,6 +931,7 @@ function requireCronAuth(req, res, next) {
 
 let activeShopifyCustomerSync = null;
 let activeShopifyOrderSync = null;
+let activeUniwareIncrementalSync = null;
 
 const abcOrdersCache = new Map();
 const abcOrdersInFlight = new Map();
@@ -1552,6 +1553,30 @@ app.post("/api/internal/sync-shopify-customers", requireCronAuth, async (req, re
     });
   }
 });
+
+async function startUniwareSync(req, res) {
+  if (activeUniwareIncrementalSync) {
+    return res.status(409).json({ success: false, error: "Uniware sync already running", pid: activeUniwareIncrementalSync.pid, startedAt: activeUniwareIncrementalSync.startedAt });
+  }
+  try {
+    const { findStaleOrActiveRun } = require("./uniware/orders/syncRunTracking");
+    const activeRun = await findStaleOrActiveRun({ staleThresholdMinutes: 20 });
+    if (activeRun) return res.status(409).json({ success: false, error: "A recent Uniware sync run is already active", runId: activeRun.id, startedAt: activeRun.started_at });
+    const scriptPath = path.join(__dirname, "scripts", "fetch-uniware-orders.js");
+    const orderCode = String(req.body?.orderCode || "").trim();
+    const args = orderCode ? [`--single-order=${orderCode}`] : [];
+    const child = startNodeScript(scriptPath, args, { scope: "UNIWARE_SYNC" });
+    activeUniwareIncrementalSync = { pid: child.pid, startedAt: new Date().toISOString(), args };
+    child.on("close", () => { activeUniwareIncrementalSync = null; });
+    child.on("error", () => { activeUniwareIncrementalSync = null; });
+    return res.status(202).json({ success: true, message: orderCode ? "Uniware single-order sync started" : "Uniware incremental sync started", pid: child.pid, args });
+  } catch (err) {
+    return res.status(500).json({ success: false, error: err.message || String(err) });
+  }
+}
+
+app.post("/api/internal/sync-uniware", requireCronAuth, startUniwareSync);
+app.post("/api/sync-uniware", requireAuth, requireUploadAccess, startUniwareSync);
 
 /* =========================
    WORKSPACE APIs

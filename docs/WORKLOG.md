@@ -10,6 +10,12 @@ Append-only, newest entry first. Per `CLAUDE.md`'s Worklog protocol: after each 
 - Commit(s): <hash> <subject>
 ```
 
+## 2026-09-23 - Add read-only Uniware order sync
+- What: Added Uniware OAuth/REST access, normalization and event-diff helpers, incremental/single-order/bounded-backfill sync, run tracking, protected Express triggers, manually applied Supabase schemas, cron reference SQL, and operator documentation. Updated OAuth to the documented GET/query contract, aligned response mapping/pagination after reviewing live responses, and removed an unsupported top-level `pageSize` from the incremental search request. Temporary live-check scripts were removed after confirming OAuth and order reads.
+- Files: `backend/uniware/`, `backend/scripts/fetch-uniware-orders.js`, `backend/scripts/uniware-backfill.js`, `backend/sql/create_uniware_*.sql`, `backend/sql/uniware_sync_cron.sql`, `backend/server.js`, `backend/.env.example`, `CLAUDE.md`, `docs/UNIWARE_SYNC.md`
+- Verification: `node --check` on Uniware/scripts/server JavaScript; `npm.cmd test` (82 passed); `git diff --check`; OAuth and direct order read succeeded; Supabase sync not run.
+- Commit(s): (pending commit in this working tree)
+
 ## 2026-09-15 - Preserve sessions on page refresh and remove upload cache
 - What: Removed the refresh-to-login behavior from the compatibility session guard and updated its regression tests. Deleted 191 ignored temporary CSV upload artifacts from `backend/csv/uploads` (~314 MB); reusable source, schema, test, and application files were retained.
 - Files: `frontend/js/session-guard.js`, `frontend/*.html`, `backend/test/sessionGuard.test.js`, `backend/csv/uploads/`, `docs/WORKLOG.md`

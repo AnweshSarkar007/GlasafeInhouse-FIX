@@ -16,6 +16,7 @@ Internal order-operations dashboard for Glasafe, a D2C e-commerce brand (India; 
   - `customers/` - Shopify customer sync flow, currently `customerSync.js`.
   - `storeCredit/` - store-credit-specific enrichment, currently `storeCreditService.js`.
   - `shared/` - helpers reused by multiple Shopify flows, currently `syncConfig.js` and `money.js`.
+- `backend/uniware/` - read-only Uniware OMS integration: `client/` handles OAuth/REST, `shared/` contains normalization and event-diff helpers, and `orders/` owns sync orchestration/run tracking.
 - `backend/sql/` - the `.sql` files defining the live Postgres schema: one file per RPC/table/view plus shared helper functions. One-off migrations (add-column, backfill, index, diagnostic, cron-setup scripts) are intentionally NOT kept in the repo - they were applied manually and the columns/objects they created are documented by the RPCs that reference them. **Applied manually** - see the hazard callout in [Database](#database-supabase).
 - `frontend/*.html` - 10 pages, each with shared `<link>`/`<script>` tags plus one large inline `<style>` and one large inline `<script>` (inline-per-page is the accepted status quo - do not extract).
 - `frontend/js/premium-ux.js` -> `window.PremiumUX` / `window.apiFetch` - transport (fetch wrapper with credentials, JSON helper) + UX chrome (toasts, button/section loading states, dialog handling, nav-link highlighting).
@@ -35,6 +36,8 @@ Internal order-operations dashboard for Glasafe, a D2C e-commerce brand (India; 
 | `backend/scripts/manage-user.js` | Interactive CLI for creating users, resetting passwords, and toggling active status in `employee_users` | It is a one-off admin command, so it belongs in `scripts/` rather than request-path service code |
 | `backend/scripts/fetch-shopify.js` | CLI/server entrypoint for Shopify order sync | `scripts/` is for runnable commands and wrappers |
 | `backend/scripts/fetch-shopify-customers.js` | CLI/server entrypoint for Shopify customer sync | `scripts/` is for runnable commands and wrappers |
+| `backend/scripts/fetch-uniware-orders.js` | CLI/server entrypoint for incremental or single-order Uniware sync | `scripts/` is for runnable commands and wrappers |
+| `backend/scripts/uniware-backfill.js` | Operator-only bounded Uniware order backfill; requires a start date | `scripts/` is for runnable operational commands |
 | `backend/scripts/refresh-report-facts.js` | Month-wise live-DB backfill for `report_order_facts`, chunked to avoid timeout-prone full-table refreshes | `scripts/` is for runnable operational commands, and this one is intentionally operator-run |
 | `backend/scripts/test-work-ui.js` | Safe jsdom harness that loads `work.html`, stubs `fetch`, and checks client-side workspace behavior without touching Supabase | It is a manual verification harness, not an application service and not part of the regular test runner |
 | `backend/scripts/test-chat-notify.js` | Safe jsdom harness that boots `chat.js` against a stubbed socket/Notification API and checks the focused-vs-unfocused notification split, cross-tab de-duplication, notification shape, in-page popup, permission affordances, the group-creation/GROUP-notification flow, and assigning a staged image as a task. Client-only - server-side room auto-join and broadcast fan-out are not covered here | It is a manual verification harness, not an application service and not part of the regular test runner |
@@ -68,6 +71,18 @@ Internal order-operations dashboard for Glasafe, a D2C e-commerce brand (India; 
 | `backend/shopify/customers/customerSync.js` | Customer fetch, store-credit enrichment, row mapping, upsert | `customers/` owns customer-sync behavior |
 | `backend/shopify/shared/syncConfig.js` | Shared CLI/env date parsing and backfill window helpers | `shared/` is for Shopify helpers used by multiple flows |
 | `backend/shopify/shared/money.js` | Shared Shopify money payload parsing | `shared/` is for cross-flow utility code |
+
+#### Uniware modules
+
+| File | What it is for | Why it lives there |
+|---|---|---|
+| `backend/uniware/client/oauthClient.js` | Caches and refreshes Uniware OAuth tokens | `client/` owns authenticated transport setup |
+| `backend/uniware/client/restClient.js` | Authenticated Uniware REST POST with retry and one-time 401 refresh | `client/` owns vendor HTTP behavior |
+| `backend/uniware/client/index.js` | Sale-order search/get endpoints and unused endpoint placeholders | `client/` exposes the Uniware API operations |
+| `backend/uniware/shared/normalize.js` | Pure order/item/shipment field mapping and timestamp/payment normalization | `shared/` contains reusable, I/O-free transformations |
+| `backend/uniware/shared/eventDiff.js` | Pure transition detection for Uniware order events | `shared/` isolates event semantics for testing |
+| `backend/uniware/orders/orderSync.js` | Incremental, single-order, and bounded backfill orchestration with Supabase upserts | `orders/` owns order-sync behavior |
+| `backend/uniware/orders/syncRunTracking.js` | Durable sync-run lifecycle and active-run lookup | `orders/` owns sync operational state |
 
 ### Page catalog
 
@@ -107,30 +122,169 @@ From `backend/`:
 - **All deploy config (build/start command, root dir, env vars) lives only in the Render dashboard** - nothing in this repo describes it.
 - **Pushing to `origin/main` auto-deploys.** Commit locally; pushing is always an explicit human decision, never done automatically by an agent.
 - Supabase runs a `pg_cron` job that HTTP-POSTs to `POST /api/internal/sync-shopify-customers` (guarded by `requireCronAuth` / Bearer `CRON_SECRET`) at the Render URL every 12h.
+- Uniware's reference cron calls `POST /api/internal/sync-uniware` every 10 minutes with the same `requireCronAuth` / Bearer `CRON_SECRET` guard; see `docs/UNIWARE_SYNC.md` for setup and assumptions.
 - **Status check before assuming this is live:** as of 2026-09-09, `glasafe-ops-2.onrender.com`
   returns `x-render-routing: no-server`, meaning no Render service is currently bound to that
   hostname. Confirm the service is up before treating it as the running deploy.
 
 ## Database (Supabase)
 
-Postgres, accessed via the service-role key (`@supabase/supabase-js`). Key tables: `employee_users`, `master_orders`, `order_journey_logs`, `order_logs`, `abc_leads`, `kwikengage`, `kwikengage_agent_assignments`, `report_order_facts`, `daily_agent_team_assignments`, `founder_dashboard_targets`, `founder_monthly_inputs`, `incentive_engine_settings`, `deleted_journey_events`, `shopify`, `shopify_customers`, `delhivery`, `shiprocket`, `chat_messages`, `chat_conversations`, `chat_conversation_members`, `chat_completed_tasks`, `chat_hidden_conversations`.
+Postgres, accessed via the service-role key (`@supabase/supabase-js`). Key tables: `employee_users`, `master_orders`, `order_journey_logs`, `order_logs`, `abc_leads`, `kwikengage`, `kwikengage_agent_assignments`, `report_order_facts`, `daily_agent_team_assignments`, `founder_dashboard_targets`, `founder_monthly_inputs`, `incentive_engine_settings`, `deleted_journey_events`, `shopify`, `shopify_customers`, `uniware_orders`, `uniware_order_items`, `uniware_shipments`, `uniware_order_events`, `uniware_sync_runs`, `delhivery`, `shiprocket`, `chat_messages`, `chat_conversations`, `chat_conversation_members`, `chat_completed_tasks`, `chat_hidden_conversations`.
 
 RPCs (defined in `backend/sql/`, called via `.rpc()`): `get_workspace_orders_paginated`, `get_abc_workspace_orders_paginated`, `save_abc_workspace_case`, `delete_abc_workspace_case`, `get_cod_confirmation_orders_paginated`, `get_ops_workspace_orders_paginated`, `save_workspace_case`, `get_cs_workspace_orders_paginated_v2`, `save_cs_workspace_case`, `record_manual_rto_transition`, `delete_workspace_action`, `update_master_orders`, `update_order_journey_logs`, `update_shopify_customers_last_order_date`, `refresh_report_order_facts`, `get_team_performance_dashboard_v2`, `get_report_summary`, `get_agent_performance_report`, `get_recent_transitions_report`, `get_operations_report`, `get_cod_team_report_v2`, `get_abc_team_report`, `get_ops_team_report`, `get_ofd_ndr_rto_report`, `get_founder_orders_dashboard`, `get_founder_products_dashboard`, `get_founder_customers_dashboard`, `get_founder_pnl_dashboard`, `save_founder_orders_targets`, `get_daily_ndr_work_report`, `get_repeat_customers_paginated`, `save_repeat_customer_case`, `delete_repeat_customer_case`, `complete_chat_task`, `acknowledge_chat_task`, `get_chat_unread_counts`, `send_chat_message`.
 
 > **HAZARD:** `backend/sql/*.sql` is applied **manually** in the Supabase SQL editor - there is no migration runner. Editing a `.sql` file in this repo does **not** change the database. Any RPC/schema change requires running the updated file in the Supabase SQL editor as a separate step, and keeping the file and the deployed function in sync.
 
+Uniware tables are manually applied using the five `create_uniware_*.sql` files. Its cron setup is reference-only in `backend/sql/uniware_sync_cron.sql` and reads `CRON_SECRET` from Supabase Vault.
+
 ## Auth model
 
-Custom JWT in an httpOnly **session** cookie (`glasafe_auth`: no Expires, so closing the browser ends the login; the JWT's own 12h `exp` is the absolute cap), verified per-request. Reloading any protected page sends that tab to `/login.html?next=<page>` via `frontend/js/session-guard.js` (loaded in each protected page's `<head>`, never `login.html`) - a per-tab lock only: it does not call logout, so other open tabs keep working, and nav links / Back-Forward / new tabs are unaffected. `login.html` returns to `next` only if it is a bare `/<page>.html` path. Users live in `employee_users` (bcrypt-hashed passwords). Roles: `ADMIN` / `CS` / `OPS`, plus granular flags: `workspacePermission` (VIEW/EDIT), `reportPermission` (VIEW/FULL), `uploadPortalAccess`, `userManagementAccess`, `remarkDeleteAccess`. Pages are additionally gated server-side (`requirePageAuth`, `requirePageAdmin` for founder-dashboard). A separate scheme, `requireCronAuth` (Bearer `CRON_SECRET`), guards only the internal Shopify-customer-sync cron endpoint.
+Custom JWT in an httpOnly **session** cookie (`glasafe_auth`: no Expires, so closing the browser ends the login; the JWT's own 12h `exp` is the absolute cap), verified per-request. Reloading any protected page sends that tab to `/login.html?next=<page>` via `frontend/js/session-guard.js` (loaded in each protected page's `<head>`, never `login.html`) - a per-tab lock only: it does not call logout, so other open tabs keep working, and nav links / Back-Forward / new tabs are unaffected. `login.html` returns to `next` only if it is a bare `/<page>.html` path. Users live in `employee_users` (bcrypt-hashed passwords). Roles: `ADMIN` / `CS` / `OPS`, plus granular flags: `workspacePermission` (VIEW/EDIT), `reportPermission` (VIEW/FULL), `uploadPortalAccess`, `userManagementAccess`, `remarkDeleteAccess`. Pages are additionally gated server-side (`requirePageAuth`, `requirePageAdmin` for founder-dashboard). The `requireCronAuth` (Bearer `CRON_SECRET`) middleware guards the internal Shopify-customer-sync and Uniware cron endpoints.
 
 ## Environment variables
 
 Required: `SUPABASE_URL`, `SUPABASE_SERVICE_ROLE_KEY`, `JWT_SECRET`.
-Also used: `PORT`, `NODE_ENV`, `FRONTEND_URL` (enables cross-origin cookie mode), `CRON_SECRET`, `SHOPIFY_STORE`, `SHOPIFY_ACCESS_TOKEN`, `SHOPIFY_API_VERSION`, `CHAT_ATTACHMENT_BUCKET`, plus optional batch/backfill tuning vars (`SHOPIFY_CUSTOMER_*`, `SHOPIFY_BACKFILL_*`, `MASTER_UPDATE_*`, `REPORT_REFRESH_BATCH_SIZE`). See `backend/.env.example` for the full template. Production values live only in the Render dashboard; the local root `.env` holds a working subset for local dev.
+Also used: `PORT`, `NODE_ENV`, `FRONTEND_URL` (enables cross-origin cookie mode), `CRON_SECRET`, `SHOPIFY_STORE`, `SHOPIFY_ACCESS_TOKEN`, `SHOPIFY_API_VERSION`, `CHAT_ATTACHMENT_BUCKET`, `UNIWARE_BASE_URL`, `UNIWARE_USERNAME`, `UNIWARE_PASSWORD`, optional `UNIWARE_CLIENT_ID`, `UNIWARE_SYNC_LOOKBACK_MINUTES`, `UNIWARE_FETCH_CONCURRENCY`, and backfill-only `UNIWARE_BACKFILL_FROM_DATE`, plus optional batch/backfill tuning vars (`SHOPIFY_CUSTOMER_*`, `SHOPIFY_BACKFILL_*`, `MASTER_UPDATE_*`, `REPORT_REFRESH_BATCH_SIZE`). See `backend/.env.example` for the full template. Production values live only in the Render dashboard; the local root `.env` holds a working subset for local dev.
 
 ## Data ingestion
 
-CSV uploads (via `POST /api/upload`, multer -> `backend/csv/uploads/`, gitignored) for Delhivery, Shiprocket, ABC leads, Kwikengage (ticket-level CSAT plus assignment-level agent history), Ozontel (call summary + agent login) are parsed by the spawned `backend/scripts/sync.js`, deduped by source-specific keys, upserted into per-source tables, then merged into `master_orders` via the `update_master_orders` RPC. Shopify orders/customers sync via GraphQL scripts triggered from the upload portal or cron. `services/courierStatus.js` normalizes raw courier statuses into: In Transit -> OFD (Out For Delivery) -> DELIVERED, or exception paths NDR *n* (numbered by attempt) and RTO / RTO In Transit.
+CSV uploads (via `POST /api/upload`, multer -> `backend/csv/uploads/`, gitignored) for Delhivery, Shiprocket, ABC leads, Kwikengage (ticket-level CSAT plus assignment-level agent history), Ozontel (call summary + agent login) are parsed by the spawned `backend/scripts/sync.js`, deduped by source-specific keys, upserted into per-source tables, then merged into `master_orders` via the `update_master_orders` RPC. Shopify orders/customers sync via GraphQL scripts triggered from the upload portal or cron. Uniware order sync is read-only toward Uniware; `POST /api/internal/sync-uniware` is CRON_SECRET-gated and `POST /api/sync-uniware` is authenticated/upload-access-gated. Both share an in-process overlap lock and a defensive 20-minute `uniware_sync_runs` check. `services/courierStatus.js` normalizes raw courier statuses into: In Transit -> OFD (Out For Delivery) -> DELIVERED, or exception paths NDR *n* (numbered by attempt) and RTO / RTO In Transit.
+
+## Collaborative development & branching strategy
+
+**Team members:** Abhra, Anwesh. Each person works on separate feature branches to avoid conflicts; merges happen via pull requests to `main`.
+
+### Branch naming and lifecycle
+
+Use kebab-case branch names following this pattern:
+- `abhra/<feature-name>` - for Abhra's work
+- `anwesh/<feature-name>` - for Anwesh's work
+
+Examples: `abhra/founder-dashboard-bottles`, `anwesh/chat-improvements`
+
+### Workflow - how to avoid conflicts
+
+**1. Create and switch to your branch (once per feature):**
+```bash
+git checkout -b abhra/your-feature-name
+```
+
+**2. Keep your branch in sync with main (do this regularly, at least daily):**
+```bash
+# Fetch latest main from GitHub
+git fetch origin main
+
+# Rebase your work on top of the latest main
+git rebase origin/main
+
+# If there are conflicts (rare if you coordinate), git will pause and tell you which files
+# Fix conflicts in your editor, then:
+git add .
+git rebase --continue
+```
+
+Rebasing keeps history linear and prevents messy merge commits.
+
+**3. When your feature is done, push and ask for a merge review:**
+```bash
+git push origin abhra/your-feature-name
+```
+
+Then create a pull request on GitHub for review before merging to `main`.
+
+**4. After merge, delete your local branch:**
+```bash
+git branch -d abhra/your-feature-name
+```
+
+### How to avoid conflicts in the first place
+
+Conflicts happen when two people edit the same lines in the same file. Follow these rules:
+
+| Area | Abhra | Anwesh |
+|------|-------|--------|
+| **Founder Dashboard** | Lead changes to products/bottles categorization, founder-facing metrics | Lead changes to orders/COD/payment workflows |
+| **Chat features** | Attachments, task metadata, group notifications | Message UI, conversation features, presence |
+| **Backend services** | `founderMetrics.js`, `reportEngine.js` | `chatCore.js`, `chatConversations.js`, `socket.js` |
+| **Pages** | `founder-dashboard.html` | `work.html`, `chat.html`, `chat-notify.js` |
+
+If you need to edit the same file (e.g., `backend/server.js`):
+- Coordinate with the other person via chat BEFORE you start
+- Keep your changes in separate, non-overlapping line ranges (e.g., different route groups)
+- One person finishes and merges first, then the other rebases on top
+
+### Example workflow
+
+**Abhra's workflow:**
+```bash
+# Start a new feature
+git checkout -b abhra/add-product-filtering
+# ... make your changes, commit regularly ...
+git add .
+git commit -m "Add product filtering to founder dashboard"
+
+# Before submitting, sync with main (daily or weekly)
+git fetch origin main
+git rebase origin/main
+
+# Push and open a PR
+git push origin abhra/add-product-filtering
+# Open PR on GitHub: "Add product filtering to founder dashboard"
+
+# After your PR is merged, clean up
+git checkout main
+git pull origin main
+git branch -d abhra/add-product-filtering
+```
+
+**Anwesh's workflow (at the same time):**
+```bash
+# Start a different feature
+git checkout -b anwesh/improve-chat-notifications
+# ... make your changes, commit regularly ...
+
+# Sync with main (won't have conflicts because you edited different files)
+git fetch origin main
+git rebase origin/main
+
+# Push and open a PR
+git push origin anwesh/improve-chat-notifications
+```
+
+### Conflict resolution (if it happens)
+
+If you get a rebase conflict:
+```bash
+# Git stops and shows which files have conflicts
+# Open each file and look for markers like:
+# <<<<<<< HEAD
+# your change
+# =======
+# their change
+# >>>>>>> branch-name
+
+# Edit the file to keep what you want (or both, if compatible)
+# Then:
+git add .
+git rebase --continue
+```
+
+### Pull requests before merging
+
+**Never merge directly to `main`.** Always:
+1. Push your branch: `git push origin abhra/your-feature`
+2. Open a PR on GitHub
+3. Wait for the other person to review
+4. Merge via GitHub's "Squash and merge" button
+
+This keeps history clean and gives a chance to catch issues.
+
+### Remember
+
+- **Commit often** (multiple small commits are better than one giant commit)
+- **Rebase regularly** (sync with main at least daily to catch conflicts early)
+- **Communicate** (tell the other person what files you're touching)
+- **Never push to main** (only via merged PRs)
 
 ## Deploy invariants - do NOT change without explicit confirmation
 
