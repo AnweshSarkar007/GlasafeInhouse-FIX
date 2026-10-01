@@ -3,7 +3,7 @@ const SYNC_STATUS_SOURCES = Object.freeze([
   { source: "SHIPROCKET_SHIPMENT", table: "shiprocket", column: "synced_at" },
   { source: "SHOPIFY_SYNC", table: "shopify", column: "synced_at" },
   { source: "ABC", table: "abc_leads", column: "imported_at" },
-  { source: "KWIKENGAGE_AGENT_REPORT", table: "kwikengage", column: "agent_report_imported_at" },
+  { source: "KWIKENGAGE_AGENT_REPORT", table: "kwikengage_agent_assignments", column: "agent_report_imported_at" },
   { source: "KWIKENGAGE_CSAT_REPORT", table: "kwikengage", column: "csat_report_imported_at" },
   { source: "OZONTEL_AGENT_CALL_SUMMARY", table: "ozontel_agent_call_summary", column: "imported_at" },
   { source: "AGENT_LOGIN_DETAILS", table: "ozontel_agent_login_details", column: "imported_at" }
