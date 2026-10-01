@@ -1,5 +1,11 @@
 # Glasafe Ops Worklog
 
+## 2026-10-01 - Fix Kwikengage agent-report sync-status table mismatch
+- What: The upload portal's "last synced" status for KWIKENGAGE_AGENT_REPORT read `agent_report_imported_at` from the `kwikengage` table, but the Sep 15 2026 KwikEngage assignment migration moved agent-report writes to `kwikengage_agent_assignments` without updating this lookup, so the status never reflected real uploads even though ingestion itself was unaffected.
+- Files: `backend/services/syncService.js`
+- Verification: `npm test` (82 tests, all passing).
+- Commit(s): pending
+
 Append-only, newest entry first. Per `CLAUDE.md`'s Worklog protocol: after each completed task, add an entry in this exact shape.
 
 ```markdown
