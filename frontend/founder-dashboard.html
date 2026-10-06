@@ -750,6 +750,13 @@
       font-size: 12px;
       line-height: 1.5;
     }
+    .product-sales-heading {
+      display: flex;
+      justify-content: space-between;
+      align-items: flex-start;
+      gap: 14px;
+      flex-wrap: wrap;
+    }
     .kpi-grid {
       display: grid;
       grid-template-columns: repeat(auto-fit, minmax(180px, 1fr));
@@ -1693,7 +1700,7 @@
       <div class="panel-head">
         <div>
           <div class="panel-title">Products Filters</div>
-          <div class="panel-sub">Use the same year and consecutive-month range as Orders. Delivered component-unit sales only; cancelled and RTO orders stay excluded.</div>
+          <div class="panel-sub">Use the same year and consecutive-month range as Orders. Completed months are saved and added together; Refresh recalculates them. Delivered component-unit sales only; cancelled and RTO orders stay excluded.</div>
         </div>
       </div>
       <div class="panel-body">
@@ -1783,16 +1790,22 @@
           </section>
 
           <section class="section">
-            <div>
-              <h2>SKU-wise Sales</h2>
-              <div class="section-note">Delivered component-unit sales ordered by quantity sold descending.</div>
+            <div class="product-sales-heading">
+              <div>
+                <h2 id="productSalesTitle">SKU-wise Sales</h2>
+                <div class="section-note" id="productSalesViewNote">Delivered component-unit sales by exact mapped SKU.</div>
+              </div>
+              <div class="segmented" id="productSalesViewToggle" role="group" aria-label="Product sales grouping">
+                <button type="button" data-sales-view="sku" class="active" aria-pressed="true">SKU-wise</button>
+                <button type="button" data-sales-view="product" aria-pressed="false">Productwise</button>
+              </div>
             </div>
             <div class="panel">
               <div class="panel-body" style="padding-top:0;">
                 <table class="data-table">
                   <thead>
                     <tr>
-                      <th>SKU</th>
+                      <th id="productSalesGroupHeader">SKU</th>
                       <th>Product Name</th>
                       <th>Qty Sold</th>
                       <th>Allocation %</th>
@@ -2220,6 +2233,7 @@
     productsLoadedKey: "",
     productsRequestController: null,
     productsRequestId: 0,
+    productSalesView: "sku",
     customersDashboard: null,
     customersLoading: false,
     customersLoadedKey: "",
@@ -2314,6 +2328,10 @@
     chartCategorySvg: document.getElementById("chartCategorySvg"),
     chartCategoryTooltip: document.getElementById("chartCategoryTooltip"),
     skuSalesBody: document.getElementById("skuSalesBody"),
+    productSalesTitle: document.getElementById("productSalesTitle"),
+    productSalesViewNote: document.getElementById("productSalesViewNote"),
+    productSalesViewToggle: document.getElementById("productSalesViewToggle"),
+    productSalesGroupHeader: document.getElementById("productSalesGroupHeader"),
     newVsReturningBody: document.getElementById("newVsReturningBody"),
     rowVolume: document.getElementById("rowVolume"),
     rowCod: document.getElementById("rowCod"),
@@ -2933,6 +2951,12 @@
     el.productsRefreshBtn.disabled = state.productsLoading;
     el.productsThisMonthBtn.disabled = state.productsLoading;
     el.productsYearSelect.disabled = state.productsLoading;
+    el.productSalesViewToggle.querySelectorAll("button[data-sales-view]").forEach(button => {
+      const active = button.dataset.salesView === state.productSalesView;
+      button.classList.toggle("active", active);
+      button.setAttribute("aria-pressed", active ? "true" : "false");
+      button.disabled = state.productsLoading;
+    });
     syncProductsQueryState();
   }
 
@@ -3080,7 +3104,44 @@
   }
 
   function renderSkuTable(rows, totalUnits) {
-    el.skuSalesBody.innerHTML = rows.map(row => `
+    const viewCopy = {
+      sku: ["SKU-wise Sales", "Delivered component-unit sales by exact mapped SKU."],
+      product: ["Productwise Sales", "Delivered component units grouped by product and size across colors."]
+    }[state.productSalesView] || ["SKU-wise Sales", "Delivered component-unit sales by exact mapped SKU."];
+    el.productSalesTitle.textContent = viewCopy[0];
+    el.productSalesViewNote.textContent = viewCopy[1];
+
+    const colorSuffixes = [
+      "midnight_blue", "mocha_brown", "taupe_grey",
+      "beige", "bisque", "black", "blue", "green", "grey", "noir", "pink"
+    ];
+    const getColor = productName => {
+      const name = String(productName || "").toLowerCase().trim();
+      return colorSuffixes.find(color => name.endsWith(`_${color}`)) || "unspecified";
+    };
+    let displayRows = rows;
+    if (state.productSalesView === "product") {
+      const groups = new Map();
+      rows.forEach(row => {
+        const name = String(row.productName || "").trim();
+        const color = getColor(name);
+        const baseName = color === "unspecified" ? name : name.slice(0, -(color.length + 1));
+        const productSku = String(row.productSku || "").replace(/-\d+$/, "");
+        const productName = baseName || name || "Unmapped product";
+        const key = `${productSku}::${productName}`;
+        const current = groups.get(key) || { productSku, productName, qtySold: 0 };
+        current.qtySold += Number(row.qtySold || 0);
+        groups.set(key, current);
+      });
+      displayRows = [...groups.values()].sort((a, b) =>
+        Number(b.qtySold) - Number(a.qtySold) || String(a.productName).localeCompare(String(b.productName))
+      );
+    }
+
+    el.productSalesGroupHeader.textContent = state.productSalesView === "product" ? "Product SKU" : "SKU";
+    el.productSalesGroupHeader.nextElementSibling.textContent = "Product Name";
+
+    el.skuSalesBody.innerHTML = displayRows.map(row => `
       <tr>
         <td class="metric-name">${escapeHtml(row.productSku || "-")}</td>
         <td>${escapeHtml(row.productName || "-")}</td>
@@ -4567,6 +4628,16 @@
     syncProductsControls();
     syncCustomersControls();
     reloadActiveRangeSection();
+  });
+  el.productSalesViewToggle.addEventListener("click", event => {
+    const button = event.target.closest("button[data-sales-view]");
+    if (!button || button.disabled || button.dataset.salesView === state.productSalesView) return;
+    state.productSalesView = button.dataset.salesView;
+    syncProductsControls();
+    if (state.productsDashboard) {
+      const dashboard = state.productsDashboard;
+      renderSkuTable(Array.isArray(dashboard.skuSales) ? dashboard.skuSales : [], Number(dashboard?.totals?.totalUnits || 0));
+    }
   });
   el.productsYearSelect.addEventListener("change", () => {
     const changed = applyYearSelection(el.productsYearSelect.value);

@@ -54,8 +54,8 @@ with params as (
       )
       else null
     end as search_awbs,
-    case when p_date_from is not null then (p_date_from::timestamp at time zone 'Asia/Kolkata') end as start_at,
-    case when p_date_to is not null then ((p_date_to + 1)::timestamp at time zone 'Asia/Kolkata') end as end_at,
+    case when p_date_from is not null then ((p_date_from::timestamp at time zone 'Asia/Kolkata') at time zone 'UTC') end as start_at_utc,
+    case when p_date_to is not null then (((p_date_to + 1)::timestamp at time zone 'Asia/Kolkata') at time zone 'UTC') end as end_at_utc,
     upper(trim(coalesce(p_awb_filter, 'ALL'))) as awb_filter,
     upper(trim(coalesce(p_fulfillment_filter, 'ALL'))) as fulfillment_filter,
     nullif(p_fulfillment_statuses, '{}') as fulfillment_statuses,
@@ -106,8 +106,8 @@ base_scope as materialized (
         or coalesce(mo.customer_name, '') ilike '%' || p.search || '%'
       ))
     )
-    and (p.start_at is null or (mo.order_date is not null and mo.order_date >= p.start_at))
-    and (p.end_at is null or (mo.order_date is not null and mo.order_date < p.end_at))
+    and (p.start_at_utc is null or (mo.order_date is not null and mo.order_date >= p.start_at_utc))
+    and (p.end_at_utc is null or (mo.order_date is not null and mo.order_date < p.end_at_utc))
     and (
       p.cancelled = 'ALL'
       or (p.cancelled = 'YES' and mo.cancelled_at is not null)

@@ -2997,7 +2997,15 @@ app.get("/api/abc/orders", requireAuth, requireAbcWorkspaceAccess, async (req, r
           const { data, error } = await supabase
             .rpc("get_abc_workspace_orders_paginated", params)
             .abortSignal(rpcAbortController.signal);
-          if (error) throw new Error(`${error.message}. Ensure sql/get_abc_workspace_orders_paginated.sql has been run in Supabase.`);
+          if (error) {
+            const message = String(error.message || error);
+            const rpcDefinitionMissing = error.code === "PGRST202"
+              || /could not find the function|schema cache/i.test(message);
+            if (rpcDefinitionMissing) {
+              throw new Error(`${message}. Ensure sql/get_abc_workspace_orders_paginated.sql has been run in Supabase.`);
+            }
+            throw error;
+          }
           const payload = normalizeRpcPayload(data);
           logAbcEvent({
             event: "abc_rpc_finish",
@@ -6598,7 +6606,8 @@ app.get("/api/founder/products", requireAuth, requireFounderDashboardAccess, asy
     const queryStartedAt = Date.now();
     const { data, error } = await supabase.rpc("get_founder_products_dashboard", {
       p_start_date: fromDate,
-      p_end_date: toDate
+      p_end_date: toDate,
+      p_force_refresh: String(req.query.refresh || "") === "1"
     });
     queryMs = Date.now() - queryStartedAt;
 

@@ -56,6 +56,8 @@ with params as (
     greatest(coalesce(p_page, 1), 1) as page,
     least(greatest(coalesce(p_page_size, 50), 1), 1000) as page_size,
     ((now() at time zone 'Asia/Kolkata')::date) as today_india,
+    ((((now() at time zone 'Asia/Kolkata')::date)::timestamp at time zone 'Asia/Kolkata') at time zone 'UTC') as today_start_utc,
+    (((((now() at time zone 'Asia/Kolkata')::date + 1)::timestamp at time zone 'Asia/Kolkata')) at time zone 'UTC') as tomorrow_start_utc,
     case when lower(trim(coalesce(p_sort_dir, 'asc'))) = 'desc' then 'desc' else 'asc' end as sort_dir
 ),
 -- Only filter, summary, visibility and ordering columns survive this scope.
@@ -96,18 +98,18 @@ candidate_scope as materialized (
       else ''
     end as latest_decision,
     case
-      when nullif(trim(coalesce(mo.ops_remarks, '')), '') is not null and (mo.ops_updated_at is null or mo.ops_updated_at < (select today_india from params)::timestamp) then true
-      when nullif(trim(coalesce(mo.cs_remarks, '')), '') is not null and (mo.cs_updated_at is null or mo.cs_updated_at < (select today_india from params)::timestamp) then true
+      when nullif(trim(coalesce(mo.ops_remarks, '')), '') is not null and (mo.ops_updated_at is null or mo.ops_updated_at < p.today_start_utc) then true
+      when nullif(trim(coalesce(mo.cs_remarks, '')), '') is not null and (mo.cs_updated_at is null or mo.cs_updated_at < p.today_start_utc) then true
       else false
     end as is_action_taken_ndr,
     case
-      when p.type = 'SEARCH' then mo.last_action_at is not null and mo.last_action_at::date = p.today_india
+      when p.type = 'SEARCH' then mo.last_action_at >= p.today_start_utc and mo.last_action_at < p.tomorrow_start_utc
       else exists (
         select 1 from public.order_logs ol
         where ol.order_id_clean = mo.order_id_clean
           and ol.queue_type = p.type
-          and ol.created_at >= (p.today_india::timestamp at time zone 'Asia/Kolkata')
-          and ol.created_at < ((p.today_india + 1)::timestamp at time zone 'Asia/Kolkata')
+          and ol.created_at >= p.today_start_utc
+          and ol.created_at < p.tomorrow_start_utc
       )
     end as done_today
   from public.master_orders mo
@@ -129,7 +131,7 @@ candidate_scope as materialized (
     )
     and (p.payment = 'ALL' or (p.payment = 'COD' and upper(trim(coalesce(mo.payment_method, ''))) = 'COD') or (p.payment = 'PREPAID' and upper(trim(coalesce(mo.payment_method, ''))) = 'PREPAID') or (p.payment = 'UNDEFINED' and upper(trim(coalesce(mo.payment_method, ''))) not in ('COD', 'PREPAID')))
     and ((p.transit_days is null and (p.type <> 'RTO' or upper(replace(trim(coalesce(mo.current_status, '')), '_', ' ')) like '%IN TRANSIT%' or upper(replace(trim(coalesce(mo.current_status, '')), '_', ' ')) like '%RETURNING%')) or (p.type in ('NDR', 'OFD') and mo.transit_days > p.transit_days) or (p.type = 'RTO' and mo.transit_days > p.transit_days and (upper(replace(trim(coalesce(mo.current_status, '')), '_', ' ')) like '%IN TRANSIT%' or upper(replace(trim(coalesce(mo.current_status, '')), '_', ' ')) like '%RETURNING%')) or (p.type = 'SEARCH' and upper(replace(trim(coalesce(mo.current_status, '')), '_', ' ')) in ('READY FOR PICKUP', 'READY TO SHIP', 'SHIPPED', 'IN TRANSIT', 'OUT FOR DELIVERY', 'OFD') and mo.transit_days > p.transit_days))
-    and (p.type <> 'NDR' or p.ndr_filter = 'ALL' or (p.ndr_filter = 'FRESH_NDR' and not (nullif(trim(coalesce(mo.ops_remarks, '')), '') is not null and (mo.ops_updated_at is null or mo.ops_updated_at < (select today_india from params)::timestamp) or nullif(trim(coalesce(mo.cs_remarks, '')), '') is not null and (mo.cs_updated_at is null or mo.cs_updated_at < (select today_india from params)::timestamp))) or (p.ndr_filter = 'ACTION_TAKEN' and (nullif(trim(coalesce(mo.ops_remarks, '')), '') is not null and (mo.ops_updated_at is null or mo.ops_updated_at < (select today_india from params)::timestamp) or nullif(trim(coalesce(mo.cs_remarks, '')), '') is not null and (mo.cs_updated_at is null or mo.cs_updated_at < (select today_india from params)::timestamp))) or (p.ndr_filter = 'WITHOUT_OFD' and not (upper(replace(trim(coalesce(mo.current_status, '')), '_', ' ')) like '%OUT FOR DELIVERY%' or upper(replace(trim(coalesce(mo.current_status, '')), '_', ' ')) like '%OFD%')) or (p.ndr_filter = 'ONLY_OFD' and (upper(replace(trim(coalesce(mo.current_status, '')), '_', ' ')) like '%OUT FOR DELIVERY%' or upper(replace(trim(coalesce(mo.current_status, '')), '_', ' ')) like '%OFD%')))
+    and (p.type <> 'NDR' or p.ndr_filter = 'ALL' or (p.ndr_filter = 'FRESH_NDR' and not (nullif(trim(coalesce(mo.ops_remarks, '')), '') is not null and (mo.ops_updated_at is null or mo.ops_updated_at < p.today_start_utc) or nullif(trim(coalesce(mo.cs_remarks, '')), '') is not null and (mo.cs_updated_at is null or mo.cs_updated_at < p.today_start_utc))) or (p.ndr_filter = 'ACTION_TAKEN' and (nullif(trim(coalesce(mo.ops_remarks, '')), '') is not null and (mo.ops_updated_at is null or mo.ops_updated_at < p.today_start_utc) or nullif(trim(coalesce(mo.cs_remarks, '')), '') is not null and (mo.cs_updated_at is null or mo.cs_updated_at < p.today_start_utc))) or (p.ndr_filter = 'WITHOUT_OFD' and not (upper(replace(trim(coalesce(mo.current_status, '')), '_', ' ')) like '%OUT FOR DELIVERY%' or upper(replace(trim(coalesce(mo.current_status, '')), '_', ' ')) like '%OFD%')) or (p.ndr_filter = 'ONLY_OFD' and (upper(replace(trim(coalesce(mo.current_status, '')), '_', ' ')) like '%OUT FOR DELIVERY%' or upper(replace(trim(coalesce(mo.current_status, '')), '_', ' ')) like '%OFD%')))
     and (p.type <> 'OFD' or p.previous_ndr = 'ALL' or (p.previous_ndr = 'PREVIOUS_NDR' and exists (select 1 from public.order_journey_logs x where x.order_id_clean = mo.order_id_clean and x.event_type = 'NDR' and x.event_date < (select today_india from params))) or (p.previous_ndr = 'FRESH_OFD' and not exists (select 1 from public.order_journey_logs x where x.order_id_clean = mo.order_id_clean and x.event_type = 'NDR' and x.event_date < (select today_india from params))))
     and (p.rto_journey = 'ALL' or (p.rto_journey = 'NDR_TO_RTO' and coalesce(mo.transition_tags, '{}') @> array['NDR_TO_RTO']::text[]) or (p.rto_journey = 'DIRECT_RTO' and not (coalesce(mo.transition_tags, '{}') @> array['NDR_TO_RTO']::text[])))
     and (p.transition_tag = 'ALL' or coalesce(mo.transition_tags, '{}') @> array[p.transition_tag]::text[])

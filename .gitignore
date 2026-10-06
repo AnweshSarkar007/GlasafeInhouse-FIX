@@ -7,6 +7,10 @@ node_modules/
 logs/
 csv/
 .claude/
+!.claude/
+!.claude/agents/
+!.claude/agents/*.md
+.claude/settings.local.json
 
 .vscode/
 

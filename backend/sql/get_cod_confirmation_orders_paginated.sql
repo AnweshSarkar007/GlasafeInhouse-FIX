@@ -66,11 +66,11 @@ with params as (
     p_date_from as date_from,
     p_date_to as date_to,
     case when p_date_from is not null
-      then (p_date_from::timestamp at time zone 'Asia/Kolkata')
-    end as start_at,
+      then ((p_date_from::timestamp at time zone 'Asia/Kolkata') at time zone 'UTC')
+    end as start_at_utc,
     case when p_date_to is not null
-      then ((p_date_to + 1)::timestamp at time zone 'Asia/Kolkata')
-    end as end_at,
+      then (((p_date_to + 1)::timestamp at time zone 'Asia/Kolkata') at time zone 'UTC')
+    end as end_at_utc,
     upper(trim(coalesce(p_payment_filter, 'ALL'))) as payment_filter,
     upper(trim(coalesce(p_fulfillment_filter, 'UNFULFILLED'))) as fulfillment_filter,
     upper(trim(coalesce(p_active_filter, 'ACTIVE'))) as active_filter,
@@ -137,8 +137,8 @@ candidate_scope as (
         and upper(coalesce(mo.payment_method, 'UNKNOWN')) = 'UNKNOWN'
       )
     )
-    and (p.start_at is null or (mo.order_date is not null and mo.order_date >= p.start_at))
-    and (p.end_at is null or (mo.order_date is not null and mo.order_date < p.end_at))
+    and (p.start_at_utc is null or (mo.order_date is not null and mo.order_date >= p.start_at_utc))
+    and (p.end_at_utc is null or (mo.order_date is not null and mo.order_date < p.end_at_utc))
     and (
       p.fulfillment_filter = 'ALL'
       or upper(coalesce(mo.shopify_status, 'UNKNOWN')) = p.fulfillment_filter

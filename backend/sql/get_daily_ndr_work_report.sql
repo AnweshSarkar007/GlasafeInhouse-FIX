@@ -26,8 +26,8 @@ security definer
 as $$
   with bounds as (
     select
-      (p_report_date::timestamp at time zone 'Asia/Kolkata') as start_at,
-      ((p_report_date + 1)::timestamp at time zone 'Asia/Kolkata') as end_at
+      ((p_report_date::timestamp at time zone 'Asia/Kolkata') at time zone 'UTC') as start_at_utc,
+      (((p_report_date + 1)::timestamp at time zone 'Asia/Kolkata') at time zone 'UTC') as end_at_utc
   ),
   base as (
     select
@@ -46,8 +46,8 @@ as $$
         case when ol.action_section in ('NDR','OFD','RTO','SEARCH') then ol.action_section end) as q
     from public.order_logs ol
     cross join bounds b
-    where ol.created_at >= b.start_at
-      and ol.created_at < b.end_at
+    where ol.created_at >= b.start_at_utc
+      and ol.created_at < b.end_at_utc
       and (
         ol.queue_type = 'NDR'
         or ol.action_section = 'NDR'

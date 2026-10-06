@@ -9,14 +9,10 @@ DECLARE
     (CURRENT_TIMESTAMP AT TIME ZONE 'Asia/Kolkata')::date;
 
   v_now timestamptz := CURRENT_TIMESTAMP;
-  v_event_start timestamptz :=
-    ((
-      (CURRENT_TIMESTAMP AT TIME ZONE 'Asia/Kolkata')::date
-    )::timestamp AT TIME ZONE 'Asia/Kolkata');
-  v_event_end timestamptz :=
-    (((
-      (CURRENT_TIMESTAMP AT TIME ZONE 'Asia/Kolkata')::date
-    ) + 1)::timestamp AT TIME ZONE 'Asia/Kolkata');
+  v_event_start timestamp without time zone :=
+    ((((CURRENT_TIMESTAMP AT TIME ZONE 'Asia/Kolkata')::date)::timestamp AT TIME ZONE 'Asia/Kolkata') AT TIME ZONE 'UTC');
+  v_event_end timestamp without time zone :=
+    (((((CURRENT_TIMESTAMP AT TIME ZONE 'Asia/Kolkata')::date + 1)::timestamp AT TIME ZONE 'Asia/Kolkata')) AT TIME ZONE 'UTC');
 BEGIN
 
   /* =========================================================

@@ -1,9 +1,99 @@
 # Glasafe Ops Worklog
 
+## 2026-10-06 - Add grouped views to Founder Products sales table
+- What: Added an accessible SKU-wise and Productwise selector beside the sales table heading. Productwise removes the recognized color suffix and aggregates by product SKU family and size. Quantities sum across source rows and allocations continue to use total delivered units.
+- Files: `frontend/founder-dashboard.html`, `PROJECT_BRAIN.md`, `docs/WORKLOG.md`
+- Verification: Source review confirmed the component-name catalog's color suffixes and the `GLS-FG-303` → `GLS-FG` / `tiffins_580_green` → `tiffins_580` transformation; `git diff --check`. No application tests run.
+- Commit(s): pending
+
+## 2026-10-06 - Make 550 ml and 750 ml bottle component names explicit
+- What: Renamed all 750 ml bottle mapping rows to size-and-color-specific component names, enforced the canonical names for all six 550/750 ml component SKUs, and synchronized the 27 saved monthly SKU labels without changing quantities or category totals.
+- Files: `backend/sql/product_map_bottle_component_names.sql`, `docs/PRODUCT_MAPPING.md`, `docs/WORKLOG.md`
+- Verification: Pre-change live audit found 25 grey, 25 blue, and 24 green 750 ml mapping rows with unsized names; the nine saved month caches contained 27 old labels. Post-change read-only audit found all 78 750 ml rows and six 550 ml rows correctly named/category `bottles`, zero mapping mismatches, zero stale cached labels, 27 updated cached labels, and the check constraint active. No application tests run; no app code changed.
+- Commit(s): pending
+
+## 2026-10-06 - Canonicalize glass bottle product-map categories
+- What: Normalized every 550 ml glass bottle component row to category `bottles`, added a database constraint preventing the legacy `glass_bottles` category from returning, and documented the product-map category invariant. Kept the Founder Products read-side alias as compatibility protection. Existing monthly category-cache rows already contain one `bottles` row and no split category.
+- Files: `backend/sql/product_map_bottle_category_invariant.sql`, `backend/sql/founder_dashboard_products.sql`, `docs/PRODUCT_MAPPING.md`, `PROJECT_BRAIN.md`, `docs/WORKLOG.md`
+- Verification: Pre-change audit found only the three 550 ml color component names under `glass_bottles` (two map rows each); 750 ml mappings already used `bottles`. After applying the migration, read-only verification found all six 550 ml rows under `bottles`, zero `glass_bottles` rows, and the check constraint active. Saved Founder Products monthly caches already contained only `bottles`, so no cache refresh was needed.
+- Commit(s): pending
+
+## 2026-10-06 - Normalize three-unit combo names to dashboard product families
+- What: Updated the three-unit combo CSV to group color variants under the dashboard product-map family/size labels (for example, `Glass Bottle`, `Glass Bottle 550`, and `Tiffin 580`). All 1,080 normalized combo signatures remain included. Sticker and personalization line items are omitted from combo labels like unmapped dashboard add-ons, while the orders remain in monthly totals; bundle SKUs may expand to multiple mapped component labels.
+- Files: `artifacts/three_unit_sku_combos_3pcs_monthwise_2026_jan_sep.csv`, `docs/WORKLOG.md`
+- Verification: Artifact-tool CSV import and saved-file re-import; all nine monthly counts still reconcile to the report facts exactly-three Shopify quantity counts (59,481 Jan-Sep total).
+- Commit(s): pending
+
+## 2026-10-06 - Break out exactly-three-unit orders by monthly product combo
+- What: Created a complete Jan-Sep monthwise combo export for orders whose Shopify line-item quantity total is exactly 3. Combos list product names/SKUs with their ordered quantities; all 6,526 distinct combo signatures are included so no Top500 truncation affects monthly totals.
+- Files: `artifacts/three_unit_sku_combos_3pcs_monthwise_2026_jan_sep.csv`, `docs/WORKLOG.md`
+- Verification: Read-only Supabase query; monthly combo totals reconcile to 2,102, 5,154, 8,109, 6,540, 7,844, 8,782, 6,934, 7,422, and 6,594 (59,481 total). Artifact-tool CSV import and saved-file re-import confirmed 6,526 rows and 12 columns.
+- Commit(s): pending
+
+## 2026-10-06 - Reconcile report-order piece-count distribution
+- What: Audited Jan-Sep 2026 all-report-order counts by Shopify `report_order_facts.shopify_lineitem_qty_total` (1, 2, 3, 4, and 5+ ordered units), with eight orders lacking a parsed quantity kept in an Unknown bucket. Monthly buckets reconcile to all 75,147 report orders. This is ordered Shopify line-item quantity and is a different measure from distinct mapped-component combo counts; do not use it as a direct validation of exact-three combo CSV counts.
+- Files: `docs/WORKLOG.md`
+- Verification: Read-only Supabase aggregation; each monthly bucket total equals the corresponding all-report-order total, and Jan-Sep buckets sum to 75,147.
+- Commit(s): pending
+
+## 2026-10-06 - Break out all-orders exact-three combos by month
+- What: Exported every Jan-Sep combo signature for report orders with exactly three distinct mapped component SKUs, including all report statuses. Retained the Top500 CSV column layout and ranked by all-status Jan-Sep count; included all 874 signatures so monthly totals reconcile fully.
+- Files: `artifacts/all_orders_exactly_3_component_combos_monthwise_2026_jan_sep.csv`, `docs/WORKLOG.md`
+- Verification: Read-only Supabase query; all nine month sums match the supplied all-orders exact-three totals. Artifact-tool CSV import confirmed 874 rows and 12 columns. No application tests run.
+- Commit(s): pending
+
+## 2026-10-06 - Export exact three-component monthly order counts
+- What: Added monthly January-September counts for report orders with exactly three distinct mapped component SKUs, split into all report statuses and delivered-only. Preserved the Top500 Shopify exclusions and IST month bounds.
+- Files: `artifacts/exactly_3_mapped_component_orders_2026_jan_sep.csv`, `docs/WORKLOG.md`
+- Verification: Read-only Supabase query; validated CSV structure and month rows with the spreadsheet artifact tool. No application tests run.
+- Commit(s): pending
+
+## 2026-10-06 - Cache Founder Products by month
+- What: Added durable monthly SKU/category summaries so multi-month Founder Products ranges combine saved month totals. The current month remains live, completed summaries expire after one day, and the dashboard Refresh action forces selected months to recompute. Applied the RPC/table changes and function search-path hardening to the configured GLASAFE OPS Supabase project; warmed Jan-Jun 2026 summaries.
+- Files: `backend/sql/founder_dashboard_products.sql`, `backend/server.js`, `frontend/founder-dashboard.html`, `CLAUDE.md`, `PROJECT_BRAIN.md`, `docs/WORKLOG.md`
+- Verification: Supabase RPC returned Jan-Jun 2026 totals (105,275 units, 58 SKUs, 6 categories); confirmed six monthly cache rows exist. `node --check backend/server.js`; `git diff --check` on changed implementation/docs. Security/performance advisors showed pre-existing project findings; the new uncached function's mutable search path was fixed.
+- Commit(s): pending
+
+## 2026-10-06 - Correct monthly Top500 combo export
+- What: Replaced the mistaken bundle-unit export with a monthwise version of `top500_combos.csv`. Each monthly count is distinct delivered orders containing the mapped three-component combo, assigned by `report_order_facts.order_date_ist`; the nine monthly counts reconcile to all 500 saved Jan-Sep totals. The earlier bundle-unit artifact remains locked by another process and could not be removed or overwritten; use the corrected monthwise file.
+- Files: `artifacts/top500_combos_monthwise_2026_jan_sep.csv`, `artifacts/three_product_combo_sales_2026_jan_sep.csv` (locked, stale), `top500_combos.csv`, `docs/WORKLOG.md`
+- Verification: Read-only query against the repository's configured Supabase project; compared all 500 monthly sums to the saved Top500 `order_count` values (500/500 exact) and validated the exported CSV. No application tests run.
+- Commit(s): pending
+
+## 2026-10-06 - Document timezone and report date flow
+- What: Added a focused map of how IST date picker values flow through APIs and reporting RPCs, the verified timestamp/date column conventions, conversion formulas, affected reporting SQL, and safe rules for future filters and writes. Linked it from the project brain and guide.
+- Files: `docs/TIMEZONES_AND_DATE_RANGES.md`, `PROJECT_BRAIN.md`, `CLAUDE.md`, `docs/WORKLOG.md`
+- Verification: Cross-checked the column inventory and RPC list against the October 6 live Supabase audit and the applied SQL cleanup; `git diff --check`. No application tests run.
+- Commit(s): pending
+
+## 2026-10-06 - Diagnose ABC workspace statement timeout
+- What: Confirmed the ABC workspace RPC and both caller signatures were already installed in Supabase; the generic backend error was incorrectly appending the “run SQL” hint to all RPC errors. Traced the timeout risk to PostgREST's 8-second role timeout and heavy temporary-file I/O from the RPC; applied a scoped 8 MB `work_mem` setting to the core ABC query and changed the backend hint to appear only for missing-function/schema-cache errors.
+- Files: `backend/sql/get_abc_workspace_orders_paginated.sql`, `backend/server.js`, `docs/WORKLOG.md`
+- Verification: Verified both live RPC signatures and the scoped `work_mem=8MB` function setting; `node --check backend/server.js`, `git diff --check`. No app tests run. Post-change execution performance still needs observation under workspace traffic; no full `EXPLAIN ANALYZE` load was run.
+- Commit(s): pending
+
+## 2026-10-06 - Normalize Founder Products bottle category
+- What: Mapped `glass_bottles` into the `bottles` category in Founder Products output, keeping the product map's component labels unchanged. Confirmed the blank-SKU fallback feeds the shared component sales set used by both SKU totals and category totals.
+- Files: `backend/sql/founder_dashboard_products.sql`, `docs/WORKLOG.md`
+- Verification: Applied the function update to live Supabase and queried September 2026: category count is six, one `bottles` row returned (3,093 units), and 550 ml SKU units remain 112 grey, 97 green, and 94 blue (303 total). `git diff --check`; no app tests run.
+- Commit(s): pending
+
 ## 2026-10-01 - Fix Kwikengage agent-report sync-status table mismatch
 - What: The upload portal's "last synced" status for KWIKENGAGE_AGENT_REPORT read `agent_report_imported_at` from the `kwikengage` table, but the Sep 15 2026 KwikEngage assignment migration moved agent-report writes to `kwikengage_agent_assignments` without updating this lookup, so the status never reflected real uploads even though ingestion itself was unaffected.
 - Files: `backend/services/syncService.js`
 - Verification: `npm test` (82 tests, all passing).
+- Commit(s): pending
+
+## 2026-09-29 - Add substantial-task brain review
+- What: Made a bounded post-task review of verified project knowledge, unresolved intent, focused docs, routing, roster fit, and reliability gaps part of substantial-task completion. Corrected `.gitignore` exceptions so Claude agent definitions beneath the ignored `.claude/` directory are trackable.
+- Files: `AGENTS.md`, `.agents/agents/project_brain.toml`, `.claude/agents/project-brain.md`, `.gitignore`, `docs/WORKLOG.md`
+- Verification: Confirmed Claude agent files are no longer ignored; `git diff --check`. No application tests run (agent workflow/docs only).
+- Commit(s): pending
+
+## 2026-09-29 - Establish project brain and agent workflow
+- What: Reused the existing architecture guide and worklog, added a concise project brain, expanded agent routing/invariants, and added aligned Codex and Claude Code architect, brain, and Supabase schema/RPC role definitions. The database specialist is justified by recurring manually deployed SQL/RPC work with live compatibility risk.
+- Files: `AGENTS.md`, `PROJECT_BRAIN.md`, `.agents/agents/`, `.claude/agents/`, `.gitignore`, `docs/WORKLOG.md`
+- Verification: Reviewed project instructions, deployment/database hazards, architecture docs, README, and backend manifest; checked native definition locations/content and `git diff --check`. No application tests run (documentation and agent workflow only).
 - Commit(s): pending
 
 Append-only, newest entry first. Per `CLAUDE.md`'s Worklog protocol: after each completed task, add an entry in this exact shape.
@@ -1305,6 +1395,18 @@ Append-only, newest entry first. Per `CLAUDE.md`'s Worklog protocol: after each 
 - Files: `backend/sql/founder_dashboard_customers.sql`, `frontend/founder-dashboard.html`, `docs/WORKLOG.md`
 - Verification: inline-script syntax compile for `frontend/founder-dashboard.html`; `git diff --check -- backend/sql/founder_dashboard_customers.sql frontend/founder-dashboard.html docs/WORKLOG.md`
 - Commit(s): (pending commit in this working tree)
+
+## 2026-10-06 - Normalize reporting date boundaries and repair IST fact dates
+- What: Audited date-range resolution, temporal column types, and report SQL. Updated the affected reporting RPCs to compare UTC-naive timestamps against UTC wall-clock bounds derived from IST calendar dates, and replaced fixed `5 hours 30 minutes` arithmetic with explicit UTC-to-IST conversion. Repaired 117 stale `report_order_facts.order_date_ist` values from their existing `order_date` timestamps. These facts have no corresponding `master_orders` rows, so they were corrected in place instead of calling the refresh function that would delete them.
+- Files: `CLAUDE.md`, `backend/sql/get_agent_performance_report.sql`, `backend/sql/get_cod_confirmation_orders_paginated.sql`, `backend/sql/get_daily_ndr_work_report.sql`, `backend/sql/get_operations_report.sql`, `backend/sql/get_ops_workspace_orders_paginated.sql`, `backend/sql/get_recent_transitions_report.sql`, `backend/sql/get_report_summary.sql`, `backend/sql/get_workspace_orders_paginated.sql`, `backend/sql/report/report_order_facts.sql`, `backend/sql/update_order_journey_logs.sql`, `docs/WORKLOG.md`
+- Verification: Applied the reviewed function definitions to live Supabase; confirmed IST July bounds resolve to `2026-06-30 18:30:00` and `2026-07-31 18:30:00` as UTC-naive values. Confirmed 117 fact dates were repaired, remaining date mismatches are zero, the old fixed-offset and `last_action_at::date` patterns are gone, and all 117 repaired rows were updated. `git diff --check`; no application tests run.
+- Commit(s): none
+
+## 2026-10-06 - Recover 550 ml bottle product sales with blank Shopify SKUs
+- What: Traced September 2026 Founder Products totals to Shopify rows where Mellow Mist and Soothing Slate line items have blank SKUs and are imported as `NO SKU`, so the exact-SKU product-map join dropped them. Added a title-based fallback for the three known 550 ml color variants and applied the function update to live Supabase; Shopify variant SKUs should also be corrected at source.
+- Files: `backend/sql/founder_dashboard_products.sql`, `docs/WORKLOG.md`
+- Verification: Read-only Supabase inspection found the prior RPC totals of 94 for `GLS-CG-202` (mapped as blue), 2 for `GLS-CG-201` (grey), and 2 for `GLS-CG-203` (green). After applying the function update, the live September RPC returned 112 grey, 97 green, and 94 blue. `git diff --check` passed; no application tests run.
+- Commit(s): none
 
 ## 2026-07-04 - Optimize founder customers dashboard query path
 - What: Reworked the founder Customers RPC to stop deduplicating the full historical `shopify` table on every request. The query now starts from range-active delivered orders, derives the active customer set, then expands to lifetime history only for those customer IDs, with new partial indexes added for the delivered-facts and Shopify customer lookup paths.

@@ -120,7 +120,7 @@ attributed as (
     from public.order_logs ol
     where e.source_action_id is null
       and ol.order_id_clean = e.order_id_clean
-      and (ol.created_at + interval '5 hours 30 minutes')::date = e.event_date
+      and ((ol.created_at at time zone 'UTC') at time zone 'Asia/Kolkata')::date = e.event_date
     order by
       case
         when nullif(upper(trim(ol.queue_type)), '') = nullif(
@@ -148,7 +148,7 @@ attributed as (
     where e.source_action_id is null
       and matched_log.action_id is null
       and ol.order_id_clean = e.order_id_clean
-      and (ol.created_at + interval '5 hours 30 minutes')::date = e.event_date
+      and ((ol.created_at at time zone 'UTC') at time zone 'Asia/Kolkata')::date = e.event_date
     order by ol.created_at desc, ol.id desc
     limit 1
   ) timeline_log on true

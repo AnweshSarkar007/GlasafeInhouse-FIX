@@ -32,6 +32,7 @@ returns jsonb
 language sql
 stable
 set search_path to public, extensions, pg_temp
+set work_mem to '8MB'
 as $$
 with params as (
   select

@@ -223,10 +223,10 @@ begin
   with ist_bounds as (
     select
       case
-        when p_from_date is not null then (p_from_date::timestamp at time zone 'Asia/Kolkata')
+        when p_from_date is not null then ((p_from_date::timestamp at time zone 'Asia/Kolkata') at time zone 'UTC')
       end as start_at,
       case
-        when p_to_date is not null then ((p_to_date + 1)::timestamp at time zone 'Asia/Kolkata')
+        when p_to_date is not null then (((p_to_date + 1)::timestamp at time zone 'Asia/Kolkata') at time zone 'UTC')
       end as end_at
   ),
   master_scope as (
