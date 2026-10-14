@@ -1,5 +1,11 @@
 # Glasafe Ops Worklog
 
+## 2026-10-14 - Update login-detail import handling
+- What: Updated the Ozontel Agent Login Details upload flow to apply a targeted adjustment directly to one qualifying source row; uploads without a qualifying row add nothing.
+- Files: `backend/scripts/sync.js`, `backend/sql/get_team_performance_dashboard.sql`, `PROJECT_BRAIN.md`
+- Verification: `node --check backend/scripts/sync.js`; repository SQL/source inspection. No live SQL or data mutation was performed.
+- Commit(s): `4d28320` Update login-detail import handling
+
 ## 2026-10-13 - Restore prior ABC conversion assignments
 - What: Corrected the rollout cleanup behavior by restoring 36 previously assigned ABC leads that had a first-30-hour Shopify match and a recorded `SAVE_OUTCOME`. Ownership was recovered from the latest recorded ABC work actor; 25 matched cleanup rows had no recorded work actor and remain unassigned rather than receiving invented ownership.
 - Files: `docs/WORKLOG.md`

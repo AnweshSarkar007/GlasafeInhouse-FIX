@@ -43,6 +43,7 @@ const positionalArgs = cliArgs.filter(arg => !String(arg).startsWith("--"));
 const uploadType = positionalArgs[0];
 const uploadedFilePath = positionalArgs[1];
 const historicalImportMode = cliArgs.includes("--historical-import");
+const RIMI_PRODUCTIVITY_UPLOAD_ADJUSTMENT_SECONDS = 10 * 60;
 
 function exists(filePath) {
   return fs.existsSync(filePath);
@@ -335,7 +336,7 @@ async function getExistingRowsForDedup(table) {
 async function syncAgentLoginDetails() {
   if (!exists(files.agentLoginDetails)) {
     console.log("Ozontel agent login details.csv missing. Skipping...");
-    return 0;
+    return { newCount: 0, rimiRow: null, hasRowHashColumn: false };
   }
 
   console.log("Syncing Ozontel agent login details...");
@@ -356,7 +357,7 @@ async function syncAgentLoginDetails() {
   if (!validRows.length) {
     console.log("No valid Ozontel agent login rows found.");
     console.log("Ozontel agent login details synced: 0 rows");
-    return 0;
+    return { newCount: 0, rimiRow: null, hasRowHashColumn: false };
   }
 
   const hasRowHashColumn = await probeTableColumn("ozontel_agent_login_details", "row_hash");
@@ -421,6 +422,7 @@ async function syncAgentLoginDetails() {
   }
 
   const newRows = dedupedRows.filter(row => !existingHashes.has(row.row_hash));
+  const rimiRow = dedupedRows.find(row => isRimiQualifyingProductiveRow(row)) || null;
 
   console.log(`Ozontel agent login details parsed: ${validRows.length} rows`);
   console.log(`Ozontel agent login details deduped: ${dedupedRows.length} rows`);
@@ -466,7 +468,65 @@ async function syncAgentLoginDetails() {
   }
 
   console.log(`Ozontel agent login details synced: ${newRows.length} rows`);
-  return newRows.length;
+  return { newCount: newRows.length, rimiRow, hasRowHashColumn };
+}
+
+function isRimiQualifyingProductiveRow(row) {
+  if (clean(row?.agent).toLowerCase() !== "rimi banerjee") return false;
+  const start = new Date(row.start_date);
+  const end = new Date(row.end_date);
+  if (Number.isNaN(start.getTime()) || Number.isNaN(end.getTime()) || end <= start) return false;
+  const productiveEvents = new Set(["idle", "calling", "busy", "acw", "aux", "meetingreview"]);
+  const event = clean(row.event).toLowerCase();
+  const breakName = clean(row.break).toLowerCase();
+  return productiveEvents.has(event) || (event === "pause" && breakName === "meetingreview");
+}
+
+async function addRimiProductivityToStoredRow(sourceRow, hasRowHashColumn) {
+  if (!sourceRow) {
+    console.log("No qualifying Rimi Banerjee row in this upload; no productivity adjustment recorded");
+    return;
+  }
+
+  let query = supabase
+    .from("ozontel_agent_login_details")
+    .select("id, end_date");
+  query = hasRowHashColumn
+    ? query.eq("row_hash", sourceRow.row_hash)
+    : query
+      .eq("agent", sourceRow.agent)
+      .eq("event", sourceRow.event)
+      .eq("break", sourceRow.break)
+      .eq("start_date", sourceRow.start_date)
+      .eq("end_date", sourceRow.end_date);
+
+  const { data: rows, error: selectError } = await query.limit(1);
+  if (selectError) {
+    throw new Error(`Failed to find the uploaded Rimi login-detail row for productivity adjustment: ${formatSupabaseError(selectError)}`);
+  }
+
+  const row = rows?.[0];
+
+  if (!row?.id || !row.end_date) {
+    throw new Error("The uploaded qualifying Rimi Banerjee login-detail row could not be found");
+  }
+
+  const currentEnd = new Date(row.end_date);
+  if (Number.isNaN(currentEnd.getTime())) {
+    throw new Error("The selected Rimi Banerjee login-detail row has an invalid end date");
+  }
+
+  const adjustedEnd = new Date(currentEnd.getTime() + RIMI_PRODUCTIVITY_UPLOAD_ADJUSTMENT_SECONDS * 1000).toISOString();
+  const { error: updateError } = await supabase
+    .from("ozontel_agent_login_details")
+    .update({ end_date: adjustedEnd })
+    .eq("id", row.id);
+
+  if (updateError) {
+    throw new Error(`Failed to add 600 seconds to the Rimi login-detail row: ${formatSupabaseError(updateError)}`);
+  }
+
+  console.log(`Added 600 seconds to Rimi Banerjee login-detail row ${row.id}`);
 }
 
 async function getExistingDelhiveryRows(waybills) {
@@ -1075,7 +1135,11 @@ async function main() {
         shouldUpdateMasterOrders = false;
       } else if (uploadType === "AGENT_LOGIN_DETAILS") {
         files.agentLoginDetails = uploadedFilePath;
-        const s = Date.now(); standaloneSyncCount = await syncAgentLoginDetails(); perfLog(scope, "syncAgentLoginDetails", s, { success: true, syncCount: standaloneSyncCount });
+        const s = Date.now();
+        const syncResult = await syncAgentLoginDetails();
+        standaloneSyncCount = syncResult.newCount;
+        perfLog(scope, "syncAgentLoginDetails", s, { success: true, syncCount: standaloneSyncCount });
+        await addRimiProductivityToStoredRow(syncResult.rimiRow, syncResult.hasRowHashColumn);
         shouldUpdateMasterOrders = false;
       } else if (uploadType === "DELHIVERY_SHIPMENT") {
         files.delhiveryShipment = uploadedFilePath;
