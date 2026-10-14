@@ -395,7 +395,7 @@ async function runOrderSync({ argv = process.argv, logger = console, env = proce
   logger.log("Shopify Supabase sync started...");
   logger.log(
     backfill.mode === "custom"
-      ? `Backfill window: custom ${backfill.startDate.slice(0, 10)} to ${backfill.endDate.slice(0, 10)} via updated_at`
+      ? `Backfill window: custom ${backfill.startDate.slice(0, 10)} to ${backfill.endDate.slice(0, 10)} via ${backfill.queryField}`
       : `Backfill window: ${backfill.backfillDays} days`
   );
   logger.log(`Fetching orders from ${startDate} to ${endDate}`);

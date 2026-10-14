@@ -37,6 +37,34 @@ begin
     raise exception 'This ticket is assigned to another agent.';
   end if;
 
+  if v_lead.assigned_to_user_id is null and (
+     coalesce(v_lead.lead_created_at, public.parse_abc_created_at(v_lead.lead_created_at_raw)) is null
+     or coalesce(v_lead.lead_created_at, public.parse_abc_created_at(v_lead.lead_created_at_raw)) >= v_now - interval '30 hours'
+     or exists (
+       select 1
+       from public.shopify s
+       where s.created_at >= coalesce(v_lead.lead_created_at, public.parse_abc_created_at(v_lead.lead_created_at_raw))
+         and s.created_at <= coalesce(v_lead.lead_created_at, public.parse_abc_created_at(v_lead.lead_created_at_raw)) + interval '30 hours'
+         and (
+           (nullif(trim(coalesce(v_lead.email_normalized, '')), '') is not null
+            and lower(trim(coalesce(s.email, ''))) = lower(trim(v_lead.email_normalized)))
+           or (nullif(trim(coalesce(v_lead.phone_normalized, '')), '') is not null and exists (
+             select 1
+             from unnest(array[s.phone, s.billing_phone, s.shipping_phone]) as ph(value)
+             where case
+               when length(regexp_replace(coalesce(ph.value, ''), '[^0-9]', '', 'g')) >= 10
+                 then right(regexp_replace(coalesce(ph.value, ''), '[^0-9]', '', 'g'), 10)
+               else regexp_replace(coalesce(ph.value, ''), '[^0-9]', '', 'g')
+             end = case
+               when length(v_lead.phone_normalized) >= 10 then right(v_lead.phone_normalized, 10)
+               else v_lead.phone_normalized
+             end
+           ))
+         )
+     )) then
+    raise exception 'This ABC lead is outside the eligible retention window.';
+  end if;
+
   update public.abc_leads
   set
     remark = nullif(v_remark, ''),

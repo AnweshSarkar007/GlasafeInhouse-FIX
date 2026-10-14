@@ -1,5 +1,59 @@
 # Glasafe Ops Worklog
 
+## 2026-10-13 - Restore prior ABC conversion assignments
+- What: Corrected the rollout cleanup behavior by restoring 36 previously assigned ABC leads that had a first-30-hour Shopify match and a recorded `SAVE_OUTCOME`. Ownership was recovered from the latest recorded ABC work actor; 25 matched cleanup rows had no recorded work actor and remain unassigned rather than receiving invented ownership.
+- Files: `docs/WORKLOG.md`
+- Verification: Live audit confirmed 36 restored assigned conversion leads and 25 unmatched-to-an-agent rows left unassigned.
+- Commit(s): none
+
+## 2026-10-13 - Cache ABC retention matches
+- What: Added and backfilled `abc_retention_matches` for the ABC 30-hour Shopify contact rule, with triggers for new/updated ABC leads and Shopify orders. Updated the ABC listing RPC to use the indexed cache instead of rescanning Shopify on every request.
+- Files: `backend/sql/abc_retention_match_cache.sql`, `backend/sql/get_abc_workspace_orders_paginated.sql`, `PROJECT_BRAIN.md`, `docs/WORKLOG.md`
+- Verification: Live cache contains 8,170 matches; both maintenance triggers are installed; the ABC RPC returned a page and total count in about 6 seconds versus 30–36 seconds before the cache.
+- Commit(s): none
+
+## 2026-10-13 - Guard ABC listing against statement timeout
+- What: Reworked the ABC retention eligibility calculation to use a set-based contact match and materialized eligible leads once per request. Added a scoped 60-second statement timeout to the ABC listing RPC after the live 30-hour rule query exceeded the default database limit.
+- Files: `backend/sql/get_abc_workspace_orders_paginated.sql`, `docs/WORKLOG.md`
+- Verification: Live RPC definition confirmed the 30-hour rule, `statement_timeout=60s`, and successful page response with a total count. Query still takes roughly 36 seconds and should receive a deeper performance follow-up.
+- Commit(s): none
+
+## 2026-10-13 - Apply ABC 30-hour retention rule
+- What: Applied the ABC retention-window indexes and listing, assignment, and save RPC definitions to the configured production Supabase project. Unassigned and hidden 96 currently assigned leads that were ineligible under the rule: 36 younger than 30 hours and 60 with a matching Shopify order during the first 30 hours.
+- Files: `docs/WORKLOG.md`
+- Verification: Live RPC definitions confirmed the 30-hour condition; post-cleanup read-only audit found zero assigned ineligible ABC leads. Supabase performance advisors returned existing informational findings plus the newly unused retention indexes.
+- Commit(s): none
+
+## 2026-10-13 - Add Delivered % gate to new incentive rules
+- What: Added a shared eligibility gate to the new incentive structure: monthly Delivered % must be strictly above 89% for both OPS + NDR/RTO and CS + COD incentives. The document now states that 89% or below produces no incentive and updates the OPS example accordingly; the CS + COD gate applies to both the confirmation pool and C2P payout.
+- Files: `incentive-structure-print.html`, `docs/WORKLOG.md`
+- Verification: HTML tag-balance check passed; `git diff --check` passed; targeted text checks confirmed both team sections contain the gate and below-threshold outcome.
+- Commit(s): none
+
+## 2026-10-13 - Clarify April-June incentive print statement
+- What: Reworked the Dispatch OPS section so each month is shown once with the eligible roster, pickup result, applicable tier, payout per person, and total team payout. Removed contradictory hidden legacy rows, clarified that team payout is the per-person amount multiplied by three, corrected the stale summary total, and aligned the hidden chart data with the revised payouts.
+- Files: `incentive-apr-may-jun-2026-print.html`, `docs/WORKLOG.md`
+- Verification: HTML tag-balance check passed; `git diff --check` passed; arithmetic check confirmed the payable summary totals ₹91,448.55. Browser visual inspection was blocked because the connected Chrome profile was locked by a running browser.
+- Commit(s): none
+
+## 2026-10-08 - Generate local Graphify codebase graph
+- What: Installed the official `graphifyy` CLI with its optional SQL parser and generated a local code-only graph/report for the repository. The graph includes application code and Supabase SQL/RPC structure; no live database introspection or deployment action was performed.
+- Files: `graphify-out/` (ignored local artifacts), `.gitignore`, `docs/WORKLOG.md`
+- Verification: Graphify extraction completed with 1,364 nodes, 2,356 edges, and 101 communities; `graphify query` and `graphify explain 'backend/server.js'` returned results.
+- Commit(s): none
+
+## 2026-10-07 - Resync Shopify orders for Q1 2025
+- What: Re-ran the Shopify historical sync for 2025-01-01 through 2025-03-31 using the `created_at` query field after the initial stored counts appeared implausibly low. The normal path upserted Shopify rows and refreshed master orders, journey logs, and report facts.
+- Files: `docs/WORKLOG.md`
+- Verification: Live sync completed with 1,206 Shopify API order records and 1,395 source rows; 610 unique order IDs were scoped for master/report refresh, 482 master records changed, and report-fact refresh completed without failure. Postflight month counts: January 44 Shopify unique / 43 report facts / 44 master orders; February 134 / 134 / 134; March 418 / 419 / 418. Differences are limited to date-basis reconciliation between Shopify creation timestamps and IST report dates.
+- Commit(s): uncommitted local changes
+
+## 2026-10-07 - Backfill Shopify orders created in 2024
+- What: Added an allowlisted `created_at` query-field option to the Shopify custom order backfill so historical creation windows do not depend on orders being updated during the same period. Ran the bounded 2024 backfill and refreshed affected master orders, journey logs, and report facts through the existing idempotent sync path.
+- Files: `backend/shopify/shared/syncConfig.js`, `backend/shopify/orders/orderSync.js`, `backend/test/shopifyOrders.test.js`, `CLAUDE.md`, `docs/WORKLOG.md`
+- Verification: `node --test test/shopifyOrders.test.js` (5 passing); live backfill completed with 1,184 API order records observed, 592 unique order IDs, 1,450 source rows processed, 588 changed master orders, and report facts refreshed for 592 orders; postflight read-only counts found 725 persisted 2024 Shopify rows, 592 report-fact rows, and 591 master-order rows. No push/deploy performed.
+- Commit(s): uncommitted local changes
+
 ## 2026-10-06 - Add grouped views to Founder Products sales table
 - What: Added an accessible SKU-wise and Productwise selector beside the sales table heading. Productwise removes the recognized color suffix and aggregates by product SKU family and size. Quantities sum across source rows and allocations continue to use total delivered units.
 - Files: `frontend/founder-dashboard.html`, `PROJECT_BRAIN.md`, `docs/WORKLOG.md`
@@ -1623,3 +1677,10 @@ Append-only, newest entry first. Per `CLAUDE.md`'s Worklog protocol: after each 
 - Files: backend/server.js, frontend/founder-dashboard.html
 - Verification: Backend syntax check, affected inline-script compilation, `cd backend && npm.cmd test -- --test-reporter=dot` (58 passed), `git diff --check`.
 - Commit(s): none
+## 2026-10-07 - Add ABC retention campaign eligibility window
+- What: ABC now shows only leads older than 30 hours whose matching phone/email has no Shopify order during the lead's first 30 hours. The rule applies before ABC counts, pagination, searches, work filters, administrator visibility, assignment and save checks. Added Shopify contact indexes, atomic ABC assignment SQL, cache invalidation after Shopify imports, and explanatory UI text.
+- Files: `backend/sql/get_abc_workspace_orders_paginated.sql`, `backend/sql/save_abc_workspace_case.sql`, `backend/sql/assign_abc_workspace_tickets.sql`, `backend/sql/abc_retention_window.sql`, `backend/server.js`, `frontend/abc-workspace.html`
+- Runbook: `docs/ABC_RETENTION_WINDOW_ROLLOUT.md` records the manual SQL order, assigned-ticket safety checks, post-apply verification, and cache guidance.
+- Rollout: Apply `abc_retention_window.sql`, then the updated ABC listing, assignment and save SQL files in Supabase SQL Editor. Repository edits do not change the live database.
+- Rollout safety: Existing assigned ABC tickets remain visible and can be completed; the 30-hour/order rule applies when new tickets are claimed and after an assigned ticket is released.
+- Verification: `node --check backend/server.js`; `git diff --check`. Live SQL verification and deployment remain separate authorized steps.

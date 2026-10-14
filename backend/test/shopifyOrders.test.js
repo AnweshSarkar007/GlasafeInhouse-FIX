@@ -30,6 +30,15 @@ test("buildOrderBackfillConfig builds daily segments for custom ranges", () => {
   ]);
 });
 
+test("buildOrderBackfillConfig allows created_at for historical custom backfills", () => {
+  const config = orderSyncTest.buildOrderBackfillConfig({
+    argv: ["node", "fetch-shopify.js", "--mode=custom", "--start=2024-01-01", "--end=2024-12-31", "--query-field=created_at"],
+    env: {},
+  });
+
+  assert.equal(config.queryField, "created_at");
+});
+
 test("buildShopifyOrderRows maps orders with line items and payment method", () => {
   const rows = orderSyncTest.buildShopifyOrderRows([{
     id: "gid://shopify/Order/1",

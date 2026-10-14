@@ -528,7 +528,7 @@
   <div id="abcTabPanel">
   <div class="page-head">
     <h1>ABC Workspace</h1>
-    <p>Abandoned-cart calling with assignment, remark capture, and Shopify conversion linking.</p>
+    <p>Abandoned-cart calling with assignment, remark capture, and Shopify conversion linking. Leads appear after 30 hours if no matching order was placed during their first 30 hours.</p>
   </div>
 
   <div class="stats">
@@ -849,7 +849,7 @@
   let abcLoadAbortController = null;
   let abcLastLoadedQuery = "";
   const abcPageCache = new Map();
-  const ABC_PAGE_CACHE_TTL_MS = 15000;
+  const ABC_PAGE_CACHE_TTL_MS = 1000;
   let totalCount = 0;
   let totalPages = 1;
   let selectedIndex = -1;

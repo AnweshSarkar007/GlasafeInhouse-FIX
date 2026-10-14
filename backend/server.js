@@ -1342,6 +1342,7 @@ app.post("/api/upload", requireAuth, requireUploadAccess, upload.single("csvFile
 
     if (uploadType === "ABC") clearAbcOrdersCache();
     clearCodOrdersCache();
+    clearAbcOrdersCache();
     clearReportCache();
 
     res.json({
@@ -1457,6 +1458,7 @@ app.post("/api/sync-shopify", requireAuth, requireUploadAccess, async (req, res)
     });
 
     clearCodOrdersCache();
+    clearAbcOrdersCache();
     clearReportCache();
 
     res.json({
@@ -1478,6 +1480,7 @@ app.post("/api/sync-shopify", requireAuth, requireUploadAccess, async (req, res)
 
     if (summary.processingFailed) {
       clearCodOrdersCache();
+      clearAbcOrdersCache();
       clearReportCache();
       return res.json({
         success: true,
@@ -2959,7 +2962,15 @@ const ABC_ASSIGNMENT_CONFIG = {
 };
 
 async function updateAbcAssignment({ leadIds, req }) {
-  return assignTickets({ ...ABC_ASSIGNMENT_CONFIG, ids: leadIds, req, view: "ABC" });
+  const numericIds = leadIds.map(value => Number(value)).filter(Number.isSafeInteger);
+  if (numericIds.length !== leadIds.length) throw assignmentError("lead_id missing", 400);
+  const { data, error } = await supabase.rpc("assign_abc_workspace_tickets", {
+    p_lead_ids: numericIds,
+    p_user_id: req.user.id || null,
+    p_agent_name: req.user.employeeName || null
+  });
+  if (error) throw error;
+  return Array.isArray(data) ? data : [];
 }
 
 async function clearAbcAssignment({ leadIds, req }) {

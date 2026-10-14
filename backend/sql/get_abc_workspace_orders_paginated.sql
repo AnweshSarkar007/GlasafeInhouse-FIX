@@ -33,6 +33,7 @@ language sql
 stable
 set search_path to public, extensions, pg_temp
 set work_mem to '8MB'
+set statement_timeout to '60s'
 as $$
 with params as (
   select
@@ -74,6 +75,64 @@ lead_rows as (
     coalesce(l.lead_created_at, public.parse_abc_created_at(l.lead_created_at_raw)) as effective_lead_created_at
   from public.abc_leads l
 ),
+-- The retention campaign owns the first 30 hours after a lead is created.
+-- Leads with an order in that window are intentionally absent from ABC.
+unassigned_older_leads as (
+  select l.*
+  from lead_rows l
+  where l.assigned_to_user_id is null
+    and l.effective_lead_created_at is not null
+    and l.effective_lead_created_at < now() - interval '30 hours'
+),
+lead_contact_keys as (
+  select id, effective_lead_created_at, 'E:' || lower(trim(email_normalized)) as contact_key
+  from unassigned_older_leads
+  where nullif(trim(coalesce(email_normalized, '')), '') is not null
+  union all
+  select id, effective_lead_created_at,
+         'P:' || right(regexp_replace(coalesce(phone_normalized, ''), '[^0-9]', '', 'g'), 10) as contact_key
+  from unassigned_older_leads
+  where nullif(trim(coalesce(phone_normalized, '')), '') is not null
+),
+shopify_contact_keys as (
+  select 'E:' || lower(trim(email)) as contact_key, created_at
+  from public.shopify
+  where nullif(trim(coalesce(email, '')), '') is not null
+  union all
+  select 'P:' || right(regexp_replace(coalesce(phone, ''), '[^0-9]', '', 'g'), 10), created_at
+  from public.shopify
+  where nullif(regexp_replace(coalesce(phone, ''), '[^0-9]', '', 'g'), '') is not null
+  union all
+  select 'P:' || right(regexp_replace(coalesce(billing_phone, ''), '[^0-9]', '', 'g'), 10), created_at
+  from public.shopify
+  where nullif(regexp_replace(coalesce(billing_phone, ''), '[^0-9]', '', 'g'), '') is not null
+  union all
+  select 'P:' || right(regexp_replace(coalesce(shipping_phone, ''), '[^0-9]', '', 'g'), 10), created_at
+  from public.shopify
+  where nullif(regexp_replace(coalesce(shipping_phone, ''), '[^0-9]', '', 'g'), '') is not null
+),
+matched_lead_ids as materialized (
+  select distinct lck.id
+  from lead_contact_keys lck
+  join shopify_contact_keys sck
+    on sck.contact_key = lck.contact_key
+   and sck.created_at >= lck.effective_lead_created_at
+   and sck.created_at <= lck.effective_lead_created_at + interval '30 hours'
+),
+eligible_leads as materialized (
+  select l.*
+  from lead_rows l
+  where l.assigned_to_user_id is not null
+     or (
+       l.effective_lead_created_at is not null
+       and l.effective_lead_created_at < now() - interval '30 hours'
+       and not exists (
+         select 1
+         from public.abc_retention_matches m
+         where m.abc_lead_id = l.id
+       )
+     )
+),
 -- Work events from the actions table (SAVE_OUTCOME only)
 save_actions as (
   select
@@ -93,7 +152,7 @@ lead_save_actions as (
     upper(trim(coalesce(l.called_by_name, ''))) as actor_name_key,
     nullif(trim(coalesce(l.called_by_name, '')), '') as actor_name,
     coalesce(l.called_at, l.updated_at, l.effective_lead_created_at, l.imported_at) as worked_at
-  from lead_rows l
+  from eligible_leads l
   where nullif(trim(coalesce(l.remark, '')), '') is not null
     and nullif(trim(coalesce(l.called_by_name, '')), '') is not null
     and not exists (
@@ -315,7 +374,7 @@ team_base as (
         then coalesce(sws.selected_last_worked_at, ws.last_worked_at, l.updated_at)
       else coalesce(l.effective_lead_created_at, l.imported_at)
     end as row_sort_at
-  from lead_rows l
+  from eligible_leads l
   left join conversion_counts cc on cc.abc_lead_id = l.id
   left join work_summary ws on ws.abc_lead_id = l.id
   left join selected_work_summary sws on sws.abc_lead_id = l.id
@@ -326,8 +385,8 @@ team_base as (
     (
       p.date_mode <> 'LEAD'
       or (
-        (p.date_from_ts is null or coalesce(l.effective_lead_created_at, l.imported_at) >= p.date_from_ts)
-        and (p.date_to_exclusive_ts is null or coalesce(l.effective_lead_created_at, l.imported_at) < p.date_to_exclusive_ts)
+        (p.date_from_ts is null or l.effective_lead_created_at >= p.date_from_ts)
+        and (p.date_to_exclusive_ts is null or l.effective_lead_created_at < p.date_to_exclusive_ts)
       )
     )
     -- Work date mode: only leads that have a matching work event

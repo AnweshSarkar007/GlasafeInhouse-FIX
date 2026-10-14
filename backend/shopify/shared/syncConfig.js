@@ -52,9 +52,18 @@ function readArg(argv, prefix) {
   return match ? match.slice(prefix.length) : null;
 }
 
+function readOrderQueryField(argv, env) {
+  const requested = readArg(argv, "--query-field=") || env.SHOPIFY_BACKFILL_QUERY_FIELD || "updated_at";
+  if (!["updated_at", "created_at"].includes(requested)) {
+    throw new Error("Shopify order backfill query field must be updated_at or created_at");
+  }
+  return requested;
+}
+
 function buildOrderBackfillConfig({ argv = [], env = process.env } = {}) {
   const validBackfillDays = new Set([1, 2, 5]);
   const mode = readArg(argv, "--mode=") || env.SHOPIFY_BACKFILL_MODE;
+  const queryField = readOrderQueryField(argv, env);
   const startDate = normalizeBackfillStart(readArg(argv, "--start=") || env.SHOPIFY_BACKFILL_START);
   const endDate = normalizeBackfillEnd(readArg(argv, "--end=") || env.SHOPIFY_BACKFILL_END);
 
@@ -72,7 +81,7 @@ function buildOrderBackfillConfig({ argv = [], env = process.env } = {}) {
       mode: "custom",
       startDate,
       endDate,
-      queryField: "updated_at",
+      queryField,
       segments: buildDailySegments(startDate, endDate),
     };
   }
@@ -83,7 +92,7 @@ function buildOrderBackfillConfig({ argv = [], env = process.env } = {}) {
   return {
     mode: "days",
     backfillDays,
-    queryField: "updated_at",
+    queryField,
     ...getBackfillRange(backfillDays),
   };
 }
@@ -126,4 +135,5 @@ module.exports = {
   isValidDateOnly,
   normalizeBackfillEnd,
   normalizeBackfillStart,
+  readOrderQueryField,
 };

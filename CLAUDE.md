@@ -107,6 +107,7 @@ From `backend/`:
 - `node scripts/test-founder-ui.js` -> safe jsdom Founder Dashboard cancellation-breakdown harness (no network/DB access)
 - `node scripts/test-chat-notify.js` -> safe jsdom chat-notification harness (no network/DB access)
 - `npm run sync` -> `node scripts/sync.js` (manual CSV/courier sync)
+- `node scripts/fetch-shopify.js --mode=custom --start=YYYY-MM-DD --end=YYYY-MM-DD --query-field=created_at` -> bounded historical Shopify order backfill using creation-date filters and the normal Shopify/master/report-facts path
 - `node scripts/refresh-report-facts.js [--from YYYY-MM] [--to YYYY-MM]` -> month-wise live-DB backfill for `report_order_facts` (deliberate operational script; chunks refresh RPC calls to stay under statement timeouts)
 
 `.env` resolution: `backend/.env` if present, else repo-root `.env` (see `server.js` top).
