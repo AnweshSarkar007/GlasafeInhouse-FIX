@@ -126,17 +126,7 @@
   .abc-table .rate { width: 7%; }
   .abc-table .money { width: 11.2%; }
   .abc-table .last { background: var(--green); font-weight: 700; }
-  .pool-line {
-    display: none;
-    display: flex;
-    flex-wrap: wrap;
-    gap: 4px 13px;
-    margin: 4px 0 3px;
-    color: #2e4b60;
-    font-size: 7.7px;
-  }
-  .pool-line span { white-space: nowrap; }
-  .pool-line strong { color: var(--navy); }
+
   .cod-table { font-size: 7.45px; }
   .cod-table th, .cod-table td { padding: 2.2px 3px; }
   .cod-table .month { width: 7%; font-weight: 700; color: var(--navy); }
@@ -151,12 +141,16 @@
   .ops-table { font-size: 7.55px; }
   .ops-table th, .ops-table td { padding: 2.3px 3.5px; }
   .ops-table .month { width: 9%; font-weight: 700; color: var(--navy); }
-  .ops-table .metric { width: 18%; }
-  .ops-table .result { width: 31%; }
-  .ops-table .roster { width: 27%; }
-  .ops-table .payout { width: 15%; }
-  .legacy-ops { display: none; }
-  h2.section-title:nth-of-type(4) { display: none; }
+  .ops-table .metric { width: 22%; }
+  .ops-table .result { width: 29%; }
+  .ops-table .roster { width: 18%; }
+  .ops-table .payout { width: 11%; }
+  .ops-table .team-payout { width: 11%; background: var(--green); font-weight: 700; }
+  .ops-table .person-payout { background: #f8fbfd; font-weight: 700; }
+  .ops-table .month-total td { border-top: 2px solid #8db6d1; }
+  .ops-table .month-total .month { background: var(--blue); }
+  .ops-table .month-total .team-payout { background: var(--blue); }
+  .ops-table .month-total .person-payout { background: var(--blue); }
   .zero { color: #8a3130; font-weight: 700; }
   .summary-table { font-size: 7.7px; }
   .summary-table th, .summary-table td { padding: 2.5px 4px; }
@@ -167,6 +161,8 @@
   .summary-table tfoot td { background: var(--blue); font-weight: 700; border-top: 2px solid #8db6d1; }
   .summary-table tfoot { display: none; }
   .grand-total { margin-top: 4px; padding: 4px 6px; background: var(--blue); font-weight: 700; text-align: right; }
+  .clarity-note { margin: 4px 0; padding: 4px 6px; border: 1px solid #b9d4e7; background: #f3f9fd; color: #2e4b60; }
+  .clarity-note strong { color: var(--navy); }
   .footnotes {
     display: none;
     display: grid;
@@ -239,7 +235,7 @@
     .rule-card table, .abc-table, .ops-table, .cod-table, .summary-table { font-size: 7.4px; }
     th, td, .rule-card th, .rule-card td, .abc-table th, .abc-table td, .ops-table th, .ops-table td, .cod-table th, .cod-table td, .summary-table th, .summary-table td { padding: 1.8px 2.5px; }
     .data-note { margin: 2px 0 3px; font-size: 7.3px; }
-    .pool-line { margin: 3px 0; gap: 3px 10px; font-size: 7.3px; }
+
     .footnotes { margin-top: 3px; gap: 5px; font-size: 7px; }
     .signature-block { margin-top: 6px; padding-top: 11px; width: 32%; }
     .signature-label { font-size: 7.8px; }
@@ -253,7 +249,7 @@
     .team-chart h3 { font-size: 7.4px; }
     .team-chart svg { height: 62px; }
     .team-chart text { font-size: 7px; }
-    .notice, .rule-card, .method div, th, .abc-table .last, .cod-table .held, .cod-table .total, .summary-table .quarter, .summary-table tfoot td { -webkit-print-color-adjust: exact; print-color-adjust: exact; }
+    .notice, .clarity-note, .rule-card, .method div, th, .abc-table .last, .cod-table .held, .cod-table .total, .summary-table .quarter, .summary-table tfoot td, .ops-table .team-payout, .ops-table .month-total .month { -webkit-print-color-adjust: exact; print-color-adjust: exact; }
   }
   @media (max-width: 800px) {
     body { background: #fff; }
@@ -289,7 +285,7 @@
           <tr><td>Above &#8377;450,000</td><td class="num">5% on band</td></tr>
         </tbody>
       </table>
-      <p>For each agent: <strong>generated = basic sale × rate</strong>. Half is paid directly; half goes to the monthly pool. The pool is divided equally among the month’s eligible ABC agents.</p>
+      <p>For each agent: <strong>generated = basic sale × rate</strong>. The full generated amount is paid directly to that agent. There is no ABC pool in this statement.</p>
     </article>
     <article class="rule-card">
       <h3>Dispatch Team — monthly eligibility</h3>
@@ -326,12 +322,7 @@
   </div>
 
   <h2 class="section-title">ABC</h2>
-  <p class="data-note">ABC uses progressive bands: first &#8377;225,000 at 2%, next &#8377;100,000 at 3%, next &#8377;125,000 at 4%, and any amount above &#8377;450,000 at 5%. No pool; full generated amount is paid directly.</p>
-  <div class="pool-line">
-    <span><strong>April pool:</strong> &#8377;5,193.57 → &#8377;1,731.19 each (3 eligible)</span>
-    <span><strong>May pool:</strong> &#8377;20,680.45 → &#8377;6,893.48 each (3 eligible)</span>
-    <span><strong>June pool:</strong> &#8377;31,155.26 → &#8377;10,385.09 each (3 eligible)</span>
-  </div>
+  <p class="data-note">ABC uses progressive bands: first &#8377;225,000 at 2%, next &#8377;100,000 at 3%, next &#8377;125,000 at 4%, and any amount above &#8377;450,000 at 5%. The full generated amount is paid directly; no pool is applied here.</p>
   <table class="abc-table">
     <thead>
       <tr>
@@ -352,38 +343,24 @@
   </table>
 
   <h2 class="section-title">DISPATCH OPS</h2>
-  <table class="ops-table legacy-ops" aria-hidden="true">
-    <thead><tr><th class="month">Month</th><th class="metric">Dispatch 48-hour result</th><th class="result">Rule result</th><th class="roster">Dispatch roster</th><th class="num payout">Team payout</th></tr></thead>
-    <tbody>
-      <tr><td class="month">Apr</td><td>No dispatch records (0 punched)</td><td class="zero">No qualifying performance → &#8377;0 per person</td><td>Anal Kanti Roy; Nishant Singh; Sujit Mahanta</td><td class="num zero">&#8377;0</td></tr>
-      <tr><td class="month">May</td><td>No dispatch records (0 punched)</td><td class="zero">No qualifying performance → &#8377;0 per person</td><td>Anal Kanti Roy; Nishant Singh; Sujit Mahanta</td><td class="num zero">&#8377;0</td></tr>
-      <tr><td class="month">Jun</td><td>65.36% in 48 hours (5,341 punched; 5,159 picked up)</td><td class="zero">Below 85% → &#8377;0 per person</td><td>Anal Kanti Roy; Nishant Singh; Sujit Mahanta</td><td class="num zero">&#8377;0</td></tr>
-    </tbody>
-  </table>
-  <p class="data-note">COD rows use each agent’s own COD report: delivered orders are net delivered orders, and RTO% is the individual report RTO%. Every monthly RTO% is 7% or above, so the RTO-tier payout is zero; C2P is paid directly regardless of the RTO result.</p>
-  <p class="data-note"><strong>Revised dispatch basis:</strong> pickup rate = matched orders picked up within 48 hours of Shopify creation / matched orders. Delhivery is matched first, then Shiprocket. April: 2,972/3,351 (88.69%); May: 7,772/8,529 (91.12%); June: 9,438/9,586 (98.46%).</p>
+  <div class="clarity-note"><strong>How to read this section:</strong> “Payout / person” is what each of the 3 listed team members receives. “Team payout” is the same amount multiplied by 3. The team total is shown once per month so it is not mistaken for an additional payout for every row.</div>
+  <p class="data-note"><strong>Revised dispatch basis:</strong> pickup rate = matched orders picked up within 48 hours of Shopify creation ÷ matched orders. Delhivery is matched first, then Shiprocket. April: 2,972/3,351 (88.69%); May: 7,772/8,529 (91.12%); June: 9,438/9,586 (98.46%).</p>
   <table class="ops-table">
-    <thead><tr><th class="month">Month</th><th class="person">Person</th><th>Pickup rate</th><th class="num payout">Payout / person</th><th class="num payout">Team payout</th></tr></thead>
+    <thead><tr><th class="month">Month</th><th class="person">Eligible team members</th><th class="metric">Pickup performance</th><th class="result">Applicable incentive tier</th><th class="num payout person-payout">Payout / person</th><th class="num team-payout">Team payout</th></tr></thead>
     <tbody>
-      <tr><td class="month">Apr</td><td>Anal Kanti Roy</td><td>88.69% (2,972 / 3,351)</td><td class="num">&#8377;0</td><td class="num">&#8377;0</td></tr>
-      <tr><td class="month">Apr</td><td>Nishant Singh</td><td>88.69% (2,972 / 3,351)</td><td class="num">&#8377;0</td><td class="num">&#8377;0</td></tr>
-      <tr><td class="month">Apr</td><td>Sujit Mahanta</td><td>88.69% (2,972 / 3,351)</td><td class="num">&#8377;0</td><td class="num">&#8377;0</td></tr>
-      <tr><td class="month">May</td><td>Anal Kanti Roy</td><td>91.12% (7,772 / 8,529)</td><td class="num">&#8377;1,000</td><td class="num">&#8377;3,000</td></tr>
-      <tr><td class="month">May</td><td>Nishant Singh</td><td>91.12% (7,772 / 8,529)</td><td class="num">&#8377;1,000</td><td class="num">&#8377;3,000</td></tr>
-      <tr><td class="month">May</td><td>Sujit Mahanta</td><td>91.12% (7,772 / 8,529)</td><td class="num">&#8377;1,000</td><td class="num">&#8377;3,000</td></tr>
-      <tr><td class="month">Jun</td><td>Anal Kanti Roy</td><td>98.46% (9,438 / 9,586)</td><td class="num">&#8377;2,000</td><td class="num">&#8377;6,000</td></tr>
-      <tr><td class="month">Jun</td><td>Nishant Singh</td><td>98.46% (9,438 / 9,586)</td><td class="num">&#8377;2,000</td><td class="num">&#8377;6,000</td></tr>
-      <tr><td class="month">Jun</td><td>Sujit Mahanta</td><td>98.46% (9,438 / 9,586)</td><td class="num">&#8377;2,000</td><td class="num">&#8377;6,000</td></tr>
+      <tr class="month-total"><td class="month">Apr</td><td>Anal Kanti Roy · Nishant Singh · Sujit Mahanta</td><td>88.69% (2,972 / 3,351)</td><td class="zero">Below 90% → not eligible</td><td class="num person-payout">&#8377;0 each</td><td class="num team-payout">&#8377;0</td></tr>
+      <tr class="month-total"><td class="month">May</td><td>Anal Kanti Roy · Nishant Singh · Sujit Mahanta</td><td>91.12% (7,772 / 8,529)</td><td>90% to below 95% → 50% of base</td><td class="num person-payout">&#8377;1,000 each</td><td class="num team-payout">&#8377;3,000</td></tr>
+      <tr class="month-total"><td class="month">Jun</td><td>Anal Kanti Roy · Nishant Singh · Sujit Mahanta</td><td>98.46% (9,438 / 9,586)</td><td>98% or above → 100% of base</td><td class="num person-payout">&#8377;2,000 each</td><td class="num team-payout">&#8377;6,000</td></tr>
     </tbody>
   </table>
   <section class="ops-chart" aria-label="Dispatch OPS monthly payout chart">
     <h3>DISPATCH OPS — monthly payout per person</h3>
-    <svg viewBox="0 0 720 150" role="img" aria-label="April 1700 rupees, May 1400 rupees, June 2000 rupees per person for Anal Kanti Roy, Sujit Mahanta and Nishant Singh">
+    <svg viewBox="0 0 720 150" role="img" aria-label="April 0 rupees, May 1000 rupees, June 2000 rupees per person for Anal Kanti Roy, Sujit Mahanta and Nishant Singh">
       <line class="axis" x1="46" y1="18" x2="46" y2="118"></line><line class="axis" x1="46" y1="118" x2="690" y2="118"></line>
       <text x="8" y="121">₹0</text><text x="3" y="71">₹1k</text><text x="0" y="21">₹2k</text>
       <line class="axis" x1="46" y1="68" x2="690" y2="68"></line>
-      <rect class="bar-a" x="112" y="33" width="20" height="85"></rect><rect class="bar-s" x="136" y="33" width="20" height="85"></rect><rect class="bar-n" x="160" y="33" width="20" height="85"></rect>
-      <rect class="bar-a" x="322" y="48" width="20" height="70"></rect><rect class="bar-s" x="346" y="48" width="20" height="70"></rect><rect class="bar-n" x="370" y="48" width="20" height="70"></rect>
+      <rect class="bar-a" x="112" y="118" width="20" height="0"></rect><rect class="bar-s" x="136" y="118" width="20" height="0"></rect><rect class="bar-n" x="160" y="118" width="20" height="0"></rect>
+      <rect class="bar-a" x="322" y="68" width="20" height="50"></rect><rect class="bar-s" x="346" y="68" width="20" height="50"></rect><rect class="bar-n" x="370" y="68" width="20" height="50"></rect>
       <rect class="bar-a" x="532" y="18" width="20" height="100"></rect><rect class="bar-s" x="556" y="18" width="20" height="100"></rect><rect class="bar-n" x="580" y="18" width="20" height="100"></rect>
       <text x="128" y="136">April · 88.69%</text><text x="338" y="136">May · 91.12%</text><text x="548" y="136">June · 98.46%</text>
       <text class="legend" x="485" y="12">■ Anal</text><text class="legend" x="545" y="12">■ Sujit</text><text class="legend" x="603" y="12">■ Nishant</text>
@@ -402,7 +379,7 @@
     </tbody>
   </table>
 
-  <h2 class="section-title">4. Quarter bonus summary — payable amount</h2>
+  <h2 class="section-title">PAYABLE SUMMARY — amount received by each person</h2>
   <section class="charts-grid" aria-label="ABC and COD incentive charts">
     <section class="team-chart" aria-label="ABC direct payout chart">
       <h3>ABC — direct payout by person</h3>
@@ -442,7 +419,7 @@
       <tr><td>COD</td><td>Arjo Dey</td><td class="num">&#8377;90</td><td class="num">&#8377;360</td><td class="num">&#8377;510</td><td class="num quarter">&#8377;960</td></tr>
       <tr><td>COD</td><td>Saptarishi Dutta</td><td class="num">&#8377;0</td><td class="num">&#8377;300</td><td class="num">&#8377;1,380</td><td class="num quarter">&#8377;1,680</td></tr>
     </tbody>
-    <tfoot><tr><td colspan="5">Total payable bonus for April–June 2026</td><td class="num">&#8377;116,698.55</td></tr></tfoot>
+    <tfoot><tr><td colspan="5">Total payable bonus for April–June 2026</td><td class="num">&#8377;91,448.55</td></tr></tfoot>
   </table>
 
   <div class="grand-total">Total payable bonus for April-June 2026: &#8377;91,448.55</div>

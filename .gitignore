@@ -31,3 +31,6 @@ coverage/
 Thumbs.db
 .vercel
 .env*
+
+# Local Graphify codebase graph artifacts
+graphify-out/

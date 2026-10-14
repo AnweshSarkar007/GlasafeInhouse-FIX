@@ -153,7 +153,7 @@
 
 <!-- OPS + NDR/RTO -->
 <h2 class="section-title">2. OPS + NDR/RTO Team (Dispatch + Delivery Exceptions)</h2>
-<p class="desc">This team's incentive is a fixed monthly pool, decided by the team's <strong>COD RTO%</strong> for the month (same RTO metric used for the CS + COD team below). The pool is split equally among everyone on the OPS + NDR/RTO roster for that month.</p>
+<p class="desc">This team's incentive is subject to a two-step eligibility gate: the team's monthly <strong>Delivered % must be above 89%</strong>, and the team's <strong>COD RTO%</strong> then decides the fixed monthly pool. If Delivered % is 89% or below, the OPS + NDR/RTO incentive is ₹0 for that month. When eligible, the pool is split equally among everyone on the roster for that month.</p>
 
 <table>
   <thead>
@@ -170,11 +170,12 @@
 </table>
 
 <div class="example-box">
-  <strong>Example:</strong> Team COD RTO% for the month is 5.2% → falls in the "4%–6%" band → pool is ₹12,000.
+  <strong>Example:</strong> Delivered % is 91% and team COD RTO% is 5.2% → the Delivered % gate is passed, the RTO% falls in the "4%–6%" band, and the pool is ₹12,000.
   If 6 agents are on the roster that month, each agent gets ₹12,000 ÷ 6 = <strong>₹2,000</strong>.
 </div>
 
 <ul class="notes">
+  <li><strong>Eligibility gate:</strong> Delivered % must be above 89% (strictly greater than 89%). At 89% or below, no OPS + NDR/RTO incentive is payable.</li>
   <li>Lower COD RTO% (fewer returned COD orders) means a bigger shared pool for the whole team.</li>
   <li>The pool is split equally across every agent assigned to OPS + NDR/RTO that month.</li>
   <li>This is a team-level number — it depends on everyone's delivery execution together, not any one person's individual orders.</li>
@@ -182,7 +183,7 @@
 
 <!-- CS + COD -->
 <h2 class="section-title">3. CS + COD Team (COD Confirmation)</h2>
-<p class="desc">This team earns from two separate components that are calculated independently and then added together.</p>
+<p class="desc">This team must first pass the monthly <strong>Delivered % eligibility gate</strong>. Delivered % must be above 89%. At 89% or below, no CS + COD incentive is payable for the month. Once the gate is passed, the team earns from two separate components that are calculated independently and then added together.</p>
 
 <h3>A. COD Confirmation Pool</h3>
 <p class="desc">A per-order rate is picked based on the month's COD RTO%, multiplied by the total number of COD orders confirmed by the team, then adjusted by the team's average CSAT rating.</p>
@@ -227,6 +228,7 @@
 </div>
 
 <ul class="notes">
+  <li><strong>Eligibility gate:</strong> Delivered % must be above 89% (strictly greater than 89%). At 89% or below, both the COD confirmation pool and the C2P payout are ₹0 for that month.</li>
   <li>Total payout to each CS + COD agent = (equal share of the confirmation pool) + (their own C2P count × ₹30).</li>
   <li>CSAT factor only affects the confirmation pool — C2P payouts are never reduced by CSAT.</li>
 </ul>
