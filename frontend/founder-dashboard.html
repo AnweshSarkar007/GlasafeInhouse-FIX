@@ -3796,6 +3796,10 @@
 
   function renderCancellationBreakdown({ breakdown, cancelledCount, id, stateKey }) {
     const rows = [
+      ["C2P_Cancelled", breakdown?.c2pCancelled],
+      ["COD_CANCELLED", breakdown?.codCancelled],
+      ["CX_NC", breakdown?.cxNc],
+      ["Prod/color_changeby_cx", breakdown?.productColorChange],
       ["Pincode_Nonfunctional", breakdown?.pincodeNonfunctional],
       ["Offer_Not_Applied", breakdown?.offerNotApplied],
       ["Customer_Cancelled", breakdown?.customerCancelled]

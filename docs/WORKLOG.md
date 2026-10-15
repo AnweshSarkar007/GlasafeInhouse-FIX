@@ -1,5 +1,11 @@
 # Glasafe Ops Worklog
 
+## 2026-10-15 - Expand Founder cancellation buckets
+- What: Added canonical Shopify cancellation-tag normalization for seven mutually exclusive Founder Orders buckets: `Customer_Cancelled`, `COD_CANCELLED`, `CX_NC`, `Prod/color_changeby_cx`, `Offer_Not_Applied`, `C2P_Cancelled`, and `Pincode_Nonfunctional`. `C2P_Cancelled` accepts both `C2P_Cancelled` and `C2P-ORDER-CANCELLED`; other unrecognized cancellation-like tags fall back to `Customer_Cancelled`. Exposed all seven buckets for Overall, COD, Prepaid, and Partially Paid dashboard cards while preserving RTO exclusion and existing cohort/net-order rules.
+- Files: `backend/sql/report/report_order_facts.sql`, `backend/sql/founder_dashboard_orders.sql`, `frontend/founder-dashboard.html`, `backend/test/founderCancellationBreakdown.test.js`, `PROJECT_BRAIN.md`, `docs/WORKLOG.md`
+- Verification: Static SQL/source assertions and focused test updates completed; live Supabase SQL was not applied and no live data was changed. Runtime test execution was attempted but the shell helper repeatedly failed before process launch.
+- Commit(s): none
+
 ## 2026-10-14 - Update login-detail import handling
 - What: Updated the Ozontel Agent Login Details upload flow to apply a targeted adjustment directly to one qualifying source row; uploads without a qualifying row add nothing.
 - Files: `backend/scripts/sync.js`, `backend/sql/get_team_performance_dashboard.sql`, `PROJECT_BRAIN.md`

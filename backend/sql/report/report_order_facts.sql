@@ -34,6 +34,7 @@ create table if not exists public.report_order_facts (
   cod_cancel_reason_pincode_nonfunctional boolean not null default false,
   cod_cancel_reason_client_asked_to_cancel boolean not null default false,
   cod_cancel_reason_product_colour_change boolean not null default false,
+  cancellation_tag text,
   cod_agent_user_ids uuid[] not null default '{}'::uuid[],
   abc_agent_user_ids uuid[] not null default '{}'::uuid[],
   punched_by_name text,
@@ -81,6 +82,7 @@ alter table public.report_order_facts
   add column if not exists cod_cancel_reason_pincode_nonfunctional boolean not null default false,
   add column if not exists cod_cancel_reason_client_asked_to_cancel boolean not null default false,
   add column if not exists cod_cancel_reason_product_colour_change boolean not null default false,
+  add column if not exists cancellation_tag text,
   add column if not exists cod_confirm_remark text,
   add column if not exists cod_confirm_updated_at timestamptz,
   add column if not exists cod_confirmed_at timestamptz,
@@ -180,6 +182,7 @@ begin
     cod_cancel_reason_pincode_nonfunctional,
     cod_cancel_reason_client_asked_to_cancel,
     cod_cancel_reason_product_colour_change,
+    cancellation_tag,
     cod_agent_user_ids,
     abc_agent_user_ids,
     punched_by_name,
@@ -660,6 +663,7 @@ begin
     coalesce(cr.cod_cancel_reason_pincode_nonfunctional, false) as cod_cancel_reason_pincode_nonfunctional,
     coalesce(cr.cod_cancel_reason_client_asked_to_cancel, false) as cod_cancel_reason_client_asked_to_cancel,
     coalesce(cr.cod_cancel_reason_product_colour_change, false) as cod_cancel_reason_product_colour_change,
+    cr.cancellation_tag,
     coalesce(cod_match.agent_ids, '{}'::uuid[]) as cod_agent_user_ids,
     coalesce(abc_match.agent_ids, '{}'::uuid[]) as abc_agent_user_ids,
     co.punched_by_name,
@@ -711,7 +715,33 @@ begin
       public.shopify_tags_contains_any(coalesce(sl.tags, ''), array['Customer_Cancelled']) as cod_cancel_reason_customer_cancelled,
       public.shopify_tags_contains_any(coalesce(sl.tags, ''), array['Pincode_Nonfunctional']) as cod_cancel_reason_pincode_nonfunctional,
       public.shopify_tags_contains_any(coalesce(sl.tags, ''), array['CX_asked_to_cancel']) as cod_cancel_reason_client_asked_to_cancel,
-      public.shopify_tags_contains_any(coalesce(sl.tags, ''), array['prod/color_changeby_cx']) as cod_cancel_reason_product_colour_change
+      public.shopify_tags_contains_any(coalesce(sl.tags, ''), array['prod/color_changeby_cx']) as cod_cancel_reason_product_colour_change,
+      (
+        select case
+          when lower(trim(tag)) in ('c2p_cancelled', 'c2p-order-cancelled') then 'C2P_Cancelled'
+          when lower(trim(tag)) = 'cod_cancelled' then 'COD_CANCELLED'
+          when lower(trim(tag)) in ('cx_nc', 'cx_asked_to_cancel') then 'CX_NC'
+          when lower(trim(tag)) = 'prod/color_changeby_cx' then 'Prod/color_changeby_cx'
+          when lower(trim(tag)) = 'offer_not_applied' then 'Offer_Not_Applied'
+          when lower(trim(tag)) = 'customer_cancelled' then 'Customer_Cancelled'
+          when lower(trim(tag)) = 'pincode_nonfunctional' then 'Pincode_Nonfunctional'
+          when lower(trim(tag)) like '%cancel%' then 'Customer_Cancelled'
+        end
+        from unnest(string_to_array(coalesce(sl.tags, ''), ',')) as tags(tag)
+        where lower(trim(tag)) like '%cancel%'
+           or lower(trim(tag)) in ('cx_nc', 'cx_asked_to_cancel', 'prod/color_changeby_cx', 'offer_not_applied', 'pincode_nonfunctional')
+        order by case
+          when lower(trim(tag)) in ('c2p_cancelled', 'c2p-order-cancelled') then 1
+          when lower(trim(tag)) = 'cod_cancelled' then 2
+          when lower(trim(tag)) in ('cx_nc', 'cx_asked_to_cancel') then 3
+          when lower(trim(tag)) = 'prod/color_changeby_cx' then 4
+          when lower(trim(tag)) = 'offer_not_applied' then 5
+          when lower(trim(tag)) = 'customer_cancelled' then 6
+          when lower(trim(tag)) = 'pincode_nonfunctional' then 7
+          else 8
+        end
+        limit 1
+      ) as cancellation_tag
   ) cr on true
   left join journey_base jb
     on jb.order_id_clean = co.order_id_clean
@@ -770,6 +800,7 @@ begin
     cod_cancel_reason_pincode_nonfunctional = excluded.cod_cancel_reason_pincode_nonfunctional,
     cod_cancel_reason_client_asked_to_cancel = excluded.cod_cancel_reason_client_asked_to_cancel,
     cod_cancel_reason_product_colour_change = excluded.cod_cancel_reason_product_colour_change,
+    cancellation_tag = excluded.cancellation_tag,
     cod_agent_user_ids = excluded.cod_agent_user_ids,
     abc_agent_user_ids = excluded.abc_agent_user_ids,
     punched_by_name = excluded.punched_by_name,

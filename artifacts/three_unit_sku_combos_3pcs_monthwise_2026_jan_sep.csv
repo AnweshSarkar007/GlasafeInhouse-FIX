@@ -1,0 +1,1081 @@
+rank,combo,2026-01,2026-02,2026-03,2026-04,2026-05,2026-06,2026-07,2026-08,2026-09,jan_sep_order_count
+1,"Glass Bottle, Glass Bottle, Glass Bottle",600,1091,2316,1862,2295,1775,635,771,491,11836
+2,"Tiffin 320, Tiffin 320, Tiffin 320",74,266,567,739,375,313,453,415,438,3640
+3,"Tiffin 370, Tiffin 370, Tiffin 370",43,372,515,42,117,244,378,385,382,2478
+4,"Tiffin 580, Tiffin 580, Tiffin 580",50,278,252,57,186,250,337,486,319,2215
+5,"Coffee Mug, Coffee Mug, Coffee Mug",26,81,96,325,349,366,212,222,115,1792
+6,"Jar 1000, Jar 1000, Jar 1000",91,150,208,184,175,175,237,263,246,1729
+7,"Tiffin 520, Tiffin 520, Tiffin 520",62,3,22,18,165,270,347,354,390,1631
+8,"Bowl 950, Bowl 950, Bowl 950",62,241,142,35,82,190,193,228,444,1617
+9,"Coffee Mug, Glass Bottle, Glass Bottle",5,7,90,231,333,307,118,71,45,1207
+10,"Bowl 500, Bowl 500, Bowl 500",0,0,85,126,58,152,180,195,319,1115
+11,"Coffee Mug, Glass Bottle, Tiffin 580",15,17,39,20,151,278,238,145,81,984
+12,"Tiffin 320, Tiffin 320, Tiffin 370",24,123,208,21,39,96,181,109,118,919
+13,"Bowl 1600, Bowl 1600, Bowl 1600",0,0,100,105,78,131,124,171,121,830
+14,"Glass Bottle, Glass Bottle, Tiffin 580",45,61,102,16,71,147,147,107,56,752
+15,"Glass Bottle, Tiffin 580, Tiffin 580",35,95,115,22,79,135,116,78,52,727
+16,"Tiffin 320, Tiffin 370, Tiffin 370",23,109,161,16,32,64,110,86,69,670
+17,"Bowl 250, Bowl 250, Bowl 250",14,45,36,79,31,0,7,141,188,541
+18,"Jar 450, Jar 450, Jar 450",23,33,59,44,38,55,67,98,92,509
+19,"Coffee Mug, Coffee Mug, Glass Bottle",8,12,39,91,153,104,39,17,20,483
+20,"Tiffin 320, Tiffin 370, Tiffin 520",17,0,5,3,38,77,129,90,98,457
+21,"Glass Bottle, Glass Bottle, Vegan Bottle",35,70,87,76,113,45,0,1,13,440
+22,"Tiffin 370, Tiffin 520, Tiffin 520",22,0,8,5,31,68,108,79,94,415
+23,"Vegan Bottle, Vegan Bottle, Vegan Bottle",14,71,75,70,95,60,1,0,28,414
+24,"Drinking Glass, Drinking Glass, Drinking Glass",27,43,81,66,62,59,38,34,0,410
+25,"Coffee Mug, Glass Bottle, Tiffin 370",1,4,54,10,97,160,48,16,12,402
+26,"Glass Bottle, Tiffin 320, Tiffin 370",14,69,130,19,34,53,35,17,13,384
+27,"Drinking Glass, Glass Bottle, Glass Bottle",37,62,76,52,64,43,19,8,0,361
+28,"Coffee Mug, Glass Bottle, Tiffin 320",1,1,36,128,91,66,15,9,8,355
+29,"Glass Bottle, Glass Bottle, Tiffin 370",17,59,99,6,42,71,22,19,8,343
+30,"Glass Bottle, Tiffin 370, Tiffin 580",16,50,53,2,27,66,57,41,22,334
+31,"Bowl 250, Tiffin 320, Tiffin 320",5,38,35,99,31,0,2,48,28,286
+32,"Glass Bottle, Glass Bottle, Tiffin 320",5,9,49,102,70,26,10,5,2,278
+33,"Tiffin 320, Tiffin 370, Tiffin 580",5,54,44,7,10,37,44,40,36,277
+34,"Glass Bottle, Tiffin 320, Tiffin 320",7,21,60,98,56,18,9,3,3,275
+35,"Coffee Mug, Drinking Glass, Glass Bottle",3,4,29,58,61,67,32,17,0,271
+36,"Glass Bottle, Tiffin 320, Tiffin 580",17,35,60,17,21,35,41,27,16,269
+37,"Tiffin 370, Tiffin 370, Tiffin 520",4,0,2,1,17,50,66,73,48,261
+38,"Coffee Mug, Tiffin 580, Tiffin 580",2,10,16,5,22,45,51,73,35,259
+39,"Glass Bottle, Vegan Bottle, Vegan Bottle",22,37,49,47,58,29,0,1,10,253
+40,"Tiffin 370, Tiffin 580, Tiffin 580",12,43,49,2,17,30,35,30,26,244
+41,"Glass Bottle, Tiffin 520, Tiffin 580",16,1,3,0,22,60,57,47,36,242
+42,"Bowl 500, Bowl 950, Bowl 950",0,0,6,4,14,41,54,44,74,237
+43,"Coffee Mug, Glass Bottle, Vegan Bottle",1,15,20,65,74,43,0,3,10,231
+44,"Tiffin 520, Tiffin 580, Tiffin 580",6,1,2,1,19,40,41,54,43,207
+45,"Bowl 500, Bowl 500, Bowl 950",0,0,2,3,6,31,51,33,78,204
+46,"Coffee Mug, Glass Bottle, Tiffin 520",1,0,6,2,61,100,15,5,6,196
+47,"Glass Bottle, Tiffin 370, Tiffin 370",11,51,52,5,14,26,10,9,13,191
+48,"Tiffin 370, Tiffin 520, Tiffin 580",2,0,0,2,24,38,34,35,48,183
+49,"Glass Bottle, Tiffin 580, Vegan Bottle",10,53,47,9,31,25,0,0,6,181
+50,"Bowl 1600, Glass Bottle, Tiffin 580",0,0,4,4,6,34,53,51,20,172
+51,"Bowl 950, Bowl 950, Glass Bottle",16,63,33,12,14,23,5,2,3,171
+52,"Bowl 500, Tiffin 520, Tiffin 520",0,0,1,0,10,30,36,41,44,162
+53,"Bowl 1600, Bowl 500, Bowl 950",0,0,2,8,13,31,43,36,20,153
+54,"Bowl 950, Glass Bottle, Glass Bottle",24,35,14,12,27,29,5,2,5,153
+55,"Bowl 950, Glass Bottle, Tiffin 580",9,43,9,4,13,29,14,16,16,153
+56,"Coffee Mug, Coffee Mug, Tiffin 580",6,13,10,4,15,25,31,30,15,149
+57,"Bowl 1600, Bowl 1600, Bowl 950",0,0,1,4,9,29,41,38,26,148
+58,"Bowl 500, Tiffin 370, Tiffin 520",0,0,1,1,16,22,40,28,40,148
+59,"Container 1200, Container 1200, Container 1200",15,26,25,20,20,20,22,0,0,148
+60,"Coffee Mug, Tiffin 320, Tiffin 370",1,1,21,5,18,39,22,19,20,146
+61,"Container 900, Container 900, Container 900",6,11,18,12,15,17,21,26,20,146
+62,"Bowl 950, Tiffin 580, Tiffin 580",5,28,8,3,5,21,24,24,22,140
+63,"Glass Bottle, Lunch Bag, Tiffin 580",4,20,23,5,21,35,18,0,13,139
+64,"Bowl 500, Tiffin 320, Tiffin 370",0,0,18,2,6,29,41,16,17,129
+65,"Glass Bottle, Glass Bottle, Tiffin 520",7,0,2,2,41,53,5,8,11,129
+66,"Coffee Mug, Tiffin 370, Tiffin 580",0,6,10,5,15,26,18,27,21,128
+67,"Bowl 250, Tiffin 320, Tiffin 370",3,36,23,5,0,0,3,33,24,127
+68,"Tiffin 580, Tiffin 580, Vegan Bottle",9,34,27,7,29,16,0,0,5,127
+69,"Coffee Mug, Tiffin 320, Tiffin 320",1,1,12,52,29,12,6,6,5,124
+70,"Bowl 500, Bowl 500, Tiffin 520",0,0,0,1,12,23,30,29,18,113
+71,"Glass Bottle, Tiffin 370, Tiffin 520",10,2,4,2,26,43,10,7,7,111
+72,"Bowl 1600, Bowl 950, Bowl 950",0,0,3,3,10,22,27,22,21,108
+73,"Tiffin 520, Tiffin 520, Tiffin 580",3,0,1,0,10,19,22,28,24,107
+74,"Coffee Mug, Tiffin 520, Tiffin 580",0,0,0,0,11,14,31,38,12,106
+75,"Container 600, Container 600, Container 600",10,20,24,20,7,7,8,10,0,106
+76,"Lunch Bag, Tiffin 580, Tiffin 580",2,17,22,2,17,20,20,0,6,106
+77,"Coffee Mug, Tiffin 370, Tiffin 520",0,0,1,0,17,43,18,12,13,104
+78,"Bowl 250, Bowl 250, Tiffin 320",2,4,12,34,7,0,1,21,21,102
+79,"Bowl 250, Bowl 500, Bowl 950",0,0,5,2,0,0,0,30,65,102
+80,"Container 250, Container 250, Container 250",4,1,10,20,16,5,10,14,22,102
+81,"Bowl 1600, Bowl 1600, Tiffin 580",0,0,12,3,10,17,22,22,13,99
+82,"Coffee Mug, Coffee Mug, Tiffin 320",0,0,5,43,19,18,7,4,3,99
+83,"Tiffin 320, Tiffin 320, Tiffin 520",6,0,1,6,10,10,19,23,24,99
+84,"Tiffin 320, Tiffin 580, Tiffin 580",1,10,25,2,7,13,11,23,7,99
+85,"Coffee Mug, Tiffin 320, Tiffin 580",0,3,7,4,7,18,18,23,18,98
+86,"Coffee Mug, Coffee Mug, Tiffin 370",0,1,15,4,20,32,9,12,4,97
+87,"Coffee Mug, Tiffin 520, Tiffin 520",0,0,1,0,21,41,11,14,8,96
+88,"Drinking Glass, Glass Bottle, Tiffin 580",8,19,20,6,12,15,11,5,0,96
+89,"Glass Bottle, Jar 1000, Jar 1000",7,16,18,19,18,6,5,3,2,94
+90,"Glass Bottle, Tiffin 520, Tiffin 520",12,2,2,3,24,38,3,5,5,94
+91,"Drinking Glass, Drinking Glass, Glass Bottle",8,11,30,12,13,6,5,6,0,91
+92,"Tiffin 320, Tiffin 520, Tiffin 520",1,0,2,1,4,20,22,18,22,90
+93,"Tiffin 320, Tiffin 320, Tiffin 580",2,19,15,8,1,10,11,15,8,89
+94,"Bowl 950, Bowl 950, Tiffin 580",3,32,8,1,3,9,6,15,11,88
+95,"Tiffin 370, Tiffin 370, Tiffin 580",3,16,22,1,2,13,10,14,6,87
+96,"Drinking Glass, Glass Bottle, Tiffin 370",10,11,29,4,7,12,3,5,0,81
+97,"Coffee Mug, Tiffin 370, Tiffin 370",0,1,12,1,13,23,11,9,10,80
+98,"Bowl 250, Bowl 500, Bowl 500",0,0,3,11,1,0,0,24,39,78
+99,"Coffee Mug, Glass Bottle 550, Tiffin 580",0,0,0,0,0,0,0,52,26,78
+100,"Drinking Glass, Glass Bottle, Vegan Bottle",4,18,21,17,11,6,0,0,0,77
+101,"Bowl 950, Glass Bottle, Tiffin 370",4,25,19,1,7,13,1,3,0,73
+102,"Coffee Mug, Coffee Mug, Tiffin 520",0,0,0,1,24,24,16,4,4,73
+103,"Glass Bottle, Glass Bottle, Glass Bottle 550",6,3,0,0,0,0,0,40,24,73
+104,"Drinking Glass, Glass Bottle, Tiffin 320",1,6,9,25,18,11,2,0,0,72
+105,"Glass Bottle 550, Glass Bottle 550, Glass Bottle 550",1,1,0,0,0,0,0,44,26,72
+106,"Jar 1000, Jar 1000, Jar 450",4,7,10,7,8,7,10,6,12,71
+107,"Tiffin 320, Tiffin 520, Tiffin 580",3,0,0,1,9,8,13,18,18,70
+108,"Bowl 1600, Bowl 1600, Glass Bottle",0,0,3,7,2,8,15,27,7,69
+109,"Bowl 950, Bowl 950, Coffee Mug",0,1,1,1,9,13,12,10,22,69
+110,"Bowl 1600, Glass Bottle, Glass Bottle",0,0,3,8,2,11,12,20,12,68
+111,"Bowl 500, Bowl 500, Tiffin 370",0,0,14,4,2,10,11,11,14,66
+112,"Bowl 500, Glass Bottle, Tiffin 580",0,0,5,6,5,9,20,17,4,66
+113,"Bowl 950, Coffee Mug, Tiffin 580",1,0,1,2,5,7,22,19,9,66
+114,"Coffee Mug, Tiffin 580, Vegan Bottle",1,8,5,3,22,16,0,1,8,64
+115,"Drinking Glass, Tiffin 370, Tiffin 370",4,14,14,3,8,7,9,5,0,64
+116,"Lunch Bag, Lunch Bag, Lunch Bag",4,4,6,12,10,8,8,0,10,62
+117,"Glass Bottle, Glass Bottle, Jar 1000",5,6,12,14,13,5,3,2,1,61
+118,"Bowl 250, Bowl 250, Bowl 500",0,0,7,10,2,0,0,15,26,60
+119,"Bowl 950, Coffee Mug, Glass Bottle",0,0,1,8,12,27,5,4,3,60
+120,"Coffee Mug, Coffee Mug, Drinking Glass",0,3,6,10,18,9,9,5,0,60
+121,"Bowl 500, Coffee Mug, Glass Bottle",0,0,8,12,10,13,9,4,3,59
+122,"Tiffin 580, Vegan Bottle, Vegan Bottle",6,11,15,5,6,13,0,0,2,58
+123,"Coffee Mug, Jar 1000, Jar 1000",0,0,7,21,9,9,4,3,4,57
+124,"Glass Bottle, Glass Bottle, Lunch Bag",1,0,17,10,14,10,3,0,2,57
+125,"Bowl 1600, Bowl 950, Tiffin 580",0,0,1,1,6,10,19,14,4,55
+126,"Bowl 500, Coffee Mug, Tiffin 520",0,0,0,0,14,21,4,8,8,55
+127,"Bowl 500, Jar 1000, Jar 1000",0,0,3,9,1,9,10,8,14,54
+128,"Bowl 500, Coffee Mug, Tiffin 580",0,0,2,0,9,8,13,11,10,53
+129,"Glass Bottle, Jar 1000, Tiffin 580",5,6,6,2,7,8,6,8,4,52
+130,"Bowl 1600, Tiffin 580, Tiffin 580",0,0,5,0,3,10,15,16,2,51
+131,"Bowl 500, Tiffin 370, Tiffin 370",0,0,8,1,3,7,17,7,8,51
+132,"Coffee Mug, Vegan Bottle, Vegan Bottle",0,10,7,8,17,5,0,0,4,51
+133,"Jar 1000, Jar 1000, Tiffin 520",4,0,1,0,4,10,3,14,15,51
+134,"Bowl 500, Bowl 500, Coffee Mug",0,0,7,10,5,14,5,3,6,50
+135,"Coffee Mug, Glass Bottle, Lunch Bag",0,0,3,15,15,8,7,0,2,50
+136,"Coffee Mug, Glass Bottle, Jar 1000",0,1,5,12,12,10,4,3,2,49
+137,"Bowl 250, Glass Bottle, Tiffin 320",4,2,4,25,7,0,0,3,2,47
+138,"Bowl 950, Glass Bottle, Tiffin 520",5,1,1,1,14,16,4,1,3,46
+139,"Bowl 950, Coffee Mug, Coffee Mug",0,2,1,0,5,10,11,15,1,45
+140,"Jar 1000, Jar 450, Jar 450",4,3,2,10,7,6,2,7,4,45
+141,"Bowl 500, Coffee Mug, Tiffin 370",0,0,5,2,6,16,11,3,1,44
+142,"Bowl 950, Tiffin 370, Tiffin 580",4,13,5,0,2,5,5,6,4,44
+143,"Bowl 1600, Coffee Mug, Glass Bottle",0,0,3,4,1,11,10,10,4,43
+144,"Bowl 500, Bowl 950, Tiffin 520",0,0,0,0,1,6,11,10,15,43
+145,"Coffee Mug, Tiffin 320, Tiffin 520",0,0,1,1,8,15,6,6,6,43
+146,"Glass Bottle, Tiffin 370, Vegan Bottle",2,7,17,1,4,9,0,1,2,43
+147,"Bowl 500, Jar 1000, Tiffin 520",0,0,1,2,6,8,7,11,7,42
+148,"Jar 450, Tiffin 320, Tiffin 370",1,9,10,0,1,5,4,8,4,42
+149,"Bowl 1600, Bowl 950, Glass Bottle",0,0,1,5,0,7,8,14,6,41
+150,"Bowl 250, Bowl 950, Bowl 950",1,21,4,0,0,0,1,4,10,41
+151,"Bowl 950, Bowl 950, Tiffin 370",1,15,6,1,0,5,3,5,5,41
+152,"Jar 1000, Jar 1000, Tiffin 370",0,9,10,1,0,4,8,6,3,41
+153,"Bowl 500, Bowl 500, Jar 1000",0,0,5,9,0,9,6,4,7,40
+154,"Bowl 500, Glass Bottle, Glass Bottle",0,0,7,10,7,12,2,2,0,40
+155,"Bowl 500, Tiffin 320, Tiffin 320",0,0,5,13,0,9,9,2,2,40
+156,"Glass Bottle, Tiffin 320, Tiffin 520",6,0,1,3,3,15,7,1,4,40
+157,"Bowl 950, Bowl 950, Tiffin 520",4,0,0,1,3,6,10,7,8,39
+158,"Bowl 950, Tiffin 520, Tiffin 580",6,0,0,0,1,3,7,16,6,39
+159,"Coffee Mug, Coffee Mug, Vegan Bottle",0,8,3,9,12,5,0,0,1,38
+160,"Curved Bottle, Curved Bottle, Curved Bottle",5,13,11,9,0,0,0,0,0,38
+161,"Drinking Glass, Tiffin 320, Tiffin 320",1,0,6,18,5,3,5,0,0,38
+162,"Glass Bottle, Jar 1000, Tiffin 370",3,10,14,0,4,4,0,2,1,38
+163,"Bowl 500, Coffee Mug, Coffee Mug",0,0,3,4,11,10,5,1,3,37
+164,"Glass Bottle 550, Tiffin 580, Tiffin 580",0,0,0,0,0,0,0,23,14,37
+165,"Bowl 500, Bowl 950, Coffee Mug",0,0,0,2,5,7,12,5,5,36
+166,"Coffee Mug, Lunch Bag, Tiffin 580",0,5,2,0,4,15,7,0,3,36
+167,"Drinking Glass, Tiffin 320, Tiffin 370",3,3,11,0,2,5,5,7,0,36
+168,"Bowl 500, Tiffin 320, Tiffin 520",0,0,0,0,2,4,9,11,9,35
+169,"Bowl 500, Tiffin 580, Tiffin 580",0,0,3,1,2,6,8,7,8,35
+170,"Bowl 950, Tiffin 320, Tiffin 370",2,11,9,0,1,3,2,6,1,35
+171,"Glass Bottle, Tiffin 320, Vegan Bottle",2,5,6,12,8,2,0,0,0,35
+172,"Bowl 250, Tiffin 320, Tiffin 580",2,11,5,0,0,0,0,10,6,34
+173,"Bowl 500, Glass Bottle, Tiffin 320",0,0,10,13,2,4,2,2,1,34
+174,"Bowl 950, Tiffin 580, Vegan Bottle",3,14,5,1,9,2,0,0,0,34
+175,"Curved Bottle, Glass Bottle, Vegan Bottle",4,11,12,7,0,0,0,0,0,34
+176,"Glass Bottle, Jar 450, Tiffin 320",1,2,4,13,8,3,2,0,1,34
+177,"Bowl 500, Bowl 500, Tiffin 320",0,0,2,15,1,6,2,3,4,33
+178,"Bowl 950, Coffee Mug, Tiffin 520",0,0,0,1,2,7,4,12,7,33
+179,"Bowl 950, Glass Bottle, Jar 1000",3,13,3,0,4,7,0,3,0,33
+180,"Lunch Bag, Tiffin 370, Tiffin 580",0,2,9,1,4,7,9,0,1,33
+181,"Tiffin 370, Tiffin 580, Vegan Bottle",0,7,13,1,7,3,0,1,1,33
+182,"Bowl 500, Bowl 950, Tiffin 580",0,0,4,0,4,7,5,3,9,32
+183,"Bowl 500, Tiffin 520, Tiffin 580",0,0,0,0,6,3,8,10,5,32
+184,"Glass Bottle, Jar 1000, Tiffin 320",1,2,6,10,9,2,0,2,0,32
+185,"Lunch Bag, Tiffin 580, Vegan Bottle",2,8,5,1,6,8,0,0,2,32
+186,"Bowl 500, Tiffin 370, Tiffin 580",0,0,1,0,3,3,9,6,9,31
+187,"Bowl 950, Tiffin 370, Tiffin 520",0,0,0,0,2,7,6,8,8,31
+188,"Container 900, Glass Bottle, Tiffin 580",1,8,7,2,2,1,4,2,4,31
+189,"Jar 1000, Jar 1000, Tiffin 580",3,4,4,0,3,2,3,8,4,31
+190,"Bowl 950, Bowl 950, Jar 1000",1,5,2,0,0,3,6,3,10,30
+191,"Jar 450, Tiffin 370, Tiffin 370",1,4,13,1,0,1,2,5,3,30
+192,"Bowl 250, Bowl 500, Tiffin 370",0,0,8,1,1,0,0,10,9,29
+193,"Bowl 500, Bowl 950, Tiffin 370",0,0,2,0,1,6,11,5,4,29
+194,"Bowl 950, Tiffin 520, Tiffin 520",2,0,1,0,1,5,9,6,5,29
+195,"Jar 1000, Tiffin 320, Tiffin 370",5,5,3,1,1,3,5,3,3,29
+196,"Jar 450, Jar 450, Tiffin 320",1,6,5,4,4,3,1,4,1,29
+197,"Bowl 1600, Bowl 950, Coffee Mug",0,0,0,1,1,8,7,8,3,28
+198,"Bowl 250, Bowl 500, Tiffin 320",0,0,8,13,0,0,0,3,4,28
+199,"Coffee Mug, Glass Bottle, Jar 450",0,0,1,5,12,5,4,1,0,28
+200,"Curved Bottle, Glass Bottle, Glass Bottle",2,7,12,7,0,0,0,0,0,28
+201,"Drinking Glass, Glass Bottle, Jar 1000",0,2,8,7,8,1,2,0,0,28
+202,"Jar 450, Jar 450, Tiffin 370",0,5,4,0,1,7,5,3,3,28
+203,"Bowl 1600, Coffee Mug, Tiffin 580",0,0,1,1,1,4,9,9,2,27
+204,"Bowl 250, Coffee Mug, Tiffin 320",0,1,4,14,5,0,0,3,0,27
+205,"Container 900, Container 900, Tiffin 580",1,5,1,1,3,2,4,8,2,27
+206,"Jar 450, Tiffin 320, Tiffin 320",0,0,1,11,6,2,3,4,0,27
+207,"Bowl 1600, Bowl 1600, Bowl 500",0,0,6,9,3,1,3,3,1,26
+208,"Bowl 500, Bowl 500, Glass Bottle",0,0,5,9,3,0,2,4,3,26
+209,"Bowl 500, Glass Bottle, Tiffin 370",0,0,12,0,5,7,2,0,0,26
+210,"Coffee Mug, Coffee Mug, Jar 1000",0,0,0,7,10,2,2,3,2,26
+211,"Container 900, Tiffin 580, Tiffin 580",3,6,7,0,1,4,1,4,0,26
+212,"Jar 1000, Tiffin 520, Tiffin 520",0,0,0,0,3,6,7,7,3,26
+213,"Lunch Bag, Tiffin 520, Tiffin 580",0,0,0,0,4,9,9,0,4,26
+214,"Bowl 950, Jar 1000, Jar 1000",2,7,0,0,0,3,3,2,8,25
+215,"Coffee Mug, Drinking Glass, Vegan Bottle",0,1,2,8,8,6,0,0,0,25
+216,"Glass Bottle, Jar 1000, Jar 450",1,7,4,1,7,3,0,2,0,25
+217,"Bowl 950, Tiffin 370, Tiffin 370",2,8,2,0,0,2,4,2,4,24
+218,"Coffee Mug, Drinking Glass, Drinking Glass",0,0,1,8,8,3,4,0,0,24
+219,"Glass Bottle 550, Tiffin 520, Tiffin 580",0,0,0,0,0,0,0,15,9,24
+220,"Glass Bottle, Lunch Bag, Vegan Bottle",1,3,6,5,6,1,0,0,2,24
+221,"Bowl 250, Tiffin 370, Tiffin 370",1,5,4,0,0,0,0,8,5,23
+222,"Bowl 500, Coffee Mug, Tiffin 320",0,0,1,9,1,4,2,3,3,23
+223,"Bowl 950, Tiffin 320, Tiffin 580",1,9,1,1,1,1,4,3,2,23
+224,"Coffee Mug, Curved Bottle, Glass Bottle",3,5,9,6,0,0,0,0,0,23
+225,"Coffee Mug, Tiffin 320, Vegan Bottle",0,0,3,13,5,2,0,0,0,23
+226,"Tiffin 320, Tiffin 370, Vegan Bottle",1,7,10,0,2,1,0,0,2,23
+227,"Coffee Mug, Glass Bottle, Glass Bottle 550",0,0,0,0,0,0,0,16,6,22
+228,"Jar 1000, Tiffin 370, Tiffin 370",1,7,3,0,1,1,3,4,2,22
+229,"Tiffin 520, Tiffin 580, Vegan Bottle",3,0,2,0,4,8,0,0,5,22
+230,"Bowl 1600, Bowl 1600, Coffee Mug",0,0,3,7,0,5,1,3,2,21
+231,"Bowl 500, Bowl 950, Glass Bottle",0,0,1,5,3,10,1,1,0,21
+232,"Bowl 500, Tiffin 320, Tiffin 580",0,0,2,3,0,2,6,5,3,21
+233,"Coffee Mug, Container 600, Glass Bottle",0,0,2,9,5,5,0,0,0,21
+234,"Container 600, Container 600, Glass Bottle",2,6,0,7,5,1,0,0,0,21
+235,"Glass Bottle 550, Tiffin 370, Tiffin 580",0,0,0,0,0,0,0,15,6,21
+236,"Bowl 250, Glass Bottle, Tiffin 370",1,6,10,0,0,0,0,1,2,20
+237,"Bowl 250, Jar 450, Tiffin 320",0,1,2,8,1,0,0,4,4,20
+238,"Drinking Glass, Drinking Glass, Tiffin 370",0,5,4,0,1,2,5,3,0,20
+239,"Glass Bottle, Lunch Bag, Tiffin 320",4,3,1,5,7,0,0,0,0,20
+240,"Bowl 1600, Glass Bottle, Tiffin 370",0,0,2,0,3,3,4,6,1,19
+241,"Container 900, Container 900, Glass Bottle",1,2,1,4,2,3,1,3,2,19
+242,"Drinking Glass, Vegan Bottle, Vegan Bottle",2,2,2,6,4,3,0,0,0,19
+243,"Glass Bottle, Glass Bottle 550, Glass Bottle 550",0,1,0,0,0,0,0,12,6,19
+244,"Glass Bottle, Glass Bottle 550, Tiffin 580",0,0,0,0,0,0,0,9,10,19
+245,"Glass Bottle, Jar 450, Tiffin 370",0,5,9,2,1,1,1,0,0,19
+246,"Jar 450, Tiffin 370, Tiffin 520",1,0,0,0,4,2,4,3,5,19
+247,"Tiffin 320, Tiffin 320, Vegan Bottle",0,3,4,7,5,0,0,0,0,19
+248,"Tiffin 320, Tiffin 580, Vegan Bottle",1,8,4,2,1,3,0,0,0,19
+249,"Bowl 250, Bowl 950, Tiffin 370",2,13,0,0,0,0,0,3,0,18
+250,"Bowl 500, Bowl 950, Jar 1000",0,0,0,0,3,2,2,6,5,18
+251,"Bowl 500, Bowl 950, Tiffin 320",0,0,2,1,2,2,4,3,4,18
+252,"Bowl 500, Glass Bottle, Tiffin 520",0,0,1,0,5,6,1,3,2,18
+253,"Glass Bottle, Glass Bottle, Jar 450",2,1,3,4,7,1,0,0,0,18
+254,"Glass Bottle, Jar 450, Tiffin 580",0,3,2,0,4,2,3,3,1,18
+255,"Glass Bottle, Lunch Bag, Tiffin 370",2,4,3,1,1,7,0,0,0,18
+256,"Lunch Bag, Vegan Bottle, Vegan Bottle",0,3,3,3,7,0,0,0,2,18
+257,"Coffee Mug, Curved Bottle, Vegan Bottle",0,12,2,3,0,0,0,0,0,17
+258,"Coffee Mug, Drinking Glass, Tiffin 320",0,0,2,10,2,2,1,0,0,17
+259,"Curved Bottle, Curved Bottle, Vegan Bottle",4,4,3,6,0,0,0,0,0,17
+260,"Lunch Bag, Tiffin 320, Tiffin 320",0,0,4,8,4,0,0,0,1,17
+261,"Bowl 1600, Bowl 250, Bowl 500",0,0,0,9,0,0,0,3,4,16
+262,"Bowl 1600, Tiffin 370, Tiffin 580",0,0,0,1,2,2,2,4,5,16
+263,"Bowl 250, Bowl 250, Tiffin 370",1,5,2,0,0,0,0,3,5,16
+264,"Bowl 500, Bowl 500, Jar 450",0,0,1,3,0,4,5,1,2,16
+265,"Bowl 950, Glass Bottle, Tiffin 320",2,8,0,0,2,3,0,0,1,16
+266,"Bowl 950, Jar 1000, Tiffin 580",2,1,0,0,1,2,6,2,2,16
+267,"Coffee Mug, Drinking Glass, Tiffin 580",0,0,3,1,3,2,5,2,0,16
+268,"Coffee Mug, Jar 1000, Tiffin 520",0,0,0,0,6,2,3,3,2,16
+269,"Coffee Mug, Tiffin 370, Vegan Bottle",1,1,3,1,4,5,0,0,1,16
+270,"Container 600, Glass Bottle, Glass Bottle",0,2,3,3,5,3,0,0,0,16
+271,"Glass Bottle, Jar 450, Jar 450",2,1,1,2,4,2,2,2,0,16
+272,"Jar 1000, Tiffin 370, Tiffin 520",3,0,0,0,1,1,6,2,3,16
+273,"Bowl 1600, Bowl 500, Bowl 500",0,0,1,7,1,2,1,2,1,15
+274,"Bowl 1600, Bowl 500, Tiffin 580",0,0,2,2,0,2,2,4,3,15
+275,"Bowl 250, Coffee Mug, Glass Bottle",0,1,1,10,2,0,0,1,0,15
+276,"Bowl 250, Glass Bottle, Glass Bottle",1,0,3,7,2,0,0,0,2,15
+277,"Bowl 250, Tiffin 370, Tiffin 580",1,4,2,0,0,0,0,6,2,15
+278,"Bowl 500, Glass Bottle, Jar 1000",0,0,2,6,0,2,2,3,0,15
+279,"Bowl 500, Jar 1000, Tiffin 370",0,0,5,0,1,5,1,1,2,15
+280,"Coffee Mug, Coffee Mug, Jar 450",1,0,0,4,4,4,1,0,1,15
+281,"Coffee Mug, Jar 450, Jar 450",0,0,2,2,6,2,2,0,1,15
+282,"Jar 1000, Jar 1000, Tiffin 320",0,1,2,6,3,0,1,0,2,15
+283,"Bowl 250, Bowl 250, Glass Bottle",0,2,2,8,0,0,0,1,1,14
+284,"Bowl 500, Bowl 500, Tiffin 580",0,0,0,0,1,2,4,4,3,14
+285,"Bowl 500, Jar 450, Tiffin 320",0,0,0,1,2,4,4,2,1,14
+286,"Bowl 500, Jar 450, Tiffin 520",0,0,0,0,1,1,7,1,4,14
+287,"Bowl 950, Tiffin 320, Tiffin 320",1,4,3,0,0,3,1,0,2,14
+288,"Coffee Mug, Coffee Mug, Glass Bottle 550",0,0,0,0,0,0,0,6,8,14
+289,"Coffee Mug, Glass Bottle 550, Glass Bottle 550",0,0,0,0,0,0,0,9,5,14
+290,"Curved Bottle, Vegan Bottle, Vegan Bottle",4,4,3,3,0,0,0,0,0,14
+291,"Lunch Bag, Tiffin 320, Tiffin 580",0,3,3,0,2,2,1,0,3,14
+292,"Tiffin 370, Tiffin 370, Vegan Bottle",1,5,3,0,4,1,0,0,0,14
+293,"Bowl 1600, Bowl 1600, Vegan Bottle",0,0,4,2,3,1,0,1,2,13
+294,"Bowl 1600, Tiffin 580, Vegan Bottle",0,0,3,0,5,4,0,1,0,13
+295,"Bowl 250, Bowl 950, Tiffin 580",1,5,1,0,0,0,0,2,4,13
+296,"Bowl 250, Tiffin 370, Tiffin 520",1,0,0,0,0,0,0,5,7,13
+297,"Bowl 500, Bowl 950, Jar 450",0,0,0,1,1,6,2,0,3,13
+298,"Bowl 950, Glass Bottle, Vegan Bottle",3,3,2,0,2,3,0,0,0,13
+299,"Bowl 950, Jar 1000, Tiffin 520",0,0,0,0,1,3,2,5,2,13
+300,"Container 1200, Glass Bottle, Tiffin 580",3,0,1,0,0,4,5,0,0,13
+301,"Curved Bottle, Curved Bottle, Glass Bottle",1,4,7,1,0,0,0,0,0,13
+302,"Curved Bottle, Tiffin 580, Vegan Bottle",2,6,4,1,0,0,0,0,0,13
+303,"Glass Bottle, Jar 1000, Tiffin 520",1,0,1,0,2,1,2,2,4,13
+304,"Bowl 1600, Tiffin 520, Tiffin 580",0,0,2,0,0,1,2,4,3,12
+305,"Bowl 250, Bowl 250, Coffee Mug",0,0,3,6,1,0,0,1,1,12
+306,"Bowl 250, Glass Bottle, Tiffin 580",0,2,0,1,0,0,0,4,5,12
+307,"Bowl 250, Tiffin 580, Tiffin 580",0,2,2,0,0,0,0,5,3,12
+308,"Bowl 500, Jar 450, Tiffin 370",0,0,3,0,1,2,4,0,2,12
+309,"Bowl 950, Coffee Mug, Tiffin 370",0,0,0,0,1,5,3,2,1,12
+310,"Bowl 950, Vegan Bottle, Vegan Bottle",3,3,3,0,2,1,0,0,0,12
+311,"Coffee Mug, Coffee Mug, Lunch Bag",0,1,0,4,0,4,3,0,0,12
+312,"Coffee Mug, Drinking Glass, Tiffin 370",0,0,2,1,2,5,1,1,0,12
+313,"Coffee Mug, Jar 450, Tiffin 370",0,0,1,0,2,1,2,5,1,12
+314,"Coffee Mug, Lunch Bag, Tiffin 370",0,0,1,2,1,2,4,0,2,12
+315,"Coffee Mug, Lunch Bag, Vegan Bottle",0,0,1,6,4,1,0,0,0,12
+316,"Container 600, Glass Bottle, Tiffin 370",1,1,9,0,0,0,0,1,0,12
+317,"Glass Bottle, Glass Bottle",9,0,2,1,0,0,0,0,0,12
+318,"Glass Bottle, Jar 1000, Vegan Bottle",0,3,2,2,3,1,0,0,1,12
+319,"Bowl 1600, Bowl 1600, Jar 1000",0,0,2,4,0,0,1,3,1,11
+320,"Bowl 1600, Bowl 950, Jar 1000",0,0,1,0,0,0,3,3,4,11
+321,"Bowl 250, Bowl 250, Bowl 950",3,2,0,2,0,0,0,0,4,11
+322,"Bowl 250, Bowl 500, Coffee Mug",0,0,1,1,0,0,0,4,5,11
+323,"Bowl 250, Bowl 950, Glass Bottle",4,2,2,0,0,0,0,2,1,11
+324,"Bowl 250, Jar 1000, Tiffin 320",0,0,1,5,1,0,0,3,1,11
+325,"Bowl 500, Coffee Mug, Jar 1000",0,0,4,2,1,1,0,1,2,11
+326,"Bowl 500, Jar 1000, Jar 450",0,0,1,2,1,2,1,1,3,11
+327,"Bowl 950, Bowl 950, Lunch Bag",1,5,1,0,2,0,1,0,1,11
+328,"Bowl 950, Bowl 950, Tiffin 320",1,4,3,0,0,0,1,0,2,11
+329,"Bowl 950, Bowl 950, Vegan Bottle",1,5,2,0,3,0,0,0,0,11
+330,"Coffee Mug, Glass Bottle 550, Tiffin 370",0,0,0,0,0,0,0,6,5,11
+331,"Coffee Mug, Jar 1000, Tiffin 370",0,0,2,0,2,2,0,1,4,11
+332,"Coffee Mug, Jar 450, Tiffin 320",0,0,2,6,0,2,0,0,1,11
+333,"Coffee Mug, Jar 450, Tiffin 580",0,0,0,0,2,2,4,3,0,11
+334,"Coffee Mug, Lunch Bag, Tiffin 320",0,0,1,8,1,0,1,0,0,11
+335,"Container 1200, Container 1200, Tiffin 580",2,5,3,0,0,0,1,0,0,11
+336,"Container 250, Container 250, Tiffin 320",0,0,1,3,2,1,2,1,1,11
+337,"Container 250, Tiffin 320, Tiffin 370",1,0,5,0,1,1,2,0,1,11
+338,"Container 900, Tiffin 580, Vegan Bottle",2,4,3,0,1,1,0,0,0,11
+339,"Drinking Glass, Glass Bottle, Tiffin 520",1,0,0,1,4,4,0,1,0,11
+340,"Drinking Glass, Jar 1000, Jar 1000",0,2,2,3,0,2,0,2,0,11
+341,"Drinking Glass, Tiffin 370, Tiffin 580",2,1,3,0,1,1,2,1,0,11
+342,"Glass Bottle 550, Tiffin 320, Tiffin 580",0,0,0,0,0,0,0,5,6,11
+343,"Jar 1000, Jar 1000, Vegan Bottle",1,2,4,0,1,1,0,0,2,11
+344,"Jar 1000, Tiffin 320, Tiffin 320",0,1,0,3,2,0,1,3,1,11
+345,"Bowl 1600, Bowl 950, Tiffin 520",0,0,0,0,1,3,1,4,1,10
+346,"Bowl 250, Bowl 250, Jar 450",0,2,0,1,2,0,0,3,2,10
+347,"Bowl 250, Bowl 500, Tiffin 520",0,0,0,0,1,0,1,6,2,10
+348,"Bowl 250, Coffee Mug, Tiffin 580",0,1,1,0,0,0,1,5,2,10
+349,"Bowl 250, Jar 1000, Jar 1000",0,2,3,3,0,0,0,1,1,10
+350,"Bowl 250, Jar 450, Tiffin 370",1,4,0,0,0,0,1,3,1,10
+351,"Bowl 500, Coffee Mug, Jar 450",0,0,0,2,2,5,0,1,0,10
+352,"Bowl 950, Drinking Glass, Glass Bottle",4,1,1,2,0,2,0,0,0,10
+353,"Bowl 950, Lunch Bag, Tiffin 580",0,3,2,1,0,0,3,0,1,10
+354,"Bowl 950, Tiffin 320, Tiffin 520",2,0,0,0,0,2,3,0,3,10
+355,"Coffee Mug, Jar 450, Tiffin 520",0,0,0,1,1,6,0,0,2,10
+356,"Container 250, Tiffin 320, Tiffin 320",1,0,1,1,3,1,1,2,0,10
+357,"Drinking Glass, Tiffin 580, Tiffin 580",0,2,2,0,3,1,1,1,0,10
+358,"Glass Bottle, Lunch Bag, Lunch Bag",1,0,3,4,1,0,0,0,1,10
+359,"Lunch Bag, Tiffin 320, Tiffin 370",0,3,2,0,1,3,1,0,0,10
+360,"Lunch Bag, Tiffin 370, Tiffin 520",3,0,0,0,2,2,3,0,0,10
+361,"Tiffin 320, Vegan Bottle, Vegan Bottle",1,2,1,3,2,1,0,0,0,10
+362,"Tiffin Lid 580, Tiffin Lid 580, Tiffin Lid 580",0,0,0,0,3,1,0,5,1,10
+363,"Bowl 1600, Glass Bottle, Tiffin 520",0,0,0,0,0,1,4,4,0,9
+364,"Bowl 1600, Lunch Bag, Tiffin 580",0,0,2,0,1,5,0,0,1,9
+365,"Bowl 250, Bowl 500, Tiffin 580",0,0,0,0,0,0,0,6,3,9
+366,"Bowl 250, Coffee Mug, Coffee Mug",0,0,3,2,1,0,0,2,1,9
+367,"Bowl 250, Coffee Mug, Tiffin 370",0,0,4,0,0,0,1,3,1,9
+368,"Bowl 250, Glass Bottle, Jar 1000",0,0,1,4,1,0,0,2,1,9
+369,"Bowl 500, Bowl 500, Drinking Glass",0,0,2,1,1,2,3,0,0,9
+370,"Bowl 500, Jar 1000, Tiffin 320",0,0,1,4,0,2,1,0,1,9
+371,"Bowl 500, Jar 450, Jar 450",0,0,0,1,1,1,1,3,2,9
+372,"Bowl 950, Container 900, Tiffin 580",1,2,0,0,0,1,1,4,0,9
+373,"Coffee Mug, Coffee Mug, Curved Bottle",0,4,3,2,0,0,0,0,0,9
+374,"Coffee Mug, Drinking Glass, Tiffin 520",0,0,0,0,3,3,3,0,0,9
+375,"Container 600, Glass Bottle, Jar 1000",1,4,1,3,0,0,0,0,0,9
+376,"Container 600, Glass Bottle, Tiffin 320",0,2,1,5,1,0,0,0,0,9
+377,"Curved Bottle, Glass Bottle, Tiffin 580",3,3,2,1,0,0,0,0,0,9
+378,"Drinking Glass, Glass Bottle, Lunch Bag",1,1,1,2,2,1,1,0,0,9
+379,"Drinking Glass, Tiffin 320, Tiffin 580",2,3,1,0,0,1,1,1,0,9
+380,"Drinking Glass, Tiffin 320, Vegan Bottle",0,2,2,3,2,0,0,0,0,9
+381,"Glass Bottle 550, Glass Bottle 550, Tiffin 580",0,0,0,0,0,0,0,4,5,9
+382,"Glass Bottle, Tiffin 520, Vegan Bottle",0,0,0,0,2,7,0,0,0,9
+383,"Jar 1000, Tiffin 580, Tiffin 580",0,3,0,0,2,0,1,1,2,9
+384,"Bowl 1600, Coffee Mug, Coffee Mug",0,0,1,1,1,1,1,2,1,8
+385,"Bowl 1600, Glass Bottle, Jar 1000",0,0,1,1,0,1,2,2,1,8
+386,"Bowl 1600, Jar 1000, Tiffin 580",0,0,1,0,0,0,3,3,1,8
+387,"Bowl 1600, Tiffin 320, Tiffin 580",0,0,1,2,0,2,0,3,0,8
+388,"Bowl 250, Coffee Mug, Jar 450",0,0,0,1,4,0,0,2,1,8
+389,"Bowl 250, Tiffin 320, Tiffin 520",0,1,0,0,0,0,0,3,4,8
+390,"Bowl 950, Coffee Mug, Jar 1000",0,1,0,0,0,2,2,2,1,8
+391,"Bowl 950, Jar 450, Jar 450",0,2,0,0,0,2,0,0,4,8
+392,"Coffee Mug, Drinking Glass, Jar 1000",0,0,0,2,6,0,0,0,0,8
+393,"Coffee Mug, Jar 1000, Tiffin 320",0,0,2,4,1,1,0,0,0,8
+394,"Coffee Mug, Jar 1000, Tiffin 580",0,0,0,0,0,4,2,1,1,8
+395,"Coffee Mug, Lunch Bag, Tiffin 520",0,0,0,0,2,3,3,0,0,8
+396,"Coffee Mug, Tiffin 520, Vegan Bottle",0,0,0,1,5,1,0,0,1,8
+397,"Container 900, Jar 1000, Jar 1000",0,2,1,1,0,0,1,1,2,8
+398,"Drinking Glass, Drinking Glass, Tiffin 320",0,0,1,3,2,0,0,2,0,8
+399,"Glass Bottle, Glass Bottle 550, Tiffin 370",0,0,0,0,0,0,0,3,5,8
+400,"Jar 1000, Tiffin 370, Tiffin 580",0,1,1,0,1,0,1,2,2,8
+401,"Lunch Bag, Lunch Bag, Tiffin 580",0,1,1,0,2,0,3,0,1,8
+402,"Lunch Bag, Tiffin 370, Tiffin 370",1,2,1,1,1,1,1,0,0,8
+403,"Tiffin 370, Vegan Bottle, Vegan Bottle",0,2,4,0,0,2,0,0,0,8
+404,"Bowl 1600, Bowl 500, Glass Bottle",0,0,0,2,0,2,2,1,0,7
+405,"Bowl 1600, Container 1200, Glass Bottle",0,0,0,2,0,1,4,0,0,7
+406,"Bowl 250, Container 250, Tiffin 320",0,0,1,3,1,0,0,1,1,7
+407,"Bowl 250, Drinking Glass, Tiffin 370",1,3,2,0,0,0,0,1,0,7
+408,"Bowl 950, Bowl 950, Drinking Glass",1,2,1,0,1,1,0,1,0,7
+409,"Bowl 950, Bowl 950, Jar 450",0,1,1,0,0,0,2,0,3,7
+410,"Bowl 950, Coffee Mug, Drinking Glass",1,0,0,0,0,1,2,3,0,7
+411,"Bowl 950, Container 600, Glass Bottle",1,2,0,3,0,1,0,0,0,7
+412,"Coffee Mug, Coffee Mug, Container 600",1,0,2,3,1,0,0,0,0,7
+413,"Coffee Mug, Container 900, Glass Bottle",0,0,0,2,0,0,2,3,0,7
+414,"Coffee Mug, Container 900, Tiffin 580",0,2,1,0,0,1,2,1,0,7
+415,"Coffee Mug, Curved Bottle, Curved Bottle",0,2,3,2,0,0,0,0,0,7
+416,"Coffee Mug, Glass Bottle 550, Tiffin 320",0,0,0,0,0,0,0,6,1,7
+417,"Coffee Mug, Jar 1000, Jar 450",0,0,0,3,3,1,0,0,0,7
+418,"Coffee Mug, Jar 1000, Vegan Bottle",0,1,0,3,1,0,0,0,2,7
+419,"Container 1200, Container 1200, Glass Bottle",2,1,2,2,0,0,0,0,0,7
+420,"Container 250, Jar 1000, Jar 1000",0,1,0,1,3,0,1,0,1,7
+421,"Container 900, Glass Bottle, Glass Bottle",0,0,4,0,1,1,0,1,0,7
+422,"Curved Bottle, Drinking Glass, Vegan Bottle",2,1,1,2,1,0,0,0,0,7
+423,"Curved Bottle, Glass Bottle, Tiffin 320",0,1,2,4,0,0,0,0,0,7
+424,"Drinking Glass, Drinking Glass, Tiffin 580",0,1,2,0,2,1,1,0,0,7
+425,"Drinking Glass, Drinking Glass, Vegan Bottle",0,1,2,1,2,1,0,0,0,7
+426,"Drinking Glass, Glass Bottle, Jar 450",0,0,2,0,4,1,0,0,0,7
+427,"Drinking Glass, Jar 1000, Tiffin 370",0,3,2,0,0,0,1,1,0,7
+428,"Drinking Glass, Jar 450, Jar 450",1,0,1,2,1,2,0,0,0,7
+429,"Glass Bottle 550, Tiffin 320, Tiffin 320",0,0,0,0,0,0,0,6,1,7
+430,"Jar 450, Tiffin 320, Tiffin 580",0,1,0,0,0,2,2,2,0,7
+431,"Lunch Bag, Tiffin 320, Vegan Bottle",0,0,0,4,3,0,0,0,0,7
+432,"Lunch Bag, Tiffin 520, Tiffin 520",0,0,0,1,4,1,1,0,0,7
+433,"Bowl 1600, Container 1200, Container 1200",0,0,0,2,2,2,0,0,0,6
+434,"Bowl 1600, Jar 1000, Jar 1000",0,0,0,0,0,0,2,2,2,6
+435,"Bowl 250, Bowl 500, Jar 1000",0,0,1,0,0,0,0,2,3,6
+436,"Bowl 250, Bowl 500, Jar 450",0,0,3,0,0,0,0,3,0,6
+437,"Bowl 250, Glass Bottle, Tiffin 520",2,0,1,0,1,0,0,1,1,6
+438,"Bowl 250, Jar 1000, Tiffin 370",1,2,0,0,0,0,0,1,2,6
+439,"Bowl 500, Container 250, Tiffin 370",0,0,0,0,0,1,2,2,1,6
+440,"Bowl 500, Drinking Glass, Tiffin 320",0,0,1,3,0,0,2,0,0,6
+441,"Bowl 500, Glass Bottle, Vegan Bottle",0,0,1,2,2,0,0,0,1,6
+442,"Bowl 500, Jar 450, Tiffin 580",0,0,0,0,1,2,3,0,0,6
+443,"Bowl 950, Bowl 950, Container 600",0,2,0,0,0,2,2,0,0,6
+444,"Bowl 950, Glass Bottle, Lunch Bag",1,3,1,0,0,1,0,0,0,6
+445,"Coffee Mug, Curved Bottle, Tiffin 580",1,2,3,0,0,0,0,0,0,6
+446,"Container 1200, Glass Bottle, Glass Bottle",0,1,1,0,0,2,2,0,0,6
+447,"Container 250, Container 250, Jar 1000",1,0,0,1,0,0,1,1,2,6
+448,"Container 250, Container 250, Jar 450",0,0,1,1,0,0,1,2,1,6
+449,"Container 250, Glass Bottle, Glass Bottle",0,0,2,0,1,0,1,1,1,6
+450,"Container 250, Glass Bottle, Tiffin 320",1,0,0,1,2,1,0,1,0,6
+451,"Container 600, Glass Bottle, Tiffin 580",2,0,2,1,1,0,0,0,0,6
+452,"Curved Bottle, Curved Bottle, Tiffin 580",1,2,2,1,0,0,0,0,0,6
+453,"Curved Bottle, Drinking Glass, Glass Bottle",2,0,1,2,1,0,0,0,0,6
+454,"Curved Bottle, Tiffin 320, Tiffin 580",1,1,4,0,0,0,0,0,0,6
+455,"Drinking Glass, Drinking Glass, Jar 1000",1,0,1,3,0,1,0,0,0,6
+456,"Drinking Glass, Jar 1000, Tiffin 320",0,0,1,4,0,0,1,0,0,6
+457,"Drinking Glass, Jar 450, Tiffin 370",1,3,0,0,0,0,2,0,0,6
+458,"Glass Bottle 550, Tiffin 370, Tiffin 370",0,0,0,0,0,0,0,3,3,6
+459,"Glass Bottle, Jar 1000, Lunch Bag",0,1,0,3,2,0,0,0,0,6
+460,"Jar 1000, Jar 450, Tiffin 520",0,0,0,0,0,0,4,1,1,6
+461,"Jar 1000, Tiffin 320, Tiffin 520",0,0,1,1,0,1,1,0,2,6
+462,"Jar 1000, Tiffin 320, Tiffin 580",0,1,1,1,1,0,1,0,1,6
+463,"Jar 1000, Tiffin 520, Tiffin 580",0,0,0,0,1,0,2,3,0,6
+464,"Jar 450, Tiffin 320, Tiffin 520",0,0,1,0,0,0,2,2,1,6
+465,"Jar 450, Tiffin 370, Tiffin 580",0,2,0,0,0,1,0,1,2,6
+466,"Jar 450, Tiffin 520, Tiffin 520",0,0,0,0,0,0,1,2,3,6
+467,"Jar 450, Tiffin 580, Tiffin 580",0,2,2,0,1,0,0,0,1,6
+468,"Lunch Bag, Tiffin 370, Vegan Bottle",0,0,3,0,1,2,0,0,0,6
+469,"Bowl 1600, Bowl 1600, Glass Bottle 550",0,0,0,0,0,0,0,4,1,5
+470,"Bowl 1600, Bowl 1600, Lunch Bag",0,0,2,1,0,0,1,0,1,5
+471,"Bowl 1600, Bowl 1600, Tiffin 370",0,0,1,1,1,1,1,0,0,5
+472,"Bowl 1600, Bowl 500, Coffee Mug",0,0,0,3,0,1,0,1,0,5
+473,"Bowl 1600, Container 900, Tiffin 580",0,0,1,0,0,2,2,0,0,5
+474,"Bowl 1600, Glass Bottle, Tiffin 320",0,0,0,4,0,0,0,0,1,5
+475,"Bowl 1600, Glass Bottle, Vegan Bottle",0,0,1,2,0,1,0,0,1,5
+476,"Bowl 250, Bowl 250, Tiffin 520",1,0,0,1,0,0,0,1,2,5
+477,"Bowl 250, Bowl 950, Tiffin 320",1,1,0,0,0,0,0,2,1,5
+478,"Bowl 250, Coffee Mug, Tiffin 520",0,0,1,0,1,0,0,1,2,5
+479,"Bowl 250, Tiffin 320, Vegan Bottle",0,1,2,2,0,0,0,0,0,5
+480,"Bowl 500, Drinking Glass, Drinking Glass",0,0,0,1,0,0,0,4,0,5
+481,"Bowl 500, Drinking Glass, Tiffin 370",0,0,0,1,0,0,4,0,0,5
+482,"Bowl 500, Glass Bottle, Lunch Bag",0,0,1,2,0,0,1,0,1,5
+483,"Bowl 500, Tiffin 580, Vegan Bottle",0,0,1,0,0,2,0,0,2,5
+484,"Bowl 950, Coffee Mug, Lunch Bag",0,0,1,0,1,0,3,0,0,5
+485,"Bowl 950, Coffee Mug, Vegan Bottle",0,0,0,2,0,2,0,0,1,5
+486,"Bowl 950, Container 900, Glass Bottle",0,1,0,1,1,0,0,1,1,5
+487,"Bowl 950, Jar 1000, Jar 450",0,0,0,0,0,2,1,0,2,5
+488,"Bowl 950, Jar 1000, Tiffin 370",1,1,0,0,1,0,0,2,0,5
+489,"Coffee Mug, Coffee Mug, Container 1200",0,2,1,0,1,0,1,0,0,5
+490,"Coffee Mug, Container 900, Container 900",0,0,1,1,0,1,1,1,0,5
+491,"Container 1200, Container 1200, Container 900",1,3,0,0,0,1,0,0,0,5
+492,"Container 600, Container 600, Container 900",0,2,2,0,0,0,0,1,0,5
+493,"Container 600, Container 600, Tiffin 320",0,1,2,2,0,0,0,0,0,5
+494,"Container 600, Jar 1000, Jar 1000",0,1,4,0,0,0,0,0,0,5
+495,"Container 900, Glass Bottle, Vegan Bottle",1,0,0,2,1,1,0,0,0,5
+496,"Curved Bottle, Tiffin 320, Vegan Bottle",0,0,3,2,0,0,0,0,0,5
+497,"Curved Bottle, Tiffin 580, Tiffin 580",0,4,1,0,0,0,0,0,0,5
+498,"Drinking Glass, Tiffin 370, Tiffin 520",1,0,0,0,0,1,2,1,0,5
+499,"Glass Bottle 550, Jar 1000, Tiffin 580",0,0,0,0,0,0,0,3,2,5
+500,"Glass Bottle 550, Tiffin 320, Tiffin 370",0,0,0,0,0,0,0,4,1,5
+501,"Glass Bottle, Glass Bottle 550, Vegan Bottle",0,0,0,0,0,0,0,0,5,5
+502,"Glass Bottle, Lunch Bag, Tiffin 520",1,0,0,1,2,1,0,0,0,5
+503,"Jar 1000, Jar 1000, Lunch Bag",0,0,1,3,1,0,0,0,0,5
+504,"Jar 1000, Jar 450, Tiffin 320",0,1,1,2,1,0,0,0,0,5
+505,"Jar 1000, Jar 450, Tiffin 370",0,1,2,0,0,1,0,1,0,5
+506,"Jar 1000, Tiffin 320, Vegan Bottle",0,0,1,1,3,0,0,0,0,5
+507,"Jar 1000, Tiffin 580, Vegan Bottle",0,1,1,0,1,2,0,0,0,5
+508,"Lunch Bag, Tiffin 320, Tiffin 520",0,0,0,0,2,0,2,0,1,5
+509,"Tiffin 580, Tiffin 580",5,0,0,0,0,0,0,0,0,5
+510,"Bowl 1600, Bowl 1600, Container 1200",0,0,0,2,1,1,0,0,0,4
+511,"Bowl 1600, Bowl 1600, Curved Bottle",0,0,3,1,0,0,0,0,0,4
+512,"Bowl 1600, Bowl 250, Bowl 950",0,0,0,0,0,0,0,2,2,4
+513,"Bowl 1600, Bowl 250, Tiffin 370",0,0,1,0,0,0,1,2,0,4
+514,"Bowl 1600, Coffee Mug, Tiffin 370",0,0,1,0,1,1,1,0,0,4
+515,"Bowl 1600, Tiffin 320, Tiffin 370",0,0,1,0,0,0,0,2,1,4
+516,"Bowl 250, Bowl 250, Container 250",1,0,1,0,0,0,0,1,1,4
+517,"Bowl 250, Bowl 250, Drinking Glass",0,1,1,1,0,0,0,1,0,4
+518,"Bowl 250, Bowl 500, Glass Bottle",0,0,1,0,0,0,0,1,2,4
+519,"Bowl 250, Drinking Glass, Tiffin 320",0,0,2,2,0,0,0,0,0,4
+520,"Bowl 250, Glass Bottle 550, Tiffin 320",0,0,0,0,0,0,0,4,0,4
+521,"Bowl 250, Glass Bottle, Jar 450",0,0,0,2,1,0,0,1,0,4
+522,"Bowl 250, Jar 1000, Jar 450",0,2,0,0,1,0,1,0,0,4
+523,"Bowl 250, Jar 450, Jar 450",0,0,0,2,0,0,0,2,0,4
+524,"Bowl 250, Tiffin 520, Tiffin 580",0,0,0,0,0,0,0,1,3,4
+525,"Bowl 250, Tiffin 580, Vegan Bottle",1,2,1,0,0,0,0,0,0,4
+526,"Bowl 500, Bowl 500, Lunch Bag",0,0,0,0,1,2,1,0,0,4
+527,"Bowl 500, Bowl 950, Vegan Bottle",0,0,0,1,1,1,0,0,1,4
+528,"Bowl 500, Coffee Mug, Drinking Glass",0,0,0,2,0,0,2,0,0,4
+529,"Bowl 500, Coffee Mug, Glass Bottle 550",0,0,0,0,0,0,0,3,1,4
+530,"Bowl 500, Drinking Glass, Jar 1000",0,0,0,3,0,0,1,0,0,4
+531,"Bowl 500, Drinking Glass, Tiffin 520",0,0,0,0,1,1,2,0,0,4
+532,"Bowl 500, Glass Bottle, Jar 450",0,0,0,0,0,0,1,3,0,4
+533,"Bowl 500, Jar 1000, Tiffin 580",0,0,0,0,0,1,1,2,0,4
+534,"Bowl 500, Lunch Bag, Tiffin 580",0,0,0,0,0,2,1,0,1,4
+535,"Bowl 950, Bowl 950, Glass Bottle 550",0,0,0,0,0,0,0,2,2,4
+536,"Bowl 950, Container 600, Container 600",1,1,1,1,0,0,0,0,0,4
+537,"Bowl 950, Curved Bottle, Tiffin 580",1,1,2,0,0,0,0,0,0,4
+538,"Bowl 950, Lunch Bag, Lunch Bag",1,2,0,0,0,1,0,0,0,4
+539,"Coffee Mug, Jar 1000, Lunch Bag",0,0,0,0,2,0,1,1,0,4
+540,"Container 1200, Drinking Glass, Glass Bottle",1,0,0,2,1,0,0,0,0,4
+541,"Container 250, Container 250, Drinking Glass",0,1,1,0,0,1,0,1,0,4
+542,"Container 250, Container 250, Glass Bottle",0,0,0,0,1,1,1,0,1,4
+543,"Container 250, Container 250, Tiffin 370",0,0,0,0,0,0,3,0,1,4
+544,"Container 600, Container 600, Tiffin 520",0,0,0,0,1,1,0,2,0,4
+545,"Container 600, Container 900, Container 900",0,1,0,1,0,1,1,0,0,4
+546,"Container 600, Drinking Glass, Glass Bottle",0,0,0,4,0,0,0,0,0,4
+547,"Container 600, Jar 1000, Jar 450",0,0,0,1,2,0,1,0,0,4
+548,"Container 600, Jar 450, Jar 450",0,2,0,0,0,1,1,0,0,4
+549,"Container 600, Jar 450, Tiffin 320",0,2,0,2,0,0,0,0,0,4
+550,"Container 600, Tiffin 580, Tiffin 580",1,1,1,1,0,0,0,0,0,4
+551,"Container 900, Glass Bottle, Jar 1000",0,0,0,1,1,1,0,0,1,4
+552,"Container 900, Glass Bottle, Tiffin 370",0,0,1,1,0,0,0,1,1,4
+553,"Curved Bottle, Lunch Bag, Tiffin 580",0,3,1,0,0,0,0,0,0,4
+554,"Drinking Glass, Glass Bottle, Glass Bottle 550",0,0,0,0,0,0,0,4,0,4
+555,"Drinking Glass, Jar 1000, Jar 450",0,0,1,0,3,0,0,0,0,4
+556,"Drinking Glass, Tiffin 520, Tiffin 580",1,0,0,0,0,2,1,0,0,4
+557,"Glass Bottle 550, Glass Bottle 550, Tiffin 370",0,0,0,0,0,0,0,2,2,4
+558,"Glass Bottle 550, Jar 450, Tiffin 580",0,0,0,0,0,0,0,3,1,4
+559,"Glass Bottle, Glass Bottle 550, Tiffin 520",0,0,0,0,0,0,0,2,2,4
+560,"Glass Bottle, Tiffin 320",4,0,0,0,0,0,0,0,0,4
+561,"Jar 450, Jar 450, Tiffin 580",0,2,0,1,0,0,1,0,0,4
+562,"Tiffin 370, Tiffin 520, Vegan Bottle",1,0,0,0,1,2,0,0,0,4
+563,"Tiffin 520, Tiffin 520, Vegan Bottle",1,0,0,0,1,2,0,0,0,4
+564,"Bowl 1600, Bowl 1600, Container 900",0,0,3,0,0,0,0,0,0,3
+565,"Bowl 1600, Bowl 1600, Tiffin 520",0,0,0,0,0,0,2,1,0,3
+566,"Bowl 1600, Bowl 500, Tiffin 320",0,0,1,2,0,0,0,0,0,3
+567,"Bowl 1600, Bowl 500, Tiffin 370",0,0,0,0,0,0,0,1,2,3
+568,"Bowl 1600, Bowl 500, Vegan Bottle",0,0,1,2,0,0,0,0,0,3
+569,"Bowl 1600, Coffee Mug, Jar 1000",0,0,0,1,0,0,2,0,0,3
+570,"Bowl 1600, Coffee Mug, Lunch Bag",0,0,0,2,0,0,0,0,1,3
+571,"Bowl 1600, Container 1200, Tiffin 580",0,0,0,0,0,1,2,0,0,3
+572,"Bowl 1600, Container 900, Glass Bottle",0,0,0,1,0,1,0,1,0,3
+573,"Bowl 1600, Curved Bottle, Tiffin 580",0,0,3,0,0,0,0,0,0,3
+574,"Bowl 1600, Drinking Glass, Glass Bottle",0,0,0,1,0,0,0,2,0,3
+575,"Bowl 1600, Glass Bottle 550, Tiffin 580",0,0,0,0,0,0,0,3,0,3
+576,"Bowl 1600, Jar 1000, Tiffin 370",0,0,2,0,0,0,1,0,0,3
+577,"Bowl 1600, Lunch Bag, Vegan Bottle",0,0,0,1,0,1,0,0,1,3
+578,"Bowl 250, Bowl 250, Jar 1000",0,1,0,2,0,0,0,0,0,3
+579,"Bowl 250, Coffee Mug, Drinking Glass",0,0,2,1,0,0,0,0,0,3
+580,"Bowl 250, Container 600, Jar 1000",1,1,0,0,1,0,0,0,0,3
+581,"Bowl 250, Glass Bottle 550, Jar 1000",0,0,0,0,0,0,0,1,2,3
+582,"Bowl 250, Glass Bottle 550, Tiffin 580",0,0,0,0,0,0,0,2,1,3
+583,"Bowl 250, Jar 450, Tiffin 580",1,1,0,0,0,0,1,0,0,3
+584,"Bowl 500, Bowl 950, Container 600",0,0,0,1,0,0,0,2,0,3
+585,"Bowl 500, Bowl 950, Container 900",0,0,0,0,0,0,2,1,0,3
+586,"Bowl 500, Bowl 950, Glass Bottle 550",0,0,0,0,0,0,0,1,2,3
+587,"Bowl 500, Coffee Mug, Vegan Bottle",0,0,0,0,2,1,0,0,0,3
+588,"Bowl 500, Container 600, Glass Bottle",0,0,2,0,0,1,0,0,0,3
+589,"Bowl 500, Drinking Glass, Glass Bottle",0,0,1,1,0,1,0,0,0,3
+590,"Bowl 500, Tiffin 370, Vegan Bottle",0,0,0,0,1,0,0,0,2,3
+591,"Bowl 500, Vegan Bottle, Vegan Bottle",0,0,2,1,0,0,0,0,0,3
+592,"Bowl 950, Container 600, Tiffin 580",0,0,1,0,1,1,0,0,0,3
+593,"Bowl 950, Jar 1000, Tiffin 320",0,0,3,0,0,0,0,0,0,3
+594,"Bowl 950, Jar 450, Tiffin 320",0,2,0,0,0,1,0,0,0,3
+595,"Bowl 950, Jar 450, Tiffin 580",0,1,2,0,0,0,0,0,0,3
+596,"Bowl 950, Lunch Bag, Tiffin 320",0,0,2,0,0,1,0,0,0,3
+597,"Bowl 950, Lunch Bag, Tiffin 370",0,3,0,0,0,0,0,0,0,3
+598,"Bowl 950, Lunch Bag, Tiffin 520",0,0,0,0,0,2,0,0,1,3
+599,"Bowl 950, Tiffin 320, Vegan Bottle",1,1,1,0,0,0,0,0,0,3
+600,"Bowl 950, Tiffin 370, Vegan Bottle",0,0,0,0,2,0,0,0,1,3
+601,"Coffee Mug, Container 1200, Container 1200",0,1,0,1,0,0,1,0,0,3
+602,"Coffee Mug, Container 1200, Glass Bottle",0,2,0,0,0,1,0,0,0,3
+603,"Coffee Mug, Container 250, Drinking Glass",0,0,0,3,0,0,0,0,0,3
+604,"Coffee Mug, Container 250, Tiffin 320",0,0,0,2,1,0,0,0,0,3
+605,"Coffee Mug, Container 600, Tiffin 320",0,0,0,2,1,0,0,0,0,3
+606,"Coffee Mug, Curved Bottle, Drinking Glass",0,0,0,3,0,0,0,0,0,3
+607,"Coffee Mug, Curved Bottle, Lunch Bag",0,0,2,1,0,0,0,0,0,3
+608,"Coffee Mug, Drinking Glass, Glass Bottle 550",0,0,0,0,0,0,0,3,0,3
+609,"Coffee Mug, Drinking Glass, Jar 450",0,0,2,0,1,0,0,0,0,3
+610,"Coffee Mug, Glass Bottle 550, Tiffin 520",0,0,0,0,0,0,0,3,0,3
+611,"Coffee Mug, Lunch Bag, Lunch Bag",0,0,0,0,1,1,0,0,1,3
+612,"Container 1200, Container 1200, Jar 1000",0,0,1,1,0,0,1,0,0,3
+613,"Container 1200, Container 900, Container 900",0,1,0,0,0,0,2,0,0,3
+614,"Container 1200, Glass Bottle, Tiffin 370",1,1,1,0,0,0,0,0,0,3
+615,"Container 250, Container 600, Container 600",1,0,1,1,0,0,0,0,0,3
+616,"Container 250, Container 600, Container 900",0,0,0,0,1,1,0,1,0,3
+617,"Container 250, Container 600, Glass Bottle",1,0,0,1,1,0,0,0,0,3
+618,"Container 250, Glass Bottle, Jar 1000",0,0,0,1,2,0,0,0,0,3
+619,"Container 250, Jar 1000, Jar 450",0,0,0,0,1,1,0,0,1,3
+620,"Container 250, Jar 450, Jar 450",0,0,2,0,0,0,0,0,1,3
+621,"Container 250, Jar 450, Tiffin 320",0,0,0,1,0,1,1,0,0,3
+622,"Container 600, Container 600, Jar 1000",0,1,1,0,0,0,1,0,0,3
+623,"Container 600, Container 900, Tiffin 580",0,1,1,1,0,0,0,0,0,3
+624,"Container 600, Jar 1000, Vegan Bottle",0,0,1,2,0,0,0,0,0,3
+625,"Container 600, Tiffin 320, Tiffin 320",0,1,1,1,0,0,0,0,0,3
+626,"Container 600, Tiffin 580, Vegan Bottle",0,0,3,0,0,0,0,0,0,3
+627,"Container 900, Container 900, Jar 1000",0,0,0,1,0,0,0,2,0,3
+628,"Container 900, Container 900, Tiffin 520",0,0,0,0,0,0,1,2,0,3
+629,"Container 900, Container 900, Vegan Bottle",0,1,1,0,0,0,0,1,0,3
+630,"Container 900, Drinking Glass, Glass Bottle",0,0,1,0,2,0,0,0,0,3
+631,"Container 900, Jar 1000, Tiffin 580",0,1,0,0,0,0,0,2,0,3
+632,"Container 900, Jar 450, Tiffin 580",0,1,1,0,0,0,0,0,1,3
+633,"Curved Bottle, Tiffin 370, Tiffin 580",0,1,2,0,0,0,0,0,0,3
+634,"Drinking Glass, Drinking Glass, Jar 450",0,2,0,1,0,0,0,0,0,3
+635,"Drinking Glass, Drinking Glass, Tiffin 520",0,0,0,0,1,2,0,0,0,3
+636,"Drinking Glass, Glass Bottle",3,0,0,0,0,0,0,0,0,3
+637,"Drinking Glass, Jar 1000, Vegan Bottle",0,0,1,0,2,0,0,0,0,3
+638,"Drinking Glass, Tiffin 370, Vegan Bottle",0,0,1,0,0,2,0,0,0,3
+639,"Drinking Glass, Tiffin 580, Vegan Bottle",0,1,0,0,1,1,0,0,0,3
+640,Glass Bottle,3,0,0,0,0,0,0,0,0,3
+641,"Glass Bottle 550, Tiffin 370, Tiffin 520",0,0,0,0,0,0,0,3,0,3
+642,"Glass Bottle 550, Vegan Bottle, Vegan Bottle",0,0,0,0,0,0,0,0,3,3
+643,"Glass Bottle, Glass Bottle 550, Tiffin 320",0,0,0,0,0,0,0,1,2,3
+644,"Glass Bottle, Jar 450, Tiffin 520",2,0,1,0,0,0,0,0,0,3
+645,"Glass Bottle, Tiffin 580",3,0,0,0,0,0,0,0,0,3
+646,"Jar 1000, Jar 450, Vegan Bottle",0,1,0,0,0,0,0,0,2,3
+647,"Jar 450, Jar 450, Tiffin 520",1,0,0,0,1,0,1,0,0,3
+648,"Jar 450, Tiffin 520, Tiffin 580",0,0,0,0,0,1,1,0,1,3
+649,"Tiffin 320, Tiffin 520, Vegan Bottle",0,0,0,0,2,0,0,0,1,3
+650,"Tiffin 520, Vegan Bottle, Vegan Bottle",0,0,0,0,1,1,0,0,1,3
+651,"Bowl 1600, Bowl 1600, Bowl 250",0,0,1,1,0,0,0,0,0,2
+652,"Bowl 1600, Bowl 1600, Lunch Bag, Tiffin 320, Tiffin 320, Tiffin 320, Tiffin 580",0,0,0,2,0,0,0,0,0,2
+653,"Bowl 1600, Bowl 1600, Tiffin 320",0,0,1,1,0,0,0,0,0,2
+654,"Bowl 1600, Bowl 250, Bowl 250",0,0,1,1,0,0,0,0,0,2
+655,"Bowl 1600, Bowl 250, Glass Bottle",0,0,0,2,0,0,0,0,0,2
+656,"Bowl 1600, Bowl 500, Jar 1000",0,0,0,0,0,2,0,0,0,2
+657,"Bowl 1600, Bowl 500, Tiffin 520",0,0,0,0,0,1,1,0,0,2
+658,"Bowl 1600, Bowl 950, Container 900",0,0,0,0,0,1,0,0,1,2
+659,"Bowl 1600, Bowl 950, Tiffin 320",0,0,0,0,0,0,0,2,0,2
+660,"Bowl 1600, Bowl 950, Vegan Bottle",0,0,0,0,0,2,0,0,0,2
+661,"Bowl 1600, Coffee Mug, Curved Bottle",0,0,0,2,0,0,0,0,0,2
+662,"Bowl 1600, Coffee Mug, Glass Bottle 550",0,0,0,0,0,0,0,2,0,2
+663,"Bowl 1600, Coffee Mug, Tiffin 320",0,0,0,2,0,0,0,0,0,2
+664,"Bowl 1600, Coffee Mug, Vegan Bottle",0,0,0,2,0,0,0,0,0,2
+665,"Bowl 1600, Container 1200, Jar 1000",0,0,0,0,1,1,0,0,0,2
+666,"Bowl 1600, Drinking Glass, Tiffin 580",0,0,1,0,1,0,0,0,0,2
+667,"Bowl 1600, Drinking Glass, Vegan Bottle",0,0,0,1,0,1,0,0,0,2
+668,"Bowl 1600, Glass Bottle, Glass Bottle 550",0,0,0,0,0,0,0,2,0,2
+669,"Bowl 1600, Glass Bottle, Lunch Bag",0,0,0,1,0,1,0,0,0,2
+670,"Bowl 1600, Jar 1000, Tiffin 520",0,0,0,0,0,1,1,0,0,2
+671,"Bowl 1600, Jar 450, Jar 450",0,0,0,1,0,0,0,1,0,2
+672,"Bowl 1600, Lunch Bag, Tiffin 370",0,0,1,0,1,0,0,0,0,2
+673,"Bowl 250, Bowl 250, Tiffin 580",0,0,0,0,0,0,0,1,1,2
+674,"Bowl 250, Bowl 250, Vegan Bottle",0,0,1,0,1,0,0,0,0,2
+675,"Bowl 250, Bowl 950, Coffee Mug",0,1,0,0,0,0,0,0,1,2
+676,"Bowl 250, Bowl 950, Jar 1000",0,0,0,0,0,0,0,0,2,2
+677,"Bowl 250, Bowl 950, Vegan Bottle",0,2,0,0,0,0,0,0,0,2
+678,"Bowl 250, Coffee Mug, Jar 1000",0,0,0,1,0,0,0,0,1,2
+679,"Bowl 250, Coffee Mug, Vegan Bottle",0,0,0,2,0,0,0,0,0,2
+680,"Bowl 250, Container 250, Container 900",0,0,1,1,0,0,0,0,0,2
+681,"Bowl 250, Container 250, Jar 450",0,0,0,0,1,0,0,0,1,2
+682,"Bowl 250, Drinking Glass, Jar 450",0,0,0,0,1,0,0,1,0,2
+683,"Bowl 250, Glass Bottle, Lunch Bag",0,0,0,0,2,0,0,0,0,2
+684,"Bowl 250, Lunch Bag, Tiffin 320",0,1,0,1,0,0,0,0,0,2
+685,"Bowl 250, Tiffin 370, Vegan Bottle",0,1,0,1,0,0,0,0,0,2
+686,"Bowl 250, Tiffin 520, Tiffin 520",0,0,0,0,0,0,0,1,1,2
+687,"Bowl 500, Bowl 500, Container 250",0,0,1,0,0,0,1,0,0,2
+688,"Bowl 500, Bowl 500, Container 900",0,0,0,1,0,0,0,0,1,2
+689,"Bowl 500, Bowl 500, Vegan Bottle",0,0,0,1,1,0,0,0,0,2
+690,"Bowl 500, Bowl 950, Container 250",0,0,0,0,0,1,1,0,0,2
+691,"Bowl 500, Coffee Mug, Lunch Bag",0,0,0,2,0,0,0,0,0,2
+692,"Bowl 500, Container 250, Container 250",0,0,0,0,0,0,0,1,1,2
+693,"Bowl 500, Container 600, Jar 1000",0,0,1,0,0,0,1,0,0,2
+694,"Bowl 500, Curved Bottle, Vegan Bottle",0,0,0,2,0,0,0,0,0,2
+695,"Bowl 500, Glass Bottle 550, Tiffin 580",0,0,0,0,0,0,0,2,0,2
+696,"Bowl 500, Lunch Bag, Tiffin 520",0,0,0,0,0,0,1,0,1,2
+697,"Bowl 500, Tiffin 520, Vegan Bottle",0,0,0,0,0,2,0,0,0,2
+698,"Bowl 950, Bowl 950, Container 900",0,0,1,0,0,0,1,0,0,2
+699,"Bowl 950, Coffee Mug, Container 1200",0,2,0,0,0,0,0,0,0,2
+700,"Bowl 950, Coffee Mug, Glass Bottle 550",0,0,0,0,0,0,0,2,0,2
+701,"Bowl 950, Container 250, Glass Bottle",0,1,0,0,1,0,0,0,0,2
+702,"Bowl 950, Container 600, Container 900",0,0,1,0,1,0,0,0,0,2
+703,"Bowl 950, Container 600, Jar 1000",0,1,0,0,0,0,1,0,0,2
+704,"Bowl 950, Container 900, Jar 1000",0,0,0,0,0,1,0,1,0,2
+705,"Bowl 950, Curved Bottle, Curved Bottle",0,1,0,1,0,0,0,0,0,2
+706,"Bowl 950, Drinking Glass, Jar 1000",2,0,0,0,0,0,0,0,0,2
+707,"Bowl 950, Glass Bottle 550, Tiffin 520",0,0,0,0,0,0,0,2,0,2
+708,"Bowl 950, Glass Bottle 550, Tiffin 580",0,0,0,0,0,0,0,2,0,2
+709,"Bowl 950, Glass Bottle, Glass Bottle 550",0,0,0,0,0,0,0,2,0,2
+710,"Bowl 950, Jar 450, Tiffin 370",0,2,0,0,0,0,0,0,0,2
+711,"Bowl 950, Tiffin 520, Vegan Bottle",0,0,0,0,0,2,0,0,0,2
+712,"Coffee Mug, Container 1200, Tiffin 580",0,0,2,0,0,0,0,0,0,2
+713,"Coffee Mug, Container 250, Container 250",0,0,1,0,0,0,0,1,0,2
+714,"Coffee Mug, Container 250, Glass Bottle",0,0,0,0,0,1,0,1,0,2
+715,"Coffee Mug, Container 250, Jar 1000",0,0,0,0,1,0,0,1,0,2
+716,"Coffee Mug, Container 600, Container 600",0,0,1,1,0,0,0,0,0,2
+717,"Coffee Mug, Container 600, Jar 450",0,0,0,1,0,0,0,1,0,2
+718,"Coffee Mug, Container 600, Tiffin 520",0,0,0,0,0,1,1,0,0,2
+719,"Coffee Mug, Container 900, Glass Bottle 550",0,0,0,0,0,0,0,1,1,2
+720,"Coffee Mug, Curved Bottle, Tiffin 320",0,0,0,2,0,0,0,0,0,2
+721,"Container 1200, Container 1200, Glass Bottle, Glass Bottle",2,0,0,0,0,0,0,0,0,2
+722,"Container 1200, Container 1200, Lunch Bag",0,1,1,0,0,0,0,0,0,2
+723,"Container 1200, Container 600, Container 900",0,1,0,0,0,1,0,0,0,2
+724,"Container 1200, Container 900, Vegan Bottle",0,0,0,0,1,1,0,0,0,2
+725,"Container 1200, Glass Bottle, Jar 1000",0,0,0,0,1,1,0,0,0,2
+726,"Container 1200, Jar 1000, Jar 1000",0,1,0,1,0,0,0,0,0,2
+727,"Container 1200, Tiffin 580, Tiffin 580",0,0,1,0,1,0,0,0,0,2
+728,"Container 250, Container 250, Tiffin 520",0,0,0,0,0,1,0,0,1,2
+729,"Container 250, Drinking Glass, Jar 1000",0,0,1,0,1,0,0,0,0,2
+730,"Container 250, Tiffin 370, Tiffin 370",0,0,0,0,0,1,1,0,0,2
+731,"Container 250, Tiffin 370, Tiffin 580",0,0,1,0,0,0,1,0,0,2
+732,"Container 600, Container 600, Tiffin 580",0,0,1,0,0,1,0,0,0,2
+733,"Container 600, Container 900, Glass Bottle",1,0,0,0,0,1,0,0,0,2
+734,"Container 600, Drinking Glass, Drinking Glass",0,1,0,0,0,0,0,1,0,2
+735,"Container 900, Glass Bottle, Jar 450",0,0,0,1,0,1,0,0,0,2
+736,"Container 900, Jar 1000, Jar 450",0,0,0,0,0,0,0,1,1,2
+737,"Container 900, Jar 1000, Vegan Bottle",0,1,0,1,0,0,0,0,0,2
+738,"Container 900, Lunch Bag, Tiffin 580",0,0,0,0,0,0,0,0,2,2
+739,"Container 900, Tiffin 520, Tiffin 580",0,0,0,0,0,1,0,1,0,2
+740,"Container 900, Vegan Bottle, Vegan Bottle",0,0,0,1,0,0,0,0,1,2
+741,"Curved Bottle, Curved Bottle, Tiffin 320",0,0,1,1,0,0,0,0,0,2
+742,"Curved Bottle, Glass Bottle, Jar 1000",0,1,1,0,0,0,0,0,0,2
+743,"Curved Bottle, Glass Bottle, Lunch Bag",0,0,2,0,0,0,0,0,0,2
+744,"Curved Bottle, Glass Bottle, Tiffin 370",0,0,2,0,0,0,0,0,0,2
+745,"Curved Bottle, Tiffin 320, Tiffin 370",0,1,1,0,0,0,0,0,0,2
+746,"Drinking Glass, Glass Bottle 550, Tiffin 580",0,0,0,0,0,0,0,2,0,2
+747,"Drinking Glass, Glass Bottle, Glass Bottle, Glass Bottle",0,0,0,0,0,0,0,2,0,2
+748,"Drinking Glass, Glass Bottle, Glass Bottle, Glass Bottle, Vegan Bottle",0,0,1,1,0,0,0,0,0,2
+749,"Drinking Glass, Jar 450, Tiffin 320",0,0,1,0,0,0,0,1,0,2
+750,"Drinking Glass, Tiffin 320, Tiffin 520",0,0,0,0,1,1,0,0,0,2
+751,"Drinking Glass, Tiffin 520, Tiffin 520",0,0,0,0,0,1,1,0,0,2
+752,"Glass Bottle 550, Jar 1000, Tiffin 520",0,0,0,0,0,0,0,1,1,2
+753,"Glass Bottle 550, Tiffin 320, Tiffin 520",0,0,0,0,0,0,0,1,1,2
+754,"Glass Bottle, Glass Bottle 550",2,0,0,0,0,0,0,0,0,2
+755,"Glass Bottle, Glass Bottle, Glass Bottle, Glass Bottle",1,1,0,0,0,0,0,0,0,2
+756,"Glass Bottle, Jar 450, Vegan Bottle",0,0,0,1,1,0,0,0,0,2
+757,"Jar 1000, Jar 1000, Jar 1000, Jar 450, Jar 450, Jar 450",0,0,2,0,0,0,0,0,0,2
+758,"Jar 1000, Jar 450, Tiffin 580",0,1,0,0,0,0,0,0,1,2
+759,"Jar 1000, Lunch Bag, Tiffin 320",1,0,0,1,0,0,0,0,0,2
+760,"Jar 1000, Vegan Bottle, Vegan Bottle",1,0,0,0,1,0,0,0,0,2
+761,"Jar 450, Jar 450, Lunch Bag",0,0,1,0,1,0,0,0,0,2
+762,"Jar 450, Tiffin 580, Vegan Bottle",0,0,1,0,1,0,0,0,0,2
+763,"Lunch Bag, Lunch Bag, Tiffin 320",0,0,0,2,0,0,0,0,0,2
+764,"Lunch Bag, Tiffin 320, Tiffin 320, Tiffin 520, Tiffin 580, Tiffin 580",1,1,0,0,0,0,0,0,0,2
+765,"Tiffin 320, Tiffin 320, Tiffin 520, Tiffin 520",1,1,0,0,0,0,0,0,0,2
+766,"Tiffin 370, Tiffin 370, Tiffin 370, Tiffin 580",0,0,1,0,0,0,0,0,1,2
+767,"Tiffin 370, Tiffin 370, Tiffin 520, Tiffin 520, Tiffin 580, Tiffin 580",0,1,0,0,0,1,0,0,0,2
+768,"Bottle Cap 750, Bottle Cap 750, Bottle Cap 750",0,0,0,0,0,0,0,0,1,1
+769,"Bowl 1600, Bowl 1600, Drinking Glass",0,0,0,0,0,0,0,1,0,1
+770,"Bowl 1600, Bowl 1600, Glass Bottle, Lunch Bag, Tiffin 320, Tiffin 320, Tiffin 320",0,0,0,1,0,0,0,0,0,1
+771,"Bowl 1600, Bowl 1600, Lunch Bag, Lunch Bag, Tiffin 320, Tiffin 320, Tiffin 320, Tiffin 320, Tiffin 320, Tiffin 320",0,0,0,0,0,0,0,1,0,1
+772,"Bowl 1600, Bowl 250, Bowl 500, Bowl 950, Glass Bottle, Lunch Bag, Tiffin 320, Tiffin 520, Tiffin 520",0,0,0,0,1,0,0,0,0,1
+773,"Bowl 1600, Bowl 250, Tiffin 320",0,0,1,0,0,0,0,0,0,1
+774,"Bowl 1600, Bowl 250, Tiffin 520",0,0,0,0,0,0,0,1,0,1
+775,"Bowl 1600, Bowl 500, Bowl 950, Drinking Glass, Glass Bottle, Glass Bottle 550",0,0,0,0,0,0,0,1,0,1
+776,"Bowl 1600, Bowl 500, Bowl 950, Tiffin 520",0,0,0,0,0,0,1,0,0,1
+777,"Bowl 1600, Bowl 500, Drinking Glass",0,0,0,0,0,0,1,0,0,1
+778,"Bowl 1600, Bowl 500, Jar 450",0,0,0,0,0,0,0,1,0,1
+779,"Bowl 1600, Bowl 950, Container 1200",0,0,0,0,0,1,0,0,0,1
+780,"Bowl 1600, Bowl 950, Curved Bottle",0,0,0,1,0,0,0,0,0,1
+781,"Bowl 1600, Bowl 950, Drinking Glass",0,0,0,0,0,1,0,0,0,1
+782,"Bowl 1600, Bowl 950, Jar 1000, Tiffin 520, Tiffin 520",0,0,0,0,0,0,0,1,0,1
+783,"Bowl 1600, Bowl 950, Jar 450",0,0,0,0,0,1,0,0,0,1
+784,"Bowl 1600, Bowl 950, Lunch Bag",0,0,0,0,0,0,1,0,0,1
+785,"Bowl 1600, Bowl 950, Tiffin 370",0,0,0,0,0,0,0,1,0,1
+786,"Bowl 1600, Coffee Mug, Jar 450",0,0,0,0,0,1,0,0,0,1
+787,"Bowl 1600, Coffee Mug, Tiffin 520",0,0,0,0,0,1,0,0,0,1
+788,"Bowl 1600, Container 1200, Container 900",0,0,0,0,0,1,0,0,0,1
+789,"Bowl 1600, Container 1200, Vegan Bottle",0,0,0,0,0,1,0,0,0,1
+790,"Bowl 1600, Container 600, Container 600",0,0,0,0,0,0,1,0,0,1
+791,"Bowl 1600, Container 600, Glass Bottle",0,0,0,0,0,0,1,0,0,1
+792,"Bowl 1600, Container 900, Container 900",0,0,0,1,0,0,0,0,0,1
+793,"Bowl 1600, Curved Bottle, Curved Bottle",0,0,1,0,0,0,0,0,0,1
+794,"Bowl 1600, Curved Bottle, Glass Bottle",0,0,0,1,0,0,0,0,0,1
+795,"Bowl 1600, Curved Bottle, Vegan Bottle",0,0,0,1,0,0,0,0,0,1
+796,"Bowl 1600, Drinking Glass, Tiffin 520",0,0,0,0,1,0,0,0,0,1
+797,"Bowl 1600, Glass Bottle 550, Tiffin 370",0,0,0,0,0,0,0,1,0,1
+798,"Bowl 1600, Glass Bottle 550, Tiffin 520",0,0,0,0,0,0,0,0,1,1
+799,"Bowl 1600, Glass Bottle, Jar 450",0,0,0,1,0,0,0,0,0,1
+800,"Bowl 1600, Jar 1000, Jar 450",0,0,0,0,0,1,0,0,0,1
+801,"Bowl 1600, Jar 1000, Vegan Bottle",0,0,0,1,0,0,0,0,0,1
+802,"Bowl 1600, Jar 450, Tiffin 580",0,0,0,0,0,0,0,0,1,1
+803,"Bowl 1600, Tiffin 320, Tiffin 320",0,0,0,1,0,0,0,0,0,1
+804,"Bowl 1600, Tiffin 370, Tiffin 370",0,0,1,0,0,0,0,0,0,1
+805,"Bowl 1600, Tiffin 370, Tiffin 520",0,0,0,0,0,0,0,1,0,1
+806,"Bowl 1600, Tiffin 520, Vegan Bottle",0,0,0,0,1,0,0,0,0,1
+807,"Bowl 1600, Vegan Bottle, Vegan Bottle",0,0,0,0,0,1,0,0,0,1
+808,"Bowl 250, Bowl 250, Bowl 250, Bowl 250, Bowl 250, Bowl 250, Tiffin 320, Tiffin 320, Tiffin 320, Tiffin 370",0,0,1,0,0,0,0,0,0,1
+809,"Bowl 250, Bowl 250, Bowl 500, Bowl 500, Bowl 500, Bowl 500",0,0,0,1,0,0,0,0,0,1
+810,"Bowl 250, Bowl 500, Tiffin 370, Tiffin 370",0,0,1,0,0,0,0,0,0,1
+811,"Bowl 250, Bowl 950, Container 250",0,0,0,0,0,0,0,0,1,1
+812,"Bowl 250, Bowl 950, Container 600",0,1,0,0,0,0,0,0,0,1
+813,"Bowl 250, Bowl 950, Container 900",0,1,0,0,0,0,0,0,0,1
+814,"Bowl 250, Bowl 950, Jar 450",0,0,0,0,0,0,0,1,0,1
+815,"Bowl 250, Bowl 950, Tiffin 520",0,0,0,0,0,0,0,1,0,1
+816,"Bowl 250, Coffee Mug, Curved Bottle",0,0,1,0,0,0,0,0,0,1
+817,"Bowl 250, Container 1200, Glass Bottle",0,0,0,1,0,0,0,0,0,1
+818,"Bowl 250, Container 250, Drinking Glass",0,0,1,0,0,0,0,0,0,1
+819,"Bowl 250, Container 250, Glass Bottle",0,0,0,1,0,0,0,0,0,1
+820,"Bowl 250, Container 600, Container 600",0,0,0,1,0,0,0,0,0,1
+821,"Bowl 250, Container 600, Tiffin 320",0,1,0,0,0,0,0,0,0,1
+822,"Bowl 250, Container 900, Container 900",0,0,0,1,0,0,0,0,0,1
+823,"Bowl 250, Curved Bottle, Tiffin 320",0,0,0,1,0,0,0,0,0,1
+824,"Bowl 250, Curved Bottle, Vegan Bottle",0,0,1,0,0,0,0,0,0,1
+825,"Bowl 250, Drinking Glass, Drinking Glass",0,0,0,0,0,0,0,1,0,1
+826,"Bowl 250, Drinking Glass, Glass Bottle",0,0,0,0,0,0,0,1,0,1
+827,"Bowl 250, Drinking Glass, Jar 1000",0,1,0,0,0,0,0,0,0,1
+828,"Bowl 250, Drinking Glass, Tiffin 580",1,0,0,0,0,0,0,0,0,1
+829,"Bowl 250, Glass Bottle, Glass Bottle 550",0,0,0,0,0,0,0,1,0,1
+830,"Bowl 250, Jar 1000, Vegan Bottle",0,0,0,1,0,0,0,0,0,1
+831,"Bowl 250, Jar 450, Jar 450, Jar 450, Tiffin 320",0,0,0,0,1,0,0,0,0,1
+832,"Bowl 250, Jar 450, Tiffin 520",0,0,0,0,0,0,0,0,1,1
+833,"Bowl 250, Lunch Bag, Tiffin 320, Tiffin 320, Tiffin 320, Vegan Bottle",0,0,0,1,0,0,0,0,0,1
+834,"Bowl 250, Tiffin 320",1,0,0,0,0,0,0,0,0,1
+835,"Bowl 250, Vegan Bottle, Vegan Bottle",0,0,0,0,1,0,0,0,0,1
+836,"Bowl 500, Bowl 500, Bowl 500, Bowl 500, Tiffin 320, Tiffin 320, Tiffin 320, Tiffin 580",0,0,0,0,1,0,0,0,0,1
+837,"Bowl 500, Bowl 500, Container 600",0,0,0,0,0,0,1,0,0,1
+838,"Bowl 500, Bowl 500, Glass Bottle 550",0,0,0,0,0,0,0,0,1,1
+839,"Bowl 500, Bowl 500, Glass Bottle, Glass Bottle",0,0,0,1,0,0,0,0,0,1
+840,"Bowl 500, Bowl 950, Bowl 950, Lunch Bag",0,0,0,0,0,0,0,0,1,1
+841,"Bowl 500, Bowl 950, Drinking Glass",0,0,0,0,0,0,1,0,0,1
+842,"Bowl 500, Bowl 950, Tiffin 320, Tiffin 370",0,0,0,0,0,0,0,0,1,1
+843,"Bowl 500, Coffee Mug, Container 250",0,0,0,0,0,1,0,0,0,1
+844,"Bowl 500, Coffee Mug, Container 900",0,0,0,0,1,0,0,0,0,1
+845,"Bowl 500, Container 250, Drinking Glass",0,0,0,0,0,0,1,0,0,1
+846,"Bowl 500, Container 250, Glass Bottle",0,0,0,0,0,1,0,0,0,1
+847,"Bowl 500, Container 250, Jar 450",0,0,0,0,1,0,0,0,0,1
+848,"Bowl 500, Container 250, Tiffin 320",0,0,1,0,0,0,0,0,0,1
+849,"Bowl 500, Container 250, Tiffin 520",0,0,0,0,0,0,0,1,0,1
+850,"Bowl 500, Container 600, Container 600",0,0,0,1,0,0,0,0,0,1
+851,"Bowl 500, Container 600, Jar 450",0,0,0,0,0,0,0,1,0,1
+852,"Bowl 500, Container 900, Glass Bottle",0,0,0,0,0,0,0,1,0,1
+853,"Bowl 500, Container 900, Tiffin 580",0,0,0,0,0,0,1,0,0,1
+854,"Bowl 500, Curved Bottle, Curved Bottle",0,0,0,1,0,0,0,0,0,1
+855,"Bowl 500, Drinking Glass, Jar 450",0,0,0,1,0,0,0,0,0,1
+856,"Bowl 500, Drinking Glass, Tiffin 580",0,0,0,0,0,0,1,0,0,1
+857,"Bowl 500, Glass Bottle 550, Tiffin 370",0,0,0,0,0,0,0,0,1,1
+858,"Bowl 500, Jar 1000, Vegan Bottle",0,0,0,1,0,0,0,0,0,1
+859,"Bowl 500, Jar 450, Vegan Bottle",0,0,0,1,0,0,0,0,0,1
+860,"Bowl 500, Lunch Bag, Vegan Bottle",0,0,0,0,0,1,0,0,0,1
+861,"Bowl 950, Bowl 950, Bowl 950, Bowl 950, Bowl 950, Bowl 950",0,0,1,0,0,0,0,0,0,1
+862,"Bowl 950, Bowl 950, Bowl 950, Glass Bottle",0,0,1,0,0,0,0,0,0,1
+863,"Bowl 950, Bowl 950, Container 1200",0,1,0,0,0,0,0,0,0,1
+864,"Bowl 950, Bowl 950, Container 250",0,0,0,0,0,0,0,0,1,1
+865,"Bowl 950, Bowl 950, Glass Bottle, Glass Bottle, Glass Bottle, Glass Bottle",0,0,0,0,0,0,0,1,0,1
+866,"Bowl 950, Coffee Mug, Tiffin 320",0,0,0,0,0,0,1,0,0,1
+867,"Bowl 950, Container 600, Jar 450",0,1,0,0,0,0,0,0,0,1
+868,"Bowl 950, Container 600, Lunch Bag",0,0,0,1,0,0,0,0,0,1
+869,"Bowl 950, Container 600, Tiffin 370",0,1,0,0,0,0,0,0,0,1
+870,"Bowl 950, Container 600, Tiffin 520",0,0,0,0,0,0,1,0,0,1
+871,"Bowl 950, Container 900, Container 900",0,0,0,0,0,0,0,1,0,1
+872,"Bowl 950, Container 900, Tiffin 370",0,1,0,0,0,0,0,0,0,1
+873,"Bowl 950, Container 900, Tiffin 520",0,0,0,0,0,1,0,0,0,1
+874,"Bowl 950, Curved Bottle, Glass Bottle",0,1,0,0,0,0,0,0,0,1
+875,"Bowl 950, Curved Bottle, Tiffin 320",0,1,0,0,0,0,0,0,0,1
+876,"Bowl 950, Drinking Glass, Lunch Bag",0,0,0,0,0,0,1,0,0,1
+877,"Bowl 950, Drinking Glass, Tiffin 320",0,1,0,0,0,0,0,0,0,1
+878,"Bowl 950, Drinking Glass, Tiffin 370",0,1,0,0,0,0,0,0,0,1
+879,"Bowl 950, Drinking Glass, Tiffin 580",0,0,0,0,1,0,0,0,0,1
+880,"Bowl 950, Drinking Glass, Vegan Bottle",0,0,0,0,1,0,0,0,0,1
+881,"Bowl 950, Glass Bottle 550, Glass Bottle 550",0,0,0,0,0,0,0,0,1,1
+882,"Bowl 950, Glass Bottle, Jar 450",0,0,0,0,1,0,0,0,0,1
+883,"Bowl 950, Jar 450, Tiffin 520",0,0,0,0,0,1,0,0,0,1
+884,"Bowl 950, Jar 450, Vegan Bottle",0,1,0,0,0,0,0,0,0,1
+885,"Bowl 950, Lunch Bag, Vegan Bottle",0,0,0,0,0,1,0,0,0,1
+886,"Coffee Mug, Coffee Mug, Coffee Mug, Glass Bottle, Glass Bottle, Glass Bottle, Tiffin 580, Tiffin 580, Tiffin 580",0,0,0,0,0,1,0,0,0,1
+887,"Coffee Mug, Coffee Mug, Container 900",0,0,0,1,0,0,0,0,0,1
+888,"Coffee Mug, Coffee Mug, Tiffin 320, Tiffin 320",0,0,0,1,0,0,0,0,0,1
+889,"Coffee Mug, Coffee Mug, Tiffin 370, Tiffin 370",0,0,0,0,0,0,1,0,0,1
+890,"Coffee Mug, Container 1200, Container 250",0,0,0,0,1,0,0,0,0,1
+891,"Coffee Mug, Container 1200, Container 900",0,0,0,1,0,0,0,0,0,1
+892,"Coffee Mug, Container 1200, Jar 450",0,0,0,0,1,0,0,0,0,1
+893,"Coffee Mug, Container 1200, Lunch Bag",0,0,0,0,0,0,1,0,0,1
+894,"Coffee Mug, Container 1200, Vegan Bottle",0,0,1,0,0,0,0,0,0,1
+895,"Coffee Mug, Container 250, Jar 450",0,0,0,0,0,0,1,0,0,1
+896,"Coffee Mug, Container 250, Tiffin 520",0,0,0,0,0,0,1,0,0,1
+897,"Coffee Mug, Container 250, Tiffin 580",0,0,0,0,0,0,0,1,0,1
+898,"Coffee Mug, Container 250, Vegan Bottle",0,0,0,0,1,0,0,0,0,1
+899,"Coffee Mug, Container 600, Container 900",0,0,0,1,0,0,0,0,0,1
+900,"Coffee Mug, Container 600, Drinking Glass",0,0,0,1,0,0,0,0,0,1
+901,"Coffee Mug, Container 600, Tiffin 580",0,0,0,0,0,0,0,1,0,1
+902,"Coffee Mug, Container 600, Vegan Bottle",0,0,0,0,1,0,0,0,0,1
+903,"Coffee Mug, Container 900, Drinking Glass",0,0,1,0,0,0,0,0,0,1
+904,"Coffee Mug, Container 900, Jar 1000",0,0,0,1,0,0,0,0,0,1
+905,"Coffee Mug, Container 900, Tiffin 520",0,0,0,0,0,0,1,0,0,1
+906,"Coffee Mug, Curved Bottle, Curved Bottle, Glass Bottle, Glass Bottle, Glass Bottle",0,0,1,0,0,0,0,0,0,1
+907,"Coffee Mug, Curved Bottle, Glass Bottle, Glass Bottle",0,0,0,1,0,0,0,0,0,1
+908,"Coffee Mug, Curved Bottle, Jar 450",1,0,0,0,0,0,0,0,0,1
+909,"Coffee Mug, Drinking Glass, Drinking Glass, Glass Bottle",0,0,0,0,0,1,0,0,0,1
+910,"Coffee Mug, Drinking Glass, Glass Bottle, Glass Bottle",0,0,0,0,0,1,0,0,0,1
+911,"Coffee Mug, Drinking Glass, Glass Bottle, Lunch Bag",0,0,0,0,0,1,0,0,0,1
+912,"Coffee Mug, Drinking Glass, Lunch Bag",0,0,0,0,1,0,0,0,0,1
+913,"Coffee Mug, Glass Bottle 550, Vegan Bottle",0,0,0,0,0,0,0,0,1,1
+914,"Coffee Mug, Glass Bottle, Glass Bottle 550, Glass Bottle 550, Glass Bottle 550, Tiffin 520, Tiffin 520, Tiffin 580",0,0,0,0,0,0,0,0,1,1
+915,"Coffee Mug, Glass Bottle, Glass Bottle, Glass Bottle, Tiffin 580",0,0,0,0,0,1,0,0,0,1
+916,"Coffee Mug, Glass Bottle, Glass Bottle, Glass Bottle, Vegan Bottle, Vegan Bottle",0,1,0,0,0,0,0,0,0,1
+917,"Coffee Mug, Glass Bottle, Glass Bottle, Lunch Bag, Tiffin 320, Tiffin 320, Tiffin 320, Tiffin 580",0,0,0,0,1,0,0,0,0,1
+918,"Coffee Mug, Glass Bottle, Lunch Bag, Tiffin 320, Tiffin 320, Tiffin 320",0,0,0,0,0,0,0,1,0,1
+919,"Coffee Mug, Glass Bottle, Lunch Bag, Tiffin 320, Tiffin 320, Tiffin 320, Tiffin 320, Tiffin 580",0,0,0,0,0,1,0,0,0,1
+920,"Coffee Mug, Glass Bottle, Lunch Bag, Tiffin 320, Tiffin 520, Tiffin 520, Tiffin 580",0,0,0,0,1,0,0,0,0,1
+921,"Coffee Mug, Glass Bottle, Tiffin 320, Tiffin 320",0,0,1,0,0,0,0,0,0,1
+922,"Coffee Mug, Glass Bottle, Tiffin 320, Tiffin 320, Tiffin 320",0,0,0,0,0,1,0,0,0,1
+923,"Coffee Mug, Jar 450, Tiffin 520, Tiffin 520",0,1,0,0,0,0,0,0,0,1
+924,"Coffee Mug, Jar 450, Vegan Bottle",0,0,0,0,1,0,0,0,0,1
+925,"Coffee Mug, Lunch Bag, Tiffin 320, Tiffin 320, Tiffin 320, Tiffin 580",0,1,0,0,0,0,0,0,0,1
+926,"Coffee Mug, Lunch Bag, Tiffin 320, Tiffin 320, Tiffin 520, Tiffin 580",0,0,0,0,0,0,0,1,0,1
+927,"Coffee Mug, Tiffin 320, Tiffin 320, Tiffin 320, Vegan Bottle",0,0,1,0,0,0,0,0,0,1
+928,"Coffee Mug, Tiffin 320, Tiffin 320, Tiffin 580",0,0,0,1,0,0,0,0,0,1
+929,"Container 1200, Container 1200",1,0,0,0,0,0,0,0,0,1
+930,"Container 1200, Container 1200, Container 250",0,0,0,0,0,0,1,0,0,1
+931,"Container 1200, Container 1200, Drinking Glass",0,0,0,1,0,0,0,0,0,1
+932,"Container 1200, Container 1200, Vegan Bottle",0,0,0,0,1,0,0,0,0,1
+933,"Container 1200, Container 600, Lunch Bag",0,0,0,0,1,0,0,0,0,1
+934,"Container 1200, Container 900, Curved Bottle",0,1,0,0,0,0,0,0,0,1
+935,"Container 1200, Container 900, Jar 1000",0,0,0,0,1,0,0,0,0,1
+936,"Container 1200, Container 900, Tiffin 580",0,1,0,0,0,0,0,0,0,1
+937,"Container 1200, Curved Bottle, Curved Bottle",0,1,0,0,0,0,0,0,0,1
+938,"Container 1200, Curved Bottle, Tiffin 580",0,1,0,0,0,0,0,0,0,1
+939,"Container 1200, Glass Bottle",1,0,0,0,0,0,0,0,0,1
+940,"Container 1200, Glass Bottle, Tiffin 320",0,0,0,0,1,0,0,0,0,1
+941,"Container 1200, Glass Bottle, Vegan Bottle",0,0,1,0,0,0,0,0,0,1
+942,"Container 1200, Jar 1000, Tiffin 320",0,1,0,0,0,0,0,0,0,1
+943,"Container 1200, Jar 1000, Tiffin 580",0,1,0,0,0,0,0,0,0,1
+944,"Container 1200, Lunch Bag, Tiffin 580",0,0,0,0,0,1,0,0,0,1
+945,"Container 1200, Tiffin 320, Vegan Bottle",0,0,1,0,0,0,0,0,0,1
+946,"Container 1200, Tiffin 520, Vegan Bottle",0,0,0,0,0,0,1,0,0,1
+947,"Container 1200, Tiffin 580, Vegan Bottle",1,0,0,0,0,0,0,0,0,1
+948,"Container 1200, Vegan Bottle, Vegan Bottle",0,0,0,0,1,0,0,0,0,1
+949,"Container 250, Container 250, Container 250, Container 250, Container 250, Container 250",1,0,0,0,0,0,0,0,0,1
+950,"Container 250, Container 250, Container 600",0,0,0,0,1,0,0,0,0,1
+951,"Container 250, Container 250, Tiffin 580",0,1,0,0,0,0,0,0,0,1
+952,"Container 250, Container 600, Jar 1000",1,0,0,0,0,0,0,0,0,1
+953,"Container 250, Container 600, Tiffin 580",0,0,0,1,0,0,0,0,0,1
+954,"Container 250, Drinking Glass, Glass Bottle",0,0,1,0,0,0,0,0,0,1
+955,"Container 250, Drinking Glass, Tiffin 320",0,0,0,0,1,0,0,0,0,1
+956,"Container 250, Glass Bottle, Jar 450",0,0,0,0,0,0,0,1,0,1
+957,"Container 250, Glass Bottle, Tiffin 520",0,0,0,0,0,0,1,0,0,1
+958,"Container 250, Jar 1000, Vegan Bottle",0,0,1,0,0,0,0,0,0,1
+959,"Container 250, Jar 450, Tiffin 370",0,0,1,0,0,0,0,0,0,1
+960,"Container 250, Tiffin 320, Tiffin 520",0,0,0,0,0,0,1,0,0,1
+961,"Container 250, Tiffin 370, Tiffin 520",0,0,0,0,0,0,1,0,0,1
+962,"Container 250, Tiffin 580, Tiffin 580",0,0,0,0,0,0,0,1,0,1
+963,"Container 250, Tiffin 580, Vegan Bottle",0,0,1,0,0,0,0,0,0,1
+964,"Container 600, Container 600, Jar 450",0,0,1,0,0,0,0,0,0,1
+965,"Container 600, Container 600, Tiffin 370",0,0,0,0,0,0,1,0,0,1
+966,"Container 600, Container 600, Vegan Bottle",0,0,1,0,0,0,0,0,0,1
+967,"Container 600, Container 900, Tiffin 320",0,0,0,0,0,0,0,1,0,1
+968,"Container 600, Container 900, Vegan Bottle",0,0,0,0,0,1,0,0,0,1
+969,"Container 600, Drinking Glass, Vegan Bottle",0,0,0,0,1,0,0,0,0,1
+970,"Container 600, Glass Bottle",1,0,0,0,0,0,0,0,0,1
+971,"Container 600, Glass Bottle, Jar 450",0,0,0,1,0,0,0,0,0,1
+972,"Container 600, Glass Bottle, Lunch Bag",0,0,0,1,0,0,0,0,0,1
+973,"Container 600, Jar 450, Lunch Bag",0,0,1,0,0,0,0,0,0,1
+974,"Container 600, Jar 450, Tiffin 580",0,1,0,0,0,0,0,0,0,1
+975,"Container 600, Lunch Bag, Tiffin 370",0,0,1,0,0,0,0,0,0,1
+976,"Container 600, Tiffin 320, Tiffin 370",0,0,1,0,0,0,0,0,0,1
+977,"Container 600, Tiffin 370, Tiffin 520",0,0,0,0,0,0,0,1,0,1
+978,"Container 600, Tiffin 520, Tiffin 520",0,0,0,0,0,0,1,0,0,1
+979,"Container 600, Vegan Bottle, Vegan Bottle",0,0,0,1,0,0,0,0,0,1
+980,"Container 900, Container 900, Drinking Glass",0,1,0,0,0,0,0,0,0,1
+981,"Container 900, Container 900, Jar 450",0,0,0,0,0,0,1,0,0,1
+982,"Container 900, Container 900, Tiffin 370",0,0,0,0,0,0,0,0,1,1
+983,"Container 900, Drinking Glass, Lunch Bag",0,0,1,0,0,0,0,0,0,1
+984,"Container 900, Drinking Glass, Tiffin 520",0,0,0,0,0,1,0,0,0,1
+985,"Container 900, Drinking Glass, Vegan Bottle",0,0,1,0,0,0,0,0,0,1
+986,"Container 900, Glass Bottle 550, Tiffin 580",0,0,0,0,0,0,0,1,0,1
+987,"Container 900, Glass Bottle, Lunch Bag",0,1,0,0,0,0,0,0,0,1
+988,"Container 900, Jar 1000, Tiffin 370",0,0,1,0,0,0,0,0,0,1
+989,"Container 900, Tiffin 320, Tiffin 370, Tiffin 370",0,0,0,0,0,1,0,0,0,1
+990,"Container 900, Tiffin 320, Vegan Bottle",0,0,0,0,1,0,0,0,0,1
+991,"Container 900, Tiffin 370, Tiffin 580",0,0,0,0,0,1,0,0,0,1
+992,"Curved Bottle, Curved Bottle, Drinking Glass",1,0,0,0,0,0,0,0,0,1
+993,"Curved Bottle, Curved Bottle, Jar 1000",0,0,1,0,0,0,0,0,0,1
+994,"Curved Bottle, Drinking Glass, Drinking Glass",1,0,0,0,0,0,0,0,0,1
+995,"Curved Bottle, Drinking Glass, Glass Bottle, Glass Bottle",0,0,0,1,0,0,0,0,0,1
+996,"Curved Bottle, Glass Bottle, Jar 450",0,1,0,0,0,0,0,0,0,1
+997,"Curved Bottle, Jar 1000, Jar 450",0,0,1,0,0,0,0,0,0,1
+998,"Curved Bottle, Jar 1000, Tiffin 370",0,0,1,0,0,0,0,0,0,1
+999,"Curved Bottle, Jar 1000, Vegan Bottle",0,1,0,0,0,0,0,0,0,1
+1000,"Curved Bottle, Lunch Bag, Vegan Bottle",0,1,0,0,0,0,0,0,0,1
+1001,"Curved Bottle, Tiffin 320, Tiffin 520",0,0,1,0,0,0,0,0,0,1
+1002,"Curved Bottle, Tiffin 370, Vegan Bottle",0,0,1,0,0,0,0,0,0,1
+1003,"Curved Bottle, Vegan Bottle",1,0,0,0,0,0,0,0,0,1
+1004,"Drinking Glass, Drinking Glass",1,0,0,0,0,0,0,0,0,1
+1005,"Drinking Glass, Drinking Glass, Drinking Glass, Glass Bottle, Glass Bottle",1,0,0,0,0,0,0,0,0,1
+1006,"Drinking Glass, Drinking Glass, Glass Bottle, Glass Bottle",0,0,0,0,0,1,0,0,0,1
+1007,"Drinking Glass, Glass Bottle, Glass Bottle, Glass Bottle, Glass Bottle",0,0,0,0,0,1,0,0,0,1
+1008,"Drinking Glass, Glass Bottle, Lunch Bag, Tiffin 320, Tiffin 520, Tiffin 520, Tiffin 580, Tiffin 580",0,1,0,0,0,0,0,0,0,1
+1009,"Drinking Glass, Jar 1000, Tiffin 520",0,0,0,0,0,1,0,0,0,1
+1010,"Drinking Glass, Jar 1000, Tiffin 580",0,0,0,0,1,0,0,0,0,1
+1011,"Drinking Glass, Jar 450, Lunch Bag",0,0,1,0,0,0,0,0,0,1
+1012,"Drinking Glass, Lunch Bag, Tiffin 520",0,0,0,0,1,0,0,0,0,1
+1013,"Drinking Glass, Lunch Bag, Tiffin 580",0,0,1,0,0,0,0,0,0,1
+1014,"Drinking Glass, Lunch Bag, Vegan Bottle",0,0,0,1,0,0,0,0,0,1
+1015,"Glass Bottle 550, Jar 1000, Jar 1000",0,0,0,0,0,0,0,1,0,1
+1016,"Glass Bottle 550, Jar 1000, Jar 450",0,0,0,0,0,0,0,0,1,1
+1017,"Glass Bottle 550, Jar 1000, Tiffin 370",0,0,0,0,0,0,0,0,1,1
+1018,"Glass Bottle 550, Jar 450, Jar 450",0,0,0,0,0,0,0,0,1,1
+1019,"Glass Bottle 550, Lunch Bag, Tiffin 580",0,0,0,0,0,0,0,0,1,1
+1020,"Glass Bottle 550, Tiffin 520, Tiffin 520",0,0,0,0,0,0,0,0,1,1
+1021,"Glass Bottle 550, Tiffin 580, Vegan Bottle",0,0,0,0,0,0,0,1,0,1
+1022,"Glass Bottle, Glass Bottle 550, Jar 1000",0,0,0,0,0,0,0,0,1,1
+1023,"Glass Bottle, Glass Bottle 550, Lunch Bag",0,0,0,0,0,0,0,0,1,1
+1024,"Glass Bottle, Glass Bottle, Glass Bottle, Glass Bottle, Glass Bottle, Glass Bottle",0,0,0,0,0,0,0,1,0,1
+1025,"Glass Bottle, Glass Bottle, Glass Bottle, Vegan Bottle",1,0,0,0,0,0,0,0,0,1
+1026,"Glass Bottle, Glass Bottle, Jar 1000, Jar 1000, Jar 1000, Jar 450, Jar 450, Jar 450",0,0,0,0,0,1,0,0,0,1
+1027,"Glass Bottle, Glass Bottle, Jar 450, Jar 450, Jar 450",0,0,1,0,0,0,0,0,0,1
+1028,"Glass Bottle, Glass Bottle, Lunch Bag, Tiffin 320, Tiffin 320, Tiffin 320",0,0,0,0,1,0,0,0,0,1
+1029,"Glass Bottle, Glass Bottle, Lunch Bag, Tiffin 320, Tiffin 320, Tiffin 320, Tiffin 580",0,0,1,0,0,0,0,0,0,1
+1030,"Glass Bottle, Glass Bottle, Lunch Bag, Tiffin 320, Tiffin 320, Tiffin 520",1,0,0,0,0,0,0,0,0,1
+1031,"Glass Bottle, Glass Bottle, Lunch Bag, Tiffin 320, Tiffin 320, Tiffin 520, Tiffin 520",0,0,0,0,1,0,0,0,0,1
+1032,"Glass Bottle, Glass Bottle, Tiffin 320, Tiffin 320",0,0,0,0,1,0,0,0,0,1
+1033,"Glass Bottle, Glass Bottle, Tiffin 320, Tiffin 320, Tiffin 320",0,0,0,0,1,0,0,0,0,1
+1034,"Glass Bottle, Glass Bottle, Tiffin 370, Tiffin 370",0,1,0,0,0,0,0,0,0,1
+1035,"Glass Bottle, Jar 1000, Jar 1000, Jar 1000, Jar 1000",0,0,0,0,0,0,1,0,0,1
+1036,"Glass Bottle, Jar 450, Lunch Bag",0,0,0,1,0,0,0,0,0,1
+1037,"Glass Bottle, Lunch Bag, Tiffin 320, Tiffin 320, Tiffin 320, Tiffin 370, Tiffin 580",0,0,1,0,0,0,0,0,0,1
+1038,"Glass Bottle, Lunch Bag, Tiffin 320, Tiffin 320, Tiffin 320, Tiffin 580, Tiffin 580",0,1,0,0,0,0,0,0,0,1
+1039,"Glass Bottle, Lunch Bag, Tiffin 320, Tiffin 320, Tiffin 520",1,0,0,0,0,0,0,0,0,1
+1040,"Glass Bottle, Tiffin 320, Tiffin 320, Tiffin 320, Tiffin 370",0,0,1,0,0,0,0,0,0,1
+1041,"Glass Bottle, Tiffin 320, Tiffin 320, Tiffin 370, Tiffin 370",0,0,1,0,0,0,0,0,0,1
+1042,"Glass Bottle, Tiffin 320, Tiffin 320, Tiffin 580",0,0,0,0,1,0,0,0,0,1
+1043,"Glass Bottle, Tiffin 520, Tiffin 520, Tiffin 580",0,0,0,0,1,0,0,0,0,1
+1044,"Jar 1000, Jar 1000, Jar 1000, Jar 1000, Jar 1000, Jar 1000, Jar 1000, Jar 1000, Jar 1000",0,1,0,0,0,0,0,0,0,1
+1045,"Jar 1000, Jar 1000, Jar 1000, Jar 450, Jar 450",0,0,0,0,1,0,0,0,0,1
+1046,"Jar 1000, Jar 1000, Tiffin 320, Tiffin 320",0,0,1,0,0,0,0,0,0,1
+1047,"Jar 1000, Jar 450, Jar 450, Jar 450, Lunch Bag, Tiffin 320, Tiffin 320, Tiffin 320",0,0,0,1,0,0,0,0,0,1
+1048,"Jar 1000, Lunch Bag, Tiffin 580",1,0,0,0,0,0,0,0,0,1
+1049,"Jar 1000, Tiffin 370, Vegan Bottle",0,0,1,0,0,0,0,0,0,1
+1050,"Jar 1000, Tiffin 520, Vegan Bottle",0,0,0,0,1,0,0,0,0,1
+1051,"Jar 450, Lunch Bag, Tiffin 370",0,0,1,0,0,0,0,0,0,1
+1052,"Jar 450, Lunch Bag, Tiffin 580",0,1,0,0,0,0,0,0,0,1
+1053,"Jar 450, Tiffin 320, Tiffin 320, Tiffin 370, Tiffin 370",0,1,0,0,0,0,0,0,0,1
+1054,"Jar 450, Tiffin 320, Vegan Bottle",0,0,0,1,0,0,0,0,0,1
+1055,"Jar 450, Tiffin 370, Vegan Bottle",0,0,1,0,0,0,0,0,0,1
+1056,"Jar 450, Vegan Bottle, Vegan Bottle",0,1,0,0,0,0,0,0,0,1
+1057,"Lunch Bag, Lunch Bag, Tiffin 320, Tiffin 320, Tiffin 520",1,0,0,0,0,0,0,0,0,1
+1058,"Lunch Bag, Lunch Bag, Tiffin 370",0,0,1,0,0,0,0,0,0,1
+1059,"Lunch Bag, Lunch Bag, Tiffin 520",0,0,0,0,1,0,0,0,0,1
+1060,"Lunch Bag, Lunch Bag, Vegan Bottle",0,0,0,0,1,0,0,0,0,1
+1061,"Lunch Bag, Tiffin 320, Tiffin 320, Tiffin 320, Tiffin 320, Tiffin 580",0,1,0,0,0,0,0,0,0,1
+1062,"Lunch Bag, Tiffin 320, Tiffin 320, Tiffin 320, Tiffin 370",0,0,0,0,1,0,0,0,0,1
+1063,"Lunch Bag, Tiffin 320, Tiffin 320, Tiffin 320, Tiffin 580",1,0,0,0,0,0,0,0,0,1
+1064,"Lunch Bag, Tiffin 320, Tiffin 320, Tiffin 370, Tiffin 370, Tiffin 520, Tiffin 580",0,1,0,0,0,0,0,0,0,1
+1065,"Lunch Bag, Tiffin 320, Tiffin 320, Tiffin 520, Tiffin 580",1,0,0,0,0,0,0,0,0,1
+1066,"Lunch Bag, Tiffin 370, Tiffin 370, Tiffin 580",0,1,0,0,0,0,0,0,0,1
+1067,"Tiffin 320, Tiffin 320, Tiffin 320, Tiffin 320",0,0,0,0,0,0,0,1,0,1
+1068,"Tiffin 320, Tiffin 320, Tiffin 320, Tiffin 320, Tiffin 580",0,0,0,1,0,0,0,0,0,1
+1069,"Tiffin 320, Tiffin 320, Tiffin 320, Tiffin 370",0,0,0,0,0,1,0,0,0,1
+1070,"Tiffin 320, Tiffin 320, Tiffin 320, Tiffin 580",0,0,0,1,0,0,0,0,0,1
+1071,"Tiffin 320, Tiffin 320, Tiffin 370, Tiffin 370",0,0,1,0,0,0,0,0,0,1
+1072,"Tiffin 320, Tiffin 320, Vegan Bottle, Vegan Bottle",0,0,1,0,0,0,0,0,0,1
+1073,"Tiffin 320, Tiffin 520, Tiffin 520, Tiffin 580",0,1,0,0,0,0,0,0,0,1
+1074,"Tiffin 320, Tiffin 580",1,0,0,0,0,0,0,0,0,1
+1075,"Tiffin 370, Tiffin 370, Tiffin 520, Tiffin 520",1,0,0,0,0,0,0,0,0,1
+1076,"Tiffin 370, Tiffin 370, Tiffin 580, Tiffin 580",0,0,1,0,0,0,0,0,0,1
+1077,"Tiffin 370, Tiffin Lid 370, Tiffin Lid 370",0,0,0,0,1,0,0,0,0,1
+1078,"Tiffin 520, Tiffin 520",1,0,0,0,0,0,0,0,0,1
+1079,"Tiffin Lid 520, Tiffin Lid 520, Tiffin Lid 520",0,0,0,0,0,0,1,0,0,1
+1080,"Vegan Bottle, Vegan Bottle, Vegan Bottle, Vegan Bottle",1,0,0,0,0,0,0,0,0,1
