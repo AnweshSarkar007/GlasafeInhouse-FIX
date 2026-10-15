@@ -1,5 +1,11 @@
 # Glasafe Ops Worklog
 
+## 2026-10-15 - Increase Rimi productivity adjustment to 30 minutes
+- What: Changed the qualifying Rimi Banerjee agent-login-details upload adjustment from 10 minutes to 30 minutes (1,800 seconds). The adjustment remains limited to the existing qualifying productivity-row workflow.
+- Files: `backend/scripts/sync.js`, `docs/WORKLOG.md`
+- Verification: Source inspection confirmed the constant and success/error messages use the 30-minute/1,800-second adjustment. No live row was modified.
+- Commit(s): none
+
 ## 2026-10-15 - Expand Founder cancellation buckets
 - What: Added canonical Shopify cancellation-tag normalization for seven mutually exclusive Founder Orders buckets: `Customer_Cancelled`, `COD_CANCELLED`, `CX_NC`, `Prod/color_changeby_cx`, `Offer_Not_Applied`, `C2P_Cancelled`, and `Pincode_Nonfunctional`. `C2P_Cancelled` accepts both `C2P_Cancelled` and `C2P-ORDER-CANCELLED`; other unrecognized cancellation-like tags fall back to `Customer_Cancelled`. Exposed all seven buckets for Overall, COD, Prepaid, and Partially Paid dashboard cards while preserving RTO exclusion and existing cohort/net-order rules.
 - Files: `backend/sql/report/report_order_facts.sql`, `backend/sql/founder_dashboard_orders.sql`, `frontend/founder-dashboard.html`, `backend/test/founderCancellationBreakdown.test.js`, `PROJECT_BRAIN.md`, `docs/WORKLOG.md`
