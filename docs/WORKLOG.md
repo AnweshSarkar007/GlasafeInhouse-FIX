@@ -1,5 +1,11 @@
 # Glasafe Ops Worklog
 
+## 2026-10-16 - Reduce Rimi productivity adjustment to 15 minutes
+- What: Changed the qualifying Rimi Banerjee agent-login-details upload adjustment from 30 minutes to 15 minutes (900 seconds). Existing stored rows are not retroactively changed.
+- Files: `backend/scripts/sync.js`, `docs/WORKLOG.md`
+- Verification: `node --check scripts/sync.js`; read-only reconciliation of the 2026-10-15 IST Team Performance RPC and underlying rows confirmed the existing dashboard total still includes the prior 1,800-second adjustment. No live data was changed.
+- Commit(s): none
+
 ## 2026-10-15 - Increase Rimi productivity adjustment to 30 minutes
 - What: Changed the qualifying Rimi Banerjee agent-login-details upload adjustment from 10 minutes to 30 minutes (1,800 seconds). The adjustment remains limited to the existing qualifying productivity-row workflow.
 - Files: `backend/scripts/sync.js`, `docs/WORKLOG.md`
