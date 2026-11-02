@@ -136,6 +136,12 @@
   // Show/hide the shared nav links based on the current user's permissions.
   function applyNavAccess(user) {
     if (!user) return;
+    if (user.instagramCreatorAccess === true) {
+      document.querySelectorAll(".app-nav__links a").forEach(el => {
+        el.style.display = el.getAttribute("href") === "/influencer-followup.html" ? "" : "none";
+      });
+      return;
+    }
     document.querySelectorAll('a[href="/index.html"]').forEach(el => el.style.display = user.uploadPortalAccess ? "" : "none");
     document.querySelectorAll('a[href="/work.html"]').forEach(el => el.style.display = user.ndrOfdRtoAccess ? "" : "none");
     document.querySelectorAll('a[href="/ops-workspace.html"]').forEach(el => el.style.display = user.opsWorkspaceAccess ? "" : "none");
@@ -148,6 +154,7 @@
   }
 
   function firstAvailablePortalUrl(user) {
+    if (user?.instagramCreatorAccess) return "/influencer-followup.html";
     if (user?.ndrOfdRtoAccess) return "/work.html";
     if (user?.opsWorkspaceAccess) return "/ops-workspace.html";
     if (user?.codWorkspaceAccess) return "/cod-confirmation.html";
@@ -156,6 +163,7 @@
     if (user?.uploadPortalAccess) return "/index.html";
     if (user?.codReportAccess || user?.abcReportAccess || user?.opsReportAccess || user?.ofdNdrRtoReportAccess || user?.teamPerformanceAccess) return "/report.html";
     if (user?.founderDashboardAccess) return "/founder-dashboard.html";
+    if (user?.instagramCreatorAccess) return "/influencer-followup.html";
     return "/login.html?denied=1";
   }
 

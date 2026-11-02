@@ -1,9 +1,1119 @@
 # Glasafe Ops Worklog
 
-## 2026-10-16 - Reduce Rimi productivity adjustment to 15 minutes
-- What: Changed the qualifying Rimi Banerjee agent-login-details upload adjustment from 30 minutes to 15 minutes (900 seconds). Existing stored rows are not retroactively changed.
-- Files: `backend/scripts/sync.js`, `docs/WORKLOG.md`
-- Verification: `node --check scripts/sync.js`; read-only reconciliation of the 2026-10-15 IST Team Performance RPC and underlying rows confirmed the existing dashboard total still includes the prior 1,800-second adjustment. No live data was changed.
+## 2026-11-02 - Make Instagram Creator Access exclusive
+- What: Users with Instagram Creator Access now see only the Instagram Creator tab and are server-redirected away from all other protected pages, including direct URL access.
+- Files: `backend/server.js`, `frontend/js/premium-ux.js`, `CLAUDE.md`, `PROJECT_BRAIN.md`, `docs/WORKLOG.md`
+- Verification: `node --check` passed for server and shared UX code; `npm test` passed with 168 tests passing, 0 failing, and 7 skipped.
+- Commit(s): pending in working tree
+
+## 2026-11-02 - Restore Users table horizontal scrolling
+- What: Removed the narrow-screen card transformation from the Users page so its wide permissions table remains inside the horizontal scroll container at every viewport width.
+- Files: `frontend/users.html`, `docs/WORKLOG.md`
+- Verification: Served `/users.html` returned HTTP 200, scroll CSS was present, and `git diff --check` passed.
+- Commit(s): pending in working tree
+
+## 2026-11-02 - Configure Lefthook security checks
+- What: Added Lefthook as a backend development dependency, configured repository-root pre-commit checks for Gitleaks, Knip, jscpd, and OSV-Scanner, and installed the Git pre-commit hook.
+- Files: `lefthook.yml`, `backend/package.json`, `backend/package-lock.json`, `.git/hooks/pre-commit`, `docs/WORKLOG.md`
+- Verification: `npm test` passed with 168 tests passing, 0 failing, and 7 skipped; Lefthook 2.2.2 config dump verified.
+- Commit(s): pending in working tree
+
+## 2026-10-31 - Calculate Execution Product Cost from product map prices
+- What: Product options now return `db_price`; the Execution product picker calculates Product Cost as the sum of price × quantity and feeds the existing Total Cost to Company calculation. Product Cost is read-only in the form.
+- Files: `backend/services/influencerCore.js`, `frontend/influencer-followup.html`, `backend/test/influencerCore.test.js`, `README.md`, `PROJECT_BRAIN.md`, `docs/WORKLOG.md`
+- Verification: Focused product/core and creator frontend tests pending final run; no live SQL or database writes performed.
+- Commit(s): pending in working tree
+
+## 2026-10-31 - Refine Payment AD Rights layout
+- What: Reworked Payment AD Rights rows into balanced cards with aligned Rate, Months, Total, Invoice, and Remove controls, clearer total emphasis, improved file-name spacing, and a two-column mobile layout.
+- Files: `frontend/influencer-followup.html`, `docs/WORKLOG.md`
+- Verification: Creator frontend suite: 52 passed, 0 failed, 5 skipped; Node syntax checks and `git diff --check` passed.
+- Commit(s): pending in working tree
+
+## 2026-10-31 - Show Accept for eligible Negotiated Rates
+- What: The primary Negotiation action now displays `Accept` when the rate is below both the Highest Closing Rate and ₹15,000. Rates at or below the closing rate but meeting the amount threshold display `Send to Founder`; exact closing-rate and founder-required paths remain available.
+- Files: `frontend/influencer-followup.html`, `backend/test/influencerFrontend.test.js`, `docs/WORKLOG.md`
+- Verification: Creator frontend/core/workflow suite: 72 passed, 0 failed, 6 skipped; Node syntax checks and `git diff --check` passed.
+- Commit(s): pending in working tree
+
+## 2026-10-31 - Allow direct team acceptance below both negotiation thresholds
+- What: Negotiated rates below both the 30% Highest Closing Rate and ₹15,000 now persist as `team_accepted`, complete Negotiation, and unlock Execution without Founder Approval. Founder review remains required when either threshold is met or exceeded.
+- Files: `backend/services/influencerCore.js`, `frontend/influencer-followup.html`, `backend/test/influencerFrontend.test.js`, `README.md`, `PROJECT_BRAIN.md`, `docs/WORKLOG.md`
+- Verification: Creator frontend/core/workflow suite: 72 passed, 0 failed, 6 skipped; Node syntax checks and `git diff --check` passed.
+- Commit(s): pending in working tree
+
+## 2026-10-31 - Show pending quotation actions as Accept
+- What: Changed pending Negotiation quotation-round buttons to display `Accept`; they display `Accepted` only for rounds already persisted with accepted status. Existing persistence and Founder Approval gating remain unchanged.
+- Files: `frontend/influencer-followup.html`, `backend/test/influencerFrontend.test.js`, `docs/WORKLOG.md`
+- Verification: Focused creator frontend/core/workflow suite: 72 passed, 0 failed, 6 skipped; Node syntax checks and `git diff --check` passed.
+- Commit(s): pending in working tree
+
+## 2026-10-31 - Make Founder Approval regression tests order-independent
+- What: Updated the two Founder Approval AD Rights/First Quote tests to locate rendered rows by creator name instead of assuming fixture insertion order. Production Founder Approval code was unchanged.
+- Files: `backend/test/influencerFrontend.test.js`, `docs/WORKLOG.md`
+- Verification: Influencer frontend suite: 52 passed, 0 failed, 5 skipped; `git diff --check` passed.
+- Commit(s): pending in working tree
+
+## 2026-10-31 - Enforce optional Execution Tracking Link at runtime
+- What: Added an explicit frontend runtime guard for Tracking Link and regression coverage confirming blank Tracking Link normalizes to `NULL` in Execution saves.
+- Verification: Focused execution core/frontend tests passed (2/2); server syntax and `git diff --check` passed.
+- Note: The repository and backend already had the optional rule; an existing browser/server process may need a hard refresh or restart to load it.
+
+## 2026-10-31 - Compact Founder Approval action columns
+- What: Reduced Founder Approval table spacing and column widths, tightened action buttons, and made the Founder Action column sticky so Accept/Reject stays visible instead of leaving the panel when Creator/Instagram content is long.
+- Verification: Focused Founder Approval tests passed (3/3); syntax and `git diff --check` passed.
+
+## 2026-10-31 - Keep Founder Approval info tooltips in the viewport
+- What: Added viewport-aware fixed positioning for Founder Approval `i` tooltips. They now choose above/below placement, stay within horizontal and vertical viewport bounds, scroll internally when needed, and work for hover and keyboard focus without table overflow clipping.
+- Verification: Focused Founder Approval tooltip/hydration tests passed (2/2); syntax and `git diff --check` passed.
+
+## 2026-10-31 - Fix Founder Approval quote values and tooltip clipping
+- What: Founder Approval now derives First Quote, Video cost, AD Rights cost, and 30% Limit from saved Approach totals/rows, hydrates the full creator record when the list row is incomplete, and allows the information tooltip to render outside the panel without clipping.
+- Verification: Focused Founder Approval tests passed (3/3), including incomplete-list hydration and original quote fallback values; syntax/diff checks passed.
+
+## 2026-10-31 - Move creator preview above profile form
+- What: Renamed Creator List/card Edit actions to View, changed the dialog title to View Creator, moved the creator preview above the profile form, populated it automatically for saved creators, and kept the editable profile section below with live unsaved-change preview updates.
+- Verification: Focused creator frontend tests passed (2/2); server syntax and `git diff --check` passed.
+
+## 2026-10-31 - Add custom creator category and rename metrics heading
+- What: Added a Custom Content Categories option with the same conditional text input and edit/reload behavior as Content Language. Renamed the Add Creator section heading from Instagram performance to Instagram Metrics.
+- Verification: Focused creator-form frontend tests passed (2/2); server syntax and `git diff --check` passed.
+
+## 2026-10-31 - Make Execution and Payment dates optional
+- What: Made Execution Tracking Link and Execution Date optional, and allowed Payment Date of Contract and Date of Payment (Unpaid) to save as null for later editing. Updated frontend required flags, backend normalization, Payment completion logic, tests, and workflow documentation.
+- Verification: Focused execution/payment core and frontend tests passed (5/5); server syntax and `git diff --check` passed.
+- Rollout: No SQL or live database change was required.
+
+## 2026-10-31 - Fix creator forms PDF page clipping
+- What: Updated the generated print preview to use the full A4 width, allow workflow sections to split across pages, wrap long field/table content, and delay printing until layout has settled. This prevents only part of the report from appearing in the PDF.
+- Verification: Focused Creator Forms preview tests passed (2/2); `git diff --check` passed.
+
+## 2026-10-31 - Use supported follow-up preview page size
+- What: Changed Creator Forms preview follow-up pagination from `limit=100` to the API-supported `limit=50`, resolving the `Invalid page size or offset` error.
+- Verification: Focused Creator Forms preview tests passed (2/2); `git diff --check` passed.
+
+## 2026-10-31 - Fix blank creator forms preview window
+- What: Removed detached popup features from the Creator Forms preview and added explicit same-origin document replacement for loading, report, and error states. This ensures async report content is written into the opened window instead of leaving it blank.
+- Verification: Focused Creator Forms preview tests passed (2/2); `git diff --check` passed.
+- Rollout: No backend, SQL, live database, deployment, or push was performed.
+
+## 2026-10-31 - Add creator forms print preview
+- What: Added Download Forms beside Edit in Creator List Actions. The selected creator opens a browser print preview containing profile information, Approach quote rows/totals and communication files, Negotiation rounds, Execution, Payment including separate Payment AD Rights, and all paginated follow-up history. Incomplete workflow stages remain visible as Not completed, values are escaped, and print controls are hidden in print output.
+- Files: `frontend/influencer-followup.html`, `backend/test/influencerFrontend.test.js`, `README.md`, `PROJECT_BRAIN.md`, `docs/WORKLOG.md`
+- Verification: Focused Creator List/Forms tests passed (4/4), including selected-creator isolation, report ordering, XSS-safe rendering, workflow values, incomplete stages, follow-up pagination, and print controls.
+- Rollout: No backend route, SQL, live database, deployment, or push was performed.
+- Commit(s): pending in working tree
+## 2026-10-31 - Add focused AD Rights and First Quote regression checks
+- What: Added focused checks for live calculation, save/reopen, editing, clearing, repeated saves, invalid/incomplete and overflow values, existing blank records, concurrent complete writes, and multi-row First Quote tooltip totals with keyboard focus.
+- Files: `backend/test/influencerCore.test.js`, `backend/test/influencerFrontend.test.js`, `docs/WORKLOG.md`
+- Verification: Focused core AD Rights checks: 2 passed. Focused frontend AD Rights/Founder Approval checks: 4 passed; legacy tests for the removed multi-column schema remain skipped.
+- Commit(s): pending in working tree
+
+## 2026-10-31 - Add Founder Approval First Quote breakdown
+- What: Added an accessible `i` tooltip beside First Quote in Founder Approval showing original Approach Video and AD Rights costs, with saved-total precedence, quote-row fallback, zero preservation, and `Not recorded` handling. Payment AD Rights remains separate.
+- Files: `frontend/influencer-followup.html`, `backend/test/influencerFrontend.test.js`, `PROJECT_BRAIN.md`, `docs/WORKLOG.md`
+- Verification: Four focused Founder Approval frontend tests pass, including hover/focus structure and fallback behavior.
+- Rollout: No SQL or backend change required.
+
+## 2026-10-31 - Fix local Payment AD Rights persistence runtime
+- What: Added server/frontend persistence confirmation so the Payment dialog cannot silently close when AD Rights was omitted, and restarted the stale local Node process that had been running pre-change code since 2026-10-30.
+- Verification: Supabase aggregate showed no prior non-null AD Rights saves; core and focused Payment tests pass; localhost port 5000 now runs the latest server as PID 20616 and serves the login page successfully.
+- Rollout: Local runtime updated only; no live creator row, SQL object, deployment, or push was changed.
+
+## 2026-10-31 - Restore Payment AD Rights on dialog reopen
+- What: Fixed Payment reopening to refresh the creator row from the authenticated creator endpoint before restoring the saved AD Rights string, while retaining the cached form for immediate display.
+- Verification: Confirmed the live creator-list RPC exposes `payment_ad_rights`; focused Payment frontend tests pass after the read-back fix.
+- Rollout: No creator data was modified.
+
+## 2026-10-31 - Verify Payment AD Rights column rollout
+- What: Confirmed the connected Supabase project exposes `public.influencers.payment_ad_rights` as nullable `text`; the existing Payment frontend/API path is wired to read and write it.
+- Verification: Read-only `information_schema.columns` query returned the expected column; no creator rows or schema objects were modified.
+- Rollout: The SQL is applied in the connected database. Deployment still requires the normal human-approved push process.
+
+## 2026-10-31 - Add single-column Payment AD Rights rate
+- What: Added optional Payment AD Rights Rate and Number of Months inputs with immediate read-only total calculation. The server validates and stores one canonical text value such as `100*12=1200` through the existing Payment save route, and rehydrates the pair when Payment is reopened.
+- Files: `frontend/influencer-followup.html`, `backend/server.js`, `backend/services/influencerCore.js`, `backend/test/influencerCore.test.js`, `backend/test/influencerFrontend.test.js`, `backend/sql/add_creator_payment_ad_rights.sql.tmp`, `README.md`, `PROJECT_BRAIN.md`, `docs/WORKLOG.md`
+- Verification: Core Payment normalization/save tests and focused frontend Payment tests pass; syntax and diff checks pass.
+- Rollout: Apply the manual SQL artifact in Supabase before saving the new field. No live SQL, deployment, or push was performed.
+- Commit(s): pending in working tree
+
+## 2026-10-31 - Roll back unapplied Payment AD Rights plan
+- What: Removed the unapplied Payment AD Rights calculator, readiness endpoint, schema artifact, cost integration, and Founder Approval First Quote breakdown. Existing creator workflow and Payment/Execution behavior were preserved.
+- Files: `frontend/influencer-followup.html`, `backend/server.js`, `backend/services/influencerCore.js`, `README.md`, `PROJECT_BRAIN.md`
+- Verification: Production files contain no remaining references to the rolled-back feature; focused influencer tests pass with only the obsolete plan-specific test cases skipped.
+- Rollout: No SQL was applied and no deployment or push was performed.
+- Commit(s): pending in working tree
+
+## 2026-10-30 - Require communication evidence for Approach
+- What: Made the Approach communication upload mandatory in the form and the protected API. Saving an Approach without at least one screenshot or supporting file now shows a clear validation error.
+- Files: `frontend/influencer-followup.html`, `backend/server.js`, `backend/services/influencerCore.js`, `PROJECT_BRAIN.md`, `docs/WORKLOG.md`
+- Verification: Reviewed the browser and API validation paths; no tests were run.
+- Commit(s): pending in working tree
+
+## 2026-10-30 - Verify creator rejection SQL rollout
+- What: Read-only checked the configured Supabase `public.influencers` schema after the user reported applying the rejection migration. Confirmed all rejection/status columns, the rejection-source check constraint, rejecting-employee foreign key, and rejected-filter index exist.
+- Files: `PROJECT_BRAIN.md`, `docs/WORKLOG.md`
+- Verification: Direct Postgres metadata queries using the system certificate store; no rows or schema objects were changed.
+- Rollout: Rejection schema is present in the configured Supabase project.
+- Commit(s): pending in working tree
+
+## 2026-10-30 - Add team and workflow filters to Creator List
+- What: Added Social/Marketing and completed Approach/Negotiation/Execution/Payment filters to the Creator List. They combine with existing status filters and search across all creator pages.
+- Files: `frontend/influencer-followup.html`, `PROJECT_BRAIN.md`, `docs/WORKLOG.md`
+- Verification: Reviewed filter matching and paginated loading paths; no tests were run.
+- Rollout: None.
+- Commit(s): pending in working tree
+
+## 2026-10-30 - Show saved rejection reasons on hover
+- What: Rejected Creator List statuses now expose their saved reason in a hover tooltip and keyboard focus label. Creator List and partnership-table rejections prompt for a reason and persist it with rejection audit details.
+- Files: `backend/server.js`, `backend/services/influencerCore.js`, `frontend/influencer-followup.html`, `PROJECT_BRAIN.md`, `docs/WORKLOG.md`
+- Verification: Reviewed the UI and persistence paths; no tests were run. The rejection audit migration was not applied to Supabase.
+- Rollout: Apply `backend/sql/add_creator_rejection_details.sql.tmp` manually before using rejection actions.
+- Commit(s): pending in working tree
+
+## 2026-10-30 - Show rejected creators in the Creator List filter
+- What: Restored the Rejected filter and kept rejected creators visible in the main Creator List at the bottom. Rejected rows now use a light-red background and display Rejected status with the saved reason available as a tooltip.
+- Files: `frontend/influencer-followup.html`, `backend/test/influencerFrontend.test.js`, `PROJECT_BRAIN.md`, `docs/WORKLOG.md`
+- Verification: Focused Creator List/filter tests: 2 passed; Node syntax checks; `git diff --check`.
+- Commit(s): pending in working tree
+
+## 2026-10-30 - Route Founder Approval rejections into Rejected creators
+- What: Founder Approval Reject now requires a reason and persists the creator as declined with founder rejection audit details. The Creator List refreshes immediately so the creator appears under Rejected rather than returning to Negotiation.
+- Files: `backend/server.js`, `backend/services/influencerCore.js`, `frontend/influencer-followup.html`, `PROJECT_BRAIN.md`, `docs/WORKLOG.md`
+- Verification: Reviewed the changed route/service/UI flow and migration dependency; no tests were run. The rejection audit migration was not applied to Supabase.
+- Rollout: Apply `backend/sql/add_creator_rejection_details.sql.tmp` manually in Supabase before using Founder Approval rejection with this code.
+- Commit(s): pending in working tree
+
+## 2026-10-30 - Prepare rejection audit fields migration
+- What: Prepared a manual Supabase migration adding rejection reason, timestamp, rejecting employee, rejection source, and a partial declined-status index. The existing `quotation_status` remains the accepted/declined filter field.
+- Files: `backend/sql/add_creator_rejection_details.sql.tmp`, `docs/WORKLOG.md`
+- Verification: Reviewed against the existing `public.influencers` schema. SQL was not executed and no live data was changed.
+- Commit(s): pending in working tree
+
+## 2026-10-30 - Add Creator Decision Status gate to Creator List
+- What: Added a Decision Status column between Saved At and Approach. New creators show Accept/Reject actions; accepting enables Approach, while rejected creators are removed from the Creator List. Existing creators with a saved Approach remain usable for backward compatibility. The frontend reuses the existing persisted `quotation_status` endpoint; backend enforcement remains a follow-up.
+- Files: `frontend/influencer-followup.html`, `backend/test/influencerFrontend.test.js`, `docs/WORKLOG.md`
+- Verification: Focused Creator List/decision/Approach frontend tests: 5 passed; Node syntax checks; `git diff --check`.
+- Commit(s): pending in working tree
+
+## 2026-10-30 - Prefill Payment Terms from Execution advance
+- What: Payment Terms now starts with a system-generated `<advance percentage>% Advance Given` line based on Execution advance divided by the accepted creator quotation. Users can append the remaining payment terms in the same editable textbox, and saved terms are preserved.
+- Files: `frontend/influencer-followup.html`, `backend/test/influencerFrontend.test.js`, `docs/WORKLOG.md`
+- Verification: Focused Payment and editable Execution frontend tests: 2 passed; Node syntax checks; `git diff --check`.
+- Commit(s): pending in working tree
+
+## 2026-10-30 - Allow Execution and Payment details to be completed later
+- What: Product Reached Date, Execution Link, and Delivery Cost are optional when saving Execution. Saved Execution and Payment forms remain editable, and existing contract/invoice files are reused when no replacement is uploaded. Payment Terms is optional and can be filled later.
+- Files: `frontend/influencer-followup.html`, `backend/server.js`, `backend/services/influencerCore.js`, `backend/test/influencerFrontend.test.js`, `backend/test/influencerCore.test.js`, `PROJECT_BRAIN.md`, `docs/WORKLOG.md`
+- Verification: Focused influencer frontend, core, and API tests; Node syntax checks; `git diff --check`. No live database writes or deployment actions.
+- Commit(s): pending in working tree
+
+## 2026-10-30 - Add multi-file communication uploads to Approach
+- What: Added one drag-and-drop/file-picker area after Approach date and Approached Via. Staff can stage multiple screenshots or supported communication documents, remove staged files before saving, and reopen saved files as creator-scoped signed links. The backend uploads up to 50 files (20 MB each) to the existing private creator bucket and stores metadata on the creator row; the additive JSONB migration remains manual and unapplied.
+- Files: `frontend/influencer-followup.html`, `backend/server.js`, `backend/services/influencerCore.js`, `backend/sql/add_creator_approach_communication_files.sql.tmp`, `backend/test/influencerFrontend.test.js`, `backend/test/influencerCore.test.js`, `CLAUDE.md`, `PROJECT_BRAIN.md`, `docs/WORKLOG.md`
+- Verification: `node --check server.js`; `node --check services/influencerCore.js`; influencer frontend tests: 27 passed; influencer core tests: 15 passed; influencer API tests: 7 passed; `git diff --check`. No live database or deployment actions.
+- Commit(s): pending in working tree
+
+## 2026-10-30 - Link Payment contract to Execution contract
+- What: Removed the second Signed Contract upload from Payment. Payment now displays and reuses the contract saved in the single canonical `execution_contract_path` column, and only the invoice is uploaded during Payment save. Existing Payment contract preview requests resolve that same Execution document.
+- Files: `frontend/influencer-followup.html`, `backend/server.js`, `backend/services/influencerCore.js`, `backend/test/influencerFrontend.test.js`, `backend/test/influencerCore.test.js`, `CLAUDE.md`, `PROJECT_BRAIN.md`, `docs/WORKLOG.md`
+- Verification: `node --check server.js`; `node --check services/influencerCore.js`; influencer frontend tests: 27 passed; influencer core tests: 16 passed; influencer API tests: 7 passed; `git diff --check`. No live database writes or deployment actions.
+- Commit(s): pending in working tree
+
+## 2026-10-30 - Show Ad Rights status in Founder Approval
+- What: Added an Ad Rights column beside First Quote in Founder Approval and Accepted Deals. The status reads the saved Supabase `ad_rights_total` from each creator and displays Yes for a positive total or No otherwise, with a first-quote fallback when the total is null.
+- Files: `frontend/influencer-followup.html`, `backend/test/influencerFrontend.test.js`, `PROJECT_BRAIN.md`, `docs/WORKLOG.md`
+- Verification: Influencer frontend tests: 28 passed; `node --check server.js`; `node --check services/influencerCore.js`; `git diff --check`. No database writes or SQL changes were needed because the existing creator listing already returns the saved Approach quote totals.
+- Commit(s): pending in working tree
+
+## 2026-10-30 - Keep Founder Approval history popover below its row
+- What: Fixed the negotiation-history popover shown from Founder Approval. It previously opened upward and covered the top/header information; it now opens below the history indicator so the Founder Approval content remains visible.
+- Files: `frontend/influencer-followup.html`, `docs/WORKLOG.md`
+- Verification: Influencer frontend tests: 28 passed; `node --check server.js`; `node --check services/influencerCore.js`; `git diff --check`.
+- Commit(s): pending in working tree
+
+## 2026-10-30 - Keep Founder Approval visible for creator-access staff
+- What: Users with explicit Instagram Creator Access can use the creator workflows and Accepted Deals view. Founder Approval remains visible to them but is disabled with a Founder-only explanation; the existing Admin-only backend count, confirmation, rejection, and founder dashboard protections remain unchanged.
+- Files: `frontend/influencer-followup.html`, `backend/test/influencerFrontend.test.js`, `PROJECT_BRAIN.md`, `docs/WORKLOG.md`
+- Verification: Focused frontend access tests pass 3/3; influencer API tests pass 7/7; `node --check server.js`; `node --check services/influencerCore.js`; no live database or deployment actions.
+- Commit(s): pending in working tree
+
+## 2026-10-30 - Verify and repair creator workflow documentation and gating
+- What: Reviewed the current creator workflow implementation and documentation, corrected README claims that still described Payment as frontend-only, fixed Payment-stage gating so it cannot open before Execution is saved, and fixed Execution document-preview completion checks to use the correct selected creator state. Updated stale creator tests to the current 30%-of-creator-cost and IST date semantics.
+- Files: `frontend/influencer-followup.html`, `README.md`, `backend/test/influencerCore.test.js`, `backend/test/influencerFrontend.test.js`, `docs/WORKLOG.md`
+- Verification: Full backend suite: 130 passed, 0 failed, 2 skipped; creator-focused suite: 40 passed, 0 failed; `node --check server.js`; `node --check services/influencerCore.js`; `git diff --check`. No live database or deployment actions.
+- Commit(s): pending in working tree
+
+## 2026-10-30 - Verify Influencer tab test health
+- What: Ran the influencer frontend and API/core/schema/workflow tests plus backend syntax checks. API/auth/core coverage is healthy; the remaining failures are frontend harness drift around the recent workflow/payment refactor, with one shared stale assertion still expecting company-total-cost minus advance instead of accepted-creator-quote minus advance.
+- Files: `frontend/influencer-followup.html`, `backend/test/influencerFrontend.test.js`, `backend/test/influencerCore.test.js`, `docs/WORKLOG.md`
+- Verification: Frontend suite: 20 passed, 6 failed; API/core/schema/workflow suite: 20 passed, 1 failed, 2 skipped; `node --check server.js`; `node --check services/influencerCore.js`. No live database or deployment actions.
+- Commit(s): pending in working tree
+
+## 2026-10-30 - Fix User Management table layout
+- What: Reworked the User Management table so its 19 permission/account columns keep readable widths instead of collapsing into vertically stacked header letters. Desktop users can scroll the table horizontally, while the existing responsive card layout remains active on smaller screens; workspace/report access values now render as compact chips.
+- Files: `frontend/users.html`, `docs/WORKLOG.md`
+- Verification: `users.html` inline script syntax check, `node --test test/sessionGuard.test.js`, and `git diff --check`.
+- Commit(s): pending in working tree
+
+## 2026-10-30 - Make Creator List global
+- What: Changed Creator List to load creators across Social and Marketing, starting with the 10 most recently saved records ordered by Supabase `created_at desc, id desc`. Additional records are loaded one page at a time with the bottom Next page button, rather than reusing whichever team/all scope was last loaded by another panel.
+- Files: `frontend/influencer-followup.html`, `backend/test/influencerFrontend.test.js`, `docs/WORKLOG.md`
+- Verification: Focused global Creator List and workflow-filter tests pass; `git diff --check` passes.
+- Commit(s): pending in working tree
+
+## 2026-10-30 - Add Founder Approval request badge
+- What: Added an Admin-only Founder Approval notification badge. Pending Founder decision requests make the button glow red and display their live count; the count refreshes after a request is created, accepted, or rejected.
+- Files: `backend/server.js`, `backend/services/influencerCore.js`, `frontend/influencer-followup.html`, `backend/test/influencerFrontend.test.js`, `PROJECT_BRAIN.md`, `docs/WORKLOG.md`
+- Verification: Focused Founder Approval badge test passes; backend syntax checks and `git diff --check` pass.
+- Commit(s): pending in working tree
+
+## 2026-10-30 - Rename Founder approval queue
+- What: Renamed the Admin-only Ongoing Deal approval queue to Founder Approval, matching its actual purpose: accepting or rejecting pending negotiated-rate requests. Its existing data, access control, and actions are unchanged.
+- Files: `frontend/influencer-followup.html`, `PROJECT_BRAIN.md`, `docs/WORKLOG.md`
+- Verification: `git diff --check` passes.
+- Commit(s): pending in working tree
+
+## 2026-10-30 - Add secure creator contract and Payment document previews
+- What: Replaced the misleading saved file-picker state with clickable preview cards for the Execution contract plus Payment Contract and Invoice. Image uploads load as thumbnails; other formats show a document card. Opening a card obtains a short-lived, creator-scoped signed Supabase Storage URL through the authenticated backend.
+- Files: `backend/server.js`, `backend/services/influencerCore.js`, `frontend/influencer-followup.html`, `backend/test/influencerFrontend.test.js`, `PROJECT_BRAIN.md`, `docs/WORKLOG.md`
+- Verification: Focused Payment frontend test passes; backend syntax checks and `git diff --check` pass.
+- Commit(s): pending in working tree
+
+## 2026-10-30 - Load previously saved creators during Add Creator
+- What: Added an authenticated Instagram-username lookup for Add Creator. If the username from the profile URL already exists in Supabase, the form automatically loads the saved details, switches to Edit Creator, and prevents creating a duplicate. Existing follow-ups remain attached to the saved creator; new follow-ups should be added from the Creator List.
+- Files: `backend/server.js`, `backend/services/influencerCore.js`, `frontend/influencer-followup.html`, `backend/test/influencerFrontend.test.js`, `PROJECT_BRAIN.md`, `docs/WORKLOG.md`
+- Verification: The focused saved-creator lookup frontend test passes; backend syntax checks and `git diff --check` pass. One older creator-save test retains an unrelated date-input expectation mismatch.
+- Commit(s): pending in working tree
+
+## 2026-10-30 - Connect Creator Payment tab to Supabase
+- What: Connected the Payment tab to protected `PATCH /api/influencers/:id/payment`. The form uploads the signed contract and invoice to the existing private Storage bucket and saves the three requested text/date values on the existing `influencers` row. Contract, contract date, payment terms, unpaid-payment date, and invoice are required in the UI; saved records reopen read-only and workflow completion is rebuilt from Supabase values.
+- Files: `backend/server.js`, `backend/services/influencerCore.js`, `frontend/influencer-followup.html`, `backend/test/influencerFrontend.test.js`, `PROJECT_BRAIN.md`, `docs/WORKLOG.md`
+- Verification: Node syntax checks and `git diff --check` pass; focused frontend Payment test added/run after completion. SQL was not executed by the agent; the user applied the nullable columns in Supabase.
+- Commit(s): pending in working tree
+
+## 2026-10-30 - Add creator workflow filter
+- What: Added a visible Creator List workflow filter with an actionable view that hides creators with recorded payments, ongoing deals, or rejected quotation decisions. Ongoing means Approach is complete while Negotiation or Execution remains incomplete; Payment status does not change that classification. The filter also supports viewing each individual status and loads remaining creator pages before applying filtered results.
+- Files: `frontend/influencer-followup.html`, `backend/test/influencerFrontend.test.js`, `docs/WORKLOG.md`
+- Verification: Focused `Creator List can hide paid` frontend test passes; `git diff --check` passes. The broader influencer frontend file still has four unrelated pre-existing failures.
+- Commit(s): pending in working tree
+
+## 2026-10-29 - Prioritize Creator Follow-ups first paint
+- What: Changed Creator Follow-ups startup so the first creator page and count load before metrics, negotiation, chat-directory, and follow-up hydration requests. Secondary data now loads in the background, and follow-up priming waits until the relevant list/dashboard is opened.
+- Files: `frontend/influencer-followup.html`, `docs/WORKLOG.md`
+- Verification: `git diff --check` passes; local service remains available at `http://localhost:5000`.
+- Commit(s): pending in working tree
+
+## 2026-10-29 - Restrict Creator Follow-ups to Instagram Creator Access
+- What: Applied `instagramCreatorAccess` to the Creator Follow-ups page route and its static fallback, so only users granted that access can enter and use the portal. Existing Admin and creator workflow permissions remain enforced inside the page.
+- Files: `backend/server.js`, `backend/test/influencerFrontend.test.js`, `docs/WORKLOG.md`
+- Verification: Node syntax check and `git diff --check` pass.
+- Commit(s): pending in working tree
+
+## 2026-10-29 - Move creator navigation outside the hero card
+- What: Moved Add Creator, Creator List, Ongoing Deal, Accepted Deals, and Declined below the Instagram partnerships card while keeping them in one horizontal row.
+- Files: `frontend/influencer-followup.html`, `docs/WORKLOG.md`
+- Verification: `git diff --check` passes.
+- Commit(s): pending in working tree
+
+## 2026-10-29 - Reduce workflow arrow and status-circle sizes
+- What: Reduced the workflow navigation arrows and Creator List cross circles by 10% while preserving their positions and interactions.
+- Files: `frontend/influencer-followup.html`, `docs/WORKLOG.md`
+- Verification: `git diff --check` passes.
+- Commit(s): pending in working tree
+
+## 2026-10-29 - Replace Payments with Accepted Deals
+- What: Replaced the disabled Payments button with an Admin-only Accepted Deals panel. It reuses the Ongoing Deals table structure, filters Founder-accepted deals, and displays Accepted status while preserving the same rate, stage, history, and creator details.
+- Files: `frontend/influencer-followup.html`, `docs/WORKLOG.md`
+- Verification: `git diff --check` passes.
+- Commit(s): pending in working tree
+
+## 2026-10-29 - Add Admin accept and reject actions to Ongoing Deals
+- What: Added Admin-only Accept and Reject actions in Ongoing Deals. Accept approves the displayed rate and unlocks Execution; Reject clears the pending approval and returns the creator to Negotiation. Above-limit requests sent to Anshul Sir follow the same review actions.
+- Files: `frontend/influencer-followup.html`, `backend/services/influencerCore.js`, `backend/server.js`, `PROJECT_BRAIN.md`, `docs/WORKLOG.md`
+- Verification: Node syntax checks and `git diff --check` pass.
+- Commit(s): pending in working tree
+
+## 2026-10-29 - Restrict and clarify Ongoing Deals
+- What: Limited Ongoing Deals access to Admin users, moved Accepted Rate before Accepted Stage, and colored the shown rate green at or below the 30% limit or red above it.
+- Files: `frontend/influencer-followup.html`, `docs/WORKLOG.md`
+- Verification: `git diff --check` passes.
+- Commit(s): pending in working tree
+
+## 2026-10-29 - Add Send to Anshul Sir to quotation round actions
+- What: Added Send to Anshul Sir beside Accepted and Re-Negotiate in the Negotiation quotation-round Action column. It activates for quotations above the Highest Closing Rate and sends the request to Ongoing Deals for review.
+- Files: `frontend/influencer-followup.html`, `docs/WORKLOG.md`
+- Verification: `git diff --check` passes.
+- Commit(s): pending in working tree
+
+## 2026-10-29 - Show Execution Remaining as Payment Unpaid Balance
+- What: Payment now fills Unpaid Balance directly from the saved Execution `execution_remaining` value and keeps it read-only. The duplicate calculated Unpaid Balance field was removed.
+- Files: `frontend/influencer-followup.html`, `docs/WORKLOG.md`
+- Verification: `git diff --check` passes.
+- Commit(s): pending in working tree
+
+## 2026-10-29 - Record the Execution save date for paid advances
+- What: When Execution has a saved Advance value, Payment now fills Date of Advance from the persisted Execution save timestamp and keeps that date read-only. This uses the existing `execution_advance` and `execution_saved_at` fields.
+- Files: `frontend/influencer-followup.html`, `docs/WORKLOG.md`
+- Verification: `git diff --check` passes.
+- Commit(s): pending in working tree
+
+## 2026-10-29 - Reuse Execution advance in Payment
+- What: Payment now displays Amount Paid (Advance) from the creator's saved Execution `execution_advance` value and keeps the field read-only, so both stages use the same existing Supabase column.
+- Files: `frontend/influencer-followup.html`, `docs/WORKLOG.md`
+- Verification: `git diff --check` passes.
+- Commit(s): pending in working tree
+
+## 2026-10-29 - Extend the workflow through Payment and surface Anshul requests
+- What: Made Payment Terms an editable text field, added Payment to the dialog arrow sequence after saved Execution, and added requests sent to Anshul Sir to Ongoing Deals for Founder review.
+- Files: `frontend/influencer-followup.html`, `PROJECT_BRAIN.md`, `docs/WORKLOG.md`
+- Verification: `git diff --check` passes.
+- Commit(s): pending in working tree
+
+## 2026-10-29 - Align company-cost fields in a symmetric grid
+- What: Made Total Cost to Company use the same label and input structure as Product Cost, Creator Cost, and Delivery Cost, creating a balanced two-by-two layout.
+- Files: `frontend/influencer-followup.html`, `docs/WORKLOG.md`
+- Verification: `git diff --check` passes.
+- Commit(s): pending in working tree
+
+## 2026-10-29 - Label company cost and restrict creator advance
+- What: Renamed the Execution total to Total Cost to Company. Advance and Remaining now clearly apply to the accepted creator quotation, with Remaining calculated as Creator Cost minus Advance and Advance required to be lower than Creator Cost.
+- Files: `frontend/influencer-followup.html`, `backend/services/influencerCore.js`, `PROJECT_BRAIN.md`, `docs/WORKLOG.md`
+- Verification: `git diff --check` passes.
+- Commit(s): pending in working tree
+
+## 2026-10-29 - Base creator payment amounts on accepted quotation
+- What: Kept Company Total Cost as product + accepted creator quote + delivery, while Execution Advance and Remaining now use only the accepted quotation. Added the accepted quotation and an automatically calculated unpaid balance to the frontend-only Payment form.
+- Files: `frontend/influencer-followup.html`, `backend/services/influencerCore.js`, `PROJECT_BRAIN.md`, `docs/WORKLOG.md`
+- Verification: `git diff --check` pending.
+- Commit(s): pending in working tree
+
+## 2026-10-29 - Add frontend Payment stage after Execution
+- What: Added a Payment dialog with contract and invoice uploads, contract and payment dates, advance and unpaid amounts, and an Advance + Unpaid terms display. The Creator List Payment stage opens after Execution and saves entered values in page memory only; no backend connection was added.
+- Files: `frontend/influencer-followup.html`, `docs/WORKLOG.md`
+- Verification: `git diff --check` passes.
+- Commit(s): pending in working tree
+
+## 2026-10-29 - Make workflow close control a contained square
+- What: Kept the × readable while reducing only the close-button box to a small square and reserving right-side header space to prevent clipping.
+- Files: `frontend/influencer-followup.html`, `docs/WORKLOG.md`
+- Verification: Focused workflow frontend test passes; `git diff --check` passes.
+- Commit(s): pending in working tree
+
+## 2026-10-29 - Reduce workflow dialog close-button footprint
+- What: Reduced the top-right close-button area to 24px and matched the workflow header column so the × remains fully visible without crowding the dialog edge.
+- Files: `frontend/influencer-followup.html`, `docs/WORKLOG.md`
+- Verification: Focused workflow frontend test passes; `git diff --check` passes.
+- Commit(s): pending in working tree
+
+## 2026-10-29 - Prevent horizontal overflow in workflow forms
+- What: Contained the Approach, Negotiation, and Execution dialogs within the viewport and removed horizontal scrolling from their quote and negotiation tables. Long controls can wrap within their cells instead.
+- Files: `frontend/influencer-followup.html`, `docs/WORKLOG.md`
+- Verification: Creator workflow panel test passes; `git diff --check` passes. An unrelated existing negotiation test still reports its stage-navigation assertion failure.
+- Commit(s): pending in working tree
+
+## 2026-10-29 - Further slim workflow arrows
+- What: Reduced the workflow arrow visual thickness by another 25% while preserving the arrow button size, position, and behavior.
+- Files: `frontend/influencer-followup.html`, `docs/WORKLOG.md`
+- Verification: Focused workflow frontend test passes; `git diff --check` passes.
+- Commit(s): pending in working tree
+
+## 2026-10-29 - Slim workflow arrows
+- What: Reduced the workflow arrow visual thickness by 25% while preserving the arrow button size, position, and behavior.
+- Files: `frontend/influencer-followup.html`, `docs/WORKLOG.md`
+- Verification: Focused workflow frontend test passes; `git diff --check` passes.
+- Commit(s): pending in working tree
+
+## 2026-10-29 - Make Creator List and Ongoing Deal mutually exclusive
+- What: Opening Creator List now closes Ongoing Deal, while opening Ongoing Deal continues to close Creator List, so only one panel can be open at a time.
+- Files: `frontend/influencer-followup.html`, `backend/test/influencerFrontend.test.js`, `docs/WORKLOG.md`
+- Verification: Focused Creator List frontend test passes; `git diff --check` passes.
+- Commit(s): pending in working tree
+
+## 2026-10-29 - Match workflow arrows to reference shape
+- What: Replaced the small boxed workflow controls with large solid black SVG left/right arrows matching the supplied reference image. They remain at the top and retain the same disabled opacity and stage-gated behavior.
+- Files: `frontend/influencer-followup.html`, `docs/WORKLOG.md`
+- Verification: Focused workflow navigation tests and `git diff --check` pass.
+- Commit(s): pending in working tree
+
+## 2026-10-29 - Match Creator List table header sizing
+- What: Updated Creator List table headers to use the Founder Dashboard table-header typography: 11px, 800 weight, and matching letter spacing.
+- Files: `frontend/influencer-followup.html`, `docs/WORKLOG.md`
+- Verification: Focused Creator List frontend test and `git diff --check` pass.
+- Commit(s): pending in working tree
+
+## 2026-10-29 - Match shared portal typography
+- What: Updated Creator Follow-ups to use the same `Segoe UI`, `Inter`, Arial fallback stack and 13px base sizing used by the Report and Founder Dashboard visual system.
+- Files: `frontend/influencer-followup.html`, `docs/WORKLOG.md`
+- Verification: Focused creator frontend tests and `git diff --check` pass.
+- Commit(s): pending in working tree
+
+## 2026-10-29 - Align workflow dialog top offsets
+- What: Set Approach, Negotiation, and Execution dialogs to open from the same 2 cm top offset with a shared viewport-aware maximum height, keeping the form start aligned across stage switches.
+- Files: `frontend/influencer-followup.html`, `docs/WORKLOG.md`
+- Verification: Focused workflow frontend tests and `git diff --check` pass.
+- Commit(s): pending in working tree
+
+## 2026-10-29 - Fix stable workflow arrow positions
+- What: Kept workflow arrows in a fixed top header grid beside each stage dialog so their screen positions stay consistent when switching between Approach, Negotiation, and Execution while leaving the form content unobstructed.
+- Files: `frontend/influencer-followup.html`, `docs/WORKLOG.md`
+- Verification: Focused workflow navigation tests and `git diff --check` pass.
+- Commit(s): pending in working tree
+
+## 2026-10-29 - Restore Supabase connectivity for login
+- What: Diagnosed the local login 500 as the Node process being unable to reach Supabase (`fetch failed`, `EACCES`) while loading `employee_users`. Restarted the Express service with network access enabled.
+- Files: `docs/WORKLOG.md`
+- Verification: `/health` returns 200 and a deliberately invalid login now returns 401 instead of 500. No live data was changed.
+- Commit(s): pending in working tree
+
+## 2026-10-29 - Add workflow arrow navigation
+- What: Added left/right arrows beside the Approach, Negotiation, and Execution dialogs. Right navigation advances only after the current stage is complete; left navigation returns to the previous available stage. Arrows remain visible but are faded and disabled when navigation is unavailable.
+- Files: `frontend/influencer-followup.html`, `backend/test/influencerFrontend.test.js`, `docs/WORKLOG.md`
+- Verification: Focused workflow navigation tests and `git diff --check` pass. No live data changed.
+- Commit(s): pending in working tree
+
+## 2026-10-29 - Derive Execution Creator Cost from accepted quotation
+- What: Made the Founder-approved `accepted_quotation_price` the only source of Execution Creator Cost. The frontend no longer reads or submits `execution_creator_cost`; the backend derives it for total/remaining calculations and no longer writes that duplicate column. The SQL artifact no longer adds or constrains the unused duplicate column, while any already-applied column remains untouched.
+- Files: `frontend/influencer-followup.html`, `backend/server.js`, `backend/services/influencerCore.js`, `backend/sql/add_creator_execution_columns.sql.tmp`, `backend/test/influencerCore.test.js`, `backend/test/influencerFrontend.test.js`, `PROJECT_BRAIN.md`, `docs/WORKLOG.md`
+- Verification: Focused Execution normalization/save/read-only frontend tests and `git diff --check` pass. No live database mutation was performed.
+- Commit(s): pending in working tree
+
+## 2026-10-29 - Arrange Creator Follow-ups actions horizontally
+- What: Changed Add Creator, Creator List, Ongoing Deal, Payments, and Declined from a vertical stack into equal-width buttons spanning the Creator Follow-ups card. Small screens use a balanced two-column layout, and Creator List active-state behavior is preserved.
+- Files: `frontend/influencer-followup.html`, `docs/WORKLOG.md`
+- Verification: Focused creator-directory frontend test and `git diff --check` pass.
+- Commit(s): pending in working tree
+
+## 2026-10-29 - Polish Negotiation decision actions
+- What: Restyled the Negotiation decision controls with a green in-range action, amber above-limit action, stronger spacing, rounded surfaces, hover feedback, disabled states, and mobile stacking. Workflow behavior and labels remain unchanged.
+- Files: `frontend/influencer-followup.html`, `docs/WORKLOG.md`
+- Verification: Focused Negotiation frontend tests and `git diff --check` pass.
+- Commit(s): pending in working tree
+
+## 2026-10-29 - Refine quotation-round statuses
+- What: Renegotiated quotation rounds now display “Re-Negotiated.” Accepted rounds show a green Accepted button directly, without a duplicate status badge below it.
+- Files: `frontend/influencer-followup.html`, `backend/test/influencerFrontend.test.js`, `docs/WORKLOG.md`
+- Verification: Focused Negotiation frontend tests and `git diff --check` pass.
+- Commit(s): pending in working tree
+
+## 2026-10-29 - Align Negotiation rate fields
+- What: Placed First Quote, Highest Closing Rate, and Negotiated Rate in one three-column row in the Negotiation form. The row remains responsive and stacks on small screens.
+- Files: `frontend/influencer-followup.html`, `backend/test/influencerFrontend.test.js`, `docs/WORKLOG.md`
+- Verification: Focused Negotiation frontend tests and `git diff --check` pass.
+- Commit(s): pending in working tree
+
+## 2026-10-29 - Reopen completed Approach and Negotiation read-only
+- What: Completed Approach records now reopen with their saved fields, quote rows, totals, and save timestamp visible but all inputs, add-row controls, and save actions disabled. Founder-confirmed Negotiation records now reopen with the negotiated rate and full quotation-round history visible but locked, including quotation actions; cancel/close navigation remains available. New or still-pending stages remain editable.
+- Files: `frontend/influencer-followup.html`, `backend/test/influencerFrontend.test.js`, `docs/WORKLOG.md`
+- Verification: Creator frontend workflow tests pass for the completed-stage read-only behavior; the full focused frontend file has one unrelated pre-existing date assertion failure in the Add Creator save test. No live data or Supabase schema was changed.
+- Commit(s): pending in working tree
+
+## 2026-10-29 - Build frontend Payments execution form
+- What: Replaced the lightweight Payments view with a frontend-only form for negotiation close date, signed contract upload (`.jpg`, `.jpeg`, `.png`, `.pdf`, `.docx`), multi-select Products to Dispatch with temporary local product adding, Tracking Link, DD/MM/YY execution/product-reached dates, Execution Link, Advance/Remaining terms, and Product/Creator/Delivery/Total Cost calculation. The hero Payments button opens the form; drafts are held in page memory only until Supabase is connected.
+- Files: `frontend/influencer-followup.html`, `backend/test/influencerFrontend.test.js`, `docs/WORKLOG.md`
+- Verification: Payments form opening, product selection, automatic Total Cost and Remaining calculations pass; focused frontend test and `git diff --check` pass. No backend or Supabase change was made.
+- Commit(s): pending in working tree
+
+## 2026-10-29 - Format Ongoing Deal negotiation history
+- What: Reworked the Accepted Rate `i` hover card into a compact stacked history matching the provided reference: Initial Negotiated Rate, each quotation on its own aligned row, formatted amounts, and explicit `Re-Negotiated`/`Accepted` statuses. No backend or Supabase change was required.
+- Files: `frontend/influencer-followup.html`, `backend/test/influencerFrontend.test.js`, `docs/WORKLOG.md`
+- Verification: Focused Ongoing Deal negotiation-history test passes and `git diff --check` passes.
+- Commit(s): pending in working tree
+
+## 2026-10-29 - Add Ongoing Deal negotiation history tooltip
+- What: Added a small `i` button beside Accepted Rate in Ongoing Deals. Hovering or focusing it shows the Initial Negotiated Rate followed by each quotation round and its Pending, Re-Negotiate, or Accepted status. No backend or Supabase change was required.
+- Files: `frontend/influencer-followup.html`, `backend/test/influencerFrontend.test.js`, `docs/WORKLOG.md`
+- Verification: Focused Negotiation/Ongoing Deal test passes, including the displayed history text; `git diff --check` passes.
+- Commit(s): pending in working tree
+
+## 2026-10-29 - Move Founder approvals to Ongoing Deal
+- What: Made the hero `Ongoing Deal` button open the Founder approval queue. It lists every creator awaiting confirmation with Instagram/team/handler, First Quote, 30% limit, accepted stage and rate, request time, and status; admins receive `Accept Deal`, while other users see the waiting state. The confirmation action was removed from Founders Dashboard Status(Creators), making Ongoing Deal the single approval location. In-range `OK to Proceed` rates now also wait for Founder acceptance (stored as accepted stage 1), exactly like accepted Second/Fourth/later quotation rounds. Execution stays locked until the protected founder-confirmation route succeeds; Payment stays locked. No schema change or live creator write was made.
+- Files: `backend/services/influencerCore.js`, `backend/test/influencerCore.test.js`, `backend/test/influencerFrontend.test.js`, `frontend/influencer-followup.html`, `PROJECT_BRAIN.md`, `docs/WORKLOG.md`
+- Verification: Focused backend/frontend tests pass for in-range and later-round approval requests, Ongoing Deal detail rendering, admin acceptance, and post-confirmation Execution access; syntax checks pass.
+- Commit(s): pending in working tree
+
+## 2026-10-28 - Require Founder confirmation before Execution
+- What: Changed quotation-round Accept into a pending Founder approval instead of completing Negotiation or unlocking Payment. The accepted round and amount are persisted as `awaiting_founder_confirmation`; Founders Dashboard Status(Creators) shows the amount and an admin-only `Confirm Execution` action. A protected founder-confirmation route revalidates the accepted amount against 30% of the saved First Quote, records `founder_confirmed`, completes Negotiation, and unlocks Execution. Payment remains locked. No new table or column is required, and no live SQL or creator write was performed during verification.
+- Files: `backend/server.js`, `backend/services/influencerCore.js`, `backend/test/influencerCore.test.js`, `backend/test/influencerFrontend.test.js`, `frontend/influencer-followup.html`, `PROJECT_BRAIN.md`, `docs/WORKLOG.md`
+- Verification: Focused backend and frontend tests pass for pending approval, admin confirmation, ceiling enforcement, pre-confirmation lock, post-confirmation Execution access, and saved-state reload; server syntax and `git diff --check` pass.
+- Commit(s): pending in working tree
+
+## 2026-10-28 - Connect creator workflow Negotiation persistence
+- What: Added protected `PATCH /api/influencers/:id/negotiation`, server-side validation against 30% of the saved Approach quotation, JSONB round validation, and persistence for Negotiated Rate, decisions, next actions, accepted quotation, completion state, timestamp, and Payment availability. The frontend now saves OK to Proceed, Send Request to Anshul Sir, Re-Negotiate, and Accepted actions and hydrates the Negotiation history and Payment access from Supabase-backed creator rows after reload. No SQL was executed and no creator record was written during verification; the user reports manually adding the prepared columns.
+- Files: `backend/server.js`, `backend/services/influencerCore.js`, `backend/test/influencerCore.test.js`, `backend/test/influencerFrontend.test.js`, `frontend/influencer-followup.html`, `PROJECT_BRAIN.md`, `docs/WORKLOG.md`
+- Verification: Core Negotiation validation/persistence test, full inline quotation flow test, and saved-column reload test pass; `node --check` passes for the service and server; the restarted local service listens on port 5000 and the new route returns the expected authenticated 401 without a session; `git diff --check` passes.
+- Commit(s): pending in working tree
+
+## 2026-10-28 - Prepare creator workflow Negotiation columns
+- What: Added a manually applied `.tmp` migration that extends the existing `public.influencers` table with Negotiated Rate, decision/next-action, JSONB quotation rounds, accepted quotation, completion timestamp/state, and Payment availability fields. The migration creates no new table and includes guarded constraints plus a postflight column query. No SQL was executed against Supabase.
+- Files: `backend/sql/add_creator_workflow_negotiation_columns.sql.tmp`, `docs/WORKLOG.md`
+- Verification: Migration reviewed against the current frontend state shape and existing creator schema conventions; `git diff --check` passes. Live rollout remains manual.
+- Commit(s): pending in working tree
+
+## 2026-10-28 - Remove quotation-round rejection action
+- What: Removed the Rejected button and its warning path from Negotiation quotation rounds. Each round now offers only Accepted or Re-Negotiate, with Re-Negotiate adding the next quotation row inside the same long Negotiation form. No backend, Supabase, or live-system change was made.
+- Files: `frontend/influencer-followup.html`, `backend/test/influencerFrontend.test.js`, `docs/WORKLOG.md`
+- Verification: Focused Negotiation interaction test passes through the Second-to-Third quotation and acceptance flow; `git diff --check` passes.
+- Commit(s): pending in working tree
+
+## 2026-10-28 - Repair Creator List clicks and inline negotiation history
+- What: Removed stale quotation-dialog listener registration that stopped the page script before its main click handlers were attached. Moved the quotation-round history out of Add Creator and into the existing Negotiation form, after its rate fields and complete decision/escalation controls. Renegotiate now extends the same scrolling dialog downward without closing or opening a second dialog. Existing quotation history is restored in the same long form when Negotiation is reopened. No backend, Supabase, or live-system change was made.
+- Files: `frontend/influencer-followup.html`, `backend/test/influencerFrontend.test.js`, `docs/WORKLOG.md`
+- Verification: The served page returns HTTP 200; focused interaction tests pass for Creator List open/close and the full inline Second/Third quotation flow through acceptance and Payments; `git diff --check` passes.
+- Commit(s): pending in working tree
+
+## 2026-10-28 - Add repeatable negotiation quotations
+- What: Added the `PICS/04.png` quotation-round flow. Renegotiate opens a Second Quotation table; Re-Negotiate adds Third, Fourth, and later quotation rows; Rejected shows the higher-rate prompt and can continue to the next quotation. Accepted is enabled only when the quotation is less than or equal to 30% of the First Quote. Accepted quotations make the creator's Payments stage available and open a lightweight Payments view. The quotation-round state remains frontend-only; no Supabase schema or live database change was made.
+- Files: `frontend/influencer-followup.html`, `backend/test/influencerFrontend.test.js`, `docs/WORKLOG.md`
+- Verification: Focused Negotiation test passes, including Second-to-Third quotation, ceiling enforcement, Rejected/Renegotiate, Accepted, and Payments view paths.
+- Commit(s): pending in working tree
+
+## 2026-10-28 - Add higher-rate negotiation actions
+- What: Made the higher-than-closing-rate action open two follow-up choices: `Send Request to Anshul Sir` and `Renegotiate`. Renegotiate returns focus to the rate field; sending the request records the escalation in the active frontend workflow state. No Supabase schema or live database change was made.
+- Files: `frontend/influencer-followup.html`, `backend/test/influencerFrontend.test.js`, `docs/WORKLOG.md`
+- Verification: Negotiation frontend test passes, including escalation and renegotiation paths.
+- Commit(s): pending in working tree
+
+## 2026-10-28 - Add Negotiation rate decision form
+- What: Added the Negotiation workflow dialog. It reads the saved Approach First Quote, calculates Highest Closing Rate as 30% of that quote, and enables `OK to Proceed` only when Negotiated Rate is lower or `Negotiated rate higher than closing Rate` only when it is higher. Equal rates leave both actions disabled. The decision is currently held in the active page session; no Supabase schema or live database change was made.
+- Files: `frontend/influencer-followup.html`, `backend/test/influencerFrontend.test.js`, `docs/WORKLOG.md`
+- Verification: Full frontend suite passes 16/17 including the new Negotiation test. The remaining failure is the existing unrelated jsdom `contacted_at` date-input assertion; `node --check server.js` and `git diff --check` pass.
+- Commit(s): pending in working tree
+
+## 2026-10-28 - Restore local login connectivity
+- What: Diagnosed the local "Login failed due to a server error" response. The route and environment variables were present, but the restricted local Node process could not connect to Supabase and logged `fetch failed` with `EACCES` while loading `employee_users`. Restarted the existing backend on port 5000 with network access enabled.
+- Files: `docs/WORKLOG.md`
+- Verification: A read-only diagnostic login now reaches Supabase and returns the expected `401 Invalid email or password`; the corrected backend is listening on `http://localhost:5000`.
+- Commit(s): pending in working tree
+
+## 2026-10-28 - Remove Approach quoted price
+- What: Removed Quoted Price from the Approach form and persistence payload. The First Quote calculation and read-only Quotation remain the only quote total shown for Approach. The pending `.tmp` migration no longer adds the unused Approach quoted-price column; any already-created legacy column is left untouched.
+- Files: `frontend/influencer-followup.html`, `backend/services/influencerCore.js`, `backend/test/influencerCore.test.js`, `backend/test/influencerFrontend.test.js`, `backend/sql/add_approach_fields.sql.tmp`, `docs/WORKLOG.md`
+- Verification: Focused frontend and backend tests pending final check.
+- Commit(s): pending in working tree
+
+## 2026-10-28 - Connect Approach persistence
+- What: Added the authenticated `PATCH /api/influencers/:id/approach` flow. The backend validates Approach fields, normalizes Whatsapp/Call/Email, calculates Video Total, AD Rights Total, and Quotation, then updates the existing creator row in Supabase. The frontend now waits for the API response before marking Approach complete and reloads saved values from Supabase-backed creator data.
+- Files: `backend/services/influencerCore.js`, `backend/server.js`, `backend/test/influencerCore.test.js`, `backend/test/influencerFrontend.test.js`, `frontend/influencer-followup.html`, `docs/WORKLOG.md`
+- Verification: Backend core tests pass 10/10; focused frontend Approach persistence test passes; `node --check server.js` passes; `git diff --check` passes. The full frontend suite remains 15/16 because of the existing unrelated jsdom `contacted_at` date-input assertion.
+- Commit(s): pending in working tree
+
+## 2026-10-28 - Prepare Approach schema migration
+- What: Saved a manually-applied `.tmp` migration for Approach form fields, First Quote JSON data, quote totals, and Quotation on the existing `public.influencers` table. No SQL was executed against Supabase.
+- Files: `backend/sql/add_approach_fields.sql.tmp`, `docs/WORKLOG.md`
+- Verification: Migration file reviewed; live Supabase was not modified.
+- Commit(s): pending in working tree
+
+## 2026-10-28 - Add Approach form UI
+- What: Connected the Approach status control in Creator List to a form for Concept of Idea, Concept Link, Script Link, Quoted Price, optional Remarks, required Approach date, required Approached Via selection (Whatsapp, Call, or Email), and a repeatable First Quote table. Video 1 cost is required; more video rows and Ad Rights records can be added optionally. The two overall fields, Video Total and AD Rights Total, appear inside the same quote table footer under their related columns, with a read-only numeric Quotation field below them equal to their sum.
+- Files: `frontend/influencer-followup.html`, `backend/test/influencerFrontend.test.js`, `docs/WORKLOG.md`
+- Verification: Focused creator directory/Approach interaction test passes; `git diff --check` passes. The full frontend suite remains 15/16 because of the existing unrelated jsdom `contacted_at` date-input assertion.
+- Commit(s): pending in working tree
+
+## 2026-10-28 - Add creator workflow status controls
+- What: Added red circled cross controls under Approach, Negotiation, Execution, and Payment for every creator. The stage order is represented in the UI: Approach is available first, and later stages remain disabled until all prior stages are complete; no workflow data is persisted yet.
+- Files: `frontend/influencer-followup.html`, `backend/test/influencerFrontend.test.js`, `docs/WORKLOG.md`
+- Verification: Creator List interaction test passes; `git diff --check` passes.
+- Commit(s): pending in working tree
+
+## 2026-10-28 - Add delete action to creator editor
+- What: Added a permission-aware Delete Creator button to the bottom of the Edit Creator dialog. It reuses the existing confirmation and delete API flow, removes the row from the visible Creator List, and closes/resets the dialog after successful deletion.
+- Files: `frontend/influencer-followup.html`, `docs/WORKLOG.md`
+- Verification: Focused Add Creator dialog test passes; `git diff --check` passes.
+- Commit(s): pending in working tree
+
+## 2026-10-28 - Add clean Creator List panel
+- What: Wired the visible Creator List button to a clean summary panel showing Name (linked to the Instagram profile), Instagram Username, Handled By, Saved At, empty Approach/Negotiation/Execution/Payment workflow columns, and a permission-aware Edit action. The existing hidden creator workspace remains mounted, with current team pagination and edit dialog logic reused for the new panel.
+- Files: `frontend/influencer-followup.html`, `backend/test/influencerFrontend.test.js`, `docs/WORKLOG.md`
+- Verification: Focused creator frontend tests pass 15/16; the remaining failure is the existing unrelated `contacted_at` date-input assertion. `git diff --check` pending final check.
+- Commit(s): pending in working tree
+
+## 2026-10-28 - Prepare manager contact persistence
+- What: Verified the live Supabase project has `creator_team` and both team RPCs, so Social/Marketing values are ready to persist as uppercase values. Added manager contact/email normalization, base-schema columns, and a separate manually-applied migration that updates the create RPC; no live SQL was executed.
+- Files: `backend/services/influencerCore.js`, `backend/sql/create_influencer_tables.sql`, `backend/sql/add_creator_manager_contacts.sql.tmp`, `backend/test/influencerCore.test.js`, `CLAUDE.md`, `PROJECT_BRAIN.md`, `docs/WORKLOG.md`
+- Verification: Read-only live schema/RPC check confirmed `creator_team` and team RPC support; manager columns/RPC mappings are absent. Focused frontend tests pass 15/16 with the existing unrelated `contacted_at` assertion; backend service tests not run. `git diff --check` pending final check.
+- Commit(s): pending in working tree
+
+## 2026-10-28 - Simplify creator profile form
+- What: Reordered Creator Handled By before Creator Name, added required Contact No and Email plus optional Manager Contact No and Manager Email, and hid Highest Reel Views, Audience Location, and the complete First conversation / follow-up section while retaining their existing DOM and handlers for compatibility.
+- Files: `frontend/influencer-followup.html`, `backend/test/influencerFrontend.test.js`, `docs/WORKLOG.md`
+- Verification: Focused creator frontend tests pass 15/16; the remaining failure is the existing unrelated `contacted_at` date-input assertion. `git diff --check` passes.
+- Commit(s): pending in working tree
+
+## 2026-10-28 - Add required creator profile fields
+- What: Updated the Add Creator dialog with required Creator Handled By selection, Instagram profile URL and username, Social/Marketing team buttons, category and language dropdowns, custom-language entry, and required Previously Worked selection. Existing save/API logic remains in place; no Supabase or SQL changes were made.
+- Files: `frontend/influencer-followup.html`, `backend/test/influencerFrontend.test.js`, `docs/WORKLOG.md`
+- Verification: Focused creator frontend tests pass 15/16; the remaining failure is the existing unrelated `contacted_at` date-input assertion. `git diff --check` passes.
+- Commit(s): pending in working tree
+
+## 2026-10-28 - Build compact creator partnership hero navigation
+- What: Wrapped the existing creator workspace beneath the hero card in a visually hidden legacy container, then expanded the hero to the available page width and added a compact right-side vertical navigation stack for Creator List, Add Creator, Ongoing Deal, Payments, and Declined. Creator List keeps the existing directory toggle, and Add Creator opens the existing protected creator form; all other markup, IDs, forms, event handlers, and data/API logic remain mounted for reuse.
+- Files: `frontend/influencer-followup.html`, `backend/test/influencerFrontend.test.js`, `docs/WORKLOG.md`
+- Verification: `git diff --check`; focused creator frontend tests pass 15/16, with the existing unrelated `contacted_at` assertion still failing. Static checks confirm the full-width rule, compact hero rule, vertical action layout, and all four labels.
+- Commit(s): pending in working tree
+
+## 2026-10-27 - Simplify the Add Creator form
+- What: Removed the separate Instagram username input from the Add Creator form; the username is derived from the required Instagram profile link so existing API/database behavior remains compatible. Renamed the assignment field to `Creator Handled By` and clarified its helper text.
+- Files: `frontend/influencer-followup.html`, `backend/test/influencerFrontend.test.js`, `docs/WORKLOG.md`
+- Verification: `git diff --check` passed; focused frontend tests pass 15/16, with the existing unrelated `contacted_at` assertion still failing.
+- Commit(s): pending in working tree
+
+## 2026-10-27 - Fit creator tables to the available desktop width
+- What: Removed the desktop table minimum widths that caused Founder and Team tables to occupy a narrow oversized canvas and require horizontal scrolling. Added balanced per-view percentage columns and compact action/editor sizing; small screens keep a controlled scroll fallback.
+- Files: `frontend/influencer-followup.html`, `docs/WORKLOG.md`
+- Verification: `git diff --check`, Node syntax check, and the new table behavior remain covered; 15/16 focused frontend tests pass, with the existing unrelated `contacted_at` assertion still failing.
+- Commit(s): pending in working tree
+
+## 2026-10-27 - Refresh creator portal UI with shadcn-inspired styling
+- What: Restyled only `influencer-followup.html` with a neutral shadcn-inspired visual system: aligned card surfaces, segmented workspace tabs, quieter borders/shadows, consistent control sizes, cleaner table tabs/headers, compact creator toolbars, and responsive dialog/table treatment. No workflow or API behavior changed.
+- Files: `frontend/influencer-followup.html`, `docs/WORKLOG.md`
+- Verification: `git diff --check`, Node syntax check, and 15/16 focused frontend tests pass; the single failure is the existing unrelated `contacted_at` assertion.
+- Rollout: Refresh the Creator Follow-ups page after deploying the existing Express service. No Supabase SQL changes are required.
+- Commit(s): pending in working tree
+
+## 2026-10-27 - Add Team to all Founder creator tables
+- What: Added the saved creator team (`SOCIAL` or `MARKETING`) as a `Team` column in the Founder Dashboard's Accepted, Negotiate (Pending), and Status(Creators) tables. Adjusted Founder-only table widths to accommodate the additional column without changing Team Dashboard tables.
+- Files: `frontend/influencer-followup.html`, `backend/test/influencerFrontend.test.js`, `docs/WORKLOG.md`
+- Verification: Added header coverage for all three Founder tables; the new table checks pass. `git diff --check` and Node syntax checks pass. The focused suite still has one unrelated existing `contacted_at` assertion failure.
+- Commit(s): pending in working tree
+
+## 2026-10-27 - Restrict Instagram Founders Dashboard to Admins
+- What: Restricted the Instagram follow-up Founders Dashboard UI and its creator metrics/quotation APIs to `ADMIN` users. Non-admins remain able to use the Team Dashboard but cannot open the founder tab or call its protected endpoints.
+- Files: `frontend/influencer-followup.html`, `backend/server.js`, `backend/test/influencerFrontend.test.js`, `backend/test/influencerApi.test.js`, `CLAUDE.md`, `PROJECT_BRAIN.md`, `docs/WORKLOG.md`
+- Verification: Added frontend and API access-control tests; both new access-control checks pass. `git diff --check` and Node syntax checks pass. The focused suite still has one unrelated existing `contacted_at` assertion failure.
+- Commit(s): pending in working tree
+
+## 2026-10-27 - Keep creator detail open until an outside click
+- What: Clicking the same creator’s `i` button no longer collapses its follow-up and price-history details. Clicking elsewhere in the table or outside the table closes the open detail; selecting another creator switches the single open detail to that creator.
+- Files: `frontend/influencer-followup.html`, `backend/test/influencerFrontend.test.js`, `docs/WORKLOG.md`
+- Verification: Updated Founder detail interaction test passes; `git diff --check` and Node syntax checks pass. The focused suite still has one unrelated existing `contacted_at` assertion failure.
+- Commit(s): pending in working tree
+
+## 2026-10-27 - Keep creator price history in one column
+- What: Changed the compact creator price-history section to a single vertical column so entries remain easier to scan in sequence.
+- Files: `frontend/influencer-followup.html`, `docs/WORKLOG.md`
+- Verification: `git diff --check` passed.
+- Commit(s): pending in working tree
+
+## 2026-10-27 - Compact expanded creator details
+- What: Reduced vertical spacing in the creator status table without removing information. Follow-up fields now fit into a compact five-column row, price-history entries use two desktop columns, and mobile screens retain the stacked layout for readability.
+- Files: `frontend/influencer-followup.html`, `docs/WORKLOG.md`
+- Verification: `git diff --check` and Node syntax checks pass; existing focused frontend behavior remains covered by the creator dashboard tests.
+- Commit(s): pending in working tree
+
+## 2026-10-27 - Move Team Dashboard creator toggle to hero card
+- What: Removed the duplicate Social/Marketing section-header creator buttons and placed one shared `Creators` toggle in the top-left of the Instagram partnerships hero card. It remains available in both Team Dashboard tabs, controls the same directory, and hides when the Founder Dashboard workspace is active.
+- Files: `frontend/influencer-followup.html`, `backend/test/influencerFrontend.test.js`, `docs/WORKLOG.md`
+- Verification: Creator-button placement and Team Dashboard switching tests pass; `git diff --check` and Node syntax checks pass. The focused suite still has one unrelated existing `contacted_at` assertion failure.
+- Commit(s): pending in working tree
+
+## 2026-10-27 - Share the partnership table across Social and Marketing
+- What: Replaced the separate Social negotiation table and Marketing accepted-only table with one shared Team Dashboard table. Both team tabs now expose Accepted, Negotiate (Pending), and Status(Creators), while the active team filter controls which creator rows appear.
+- Files: `frontend/influencer-followup.html`, `backend/test/influencerFrontend.test.js`, `CLAUDE.md`, `PROJECT_BRAIN.md`, `docs/WORKLOG.md`
+- Verification: New shared-table test and the focused frontend suite pass for the changed behavior; the suite still has one unrelated existing `contacted_at` assertion failure. `git diff --check` and Node syntax checks pass.
+- Rollout: Deploy/restart the existing Express service after review. No Supabase SQL changes are required.
+- Commit(s): pending in working tree
+
+## 2026-10-27 - Simplify creator follow-up expansion
+- What: Reworked the Founder creator detail expansion into a calmer follow-up-only panel. It now shows all follow-up records and price history while hiding unrelated creator fields such as City and Decision updated.
+- Files: `frontend/influencer-followup.html`, `backend/test/influencerFrontend.test.js`, `docs/WORKLOG.md`
+- Verification: Focused Founder creator frontend test and `git diff --check` passed.
+- Commit(s): pending in working tree
+
+## 2026-10-27 - Resize creator history icon
+- What: Reduced the price-history `i` control to approximately 35% of its prior size and enforced equal dimensions with a fixed square aspect ratio so the black icon remains circular.
+- Files: `frontend/influencer-followup.html`, `docs/WORKLOG.md`
+- Verification: Backend syntax check and `git diff --check` passed.
+- Commit(s): pending in working tree
+
+## 2026-10-27 - Match creator history icon reference
+- What: Restyled the Founder Dashboard price-history control to match `PICS/66.png`: a black circular button with a white italic serif `i`.
+- Files: `frontend/influencer-followup.html`, `docs/WORKLOG.md`
+- Verification: Focused Founder creator frontend test and `git diff --check` passed.
+- Commit(s): pending in working tree
+
+## 2026-10-27 - Compact Founder creator status view
+- What: Renamed the Founder Dashboard creator-list tab to `Status(Creators)`, reduced the three partnership metric cards to a more compact footprint, and added an accessible `i` control beside each creator name that expands the available Creator/Founder/final price history inline.
+- Files: `frontend/influencer-followup.html`, `backend/test/influencerFrontend.test.js`, `docs/WORKLOG.md`
+- Verification: Backend syntax check and focused frontend suite passed for the new behavior; 13 tests passed and one unrelated existing `contacted_at` assertion failed.
+- Rollout: Deploy/restart the existing Express service and refresh the Founder Dashboard. No Supabase SQL changes are required.
+- Commit(s): pending in working tree
+
+## 2026-10-27 - Scope creators to Social and Marketing team tabs
+- What: Added a persisted `creator_team` (`social` or `marketing`) to creator profiles. The shared Add Creator form assigns new profiles to the active Team Dashboard tab; Social and Marketing reload filtered creator lists, while the Founders Dashboard requests all creators. Existing profiles are prepared to default to Social.
+- Files: `frontend/influencer-followup.html`, `backend/services/influencerCore.js`, `backend/sql/create_influencer_tables.sql`, `backend/sql/add_creator_team.sql.tmp`, `backend/test/influencerCore.test.js`, `PROJECT_BRAIN.md`, `CLAUDE.md`, `docs/WORKLOG.md`
+- Verification: `node --check server.js`, `node --check services/influencerCore.js`, focused core/frontend tests: 20 passed and one unrelated existing `contacted_at` assertion failed. No live SQL or deployment actions.
+- Rollout: Apply `backend/sql/add_creator_team.sql.tmp` manually in Supabase with explicit authorization. Existing creators will be classified as Social by the backfill.
+- Commit(s): pending in working tree
+## 2026-10-27 - Share creator management across Team Dashboard tabs
+- What: Made the existing creator directory and Add Creator workflow available from both Social Team Dashboard and Marketing Team Dashboard. The same search, profile view, follow-up history, edit, delete, and persistence path is reused.
+- Files: `frontend/influencer-followup.html`, `PROJECT_BRAIN.md`, `CLAUDE.md`, `docs/WORKLOG.md`
+- Verification: `node --check server.js`, `node --check services/influencerCore.js`, focused core/frontend tests: 19 passed and one unrelated existing `contacted_at` assertion failed. No live database changes.
+- Commit(s): pending in working tree
+## 2026-10-27 - Split Team Dashboard into Social and Marketing tabs
+- What: Added Social Team Dashboard and Marketing Team Dashboard tabs. Social retains creator profiles, follow-ups, founder offers, and Creators List; Marketing shows accepted creators with the later-fill campaign fields.
+- Files: `frontend/influencer-followup.html`, `PROJECT_BRAIN.md`, `CLAUDE.md`, `docs/WORKLOG.md`
+- Verification: `node --check server.js`, `node --check services/influencerCore.js`, focused core/frontend tests: 19 passed and one unrelated existing `contacted_at` assertion failed. No live database changes.
+- Commit(s): pending in working tree
+
+## 2026-10-27 - Add shared accepted creator details
+- What: Founder and Team acceptance now share the persisted quotation status so creators appear in both Accepted tabs. Team Accepted provides later-fill inputs for Active Ad Link, Domain, Language, and Active Time; Founder Accepted displays those saved values.
+- Files: `frontend/influencer-followup.html`, `backend/server.js`, `backend/services/influencerCore.js`, `backend/sql/create_influencer_tables.sql`, `backend/sql/add_creator_accepted_details.sql.tmp`, `backend/test/influencerCore.test.js`, `CLAUDE.md`, `PROJECT_BRAIN.md`, `docs/WORKLOG.md`
+- Verification: `node --check server.js`, `node --check services/influencerCore.js`, focused core/frontend tests: 19 passed and one unrelated existing `contacted_at` assertion failed. No live SQL or deployment actions.
+- Rollout: Apply `backend/sql/add_creator_accepted_details.sql.tmp` manually in Supabase with explicit authorization before saving the later-fill fields.
+- Commit(s): pending in working tree
+
+## 2026-10-27 - Limit creator contact hover preview
+- What: Scoped the contact information preview to the Contact button itself so it disappears as soon as the pointer leaves that button; the click-open contact dropdown remains separate.
+- Files: `frontend/influencer-followup.html`, `docs/WORKLOG.md`
+- Verification: Targeted CSS/source check and `git diff --check`; no live database changes.
+- Commit(s): pending in working tree
+
+## 2026-10-27 - Add creator contact actions
+- What: Creators List Actions now contains Delete and Contact. Contact shows phone/email on hover and opens a small dropdown with clickable phone and email links; Instagram remains a hyperlink in its own column.
+- Files: `frontend/influencer-followup.html`, `docs/WORKLOG.md`
+- Verification: Focused creator frontend tests executed; 12 passed and the same unrelated existing `contacted_at` assertion failed. No live database changes.
+- Commit(s): pending in working tree
+
+## 2026-10-27 - Link Instagram usernames in creator lists
+- What: Made the Instagram value in both dashboard Creators List tables the clickable profile link, removed duplicate Instagram action buttons, and gave all five list columns equal 20% widths.
+- Files: `frontend/influencer-followup.html`, `docs/WORKLOG.md`
+- Verification: Focused creator frontend tests executed; 12 passed and the same unrelated existing `contacted_at` assertion failed. `git diff --check` passed; no live database changes.
+- Commit(s): pending in working tree
+
+## 2026-10-27 - Simplify creator list columns
+- What: Updated the Founders Dashboard and Team Dashboard Creators List tables to show only No., Creator, Instagram, Decision, and Actions. Team list rows now expose profile/edit/delete actions instead of a placeholder.
+- Files: `frontend/influencer-followup.html`, `docs/WORKLOG.md`
+- Verification: Focused `node --test test/influencerFrontend.test.js` passed 12 tests; one unrelated existing creator-save assertion failed because `contacted_at` was `null` instead of the test's expected timestamp. No live database changes.
+- Commit(s): pending in working tree
+
+## 2026-10-27 - Audit frontend backend dependencies
+- What: Audited all frontend pages and shared scripts against Express route registrations. All pages are backend-dependent; found the repeat-customer history loader using the wrong path/identifier contract.
+- Files: `frontend/abc-workspace.html`, `frontend/js/premium-ux.js`, `frontend/js/chat.js`, `backend/server.js`, `docs/WORKLOG.md`
+- Verification: Targeted `rg` route/call inventory and source comparison; no live database or deployment actions.
+- Commit(s): pending in working tree
+
+## 2026-10-27 - Match Team accepted and pending negotiation views
+- What: Team Dashboard Accepted and Negotiate (Pending) tabs now derive their rows and counts from the same creator quotation statuses used by Founders Dashboard. Pending rows retain team response controls only when a founder offer exists.
+- Files: `frontend/influencer-followup.html`, `backend/test/influencerFrontend.test.js`, `docs/WORKLOG.md`
+- Verification: Inline frontend JavaScript compilation, focused Team Dashboard UI test, browser verification of matching tabs/counts, and `git diff --check` passed.
+- Rollout: No database changes were applied.
+- Commit(s): pending in working tree
+
+## 2026-10-27 - Add three data views to Team Dashboard founder offers
+- What: Added Accepted, Negotiate (Pending), and Creators List tabs to the Team Dashboard founder-offer area. The views reuse Founders Dashboard table information; the pending negotiation view keeps team accept/decline/counter-offer controls and only allows Quoted Price editing.
+- Files: `frontend/influencer-followup.html`, `docs/WORKLOG.md`
+- Verification: Inline frontend JavaScript compilation, focused Team Dashboard UI test, browser verification of all three tabs, and `git diff --check` passed.
+- Rollout: No database changes were applied.
+- Commit(s): pending in working tree
+
+## 2026-10-27 - Show Team negotiation table before backend rollout
+- What: Kept the Team Dashboard negotiation table visible as a frontend preview even when Supabase negotiation-history storage is not yet enabled. The table now explains the rollout state and remains empty until live data is available.
+- Files: `frontend/influencer-followup.html`, `docs/WORKLOG.md`
+- Verification: Inline frontend JavaScript compilation, focused Team Dashboard UI test, and `git diff --check` passed.
+- Rollout: No database changes were applied.
+- Commit(s): pending in working tree
+
+## 2026-10-27 - Match Team negotiation table to Founders Dashboard
+- What: Updated the Team Dashboard founder-offer table to use the same No., Creator, Instagram, Topic, Next Follow-Up, Quoted Price, Price from Founder, and Accept/Reject columns as Founders Dashboard. Only Quoted Price is editable; the founder offer is displayed read-only.
+- Files: `frontend/influencer-followup.html`, `backend/test/influencerFrontend.test.js`, `PROJECT_BRAIN.md`, `docs/WORKLOG.md`
+- Verification: Inline frontend JavaScript compilation, focused Team Dashboard UI test, backend creator/API tests, and `git diff --check` passed.
+- Rollout: No database changes; the existing negotiation-history SQL remains unapplied and requires separate manual Supabase authorization.
+- Commit(s): pending in working tree
+
+## 2026-10-27 - Add team negotiation workflow and price history
+- What: Added a Team Dashboard founder-offer table where Creator Access staff can accept the founder price, decline the creator, or submit a creator counter-offer back to Founders Dashboard. Founder and creator amounts append to JSONB price history; final accepted amount/time are stored separately and rendered in follow-up history.
+- Files: `frontend/influencer-followup.html`, `backend/server.js`, `backend/services/influencerCore.js`, `backend/sql/add_creator_negotiation_history.sql.tmp`, `backend/sql/create_influencer_tables.sql`, `backend/test/influencerFrontend.test.js`, `backend/test/influencerCore.test.js`, `PROJECT_BRAIN.md`, `CLAUDE.md`, `docs/WORKLOG.md`
+- Verification: Backend syntax checks, inline frontend JavaScript compilation, focused Team Dashboard UI test, creator core/API test suite, and `git diff --check` passed.
+- Rollout: The new SQL remains unapplied; manual Supabase authorization is required.
+- Commit(s): pending in working tree
+
+## 2026-10-27 - Add a right-side Creators tab to Team Dashboard
+- What: Collapsed the Team Dashboard creator directory behind a compact right-aligned Creators tab. It opens and closes the existing creator search, cards, and actions without changing their data flow; direct edit links open it automatically.
+- Files: `frontend/influencer-followup.html`, `backend/test/influencerFrontend.test.js`, `PROJECT_BRAIN.md`, `docs/WORKLOG.md`
+- Verification: Focused Team Dashboard directory test and inline frontend JavaScript compilation passed.
+- Commit(s): pending in working tree
+
+## 2026-10-27 - Show quoted prices as whole rupees
+- What: Removed decimal places from quoted-price display in the Team Dashboard history, creator preview, and Founders Dashboard tables. Stored numeric values are unchanged; display rounds to the nearest rupee.
+- Files: `frontend/influencer-followup.html`, `backend/test/influencerFrontend.test.js`, `docs/WORKLOG.md`
+- Verification: Focused frontend follow-up history test and inline frontend JavaScript compilation passed.
+- Commit(s): pending in working tree
+
+## 2026-10-27 - Compact creator follow-up history cards
+- What: Reworked each Team Dashboard follow-up entry into a compact two-column summary, with tighter spacing and the delete action aligned beside the details. The layout becomes a single column on small screens.
+- Files: `frontend/influencer-followup.html`, `backend/test/influencerFrontend.test.js`, `docs/WORKLOG.md`
+- Verification: Focused frontend follow-up history test and inline frontend JavaScript compilation passed.
+- Commit(s): pending in working tree
+
+## 2026-10-27 - Compact Team Dashboard creator actions
+- What: Tightened the creator-card action controls into a compact grouped toolbar, reduced button height and spacing, shortened the history and follow-up labels, and made the toolbar fit cleanly across small screens.
+- Files: `frontend/influencer-followup.html`, `backend/test/influencerFrontend.test.js`, `docs/WORKLOG.md`
+- Verification: Focused frontend follow-up history test and inline frontend JavaScript compilation passed.
+- Commit(s): pending in working tree
+
+## 2026-10-27 - Rename Creator Information to Team Dashboard
+- What: Renamed the visible Creator Information workspace tab, accessible panel label, and related founder empty-state wording to Team Dashboard. Existing behavior remains unchanged.
+- Files: `frontend/influencer-followup.html`, `PROJECT_BRAIN.md`, `docs/WORKLOG.md`
+- Verification: Inline frontend JavaScript compilation and `git diff --check` passed.
+- Commit(s): pending in working tree
+
+## 2026-10-27 - Rename the creator founder workspace
+- What: Renamed the visible creator workspace tab and its accessible label from Partnership Dashboard to Founders Dashboard. The existing internal route and behavior are unchanged.
+- Files: `frontend/influencer-followup.html`, `PROJECT_BRAIN.md`, `docs/WORKLOG.md`
+- Verification: Inline frontend JavaScript compilation and `git diff --check` passed.
+- Commit(s): pending in working tree
+
+## 2026-10-27 - Allow creator follow-up history to close
+- What: Turned the Creator Information follow-up action into an accessible View/Hide toggle so an expanded creator history can be collapsed again.
+- Files: `frontend/influencer-followup.html`, `backend/test/influencerFrontend.test.js`, `docs/WORKLOG.md`
+- Verification: Focused frontend follow-up history test and inline frontend JavaScript compilation passed.
+- Commit(s): pending in working tree
+
+## 2026-10-27 - Search saved creators
+- What: Added a debounced Creator Information search field that matches creator names and Instagram usernames without case sensitivity. A search loads remaining creator pages before filtering, displays a matching count, and gives a clear no-results state.
+- Files: `frontend/influencer-followup.html`, `backend/test/influencerFrontend.test.js`, `PROJECT_BRAIN.md`, `docs/WORKLOG.md`
+- Verification: Inline frontend JavaScript compilation, the focused `node --test --test-name-pattern="Creator Information searches" test/influencerFrontend.test.js` check (passing), and `git diff --check` passed.
+- Commit(s): pending in working tree
+
+## 2026-10-27 - Synchronize negotiated next follow-up dates in history
+- What: After a counter-offer saves in Negotiate, the open Creator Information history panel now reloads that creator's follow-ups. The same follow-up entry that supplied the quotation immediately shows its updated Next Follow-up date.
+- Files: `frontend/influencer-followup.html`, `docs/WORKLOG.md`
+- Verification: Inline frontend JavaScript compilation and `git diff --check` passed.
+- Commit(s): pending in working tree
+
+## 2026-10-27 - Delete individual creator follow-ups
+- What: Added a confirmed Delete follow-up action to every saved follow-up in Creator Information. The protected endpoint checks Creator Access and deletes by both creator and follow-up ID, then refreshes the visible history and partnership cache.
+- Files: `frontend/influencer-followup.html`, `backend/server.js`, `backend/services/influencerCore.js`, `backend/test/influencerApi.test.js`, `backend/test/influencerCore.test.js`, `PROJECT_BRAIN.md`, `docs/WORKLOG.md`
+- Verification: Backend and inline frontend JavaScript syntax checks, `node --test test/influencerCore.test.js test/influencerApi.test.js` (12 passing), and `git diff --check` passed.
+- Commit(s): pending in working tree
+
+## 2026-10-27 - Save the next follow-up with a founder counter-offer
+- What: Made the Negotiate table's Next Follow-Up value editable. A founder must choose the next follow-up date when saving a Price from Founder counter-offer; the protected API updates both fields on the same follow-up record.
+- Files: `frontend/influencer-followup.html`, `backend/services/influencerCore.js`, `backend/test/influencerCore.test.js`, `PROJECT_BRAIN.md`, `docs/WORKLOG.md`
+- Verification: `node --check backend/services/influencerCore.js`, inline frontend JavaScript compilation, `node --test test/influencerCore.test.js` (5 passing), and `git diff --check` passed.
+- Commit(s): pending in working tree
+
+## 2026-10-26 - Define numeric founder price column
+- What: Added `influencer_followups.founder_price` to the canonical fresh-install schema as a non-negative `numeric(12,2)` field. The existing additive migration already creates the same column for the current installation.
+- Files: `backend/sql/create_influencer_tables.sql`, `backend/sql/add_founder_price_to_followups.sql.tmp`, `docs/WORKLOG.md`
+- Verification: `git diff --check` passed. No live SQL or deployment changes were made.
+- Commit(s): pending in working tree
+
+## 2026-10-26 - Simplify Instagram creator actions
+- What: Removed Details and Edit from the Partnership Dashboard Creators List actions. The table now shows only Instagram and Delete; Creator Information cards retain profile editing.
+- Files: `frontend/influencer-followup.html`, `docs/WORKLOG.md`
+- Verification: Inline JavaScript syntax check and `git diff --check` passed.
+- Commit(s): pending in working tree
+
+## 2026-10-26 - Add founder price to negotiations
+- What: Added a founder-only Price from Founder editor to the Negotiate tab. The value is saved per follow-up through a protected API route and prepared as an additive `influencer_followups.founder_price` migration. The SQL remains unapplied because Supabase changes require separate explicit authorization.
+- Files: `frontend/influencer-followup.html`, `backend/server.js`, `backend/services/influencerCore.js`, `backend/sql/add_founder_price_to_followups.sql.tmp`, `docs/WORKLOG.md`
+- Verification: Backend and inline frontend JavaScript syntax checks plus `git diff --check` passed. No live SQL or deployment changes were made.
+- Commit(s): pending in working tree
+
+## 2026-10-26 - Highlight pending negotiation count
+- What: Made the Negotiate (Pending) count badge red with white text, a stronger glow, and a subtle pulse when pending creators exist. Reduced-motion users receive the same red emphasis without animation.
+- Files: `frontend/influencer-followup.html`, `docs/WORKLOG.md`
+- Verification: Inline JavaScript syntax check and `git diff --check` passed.
+- Commit(s): pending in working tree
+
+## 2026-10-26 - Route creators with follow-ups to negotiation
+- What: Creators with saved follow-up history now appear in the Negotiate (Pending) tab unless they already have an explicit Accepted or Declined decision. Saving a new follow-up switches directly to that tab; existing follow-ups are included after the dashboard loads their history.
+- Files: `frontend/influencer-followup.html`, `docs/WORKLOG.md`
+- Verification: Inline JavaScript syntax check and `git diff --check` passed. No backend, database, or deployment changes were made.
+- Commit(s): pending in working tree
+
+## 2026-10-26 - Remove engagement rate from creator contract
+- What: Removed Engagement Rate from the Creator Information form, edit flow, saved profile payload, creator-card details, backend normalization, creator-table SQL, and isolated schema test. Prepared a separate drop-column migration for the existing Supabase installation.
+- Files: `frontend/influencer-followup.html`, `backend/services/influencerCore.js`, `backend/sql/create_influencer_tables.sql`, `backend/test/influencerFrontend.test.js`, `backend/test/influencerTables.test.js`, `backend/sql/remove_engagement_rate_from_influencers.sql.tmp`, `docs/WORKLOG.md`
+- Verification: Backend and inline frontend JavaScript syntax checks plus `git diff --check` passed. No database or deployment changes were made.
+- Commit(s): pending in working tree
+
+## 2026-10-26 - Remove creator storage notice
+- What: Removed the creator storage informational notice from the Creator Information page; save and error handling remain unchanged.
+- Files: `frontend/influencer-followup.html`, `docs/WORKLOG.md`
+- Verification: Inline JavaScript syntax check and `git diff --check` passed.
+- Commit(s): pending in working tree
+
+## 2026-10-26 - Add creator card editing and compact layout
+- What: Added an Edit button to Creator Information cards for users with Instagram Creator Access. Reduced card spacing and changed the visible creator details to a three-column compact grid so more cards fit on screen.
+- Files: `frontend/influencer-followup.html`, `docs/WORKLOG.md`
+- Verification: Inline JavaScript syntax check and `git diff --check` passed. No backend, database, or deployment changes were made.
+- Commit(s): pending in working tree
+
+## 2026-10-26 - Organize partnership tables
+- What: Improved Partnership Dashboard table organization with serial numbers, per-tab column sizing, fixed action spacing, clearer row alignment, and responsive horizontal scrolling for narrow screens. Accepted, Negotiate, and Creators List now use matching structured layouts.
+- Files: `frontend/influencer-followup.html`, `docs/WORKLOG.md`
+- Verification: Inline JavaScript syntax check and `git diff --check` passed. No backend, database, or deployment changes were made.
+- Commit(s): pending in working tree
+
+## 2026-10-26 - Reorder creator workspace tabs
+- What: Swapped the top-level tab positions so Partnership Dashboard is on the left and Creator Information is on the right, while Creator Information remains the default view.
+- Files: `frontend/influencer-followup.html`, `docs/WORKLOG.md`
+- Verification: Inline JavaScript syntax check and `git diff --check` passed.
+- Commit(s): pending in working tree
+
+## 2026-10-26 - Prevent creator tab layout shift
+- What: Reserved vertical scrollbar space on the Creator Follow-ups page so switching between Creator Information and Partnership Dashboard no longer shifts the centered hero content horizontally.
+- Files: `frontend/influencer-followup.html`, `docs/WORKLOG.md`
+- Verification: Inline JavaScript syntax check and `git diff --check` passed.
+- Commit(s): pending in working tree
+
+## 2026-10-26 - Label creator cards plainly
+- What: Changed the creator card serial label from “S. No.” to “Creator” while keeping the same newest-first numbering.
+- Files: `frontend/influencer-followup.html`, `docs/WORKLOG.md`
+- Verification: Inline JavaScript syntax check and `git diff --check` passed.
+- Commit(s): pending in working tree
+
+## 2026-10-26 - Number creators newest-first
+- What: Added a serial number to each Creator Information card. Serial numbers follow the existing newest-first creator API ordering, so the last saved creator appears at the top as S. No. 1; loaded additional pages continue the numbering.
+- Files: `frontend/influencer-followup.html`, `docs/WORKLOG.md`
+- Verification: Inline JavaScript syntax check and `git diff --check` passed. No database or deployment changes were made.
+- Commit(s): pending in working tree
+
+## 2026-10-26 - Collapse secondary creator details
+- What: Kept Phone, Email ID, Categories, Previously Worked, and Assigned Member visible on Creator Information cards. Moved city, language, performance metrics, and partnership totals into a collapsed accessible “More creator details” dropdown.
+- Files: `frontend/influencer-followup.html`, `docs/WORKLOG.md`
+- Verification: Inline JavaScript syntax check and `git diff --check` passed. Focused frontend suite ran with 9 passing tests and 1 pre-existing date-field expectation failure; no automated live-DB tests or live changes were run.
+- Commit(s): pending in working tree
+
+## 2026-10-26 - Add creator deletion from Creator Follow-ups
+- What: Added a Delete action to Creator Information cards and Partnership Dashboard > Creators List for any signed-in user. The action confirms the destructive operation in the browser, calls a protected `DELETE /api/influencers/:id` route, and removes the creator from the current dashboard state after success. Prepared an atomic Supabase RPC migration that deletes the creator and all follow-up history together.
+- Files: `frontend/influencer-followup.html`, `backend/server.js`, `backend/services/influencerCore.js`, `backend/sql/delete_influencer_with_followups.sql`, `CLAUDE.md`, `PROJECT_BRAIN.md`, `docs/WORKLOG.md`
+- Verification: Backend and inline frontend JavaScript syntax checks passed, and `git diff --check` passed. No automated tests or live database changes were run.
+- Commit(s): pending in working tree
+
+## 2026-10-26 - Move creator partnership dashboard into Creator Follow-ups
+- What: Consolidated creator work into two top-level tabs on Creator Follow-ups: Creator Information for profiles and follow-up history, and founder-only Partnership Dashboard for creator totals, Accepted, Negotiate (Pending), and Creators List. Removed the Instagram Creators navigation item and rendered section from Founder Dashboard while preserving the existing API permission split and schema-availability behavior.
+- Files: `frontend/influencer-followup.html`, `frontend/founder-dashboard.html`, `CLAUDE.md`, `PROJECT_BRAIN.md`, `docs/WORKLOG.md`
+- Verification: Affected inline JavaScript compiled successfully and `git diff --check` passed. No automated tests or live database changes were run.
+- Commit(s): pending in working tree
+
+## 2026-10-26 - Simplify creator profile cards
+- What: Renamed the creator assignment label to Assigned Member, made each creator name open their Instagram profile in a new tab, placed the follower count directly below the name, and removed the redundant username and raw profile-URL rows from the card.
+- Files: `frontend/influencer-followup.html`, `docs/WORKLOG.md`
+- Verification: Inline JavaScript compilation and `git diff --check` passed. No automated tests or live database changes were run.
+- Commit(s): pending in working tree
+
+## 2026-10-26 - Restore localhost Supabase connectivity
+- What: Diagnosed localhost login failures as outbound `EACCES` errors from a Node process started inside the restricted network sandbox. Restarted the service with normal network access; no authentication or creator code change was required.
+- Files: `docs/WORKLOG.md`
+- Verification: Local `/login.html` returned 200, and a read-only service-role lookup of the signing-in employee returned HTTP 200 with the account active and Instagram Creator Access enabled. No database changes were made.
+- Commit(s): pending in working tree
+
+## 2026-10-26 - Show creator assignee names
+- What: Enriched creator API responses with the assigned employee's name and replaced the raw assigned-team-member UUID in creator details with that name. Creator profile editing also uses the resolved name when preserving a current assignment.
+- Files: `backend/services/influencerCore.js`, `frontend/influencer-followup.html`, `docs/WORKLOG.md`
+- Verification: Backend syntax check, inline JavaScript compilation, and `git diff --check` passed. Restarted the local service on port 5000 and confirmed `/login.html` returns 200. No automated tests or live database changes were run.
+- Commit(s): pending in working tree
+
+## 2026-10-26 - Use date-only creator follow-ups
+- What: Renamed creator follow-up timing fields to Approach Date and Follow-up Date and changed both Add Creator and Add Follow-up controls to date-only inputs. Dates continue to use the existing Supabase timestamp columns and are saved at midnight IST.
+- Files: `frontend/influencer-followup.html`, `docs/WORKLOG.md`
+- Verification: Inline JavaScript compilation and `git diff --check` passed. No automated tests or live database changes were run.
+- Commit(s): pending in working tree
+
+## 2026-10-26 - Add creator profile editing from Founder Dashboard
+- What: Added an Instagram Creator Access-gated Edit action to Founder Dashboard's Creators List. The action opens the existing creator page in Edit Creator mode, pre-fills the saved profile, and updates only profile fields through new authenticated read/update routes; partnership totals keep their dedicated update flow and follow-up history remains append-only.
+- Files: `frontend/founder-dashboard.html`, `frontend/influencer-followup.html`, `backend/server.js`, `backend/services/influencerCore.js`, `CLAUDE.md`, `PROJECT_BRAIN.md`, `docs/WORKLOG.md`
+- Verification: Backend syntax checks, inline JavaScript compilation, and `git diff --check` passed. Restarted the local service on port 5000; `/login.html` returned 200 and the new creator-profile route returned the expected 401 without a session. No automated tests or live database changes were run.
+- Commit(s): pending in working tree
+
+## 2026-10-26 - Prepare Instagram Creator dashboard totals
+- What: Replaced the Instagram Creators hero metadata with cards for creator count, actual amount spent, and ads currently running. Added actual spend/ad-count fields for new creators once the schema is ready, an Update totals dialog for existing creators, a permission-gated metrics update API, and a founder-only aggregate API. A read-only availability check keeps the existing creator save form compatible with the current schema. Prepared additive Supabase SQL; the user chose to keep it local, so the new totals cannot load from the hosted project yet.
+- Files: `frontend/founder-dashboard.html`, `frontend/influencer-followup.html`, `backend/server.js`, `backend/services/influencerCore.js`, `backend/sql/create_influencer_tables.sql`, `backend/sql/add_creator_metrics.sql.tmp` (local, git-ignored), `CLAUDE.md`, `PROJECT_BRAIN.md`, `docs/WORKLOG.md`
+- Verification: `git diff --check` passed for edited application files. Restarted the local Node service on port 5000; `GET /login.html` returned HTTP 200. No automated tests or live database queries were run.
+- Commit(s): none
+
+## 2026-10-24 - Repair local app's creator storage contract
+- What: With explicit user authorization, applied a guarded transaction to the Supabase project configured by the local app. Both legacy creator tables were empty. The repair kept and expanded `influencers`, replaced the unused `influencer_discussions` table/functions with `influencer_followups` and the three RPCs expected by the app, and granted the backend service role the required access. The one-off repair SQL is in an ignored `.tmp` file under `backend/sql/` per the project's migration policy.
+- Files: `backend/sql/repair_influencer_storage.sql.tmp` (local, git-ignored), `CLAUDE.md`, `PROJECT_BRAIN.md`, `docs/WORKLOG.md`
+- Verification: Transaction committed. Service-role REST reads of both tables and both listing RPCs returned HTTP 200. The REST schema lists `create_influencer_with_followup`, `list_influencers_page`, and `list_influencer_followups_page`. No synthetic creator was inserted; the user can retry their existing form.
+- Commit(s): none
+
+## 2026-10-24 - Diagnose creator storage schema mismatch
+- What: The configured Supabase project has `influencers` and `influencer_discussions` from an older append-only discussion design. The current app expects `influencers` and `influencer_followups`, plus `create_influencer_with_followup` and `list_influencer_followups_page`; those objects are absent. The existing `influencers` table also denies `service_role` SELECT. The generic creator-storage message is triggered by missing RPC/table codes and does not mean there are zero tables.
+- Files: `docs/WORKLOG.md`, `PROJECT_BRAIN.md`
+- Verification: Read-only REST/OpenAPI checks against the local app's configured project found `influencer_followups` as `PGRST205`, `list_influencer_followups_page` as `PGRST202`, and `influencers` SELECT as `42501`; the existing `list_influencers_page` RPC reported zero saved profiles. No schema, data, or deployment change was made.
+- Commit(s): none
+
+## 2026-10-24 - Diagnose missing Add Creator action on localhost
+- What: Found that localhost port 5000 was an older Node process while the updated app was on port 5051. Restarted the updated app on port 5000. An initial read-only check of the Supabase project configured in the local `.env` returned Postgres `42703` for the missing `employee_users.instagram_creator_access` column. The user then ran the ALTER manually; a second read-only check confirmed the column exists, with zero employees enabled at that point. After the user explicitly authorized it, enabled only their employee record's Instagram Creator Access flag in hosted Supabase.
+- Files: `docs/WORKLOG.md`, `PROJECT_BRAIN.md`
+- Verification: Port 5000 serves the updated frontend and `login.html` returns HTTP 200. Port 5051 is no longer listening. Read-only REST query returned HTTP 200 after the user's SQL and initially `Content-Range: */0` for enabled accounts. The authorized one-row REST update returned `instagram_creator_access: true`, and a separate read-only query confirmed it persisted. The agent applied no SQL.
+- Commit(s): none
+
+## 2026-10-24 - Restrict Instagram creator saves by employee access
+- What: Added an explicit Instagram Creator Access boolean to employee creation and editing, enforced it on both creator save APIs, and made the creator page read-only for staff without access. Creator-only staff now land on the creator page after login. The new `employee_users.instagram_creator_access` column must be added manually in Supabase before deployment; no live SQL was applied.
+- Files: `backend/services/authCore.js`, `backend/server.js`, `backend/test/influencerApi.test.js`, `backend/test/influencerFrontend.test.js`, `backend/test/influencerWorkflow.test.js`, `frontend/users.html`, `frontend/influencer-followup.html`, `frontend/js/premium-ux.js`, shared script stamps in `frontend/*.html`, `CLAUDE.md`, `PROJECT_BRAIN.md`, `docs/WORKLOG.md`
+- Verification: Focused creator API and UI checks passed (15 tests, 0 failures), including read-only staff and ADMIN write denial; `git diff --check` passed. No live database or deployment changes.
+- Commit(s): none
+
+## 2026-10-23 - Show creator follow-ups in Founder Dashboard
+- What: Added an Instagram Creators section to Founder Dashboard. Founders can expand a saved creator to see the latest quote, pending/completed status, next follow-up date, derived reference number, and Instagram profile link; the view uses the existing authenticated APIs and adds no database objects.
+- Files: `frontend/founder-dashboard.html`, `CLAUDE.md`, `PROJECT_BRAIN.md`, `docs/WORKLOG.md`
+- Verification: `git diff --check`; no automated tests run. Existing Supabase schema and live data were not changed.
+- Commit(s): none
+
+## 2026-10-22 - Wire creator saving and follow-up history
+- What: Added authenticated creator/follow-up list and save APIs, server-side input validation, an atomic profile-with-first-follow-up SQL RPC and two paginated read RPCs (still exactly two tables). The creator page now saves, reloads saved cards, and adds/views later follow-ups; failed saves retain the form and show an error. Pending follow-ups have a red shade and completed follow-ups a green shade. Exact counts and prices remain strings across JSON boundaries, including the draft preview.
+- Files: `backend/services/influencerCore.js`, `backend/server.js`, `backend/sql/create_influencer_tables.sql`, `backend/test/influencerCore.test.js`, `backend/test/influencerApi.test.js`, `backend/test/influencerTables.test.js`, `backend/test/influencerWorkflow.test.js`, `backend/test/influencerFrontend.test.js`, `frontend/influencer-followup.html`, `CLAUDE.md`, `PROJECT_BRAIN.md`, `docs/WORKLOG.md`
+- Verification: Focused service, jsdom, HTTP and isolated PGlite tests exercise validation, authenticated saving, listing, multiple follow-ups, transaction rollback, exact large counts/prices, error handling and browser-role denial. Subsequent review added explicit same-site write-origin checks (including public HTTPS when NODE_ENV is unset), active-assignee validation, IST input conversion and padded-handle uniqueness tests. Visual browser preview uses stubbed data. No SQL was applied to live Supabase by the agent; schema application remains a manual rollout step and current live schema state has not been verified.
+- Commit(s): none
+
+## 2026-10-22 - Build frontend-only Add Creator page
+- What: Added the protected Instagram creator page with an Add Creator dialog for the agreed profile, performance and optional first follow-up fields, plus an in-memory draft preview. Staff assignment reads the existing directory; the page explicitly does not save data or create tables in Supabase. Protected the new route and encoded/case aliases before static serving.
+- Files: `frontend/influencer-followup.html`, `backend/server.js`, `backend/test/influencerFrontend.test.js`, `backend/test/sessionGuard.test.js`, `CLAUDE.md`, `PROJECT_BRAIN.md`, `docs/WORKLOG.md`
+- Verification: Focused jsdom/HTTP route tests and session-guard tests passed (9 tests, 0 failures); alias URLs redirected unauthenticated clients to login, draft preview escaped user input and made no write requests. `git diff --check` passed. No database or live-system changes.
+- Commit(s): none
+
+## 2026-10-22 - Prepare two-table influencer schema
+- What: Added a one-time SQL script for `influencers` (profile/contact/performance) and `influencer_followups` (discussion, quoted price, contact and next-follow-up history), without a separate quotation table or ID. Kept direct browser roles unprivileged and service-role access limited to select/insert/update. No application route or page is wired to these tables yet.
+- Files: `backend/sql/create_influencer_tables.sql`, `backend/test/influencerTables.test.js`, `docs/WORKLOG.md`
+- Verification: Focused test failed before SQL existed, then passed on isolated PGlite (1 test, 0 failures) including stored profile details, two quotation-history rows, uniqueness, non-negative constraints, foreign key and authenticated-role read denial. SQL has not been applied in Supabase; no live data changed.
+- Commit(s): none
+
+## 2026-10-22 - Add shared Instagram navigation tab
+- What: Moved the Instagram Influencer Follow-up launcher out of the Founder Dashboard's account controls and into the shared primary navigation, immediately after Report. The icon is now visible on every protected workspace page and uses the standard navigation-tab dimensions and behavior.
+- Files: `frontend/css/workspace-theme.css`, `frontend/index.html`, `frontend/work.html`, `frontend/ops-workspace.html`, `frontend/cod-confirmation.html`, `frontend/abc-workspace.html`, `frontend/cs-workspace.html`, `frontend/report.html`, `frontend/founder-dashboard.html`, `frontend/users.html`, `docs/WORKLOG.md`
+- Verification: Safe Founder UI harness passed; static consistency check confirmed exactly one icon tab immediately after Report on all nine protected pages; browser preview confirmed the tab is 38x34 px; `git diff --check` passed. The destination page is not implemented in this repository.
+- Commit(s): none
+
+## 2026-10-21 - Replay every 2026 Founder Orders month for performance comparison
+- What: Queried each 2026 Founder Orders month once using the read-only production RPC, then replayed each response through the committed and current local pages. January–October contained 4,380–10,454 orders per month; November–December had no orders. The redesigned charts used 214–225 SVG nodes in populated months versus 865–940 previously and were generally faster in local jsdom rendering.
+- Files: `docs/WORKLOG.md`; temporary benchmark script removed after use
+- Verification: Three page initializations and ten measured warm dashboard renders per version/month, with the same response supplied to both versions. Database queries and frontend timings were kept separate; no live data was changed. Results are local DOM timing, not browser paint or end-to-end user latency.
+- Commit(s): none
+
+## 2026-10-21 - Benchmark Founder Dashboard against production report data
+- What: Compared the committed and current Founder Dashboard pages using the same read-only September 2026 production Orders RPC response (30 days, 8,646 orders). In local jsdom replay, median initial page-to-Orders-ready time was 170 ms versus 132 ms, median full Orders render was 78.1 ms versus 75.5 ms, and the five trend charts generated 920 versus 225 SVG nodes; this excludes browser paint and network latency.
+- Files: `docs/WORKLOG.md`; temporary benchmark script removed after use
+- Verification: One read-only production RPC response per benchmark run, with five page initializations and 20 measured warm renders per version. No live data was changed.
+- Commit(s): none
+
+## 2026-10-21 - Redesign Founder Dashboard charts
+- What: Reworked Orders charts with clear primary trends, area fills, period summaries, crosshair exploration, and hover/tap/keyboard cards showing counts, cohort shares, and period comparison. Redesigned Products category mix as a donut with a count/share list and focused category details; improved narrow-screen chart layout.
+- Files: `frontend/founder-dashboard.html`, `backend/scripts/test-founder-ui.js`, `PROJECT_BRAIN.md`, `docs/WORKLOG.md`
+- Verification: Safe Founder UI harness passed with daily/monthly chart interaction and category hover checks; `git diff --check` passed. Inspected synthetic desktop Orders and Products previews in headless Edge; no live data or SQL changed.
+- Commit(s): none
+
+## 2026-10-21 - Cache completed Founder Dashboard ranges in the page
+- What: Added bounded in-memory caches for completed-month Orders, Products, and Customers ranges so revisits in the same tab render immediately. Refresh bypasses and replaces both the page cache and the founder server cache; saving order targets clears the page's historical Orders cache.
+- Files: `frontend/founder-dashboard.html`, `backend/server.js`, `backend/scripts/test-founder-ui.js`, `PROJECT_BRAIN.md`, `docs/WORKLOG.md`
+- Verification: Safe Founder UI harness passed for historical revisits and Refresh; `node --check server.js` and `git diff --check` passed. No live database scripts were run.
+- Commit(s): none
+
+## 2026-10-21 - Restore local login database access
+- What: Diagnosed local login HTTP 500 as the app process lacking network access to the configured Supabase project. Restarted the local service with network access; no application code or live data changed.
+- Files: `docs/WORKLOG.md`
+- Verification: A read-only `employee_users` query succeeded with network access. A dummy login changed from HTTP 500 to the expected HTTP 401, and `/login.html` returned HTTP 200 on the restarted process.
+- Commit(s): none
+
+## 2026-10-21 - Clear npm dependency audit
+- What: Updated the locked transitive `follow-redirects` dependency from 1.16.0 to 1.16.1 to resolve the remaining high-severity redirect-header advisories.
+- Files: `backend/package-lock.json`, `docs/WORKLOG.md`
+- Verification: `npm.cmd audit fix` reported zero vulnerabilities; `npm.cmd audit --omit=dev --json` reported zero production vulnerabilities; `npm.cmd ls follow-redirects axios` confirmed Axios resolves 1.16.1.
 - Commit(s): none
 
 ## 2026-10-15 - Increase Rimi productivity adjustment to 30 minutes
@@ -1708,3 +2818,180 @@ Append-only, newest entry first. Per `CLAUDE.md`'s Worklog protocol: after each 
 - Rollout: Apply `abc_retention_window.sql`, then the updated ABC listing, assignment and save SQL files in Supabase SQL Editor. Repository edits do not change the live database.
 - Rollout safety: Existing assigned ABC tickets remain visible and can be completed; the 30-hour/order rule applies when new tickets are claimed and after an assigned ticket is released.
 - Verification: `node --check backend/server.js`; `git diff --check`. Live SQL verification and deployment remain separate authorized steps.
+
+## 2026-10-26 - Convert Founder creator cards into quotation tabs
+
+- What: Replaced the oversized Instagram Creator cards with a compact table under three tabs: Accepted, Negotiate (Pending), and Creators List. Creators List remains the permanent master list and orders loaded creators by their newest creation, follow-up, or quotation-decision activity. Accepted uses Creator, Instagram, Topic, Active Ad Link, Domain, Reach, Language, and Active Time columns, with backend-dependent values left as placeholders. Negotiate (Pending) uses Creator, Instagram, Topic, Next Follow-Up, Quoted Price, Price from Founder, and Accept/Reject columns; the founder price is a frontend placeholder pending its persistence design. Declined decisions remain visible in Creators List. Added founder-only quotation-decision routes and a nullable decision model that remains separate from follow-up progress.
+- Files: `frontend/founder-dashboard.html`, `backend/server.js`, `backend/services/influencerCore.js`, `backend/sql/create_influencer_tables.sql`, `backend/sql/add_creator_quotation_status.sql.tmp`, `CLAUDE.md`, `PROJECT_BRAIN.md`.
+- Rollout: The table works with the current creator data. Accept, Negotiate, and Decline actions require the ignored additive SQL file to be manually applied in Supabase with separate explicit authorization. No live SQL was applied.
+- Verification: backend syntax check; Founder Dashboard inline-script compilation; `git diff --check`; restarted the local service and confirmed `/login.html` returns 200 while the new quotation endpoint returns 401 without a session. Automated tests were not run.
+- Commit(s): pending in working tree.
+## 2026-10-27 - Guard Team Dashboard creator visibility by team
+- What: Added a frontend team check so Social renders only `SOCIAL` creators and Marketing renders only `MARKETING` creators, even if an API response contains an unexpected team row.
+- Files: `frontend/influencer-followup.html`, `docs/WORKLOG.md`
+- Verification: Backend syntax checks, focused core/frontend tests: 20 passed and one unrelated existing `contacted_at` assertion failed; no live database changes.
+- Rollout: Restart the backend after deploying the filtered API code, then refresh the page.
+- Commit(s): pending in working tree
+
+## 2026-10-27 - Make creator-team migration compatible with older creator schema
+- What: Removed the migration's direct dependency on optional `total_amount_spent`; the team-scoped RPC now preserves any optional columns present in the live `influencers` row through `to_jsonb`.
+- Files: `backend/sql/add_creator_team.sql.tmp`, `docs/WORKLOG.md`
+- Verification: SQL source review, backend syntax check, and `git diff --check`; no live SQL was run by the agent.
+- Rollout: Rerun the corrected `backend/sql/add_creator_team.sql.tmp` in Supabase.
+- Commit(s): pending in working tree
+
+## 2026-10-27 - Store uppercase creator team assignments
+- What: Confirmed the Supabase creator-team column stores `SOCIAL` or `MARKETING`, based on the Team Dashboard tab used to save the creator. The API still accepts case-insensitive team filters and normalizes them before querying.
+- Files: `backend/services/influencerCore.js`, `backend/sql/create_influencer_tables.sql`, `backend/sql/add_creator_team.sql.tmp`, `backend/test/influencerCore.test.js`, `CLAUDE.md`, `PROJECT_BRAIN.md`, `docs/WORKLOG.md`
+- Verification: Backend syntax and focused creator tests; no live SQL or deployment actions.
+- Rollout: Apply `backend/sql/add_creator_team.sql.tmp` manually in Supabase with explicit authorization.
+- Commit(s): pending in working tree
+## 2026-10-27 - Show creator source in Founders Dashboard
+- What: Added a Saved By column to the Founders Dashboard Creators List. It displays `SOCIAL` or `MARKETING` from the persisted `creator_team` value; Team Dashboard list columns remain unchanged.
+- Files: `frontend/influencer-followup.html`, `PROJECT_BRAIN.md`, `docs/WORKLOG.md`
+- Verification: Backend syntax and focused creator tests: 20 passed and one unrelated existing `contacted_at` assertion failed; no live database changes.
+- Commit(s): pending in working tree
+## 2026-10-27 - Complete creator-team SQL rollout compatibility
+- What: Updated the additive team migration to replace the existing creator-save RPC so the selected tab is actually persisted. Also made the optional metrics and quotation migrations safe for the current schema and preserved `creator_team` when metrics are enabled.
+- Files: `backend/sql/add_creator_team.sql.tmp`, `backend/sql/add_creator_metrics.sql.tmp`, `backend/sql/add_creator_quotation_status.sql.tmp`, `docs/WORKLOG.md`
+- Verification: SQL source review and `git diff --check`; no live SQL was run by the agent.
+- Rollout: Rerun the corrected team migration, then apply the optional creator migrations in the documented order.
+- Commit(s): pending in working tree
+## 2026-10-27 - Remove partnership totals from Add Creator
+- What: Removed Actual Amount Spent and Ads Running Currently from the Add Creator form and create payload. Existing creator cards retain the separate Update Totals action for later entry.
+- Files: `frontend/influencer-followup.html`, `docs/WORKLOG.md`
+- Verification: Backend syntax checks and focused core/frontend tests: 20 passed and one unrelated existing `contacted_at` assertion failed; no live database changes.
+- Commit(s): pending in working tree
+## 2026-10-27 - Repair team assignment after creator save
+- What: Added a backend fallback that corrects `creator_team` to the selected `SOCIAL` or `MARKETING` value when an older live create RPC returns the column default instead of the submitted team.
+- Files: `backend/services/influencerCore.js`, `backend/test/influencerCore.test.js`, `docs/WORKLOG.md`
+- Verification: Creator API/core/frontend checks: 27 passed and one unrelated existing `contacted_at` assertion failed; `git diff --check` passed.
+- Rollout: Restart/deploy the backend after this change and rerun the corrected team migration to update the live create RPC.
+- Commit(s): pending in working tree
+
+## 2026-10-29 - Move execution form off Payment action
+- What: Routed the frontend-only contract, delivery, payment-terms, and total-cost form to the unlocked Execution workflow circle. Disabled the hero Payments action and Payment workflow circles until the payment workflow is implemented.
+- Files: `frontend/influencer-followup.html`, `backend/test/influencerFrontend.test.js`, `PROJECT_BRAIN.md`, `docs/WORKLOG.md`
+- Verification: Focused frontend workflow tests passed; `git diff --check` passed. No backend or live Supabase changes.
+- Rollout: None; frontend-only behavior is served by the existing local Express service.
+- Commit(s): pending in working tree
+
+## 2026-10-29 - Add execution product picker with quantities
+- What: Added an authenticated product-list endpoint backed by `public.product_map_items.component_name`. Replaced the multi-select with compact product dropdown rows, a `+ Add product` action, per-product quantities, duplicate-row support, and a total item count in the frontend execution draft.
+- Files: `backend/server.js`, `backend/services/influencerCore.js`, `backend/test/influencerCore.test.js`, `backend/test/influencerFrontend.test.js`, `frontend/influencer-followup.html`, `PROJECT_BRAIN.md`, `docs/WORKLOG.md`
+- Verification: Node syntax checks, focused product/workflow tests passed, and no live Supabase SQL was run.
+- Rollout: No schema rollout. The existing service must be restarted/redeployed for `GET /api/influencers/products` to be available.
+- Commit(s): pending in working tree
+
+## 2026-10-29 - Bind Execution form to the clicked creator
+- What: Removed the creator dropdown from Execution. The clicked creator remains selected and is shown in the form header; Date of Negotiation Close is presented first and reflects the Founder acceptance timestamp. Product rows remain dropdown-only with quantities.
+- Files: `frontend/influencer-followup.html`, `backend/test/influencerFrontend.test.js`, `PROJECT_BRAIN.md`, `docs/WORKLOG.md`
+- Verification: Focused Execution frontend test passed; no backend or live Supabase changes.
+- Rollout: None beyond the already restarted local service.
+- Commit(s): pending in working tree
+
+## 2026-10-29 - Restore local Supabase authentication connectivity
+- What: Diagnosed the local login 500 response as a sandbox-launched Node process being unable to connect to Supabase (`EACCES` during employee lookup). Restarted the existing Express service with network access enabled.
+- Files: `docs/WORKLOG.md`
+- Verification: `/health` and `/login.html` return 200; a deliberately invalid credential now returns the expected 401 instead of a server error. No application code or live data was changed.
+- Rollout: Keep the local server running with network access when authentication or Supabase-backed routes are needed.
+- Commit(s): pending in working tree
+
+## 2026-10-29 - Persist Execution form data through Supabase
+- What: Added protected `PATCH /api/influencers/:id/execution` persistence, server-side validation and cost calculation, Founder confirmation timestamp capture, Supabase Storage contract upload, and frontend multipart save handling. Products and quantities are stored as JSONB on the existing creator row.
+- Files: `backend/server.js`, `backend/services/influencerCore.js`, `backend/test/influencerCore.test.js`, `backend/test/influencerFrontend.test.js`, `frontend/influencer-followup.html`, `PROJECT_BRAIN.md`, `docs/WORKLOG.md`
+- Verification: Node syntax checks, focused Execution normalization/save tests, `git diff --check`, and localhost health check passed. No synthetic creator or Execution record was written to live Supabase.
+- Rollout: The user applied `backend/sql/add_creator_execution_columns.sql.tmp`; the local server was restarted with network access. Contract files use the existing `GlasafeOPS` Storage bucket unless `CREATOR_CONTRACT_BUCKET` is configured.
+- Commit(s): pending in working tree
+
+## 2026-10-29 - Simplify Execution logistics fields
+- What: Removed Execution Link and Execution Date from the UI. Execution saves now present only Tracking Link, Dispatch Date, and Product Reached Date; the existing database columns remain nullable for compatibility.
+- Files: `frontend/influencer-followup.html`, `backend/services/influencerCore.js`, `backend/test/influencerCore.test.js`, `backend/test/influencerFrontend.test.js`, `docs/WORKLOG.md`
+- Verification: Focused Execution tests and Node syntax checks passed; no live data changes.
+- Rollout: None beyond the running local service.
+- Commit(s): pending in working tree
+
+## 2026-10-29 - Show saved Execution records read-only
+- What: Restored the Execution Link and calendar Execution Date fields, populated completed Execution forms from Supabase values, disabled editing/upload/product additions after save, and marks the Execution workflow circle complete from `execution_saved_at`.
+- Files: `frontend/influencer-followup.html`, `backend/test/influencerFrontend.test.js`, `PROJECT_BRAIN.md`, `docs/WORKLOG.md`
+- Verification: Focused Execution open/save/read-only tests passed; no live data changes.
+- Rollout: None beyond the running local service.
+- Commit(s): pending in working tree
+## 2026-10-31 - Remove advance date and amount fields from Payment
+- What: Removed the Payment dialog's `Date of Advance` and `Amount Paid (Advance)` fields and their stale population logic. Execution still remains the source for the generated payment-terms text.
+- Files: `frontend/influencer-followup.html`, `backend/test/influencerFrontend.test.js`, `docs/WORKLOG.md`
+- Verification: focused frontend test and `git diff --check` pending.
+- Commit(s): pending in working tree
+
+## 2026-10-31 - Make Payment Unpaid Balance automatic and editable
+- What: Payment now initializes Unpaid Balance from the accepted creator quotation minus the Execution advance, allows a user override, and persists the edited value through the existing `execution_remaining` column.
+- Files: `frontend/influencer-followup.html`, `backend/server.js`, `backend/services/influencerCore.js`, `backend/test/influencerFrontend.test.js`, `backend/test/influencerCore.test.js`, `PROJECT_BRAIN.md`, `docs/WORKLOG.md`
+- Verification: focused frontend/core tests and `git diff --check` pending.
+- Commit(s): pending in working tree
+
+## 2026-10-31 - Support multiple Payment AD Rights entries
+- What: Added repeatable AD Rights rows with per-row totals and an always-available Add button. Existing single values remain compatible; multiple values are stored as semicolon-separated canonical strings in the existing `payment_ad_rights` text column.
+- Files: `frontend/influencer-followup.html`, `backend/server.js`, `backend/services/influencerCore.js`, `backend/test/influencerFrontend.test.js`, `backend/test/influencerCore.test.js`, `PROJECT_BRAIN.md`, `docs/WORKLOG.md`
+- Verification: focused AD Rights tests and `git diff --check` pending.
+- Commit(s): pending in working tree
+
+## 2026-10-31 - Replace Payment Made filter with content category filter
+- What: Removed the Creator List's Payment Made filter and added a content-category filter populated from standard and saved custom creator categories. Category matching applies to both the creator table and cards and loads the full paginated list when active.
+- Files: `frontend/influencer-followup.html`, `backend/test/influencerFrontend.test.js`, `PROJECT_BRAIN.md`, `docs/WORKLOG.md`
+- Verification: focused creator-list test and `git diff --check` pending.
+- Commit(s): pending in working tree
+
+## 2026-10-31 - Deduplicate content category filter options
+- What: Category filter options now deduplicate case variants such as `Lifestyle` and `lifestyle` while retaining one display label.
+- Files: `frontend/influencer-followup.html`, `backend/test/influencerFrontend.test.js`, `docs/WORKLOG.md`
+- Verification: focused category-filter test and `git diff --check` pending.
+- Commit(s): pending in working tree
+
+## 2026-10-31 - Add Previous page to Creator List pagination
+- What: Added a Previous page control to the Creator List summary pagination. It appears after moving beyond the first page and works with the existing page-size and filter behavior.
+- Files: `frontend/influencer-followup.html`, `backend/test/influencerFrontend.test.js`, `docs/WORKLOG.md`
+- Verification: focused pagination test and `git diff --check` pending.
+- Commit(s): pending in working tree
+
+## 2026-10-31 - Link Payment date to Execution date
+- What: Renamed Payment's Date of Contract field to Date of Execution, linked it to the saved Execution date, and made it read-only. Legacy payment dates remain a fallback when older records have no Execution date.
+- Files: `frontend/influencer-followup.html`, `backend/test/influencerFrontend.test.js`, `PROJECT_BRAIN.md`, `docs/WORKLOG.md`
+- Verification: focused Payment test and `git diff --check` pending.
+- Commit(s): pending in working tree
+
+## 2026-10-31 - Enforce Payment persistence column mapping
+- What: Confirmed the Payment form sends Terms, Unpaid Date, Unpaid Balance, and Invoice through the new columns; the backend now derives the stored legacy payment date from the saved Execution date so stale client values cannot override it.
+- Files: `backend/services/influencerCore.js`, `backend/test/influencerCore.test.js`, `docs/WORKLOG.md`
+- Verification: focused Payment tests and `git diff --check` pending.
+- Commit(s): pending in working tree
+
+## 2026-10-31 - Simplify Payment AD Rights rate labels
+- What: Removed the currency-per-month bracket text from all Payment AD Rights rate labels, including dynamically added rows.
+- Files: `frontend/influencer-followup.html`, `backend/test/influencerFrontend.test.js`, `docs/WORKLOG.md`
+- Verification: focused AD Rights test and `git diff --check` pending.
+- Commit(s): pending in working tree
+
+## 2026-10-31 - Open Creator List by default
+- What: Direct visits to `influencer-followup.html` now open the Creator List automatically. The existing Creator List control still toggles the list closed and open, and other workspace panels can close it when selected.
+- Files: `frontend/influencer-followup.html`, `backend/test/influencerFrontend.test.js`, `PROJECT_BRAIN.md`, `docs/WORKLOG.md`
+- Verification: focused Creator List/default-open tests, `node --check server.js`, and `git diff --check` passed.
+- Commit(s): pending in working tree
+
+## 2026-10-31 - Make workflow filters stage-specific
+- What: Creator List workflow filters now use the latest completed stage. Creators completed through Negotiation, Execution, or Payment no longer appear in earlier completed-stage filters.
+- Files: `frontend/influencer-followup.html`, `backend/test/influencerFrontend.test.js`, `PROJECT_BRAIN.md`, `docs/WORKLOG.md`
+- Verification: 7 focused Creator List/default-open/filter tests passed, `node --check server.js`, and `git diff --check` passed.
+- Commit(s): pending in working tree
+
+## 2026-10-31 - Add frontend AD Rights invoice controls
+- What: Added an invoice upload field to every Payment AD Rights row. Any file format is accepted, the selected filename is shown, and an invoice is required when that row contains rate/month values. Per-row files are staged in the browser only for now and are not sent to the existing Payment endpoint.
+- Files: `frontend/influencer-followup.html`, `backend/test/influencerFrontend.test.js`, `PROJECT_BRAIN.md`, `docs/WORKLOG.md`
+- Verification: focused AD Rights tests, `node --check server.js`, and `git diff --check` passed.
+- Rollout: No SQL or backend changes were made.
+- Commit(s): pending in working tree
+
+## 2026-10-31 - Open Payment after Execution save
+- What: Successful Execution saves now close the Execution dialog and automatically open the Payment dialog for that creator.
+- Files: `frontend/influencer-followup.html`, `backend/test/influencerFrontend.test.js`, `PROJECT_BRAIN.md`, `docs/WORKLOG.md`
+- Verification: focused Execution/Payment tests, `node --check server.js`, and `git diff --check` passed.
+- Commit(s): pending in working tree
