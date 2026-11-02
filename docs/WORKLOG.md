@@ -1,5 +1,11 @@
 # Glasafe Ops Worklog
 
+## 2026-11-02 - Make Instagram Creator Access exclusive
+- What: Users with Instagram Creator Access now see only the Instagram Creator tab and are server-redirected away from all other protected pages, including direct URL access.
+- Files: `backend/server.js`, `frontend/js/premium-ux.js`, `CLAUDE.md`, `PROJECT_BRAIN.md`, `docs/WORKLOG.md`
+- Verification: `node --check` passed for server and shared UX code; `npm test` passed with 168 tests passing, 0 failing, and 7 skipped.
+- Commit(s): pending in working tree
+
 ## 2026-11-02 - Restore Users table horizontal scrolling
 - What: Removed the narrow-screen card transformation from the Users page so its wide permissions table remains inside the horizontal scroll container at every viewport width.
 - Files: `frontend/users.html`, `docs/WORKLOG.md`

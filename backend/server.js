@@ -1098,6 +1098,9 @@ async function requirePageAuth(req, res, next) {
 
     req.employeeRow = employee;
     req.user = safeUser(employee);
+    if (req.path.toLowerCase() !== "/influencer-followup.html" && hasPermission(req.user, "instagramCreatorAccess")) {
+      return res.redirect("/influencer-followup.html");
+    }
     return next();
   } catch {
     return res.redirect("/login.html");
@@ -1105,6 +1108,7 @@ async function requirePageAuth(req, res, next) {
 }
 
 function firstAvailablePageFor(user) {
+  if (hasPermission(user, "instagramCreatorAccess")) return "/influencer-followup.html";
   if (hasPermission(user, "ndrOfdRtoAccess")) return "/work.html";
   if (hasPermission(user, "opsWorkspaceAccess")) return "/ops-workspace.html";
   if (hasPermission(user, "codWorkspaceAccess")) return "/cod-confirmation.html";
@@ -1149,6 +1153,18 @@ app.get("/founder-dashboard.html", requirePageAuth, requirePageFounderDashboardA
 app.get("/users.html", requirePageAuth, sendFrontendFile("users.html"));
 
 // Case-insensitive filesystems or encoded paths must not bypass page auth in static serving.
+const protectedPagePermissions = new Map([
+  ["/index.html", "uploadPortalAccess"],
+  ["/work.html", "ndrOfdRtoAccess"],
+  ["/ops-workspace.html", "opsWorkspaceAccess"],
+  ["/cod-confirmation.html", "codWorkspaceAccess"],
+  ["/abc-workspace.html", "abcWorkspaceAccess"],
+  ["/cs-workspace.html", "csWorkspaceAccess"],
+  ["/report.html", null],
+  ["/influencer-followup.html", "instagramCreatorAccess"],
+  ["/founder-dashboard.html", "founderDashboardAccess"],
+  ["/users.html", null]
+]);
 app.use((req, res, next) => {
   let pagePath;
   try {
@@ -1156,8 +1172,15 @@ app.use((req, res, next) => {
   } catch {
     return res.sendStatus(400);
   }
-  if (pagePath.toLowerCase() === "/influencer-followup.html") {
-    return requirePageAuth(req, res, () => requirePagePermission("instagramCreatorAccess")(req, res, () => sendFrontendFile("influencer-followup.html")(req, res)));
+  const normalizedPagePath = pagePath.toLowerCase();
+  if (protectedPagePermissions.has(normalizedPagePath)) {
+    return requirePageAuth(req, res, () => {
+      const permission = protectedPagePermissions.get(normalizedPagePath);
+      if (permission && !hasPermission(req.user, permission)) {
+        return res.redirect(firstAvailablePageFor(req.user));
+      }
+      return next();
+    });
   }
   return next();
 });
