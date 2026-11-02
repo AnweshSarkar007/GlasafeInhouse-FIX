@@ -1,4 +1,10 @@
-# Glasafe Ops Worklog
+﻿# Glasafe Ops Worklog
+
+## 2026-11-02 - Set productivity adjustment to 30 minutes
+- What: Set the qualifying agent login-detail upload adjustment to 30 minutes (1,800 seconds). Existing stored rows are not retroactively changed.
+- Files: `backend/scripts/sync.js`, `docs/WORKLOG.md`
+- Verification: Source inspection confirmed the constant and success/error messages use the 30-minute/1,800-second adjustment. No live row was modified.
+- Commit(s): 20261102-01
 
 ## 2026-11-02 - Make Instagram Creator Access exclusive for non-admins
 - What: Non-admin users with Instagram Creator Access now see only the Instagram Creator tab and are server-redirected away from all other protected pages, while ADMIN users retain all pages and existing permissions.
