@@ -136,7 +136,7 @@
   // Show/hide the shared nav links based on the current user's permissions.
   function applyNavAccess(user) {
     if (!user) return;
-    if (user.instagramCreatorAccess === true) {
+    if (user.userRole !== "ADMIN" && user.instagramCreatorAccess === true) {
       document.querySelectorAll(".app-nav__links a").forEach(el => {
         el.style.display = el.getAttribute("href") === "/influencer-followup.html" ? "" : "none";
       });
@@ -154,7 +154,7 @@
   }
 
   function firstAvailablePortalUrl(user) {
-    if (user?.instagramCreatorAccess) return "/influencer-followup.html";
+    if (user?.userRole !== "ADMIN" && user?.instagramCreatorAccess) return "/influencer-followup.html";
     if (user?.ndrOfdRtoAccess) return "/work.html";
     if (user?.opsWorkspaceAccess) return "/ops-workspace.html";
     if (user?.codWorkspaceAccess) return "/cod-confirmation.html";
