@@ -1,221 +1,396 @@
-# Glasafe Chat
+# Glasafe Operations Portal
 
-This document covers only the chat feature: direct messages, task assignments, presence, unread counts, and conversation-list management.
+Glasafe Operations Portal is an internal operations platform for Glasafe, a D2C e-commerce business. It combines order operations, customer-service workflows, reporting, employee administration, real-time chat, and Instagram creator partnership management in one authenticated web application.
 
-## What the chat provides
+The application is a single Express service. `backend/server.js` serves the JSON API, Socket.IO, and the static multi-page frontend in `frontend/`. Supabase provides Postgres and private file storage.
 
-- One-to-one employee conversations and named group conversations.
-- Live direct messages with Socket.IO.
-- Task assignment from a conversation or as a personal task.
-- An open-task list with recipient-only completion.
-- Unread counts per conversation and in total.
-- Online/offline presence indicators.
-- Browser notifications for incoming messages and tasks.
-- A conversation list containing people the user has actually messaged.
-- Per-user conversation dismissal without deleting message history.
+## Current branch highlight: Instagram Creator Follow-ups
 
-The chat widget is injected into authenticated application pages by `frontend/js/chat.js`. It contains:
+The Creator Follow-ups workspace at `/influencer-followup.html` now covers the creator journey from profile creation through Approach, Negotiation, Founder approval, Execution, and Payment.
 
-- **Chat** - recent conversations, a searchable employee picker, and the active thread.
-- **Tasks** - tasks assigned to the current user, including personal tasks.
-- **New task (+)** - opens the personal-task composer.
+### Access and navigation
 
-## Chat code layout
+- The entire Creator Follow-ups page requires `instagram_creator_access` on the signed-in employee record.
+- Creator writes are also protected by authenticated backend middleware and trusted Origin/Referer checks.
+- `Founder Approval` and `Accepted Deals` are visible only to Admin users.
+- `Add Creator`, `Creator List`, `Founder Approval`, `Accepted Deals`, and `Declined` appear in one full-width row outside the partnership heading card.
+- Creator List, Founder Approval, and Accepted Deals cannot remain open together. Opening one closes the other.
+- Active list/deal buttons use a dark state; inactive buttons remain white.
+- The `Declined` hero button is currently a visual placeholder. Declined creator decisions remain available through the existing creator-status data.
 
-| Path | Responsibility |
-|---|---|
-| `backend/services/chatCore.js` | Supabase reads/writes and chat business rules |
-| `backend/services/chatConversations.js` | Conversation membership, group/direct threads, pagination, unread state, and signed attachment URLs |
-| `backend/services/socket.js` | Socket.IO authentication, rooms, presence, and live events |
-| `backend/server.js` | Authenticated REST endpoints and Socket.IO server startup |
-| `frontend/js/chat.js` | Chat widget, rendering, REST calls, Socket.IO listeners, and UI actions |
-| `frontend/css/chat.css` | Chat widget, thread, task, badge, and presence styling |
-| `backend/sql/create_chat_messages.sql` | Live message and task table plus indexes |
-| `backend/sql/create_chat_completed_tasks.sql` | Completed-task archive and atomic completion RPC |
-| `backend/sql/create_chat_hidden_conversations.sql` | Per-user conversation dismissal table |
-| `backend/sql/create_chat_conversations.sql` | Direct/group conversation rows and denormalized sidebar preview |
-| `backend/sql/create_chat_conversation_members.sql` | Membership, roles, read watermarks, and per-user hiding |
-| `backend/sql/get_chat_unread_counts.sql` | Single-query unread-count RPC |
-| `backend/sql/send_chat_message.sql` | Atomic text-message insert and sidebar-preview update |
+### Add and edit creator
 
-Every authenticated page that exposes the shared chat widget loads `chat.css` and `chat.js`. The Socket.IO client is loaded lazily only when the Chat panel is opened.
+The creator form supports:
 
-## Data model
+- Creator Handled By, selected from active employees.
+- Creator Name.
+- Instagram Profile URL and Instagram Username.
+- Creator Team: `SOCIAL` or `MARKETING`.
+- Contact Number and Email.
+- Optional Manager Contact Number and Manager Email.
+- Content Category: Lifestyle, Fashion & Beauty, Travel, Fitness & Wellness, Food, or Family & Parenting.
+- Content Language: English, Hindi, Bengali, or a custom value.
+- Previously Worked boolean.
+- Followers Count.
 
-### `chat_messages`
+Highest Reel Views, Audience Location, and the original first-conversation section remain mounted for compatibility but are hidden from the simplified form. Existing creators can be edited, and the Edit dialog contains a delete action with confirmation.
 
-This is the live table for both messages and tasks.
+### Creator List
 
-| Column | Description |
-|---|---|
-| `id` | UUID for the live chat item |
-| `sender_id` | Employee who sent or assigned the item |
-| `recipient_id` | Employee who receives it |
-| `kind` | `message` or `task` |
-| `body` | Message or task text |
-| `task_status` | `open` or `done` for tasks; otherwise null |
-| `read_at` | Timestamp when a recipient-side item was marked read |
-| `created_at` | Creation timestamp |
-| `completed_at` | Legacy/task completion timestamp when present |
-| `conversation_id` | Direct or group conversation containing the item; null only for personal tasks or legacy rows |
+The clean list shows:
 
-Tasks remain in `chat_messages` while open. Completion moves them atomically to `chat_completed_tasks` and removes them from the live table, so completed tasks disappear from the Tasks tab and thread.
+- Creator name linked to the Instagram profile.
+- Instagram username.
+- Handled By.
+- Saved At.
+- Approach, Negotiation, Execution, and Payment stage controls.
+- Edit action.
+- Download Forms action, which opens a creator-specific print preview containing the profile, all workflow forms, and follow-up history; the browser can print or save it as PDF.
 
-### `chat_completed_tasks`
+Stage controls start as red crossed circles and become completed indicators as the corresponding stage is saved. Creator data rows use 14px typography. The Creator List is global across Social and Marketing and paginated in pages of 10. The Social and Marketing Team Dashboard views use their corresponding team scope.
 
-This is an archive for completed tasks. It stores employee names as they were at completion time, the original task text and assignment timestamp, and the completion timestamp. It deliberately does not have a UI listing.
+### Workflow rules
 
-The `complete_chat_task(p_task_id, p_user_id)` Postgres function:
+The stage order is enforced:
 
-1. Locks the live task row with `FOR UPDATE`.
-2. Confirms that it is a task and that the caller is its recipient.
-3. Copies it to the archive.
-4. Deletes it from `chat_messages`.
-5. Returns archive data plus sender and recipient IDs for Socket.IO room notifications.
+```text
+Approach -> Negotiation -> Founder confirmation -> Execution -> Payment
+```
 
-### `chat_hidden_conversations`
+- Negotiation cannot open until Approach is complete.
+- Execution cannot open until the Founder confirms the negotiated rate.
+- Payment cannot open until Execution is saved.
+- Fixed-position arrows move backward and forward between available stages.
+- Unavailable forward arrows remain visible but are faded and non-clickable.
+- Completed Approach, Negotiation, and Execution stages reopen with their saved information visible and read-only.
 
-This stores `(user_id, peer_id, hidden_at)` for a conversation dismissed from one user's list. It never deletes messages. If a newer message arrives after `hidden_at`, the conversation automatically appears again.
+### Approach
 
-This is retained only for legacy peer-based rows. Active conversation hiding uses `chat_conversation_members.hidden_at`.
+Approach is persisted on the existing creator row and contains:
 
-## Message and task flows
+- Concept of Idea.
+- Concept Link.
+- Script Link.
+- Optional Remarks.
+- Approach Date.
+- Approached Via: Whatsapp, Call, or Email.
+- First Quote table.
 
-### Sending a message
+The First Quote requires Video 1 cost. Additional videos and Ad Rights records are optional and can be added when needed. Video Total and Ad Rights Total are calculated inside the table, and `Quotation` is their sum. The backend recalculates and validates these amounts before saving. The save timestamp is stored automatically.
 
-1. The user opens an existing conversation or selects an employee from the compose picker.
-2. `chat.js` sends `message:send` over Socket.IO when connected.
-3. If Socket.IO is unavailable, it sends `POST /api/chat/messages`.
-4. `send_chat_message()` validates membership and atomically inserts the row plus updates the conversation preview (with a compatibility fallback until the RPC is installed).
-5. Socket.IO emits `message:new` to both user rooms.
-6. The recipient's thread, unread count, conversation preview, toast, and optional browser notification update.
+### Negotiation
 
-### Assigning a task
+The Negotiation form displays First Quote, Highest Closing Rate, and Negotiated Rate in one row.
 
-1. The user enters task text in a thread and selects **Assign**, or uses the top-level **+** button for a personal task.
-2. `chat.js` emits `task:assign`, or falls back to `POST /api/chat/tasks`.
-3. `chatCore.assignTask()` inserts a `kind='task'`, `task_status='open'` row.
-4. Socket.IO emits `task:new` to the recipient and, for another employee, the assigner's room.
-5. The recipient sees the task in the thread and in the Tasks tab.
+- Highest Closing Rate is fixed at 30% of the First Quote.
+- `OK to Proceed` is available when the negotiated rate is within the limit.
+- An above-limit rate exposes `Send Request to Anshul Sir` and `Renegotiate`.
+- Re-negotiation adds quotation rounds to one continuous negotiation-history table.
+- Each round supports Accepted, Re-Negotiate, or Send to Anshul Sir as applicable.
+- Rejected quotation-round controls were removed.
+- An in-range rate below both the 30% Highest Closing Rate and ₹15,000 is accepted by the team immediately and unlocks Execution; rates at or above either threshold remain in the Founder Approval flow.
+- Negotiation rounds, the accepted quotation number/price, decision state, completion state, and save time persist in Supabase.
 
-Personal tasks use the same employee as both sender and recipient. They are excluded from the conversation list but remain visible in the Tasks tab as **Personal**.
+### Ongoing Deal and Founder approval
 
-### Completing a task
+Founder Approval is the Admin approval queue. It shows:
 
-Only the recipient can tick a task checkbox. Completion uses:
+- Creator and Instagram account.
+- Team and handler.
+- First Quote and the 30% limit.
+- Accepted Rate and Accepted Stage.
+- Request timestamp and status.
+- Founder actions.
 
-- Socket.IO `task:complete` while connected.
-- `PATCH /api/chat/tasks/:id/complete` as the REST fallback.
+Rates at or below the 30% limit are green; above-limit requests are red. A spaced information icon beside the accepted rate displays the full negotiation history on hover or keyboard focus, for example Initial Negotiated Rate, later re-negotiated quotations, and the accepted quotation.
 
-The server calls `complete_chat_task`. Completion is atomic, and `task:updated` refreshes the thread and task list for both participants.
+Admin actions:
 
-## Conversation behavior
+- Accept confirms the shown quotation and unlocks Execution.
+- Reject clears the pending Founder approval and returns the creator to Negotiation.
+- Above-limit requests sent to Anshul Sir use the same approval queue and actions.
 
-`getConversationsForUser()` reads the user's conversation memberships and denormalized previews. Unread totals use `get_chat_unread_counts()` when installed, with a compatibility fallback. Results include:
+### Accepted Deals
 
-- Peer ID and employee name.
-- Last message text and timestamp.
-- Whether the last item was sent by the current user.
-- Whether the last item was a task.
-- Unread count for that peer.
-- Current online status.
+Accepted Deals is an Admin-only view using the same table structure as Ongoing Deal. It contains Founder-confirmed negotiations and preserves the creator, pricing, accepted-stage, request, and history information.
 
-The conversation list does not show the full employee directory. The directory is loaded only for the searchable compose picker.
+### Execution
 
-Removing a conversation from the list calls `DELETE /api/chat/conversations/:peerId`. This records a dismissal for the current user only. Reopening the person from the compose picker loads the complete existing thread.
+Execution is connected to Supabase and is bound to the creator whose Execution control was selected. It contains:
 
-## REST API
+- Read-only Date of Negotiation Close, taken from Founder confirmation.
+- Signed contract upload (`.jpg`, `.jpeg`, `.png`, `.pdf`, or `.docx`, up to 20 MB).
+- Products to Dispatch loaded from `public.product_map_items.component_name` with current `db_price` values.
+- Multiple product rows and a quantity for each product.
+- Tracking Link (optional; can be added later).
+- Dispatch Date.
+- Product Reached Date.
+- Execution Link.
+- Execution Date (optional; can be added later).
+- Product Cost, calculated as the sum of each selected product's `db_price × quantity`.
+- Creator Cost, derived exclusively from `accepted_quotation_price`.
+- Delivery Cost (optional and editable later).
+- Total Cost to Company = Product Cost + Creator Cost + Delivery Cost.
+- Advance.
+- Remaining = Creator Cost - Advance.
 
-All endpoints require the normal authenticated session cookie.
+Advance must be lower than Creator Cost. The backend derives Creator Cost, Total Cost to Company, and Remaining rather than trusting duplicate browser values. Saved Execution records reopen read-only, and the Execution stage changes to completed.
+
+Contract files are uploaded to the Supabase Storage bucket configured by `CREATOR_CONTRACT_BUCKET`; if it is not set, the app uses `CHAT_ATTACHMENT_BUCKET`. Objects are stored under `creator-execution-contracts/`, while the creator row stores the object path and original filename.
+
+### Payment
+
+Payment is persisted through the protected `PATCH /api/influencers/:id/payment` endpoint. It contains:
+
+- Signed Contract is reused from Execution; Payment does not upload a second contract.
+- Date of Contract.
+- Free-text Payment Terms.
+- Read-only Creator Quotation.
+- Date of Advance.
+- Read-only Amount Paid (Advance), sourced from saved Execution advance.
+- Date of Payment (Unpaid).
+- Read-only Unpaid Balance, sourced from saved Execution remaining.
+- Invoice upload.
+- Optional AD Rights Rate and Number of Months inputs. The read-only Total AD Rights Amount is calculated as Rate × Months and saved as one text value such as `100*12=1200` in `public.influencers.payment_ad_rights`.
+
+Only the invoice is uploaded from Payment to the private creator contract bucket; the signed contract remains the Execution object. Contract date, payment terms, unpaid-payment date, and the optional AD Rights value are stored on the existing `public.influencers` row. Contract date and unpaid-payment date may be blank on the initial Payment save and filled later. Saved Execution and Payment records remain editable and are viewable through short-lived authenticated signed URLs.
+
+### Creator loading optimization
+
+For forwarded localhost links and slower networks, initial loading now prioritizes the first creator page and creator count. Metrics availability, team negotiations, employee-directory enrichment, and partnership follow-up hydration no longer block the first usable render. Follow-up records are fetched when the relevant list or dashboard is opened.
+
+## Creator persistence map
+
+| Area | Storage | Current status |
+|---|---|---|
+| Creator profile and team | `public.influencers` | Persisted |
+| Manager contact details | `public.influencers` | Persisted when migration is applied |
+| Approach and First Quote | `public.influencers` | Persisted |
+| Negotiation rounds and accepted quotation | `public.influencers` | Persisted |
+| Founder confirmation | `public.influencers` | Persisted |
+| Execution details and costs | `public.influencers` | Persisted |
+| Execution contract file | Supabase Storage + path on `public.influencers` | Persisted |
+| Dispatch product options | `public.product_map_items.component_name` | Read from Supabase |
+| Payment details | `public.influencers` | Persisted when the workflow/payment columns are applied |
+| Payment contract and invoice | Supabase Storage + paths on `public.influencers` | Persisted |
+| Declined hero panel | None | Placeholder |
+| Legacy follow-ups and price history | `public.influencer_followups` | Persisted |
+
+## Creator API
+
+All endpoints require an authenticated session. Write routes additionally require the appropriate creator permission and trusted request origin.
 
 | Method | Endpoint | Purpose |
 |---|---|---|
-| `GET` | `/api/chat/directory` | Active employees other than the current user, with presence |
-| `GET` | `/api/chat/conversations` | Current user's recent conversations, enriched with employee details and presence |
-| `DELETE` | `/api/chat/conversations/:peerId` | Hide one conversation from the current user's list |
-| `GET` | `/api/chat/conversations/:id/members` | Fetch members, only for a current member |
-| `POST` | `/api/chat/conversations/:id/read` | Mark a current member's conversation read (REST fallback) |
-| `GET` | `/api/chat/threads/:id` | Fetch a member's thread; supports `limit` and `before` query parameters |
-| `GET` | `/api/chat/unread-count` | Return `totalUnread` and unread counts grouped by sender |
-| `GET` | `/api/chat/tasks?scope=assigned-to-me` | Fetch open tasks assigned to the current user |
-| `GET` | `/api/chat/tasks?scope=assigned-by-me` | Fetch open tasks assigned by the current user |
-| `POST` | `/api/chat/messages` | Create a conversation message with `{ conversationId, body }` |
-| `POST` | `/api/chat/tasks` | Create a task with `{ recipientId, body }` |
-| `PATCH` | `/api/chat/tasks/:id/complete` | Complete a task as its recipient |
+| `GET` | `/api/influencers` | Paginated creator list, optionally filtered by team |
+| `POST` | `/api/influencers` | Create a creator |
+| `GET` | `/api/influencers/products` | List dispatch product component names |
+| `GET` | `/api/influencers/:id` | Read one creator |
+| `PATCH` | `/api/influencers/:id` | Edit creator profile fields |
+| `DELETE` | `/api/influencers/:id` | Delete creator and follow-up history through the delete RPC |
+| `PATCH` | `/api/influencers/:id/approach` | Save Approach and First Quote |
+| `PATCH` | `/api/influencers/:id/negotiation` | Save negotiation state and quotation rounds |
+| `PATCH` | `/api/influencers/:id/negotiation/founder-confirmation` | Admin Founder acceptance |
+| `PATCH` | `/api/influencers/:id/negotiation/founder-rejection` | Admin Founder rejection |
+| `PATCH` | `/api/influencers/:id/execution` | Save multipart Execution data and contract |
+| `PATCH` | `/api/influencers/:id/payment` | Save multipart Payment details, contract, and invoice |
+| `GET` | `/api/influencers/:id/execution-contract` | Create an authenticated signed URL for the saved Execution contract |
+| `GET` | `/api/influencers/:id/payment-documents/:documentType` | Create an authenticated signed URL for the saved Payment contract or invoice |
+| `GET/POST` | `/api/influencers/:id/followups` | List or add legacy follow-ups |
+| `DELETE` | `/api/influencers/:id/followups/:followupId` | Delete one follow-up |
+| `PATCH` | `/api/influencers/:id/metrics` | Update actual spend and running-ad totals |
+| `GET` | `/api/influencers/metrics` | Admin aggregate creator metrics |
 
-Successful responses generally use `{ success: true, data: ... }`. Validation and operation errors use `{ success: false, error: "..." }`.
+The API also includes availability checks and the team/founder offer endpoints used to keep partially rolled-out Supabase schemas compatible with the frontend.
 
-## Socket.IO protocol
+## Supabase rollout
 
-The browser connects with:
+Database changes are manual. Editing a file in `backend/sql/` does not alter the live Supabase project.
 
-```js
-io({ withCredentials: true })
+For a new creator installation, review and run:
+
+```text
+backend/sql/create_influencer_tables.sql
 ```
 
-The server authenticates the `glasafe_auth` cookie during the Socket.IO handshake. Each connected socket joins `user:<employeeId>`.
+It creates `public.influencers`, `public.influencer_followups`, the create/list/metrics RPCs, indexes, and service-role-only grants. Do not run the fresh-install script against an existing creator schema without reviewing compatibility.
 
-### Client-to-server events
+Existing installations use the reviewed additive scripts as needed:
 
-| Event | Payload | Purpose |
-|---|---|---|
-| `message:send` | `{ conversationId, body }` | Send a conversation message |
-| `task:assign` | `{ recipientId, body }` | Assign an open task |
-| `task:complete` | `{ taskId }` | Complete a task as the recipient |
-| `thread:read` | `{ conversationId }` | Mark the current member's conversation read |
-
-The first three events accept acknowledgement callbacks shaped like:
-
-```js
-{ success: true, data: result }
+```text
+backend/sql/add_creator_team.sql.tmp
+backend/sql/add_creator_manager_contacts.sql.tmp
+backend/sql/add_creator_metrics.sql.tmp
+backend/sql/add_creator_quotation_status.sql.tmp
+backend/sql/add_creator_negotiation_history.sql.tmp
+backend/sql/add_creator_accepted_details.sql.tmp
+backend/sql/add_approach_fields.sql.tmp
+backend/sql/add_creator_workflow_negotiation_columns.sql.tmp
+backend/sql/add_creator_execution_columns.sql.tmp
+backend/sql/delete_influencer_with_followups.sql
 ```
 
-or:
+The workflow/payment rollout requires these nullable columns on `public.influencers`: `payment_contract_path`, `payment_contract_date`, `payment_terms`, `payment_unpaid_date`, `payment_invoice_path`, and the optional `payment_ad_rights` text column from `backend/sql/add_creator_payment_ad_rights.sql.tmp`. Apply schema changes to the target Supabase project manually before enabling Payment saves. The application does not run schema migrations during deployment.
 
-```js
-{ success: false, error: "reason" }
+Review the target schema before applying any script. Apply each migration only when its columns/functions are absent, and run its postflight query where provided. The application uses the Supabase service role; browser roles do not receive direct creator table access.
+
+The employee access flag is also required:
+
+```sql
+alter table public.employee_users
+  add column instagram_creator_access boolean not null default false;
 ```
 
-### Server-to-client events
+Run that statement only if the column does not already exist, then grant access through User Management.
 
-| Event | Payload | Purpose |
-|---|---|---|
-| `message:new` | Inserted `chat_messages` row | Patch the open thread/sidebar and update unread state locally |
-| `task:new` | Inserted task row | Refresh task list and notify the recipient |
-| `task:updated` | Archived task plus routing IDs | Remove a completed task from live views |
-| `unread:sync` | `{ totalUnread, byConversation }` | Synchronize unread badges |
-| `presence:update` | `{ userId, online }` | Update directory and conversation presence |
+## Other portal features
 
-Presence is tracked in memory with a map of connected socket IDs. A user is online while at least one socket is connected.
+| Page | Purpose |
+|---|---|
+| `login.html` | Employee email/password authentication |
+| `index.html` | CSV upload and commerce/courier synchronization |
+| `work.html` | NDR, OFD, and RTO delivery-exception handling |
+| `ops-workspace.html` | Dispatch and warehouse operations |
+| `cod-confirmation.html` | COD confirmation and COD-to-prepaid conversion |
+| `cs-workspace.html` | Post-delivery customer-service resolutions |
+| `abc-workspace.html` | Abandoned-cart calling and retention workflow |
+| `report.html` | Team, operational, agent, and incentive reports |
+| `influencer-followup.html` | Instagram creator partnership workflow |
+| `founder-dashboard.html` | Admin Founder KPIs, products, customers, marketing, P&L, and targets |
+| `users.html` | Employee users, roles, and permission management |
 
-## Database setup
+The portal also provides:
 
-The chat SQL files are applied manually in the Supabase SQL editor:
+- Shopify order/customer synchronization.
+- Read-only Uniware order synchronization.
+- Courier CSV ingestion and canonical status normalization.
+- Supabase-backed reporting RPCs and Founder Dashboard caches.
+- Direct and group chat with Socket.IO.
+- Tasks, unread counts, presence, attachments, and browser notifications.
 
-1. Run the existing conversation/table SQL in its documented order: `create_chat_conversations.sql`, `create_chat_conversation_members.sql`, then `create_chat_messages.sql`.
-2. Run the attachment SQL files and the existing `create_chat_completed_tasks.sql` function setup.
-3. Run `get_chat_unread_counts.sql`.
-4. Run `send_chat_message.sql`.
-5. Set the `GlasafeOPS` Storage bucket private (or create a private bucket and set `CHAT_ATTACHMENT_BUCKET` in Render). Chat responses now use five-minute signed URLs.
+## Architecture
 
-The SQL must be applied before using the optimized paths. Editing the files in the repository does not update the live database automatically. Keep the Storage bucket private before considering attachment access protected.
+```text
+frontend/*.html
+    -> shared browser utilities and page-specific inline UI logic
+    -> authenticated Express JSON API / Socket.IO
+    -> backend services and validation
+    -> Supabase Postgres and private Storage
+```
 
-The optional backfill at the bottom of `create_chat_completed_tasks.sql` moves legacy rows where `kind='task'` and `task_status='done'` into the archive. It deletes those live rows, so it should only be run deliberately.
+Important paths:
 
-## Local verification
+| Path | Responsibility |
+|---|---|
+| `backend/server.js` | Express routes, authentication, uploads, static pages, and Socket.IO startup |
+| `backend/services/influencerCore.js` | Creator validation and persistence rules |
+| `backend/services/chatCore.js` | Chat/task data access and rules |
+| `backend/services/chatConversations.js` | Conversation membership, pagination, unread state, and attachments |
+| `backend/services/socket.js` | Realtime authentication, rooms, presence, and events |
+| `backend/sql/` | Manually applied Postgres tables, functions, and compatibility migrations |
+| `backend/shopify/` | Shopify GraphQL synchronization |
+| `backend/uniware/` | Uniware read-only synchronization |
+| `frontend/influencer-followup.html` | Creator workspace UI and workflow state |
+| `frontend/js/premium-ux.js` | Authenticated fetch helpers and shared UX behavior |
+| `frontend/js/chat.js` | Shared chat widget |
+| `docs/WORKLOG.md` | Dated implementation record |
+| `PROJECT_BRAIN.md` | Verified project workflow and architecture knowledge |
+| `CLAUDE.md` | Detailed development and deployment guide |
 
-From `backend/`:
+## Local setup
+
+Requirements:
+
+- Node.js compatible with Express 5.
+- A Supabase project with the required tables/RPCs.
+- A configured `backend/.env` or repository-root `.env`.
+
+Install and start:
 
 ```bash
+cd backend
+npm install
+npm start
+```
+
+The default local URL is:
+
+```text
+http://localhost:5000
+```
+
+Creator Follow-ups:
+
+```text
+http://localhost:5000/influencer-followup.html
+```
+
+The service health endpoint is:
+
+```text
+GET http://localhost:5000/health
+```
+
+## Environment variables
+
+Copy `backend/.env.example` and provide at least:
+
+```env
+PORT=5000
+NODE_ENV=development
+SUPABASE_URL=https://your-project.supabase.co
+SUPABASE_SERVICE_ROLE_KEY=your-service-role-key
+JWT_SECRET=replace-with-a-strong-secret
+CHAT_ATTACHMENT_BUCKET=GlasafeOPS
+CREATOR_CONTRACT_BUCKET=GlasafeOPS
+```
+
+`CREATOR_CONTRACT_BUCKET` is optional and falls back to `CHAT_ATTACHMENT_BUCKET`. Other integrations use the Shopify, Uniware, frontend-origin, and cron variables listed in `backend/.env.example`.
+
+Never commit live secrets or service-role credentials.
+
+## Authentication and permissions
+
+- Authentication uses a custom JWT in the `glasafe_auth` httpOnly session cookie.
+- Page routes are server-protected; hiding a frontend link is not the security boundary.
+- Roles include `ADMIN` and `NON_ADMIN` plus granular employee permission flags.
+- Founder Dashboard and Founder creator decisions are Admin-only.
+- Creator Follow-ups requires Instagram Creator Access, including for Admin users.
+- Creator write APIs repeat authorization checks on the server.
+
+## Chat summary
+
+The shared chat widget supports direct and group conversations, live Socket.IO messages, open tasks, unread counts, presence, attachments, notifications, and per-user conversation hiding. Completed tasks move atomically from `chat_messages` to `chat_completed_tasks`. The widget is injected into authenticated pages through `frontend/js/chat.js`, and the Socket.IO client is loaded when Chat is opened.
+
+## Verification
+
+The backend uses Node's built-in test runner:
+
+```bash
+cd backend
 npm test
 ```
 
-The chat-specific runtime is exercised through the backend chat services and the page-level chat widget. For live behavior, sign in with an active employee account, open the Chat control on an authenticated page, and verify:
+Useful non-live checks include Node syntax checks, focused test files, and `git diff --check`. Do not run live Supabase harnesses or backfills as routine verification; scripts documented as live can insert, update, or delete real data.
 
-- The employee directory loads in the compose picker.
-- A message appears in both participants' threads.
-- Unread counts clear when a thread is opened.
-- Assigned tasks appear for the recipient.
-- Completing a task removes it from live views and archives it.
-- Dismissing a conversation hides it only for the current user.
-- A new message restores a dismissed conversation.
+## Deployment
+
+- One Render web service starts with `node server.js` from `backend/`.
+- Build/start settings and production environment variables live in the Render dashboard.
+- Pushing to `origin/main` triggers deployment.
+- Feature branches should be reviewed and merged through a pull request.
+- A repository SQL edit does not deploy a Supabase migration.
+- Verify the Render service is available before treating the documented production hostname as live.
+
+## Documentation
+
+- [Project guide](CLAUDE.md)
+- [Project brain](PROJECT_BRAIN.md)
+- [Worklog](docs/WORKLOG.md)
+- [Uniware sync](docs/UNIWARE_SYNC.md)
+- [Product mapping](docs/PRODUCT_MAPPING.md)
+- [Timezone conventions](docs/TIMEZONES_AND_DATE_RANGES.md)
+
+## License
+
+This is an internal Glasafe operations application. The package currently declares the ISC license; confirm organizational distribution terms before external use.
