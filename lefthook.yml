@@ -1,0 +1,11 @@
+pre-commit:
+  parallel: true
+  commands:
+    secrets:
+      run: gitleaks git --pre-commit --staged
+    dead-code:
+      run: cd backend && npx knip
+    duplicates:
+      run: npx jscpd backend frontend --min-lines 5 --threshold 5
+    deps:
+      run: osv-scanner scan source -r .

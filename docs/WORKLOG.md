@@ -1,5 +1,17 @@
 # Glasafe Ops Worklog
 
+## 2026-11-02 - Restore Users table horizontal scrolling
+- What: Removed the narrow-screen card transformation from the Users page so its wide permissions table remains inside the horizontal scroll container at every viewport width.
+- Files: `frontend/users.html`, `docs/WORKLOG.md`
+- Verification: Served `/users.html` returned HTTP 200, scroll CSS was present, and `git diff --check` passed.
+- Commit(s): pending in working tree
+
+## 2026-11-02 - Configure Lefthook security checks
+- What: Added Lefthook as a backend development dependency, configured repository-root pre-commit checks for Gitleaks, Knip, jscpd, and OSV-Scanner, and installed the Git pre-commit hook.
+- Files: `lefthook.yml`, `backend/package.json`, `backend/package-lock.json`, `.git/hooks/pre-commit`, `docs/WORKLOG.md`
+- Verification: `npm test` passed with 168 tests passing, 0 failing, and 7 skipped; Lefthook 2.2.2 config dump verified.
+- Commit(s): pending in working tree
+
 ## 2026-10-31 - Calculate Execution Product Cost from product map prices
 - What: Product options now return `db_price`; the Execution product picker calculates Product Cost as the sum of price × quantity and feeds the existing Total Cost to Company calculation. Product Cost is read-only in the form.
 - Files: `backend/services/influencerCore.js`, `frontend/influencer-followup.html`, `backend/test/influencerCore.test.js`, `README.md`, `PROJECT_BRAIN.md`, `docs/WORKLOG.md`
