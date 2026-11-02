@@ -1,7 +1,7 @@
 # Glasafe Ops Worklog
 
-## 2026-11-02 - Make Instagram Creator Access exclusive
-- What: Users with Instagram Creator Access now see only the Instagram Creator tab and are server-redirected away from all other protected pages, including direct URL access.
+## 2026-11-02 - Make Instagram Creator Access exclusive for non-admins
+- What: Non-admin users with Instagram Creator Access now see only the Instagram Creator tab and are server-redirected away from all other protected pages, while ADMIN users retain all pages and existing permissions.
 - Files: `backend/server.js`, `frontend/js/premium-ux.js`, `CLAUDE.md`, `PROJECT_BRAIN.md`, `docs/WORKLOG.md`
 - Verification: `node --check` passed for server and shared UX code; `npm test` passed with 168 tests passing, 0 failing, and 7 skipped.
 - Commit(s): pending in working tree

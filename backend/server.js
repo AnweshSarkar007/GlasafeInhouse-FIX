@@ -1098,7 +1098,7 @@ async function requirePageAuth(req, res, next) {
 
     req.employeeRow = employee;
     req.user = safeUser(employee);
-    if (req.path.toLowerCase() !== "/influencer-followup.html" && hasPermission(req.user, "instagramCreatorAccess")) {
+    if (req.user.userRole !== "ADMIN" && req.path.toLowerCase() !== "/influencer-followup.html" && hasPermission(req.user, "instagramCreatorAccess")) {
       return res.redirect("/influencer-followup.html");
     }
     return next();
@@ -1108,7 +1108,7 @@ async function requirePageAuth(req, res, next) {
 }
 
 function firstAvailablePageFor(user) {
-  if (hasPermission(user, "instagramCreatorAccess")) return "/influencer-followup.html";
+  if (user?.userRole !== "ADMIN" && hasPermission(user, "instagramCreatorAccess")) return "/influencer-followup.html";
   if (hasPermission(user, "ndrOfdRtoAccess")) return "/work.html";
   if (hasPermission(user, "opsWorkspaceAccess")) return "/ops-workspace.html";
   if (hasPermission(user, "codWorkspaceAccess")) return "/cod-confirmation.html";
@@ -1117,7 +1117,7 @@ function firstAvailablePageFor(user) {
   if (hasPermission(user, "uploadPortalAccess")) return "/index.html";
   if (["codReportAccess", "abcReportAccess", "opsReportAccess", "ofdNdrRtoReportAccess", "teamPerformanceAccess"].some(key => hasPermission(user, key))) return "/report.html";
   if (hasPermission(user, "founderDashboardAccess")) return "/founder-dashboard.html";
-  if (hasPermission(user, "instagramCreatorAccess")) return "/influencer-followup.html";
+  if (user?.userRole !== "ADMIN" && hasPermission(user, "instagramCreatorAccess")) return "/influencer-followup.html";
   return "/login.html?denied=1";
 }
 function requirePagePermission(key) {
