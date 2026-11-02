@@ -10,7 +10,7 @@ const loginHtml = fs.readFileSync(path.join(frontendDir, "login.html"), "utf8");
 
 const PROTECTED_PAGES = [
   "index.html", "work.html", "ops-workspace.html", "cod-confirmation.html", "cs-workspace.html",
-  "abc-workspace.html", "report.html", "founder-dashboard.html", "users.html"
+  "abc-workspace.html", "report.html", "founder-dashboard.html", "users.html", "influencer-followup.html"
 ];
 
 // Runs the real guard against a stubbed browser and records what it did.

@@ -439,6 +439,29 @@ body .app-nav__links a {
     border-color 180ms ease;
 }
 
+/* A compact, icon-only navigation tab for the Instagram Influencer Follow-up
+   area. It intentionally uses the same height, border and rounded-tab shape
+   as the surrounding workspace links. */
+body .app-nav__links a.app-nav__influencer-tab {
+  width: 38px;
+  min-width: 38px;
+  padding: 0;
+  color: #be185d;
+  background: #fff1f7;
+  border-color: rgba(190, 24, 93, 0.26);
+}
+
+body .app-nav__links a.app-nav__influencer-tab svg {
+  width: 17px;
+  height: 17px;
+}
+
+body .app-nav__links a.app-nav__influencer-tab:hover {
+  color: #fff;
+  border-color: transparent;
+  background: linear-gradient(135deg, #833ab4 0%, #fd1d1d 52%, #fcb045 100%);
+}
+
 body .app-nav__links a:hover {
   transform: translateY(-1px);
   box-shadow: var(--ui-shadow);

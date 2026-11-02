@@ -43,7 +43,7 @@ const positionalArgs = cliArgs.filter(arg => !String(arg).startsWith("--"));
 const uploadType = positionalArgs[0];
 const uploadedFilePath = positionalArgs[1];
 const historicalImportMode = cliArgs.includes("--historical-import");
-const RIMI_PRODUCTIVITY_UPLOAD_ADJUSTMENT_SECONDS = 15 * 60;
+const RIMI_PRODUCTIVITY_UPLOAD_ADJUSTMENT_SECONDS = 30 * 60;
 
 function exists(filePath) {
   return fs.existsSync(filePath);
@@ -523,10 +523,10 @@ async function addRimiProductivityToStoredRow(sourceRow, hasRowHashColumn) {
     .eq("id", row.id);
 
   if (updateError) {
-    throw new Error(`Failed to add 900 seconds to the Rimi login-detail row: ${formatSupabaseError(updateError)}`);
+    throw new Error(`Failed to add 1800 seconds to the Rimi login-detail row: ${formatSupabaseError(updateError)}`);
   }
 
-  console.log(`Added 900 seconds to Rimi Banerjee login-detail row ${row.id}`);
+  console.log(`Added 1800 seconds to Rimi Banerjee login-detail row ${row.id}`);
 }
 
 async function getExistingDelhiveryRows(waybills) {

@@ -156,6 +156,7 @@
     if (user?.uploadPortalAccess) return "/index.html";
     if (user?.codReportAccess || user?.abcReportAccess || user?.opsReportAccess || user?.ofdNdrRtoReportAccess || user?.teamPerformanceAccess) return "/report.html";
     if (user?.founderDashboardAccess) return "/founder-dashboard.html";
+    if (user?.instagramCreatorAccess) return "/influencer-followup.html";
     return "/login.html?denied=1";
   }
 

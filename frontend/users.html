@@ -6,7 +6,7 @@
   <meta name="viewport" content="width=device-width, initial-scale=1.0">
   <title>User Management</title>
   <link rel="stylesheet" href="./css/premium-ux.css?v=20260909">
-  <link rel="stylesheet" href="./css/workspace-theme.css?v=20260909">
+  <link rel="stylesheet" href="./css/workspace-theme.css?v=20261022">
   <link rel="stylesheet" href="./css/chat.css?v=20260922">
   <style>
     * { box-sizing: border-box; }
@@ -17,26 +17,32 @@
     .muted { color: #64748b; font-size: 13px; }
     .page-actions { display: flex; gap: 6px; flex-wrap: wrap; }
     .users-page { min-width: 0; }
-    .users-table-wrap { overflow: visible; }
+    .users-table-wrap { overflow-x: auto; overflow-y: visible; }
     button { border: none; border-radius: 9px; padding: 9px 11px; font-weight: 900; cursor: pointer; background: #0f172a; color: white; }
     button.secondary { background: #e5e7eb; color: #111827; }
     button.danger { background: #991b1b; }
-    table { width: 100%; border-collapse: collapse; table-layout: fixed; }
-    th, td { padding: 7px 5px; border-bottom: 1px solid #e5edf6; font-size: 11px; text-align: left; vertical-align: top; overflow-wrap: anywhere; }
-    th { background: #f8fafc; color: #475569; text-transform: uppercase; font-size: 9px; line-height: 1.2; }
-    th:nth-child(1), td:nth-child(1) { width: 7%; }
-    th:nth-child(2), td:nth-child(2) { width: 9%; }
-    th:nth-child(3), td:nth-child(3) { width: 7%; }
-    th:nth-child(4), td:nth-child(4) { width: 5%; }
-    th:nth-child(5), td:nth-child(5) { width: 6%; }
-    th:nth-child(6), td:nth-child(6) { width: 7%; }
-    th:nth-child(7), td:nth-child(7) { width: 5%; }
-    th:nth-child(8), td:nth-child(8) { width: 6%; }
-    th:nth-child(n+9):nth-child(-n+15), td:nth-child(n+9):nth-child(-n+15) { width: 5%; }
-    th.upload-portal-column, td.upload-portal-column { width: 6%; white-space: nowrap; text-align: center; }
-    th:nth-child(16), td:nth-child(16) { width: 5%; }
-    th:nth-child(17), td:nth-child(17) { width: 6%; }
-    th:nth-child(18), td:nth-child(18) { width: 13%; }
+    table { width: 100%; min-width: 2260px; border-collapse: collapse; table-layout: fixed; }
+    th, td { padding: 10px 12px; border-bottom: 1px solid #e5edf6; font-size: 12px; text-align: left; vertical-align: top; overflow-wrap: anywhere; }
+    th { background: #f8fafc; color: #475569; text-transform: uppercase; font-size: 10px; line-height: 1.25; white-space: normal; overflow-wrap: normal; word-break: normal; }
+    th:nth-child(1), td:nth-child(1) { width: 145px; }
+    th:nth-child(2), td:nth-child(2) { width: 205px; }
+    th:nth-child(3), td:nth-child(3) { width: 125px; }
+    th:nth-child(4), td:nth-child(4) { width: 105px; }
+    th:nth-child(5), td:nth-child(5) { width: 125px; }
+    th:nth-child(6), td:nth-child(6) { width: 145px; }
+    th:nth-child(7), td:nth-child(7) { width: 115px; }
+    th:nth-child(8), td:nth-child(8) { width: 115px; }
+    th:nth-child(n+9):nth-child(-n+16), td:nth-child(n+9):nth-child(-n+16) { width: 130px; }
+    th:nth-child(10), td:nth-child(10) { width: 155px; }
+    th:nth-child(11), td:nth-child(11) { width: 155px; }
+    th.upload-portal-column, td.upload-portal-column { width: 120px; white-space: nowrap; text-align: center; }
+    th:nth-child(17), td:nth-child(17) { width: 105px; }
+    th:nth-child(18), td:nth-child(18) { width: 165px; }
+    th:nth-child(19), td:nth-child(19) { width: 295px; }
+    tbody tr:hover { background: #f8fbff; }
+    .access-cell { text-align: center; }
+    .access-list { display: flex; flex-wrap: wrap; gap: 4px; }
+    .access-chip { display: inline-flex; align-items: center; padding: 3px 7px; border-radius: 999px; background: #eef2ff; color: #3730a3; font-size: 11px; font-weight: 800; white-space: nowrap; }
     .badge { display: inline-block; padding: 4px 7px; border-radius: 999px; background: #eef2ff; color: #3730a3; font-weight: 900; font-size: 11px; }
     .badge.off { background: #fee2e2; color: #991b1b; }
     .actions { display: flex; gap: 6px; flex-wrap: wrap; }
@@ -84,6 +90,7 @@
     <a href="/abc-workspace.html">ABC</a>
     <a href="/cs-workspace.html">CS</a>
     <a href="/report.html">Report</a>
+    <a href="/influencer-followup.html" class="app-nav__influencer-tab" aria-label="Instagram Influencer Follow-up" title="Instagram Influencer Follow-up"><svg viewBox="0 0 24 24" fill="none" aria-hidden="true"><rect x="3" y="3" width="18" height="18" rx="5" stroke="currentColor" stroke-width="1.9"></rect><circle cx="12" cy="12" r="4.1" stroke="currentColor" stroke-width="1.9"></circle><circle cx="17.35" cy="6.75" r="1.15" fill="currentColor"></circle></svg></a>
     <a href="/founder-dashboard.html" class="founder-link" style="display:none;">Founder Dashboard</a>
     <a href="/users.html" class="users-link">Users</a>
   </nav>
@@ -111,7 +118,7 @@
     <table>
       <thead>
         <tr>
-          <th>Employee Name</th><th>Email</th><th>Designation</th><th>Role</th><th>COD Tags</th><th>COD C2P Tags</th><th>ABC Tags</th><th>CS Tags</th><th class="upload-portal-column">Upload Portal</th><th>Workspace Access</th><th>Report Access</th><th>User Management</th><th>Delete Remarks</th><th>Team Performance</th><th>Founder Dashboard</th><th>Status</th><th>Last Login</th><th>Actions</th>
+          <th>Employee Name</th><th>Email</th><th>Designation</th><th>Role</th><th>COD Tags</th><th>COD C2P Tags</th><th>ABC Tags</th><th>CS Tags</th><th class="upload-portal-column">Upload Portal</th><th>Workspace Access</th><th>Report Access</th><th>User Management</th><th>Delete Remarks</th><th>Team Performance</th><th>Founder Dashboard</th><th>Instagram Creator Access</th><th>Status</th><th>Last Login</th><th>Actions</th>
         </tr>
       </thead>
       <tbody id="employeeRows"></tbody>
@@ -148,6 +155,7 @@
         <div><label>Remark Delete Access</label><select id="remarkDeleteAccess"><option value="false">No</option><option value="true">Yes</option></select></div>
         <div><label>Team Performance Access</label><select id="teamPerformanceAccess"><option value="false">No</option><option value="true">Yes</option></select></div>
         <div><label>Founder Dashboard Access</label><select id="founderDashboardAccess"><option value="false">No</option><option value="true">Yes</option></select></div>
+        <div><label>Instagram Creator Access</label><select id="instagramCreatorAccess"><option value="false">No</option><option value="true">Yes</option></select></div>
         <div><label>Active</label><select id="isActive"><option value="true">Yes</option><option value="false">No</option></select></div>
       </div>
       <div class="error" id="formError"></div>
@@ -172,7 +180,7 @@
     </form>
   </dialog>
 
-<script src="./js/premium-ux.js?v=20260919"></script>
+<script src="./js/premium-ux.js?v=20261024"></script>
   <script src="./js/helpers.js?v=20260909"></script>
   <script>
     let employees = [];
@@ -193,7 +201,10 @@
     }
     const workspacePairs = [["ndr_ofd_rto_access","NDR/OFD/RTO"],["ops_workspace_access","OPS"],["cod_workspace_access","COD"],["abc_workspace_access","ABC"],["cs_workspace_access","CS"]];
     const reportPairs = [["cod_report_access","COD"],["abc_report_access","ABC"],["ops_report_access","OPS"],["ofd_ndr_rto_report_access","OFD/NDR/RTO"]];
-    function accessSummary(e, pairs) { const on = pairs.filter(([key]) => e[key]).map(([, label]) => label); return on.length ? escapeHtml(on.join(", ")) : '<span class="muted">None</span>'; }
+    function accessSummary(e, pairs) {
+      const on = pairs.filter(([key]) => e[key]).map(([, label]) => `<span class="access-chip">${escapeHtml(label)}</span>`);
+      return on.length ? `<div class="access-list">${on.join("")}</div>` : '<span class="muted">None</span>';
+    }
     const permissionFieldIds = ["uploadAccess","ndrOfdRtoAccess","opsWorkspaceAccess","codWorkspaceAccess","abcWorkspaceAccess","csWorkspaceAccess","codReportAccess","abcReportAccess","opsReportAccess","ofdNdrRtoReportAccess","userManagementAccess","remarkDeleteAccess","teamPerformanceAccess","founderDashboardAccess"];
     function syncAdminPermissionUI() {
       const admin = userRole.value === "ADMIN";
@@ -223,17 +234,18 @@
     }
 
     function renderEmployees() {
-      const labels = ["Employee Name", "Email", "Designation", "Role", "COD Tags", "COD C2P Tags", "ABC Tags", "CS Tags", "Upload Portal", "Workspace Access", "Report Access", "User Management", "Delete Remarks", "Team Performance", "Founder Dashboard", "Status", "Last Login", "Actions"];
+      const labels = ["Employee Name", "Email", "Designation", "Role", "COD Tags", "COD C2P Tags", "ABC Tags", "CS Tags", "Upload Portal", "Workspace Access", "Report Access", "User Management", "Delete Remarks", "Team Performance", "Founder Dashboard", "Instagram Creator Access", "Status", "Last Login", "Actions"];
       employeeRows.innerHTML = employees.map(e => `
         <tr>
           <td data-label="${labels[0]}">${escapeHtml(e.employee_name)}</td><td data-label="${labels[1]}">${escapeHtml(e.email)}</td><td data-label="${labels[2]}">${escapeHtml(e.designation || "-")}</td><td data-label="${labels[3]}">${escapeHtml(e.user_role)}</td>
           <td data-label="${labels[4]}">${formatTags(e.cod_report_tags)}</td><td data-label="${labels[5]}">${formatTags(e.cod_c2p_tags)}</td><td data-label="${labels[6]}">${formatTags(e.abc_report_tags)}</td><td data-label="${labels[7]}">${formatTags(e.cs_tags)}</td>
-          <td class="upload-portal-column" data-label="${labels[8]}">${boolText(e.upload_portal_access)}</td><td data-label="${labels[9]}">${accessSummary(e, workspacePairs)}</td><td data-label="${labels[10]}">${accessSummary(e, reportPairs)}</td>
-          <td data-label="${labels[11]}">${boolText(e.user_management_access)}</td><td data-label="${labels[12]}">${boolText(e.remark_delete_access)}</td>
-          <td data-label="${labels[13]}">${boolText(e.team_performance_access)}</td><td data-label="${labels[14]}">${boolText(e.founder_dashboard_access)}</td>
-          <td data-label="${labels[15]}">${e.is_active ? '<span class="badge">Active</span>' : '<span class="badge off">Inactive</span>'}</td>
-          <td data-label="${labels[16]}">${formatDate(e.last_login_at)}</td>
-          <td data-label="${labels[17]}"><div class="actions">
+          <td class="access-cell upload-portal-column" data-label="${labels[8]}">${boolText(e.upload_portal_access)}</td><td class="access-cell" data-label="${labels[9]}">${accessSummary(e, workspacePairs)}</td><td class="access-cell" data-label="${labels[10]}">${accessSummary(e, reportPairs)}</td>
+          <td class="access-cell" data-label="${labels[11]}">${boolText(e.user_management_access)}</td><td class="access-cell" data-label="${labels[12]}">${boolText(e.remark_delete_access)}</td>
+          <td class="access-cell" data-label="${labels[13]}">${boolText(e.team_performance_access)}</td><td class="access-cell" data-label="${labels[14]}">${boolText(e.founder_dashboard_access)}</td>
+          <td class="access-cell" data-label="${labels[15]}">${boolText(e.instagram_creator_access)}</td>
+          <td class="access-cell" data-label="${labels[16]}">${e.is_active ? '<span class="badge">Active</span>' : '<span class="badge off">Inactive</span>'}</td>
+          <td data-label="${labels[17]}">${formatDate(e.last_login_at)}</td>
+          <td data-label="${labels[18]}"><div class="actions">
             <button class="secondary" onclick="openEdit('${e.id}')">Edit</button>
             <button class="secondary" onclick="openReset('${e.id}')">Reset Password</button>
             <button class="${e.is_active ? 'danger' : ''}" onclick="toggleActive('${e.id}', ${!e.is_active})">${e.is_active ? 'Deactivate' : 'Activate'}</button>
@@ -280,6 +292,7 @@
         remark_delete_access: remarkDeleteAccess.value === "true",
         team_performance_access: teamPerformanceAccess.value === "true",
         founder_dashboard_access: founderDashboardAccess.value === "true",
+        instagram_creator_access: instagramCreatorAccess.value === "true",
         is_active: isActive.value === "true"
       };
       if (includePassword) payload.password = employeePassword.value;
@@ -324,6 +337,7 @@
       remarkDeleteAccess.value = String(e.remark_delete_access);
       teamPerformanceAccess.value = String(e.team_performance_access);
       founderDashboardAccess.value = String(e.founder_dashboard_access);
+      instagramCreatorAccess.value = String(e.instagram_creator_access);
       isActive.value = String(e.is_active);
       dialogTitle.textContent = "Edit Employee";
       document.querySelectorAll(".password-field").forEach(el => el.style.display = "none");

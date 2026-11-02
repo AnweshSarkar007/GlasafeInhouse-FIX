@@ -1,0 +1,1254 @@
+// Creator persistence boundaries. All operations run through the authenticated
+// Express service role; browser clients never receive Supabase credentials.
+const MAX_BIGINT = 9223372036854775807n;
+const { isDeepStrictEqual } = require("node:util");
+const UUID = /^[0-9a-f]{8}-[0-9a-f]{4}-[1-8][0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$/i;
+const QUOTATION_STATUSES = new Set(["accepted", "negotiating", "declined"]);
+const NEGOTIATION_PARTIES = new Set(["Creator", "Founder"]);
+const CREATOR_TEAMS = new Set(["SOCIAL", "MARKETING"]);
+const APPROACH_CHANNELS = new Map([["whatsapp", "Whatsapp"], ["call", "Call"], ["email", "Email"]]);
+const CREATOR_WORKFLOW_NEGOTIATION_DECISIONS = new Set(["above_closing_rate", "awaiting_founder_confirmation", "team_accepted"]);
+const CREATOR_WORKFLOW_NEGOTIATION_ACTIONS = new Set(["execution", "send_request_to_anshul", "renegotiate", "founder_confirmation"]);
+const CREATOR_WORKFLOW_ROUND_STATUSES = new Set(["pending", "renegotiate", "accepted"]);
+
+class CreatorError extends Error {
+  constructor(message, status = 400) {
+    super(message);
+    this.status = status;
+  }
+}
+
+function objectInput(value, name) {
+  if (!value || typeof value !== "object" || Array.isArray(value)) {
+    throw new CreatorError(`${name} must be an object`);
+  }
+  return value;
+}
+
+function text(value, name, max, required = false) {
+  if (value === undefined || value === null || value === "") {
+    if (required) throw new CreatorError(`${name} is required`);
+    return null;
+  }
+  if (typeof value !== "string") throw new CreatorError(`${name} must be text`);
+  const clean = value.trim();
+  if (!clean && required) throw new CreatorError(`${name} is required`);
+  if (clean.length > max) throw new CreatorError(`${name} is too long`);
+  return clean || null;
+}
+
+function exactInteger(value, name) {
+  if (value === undefined || value === null || value === "") return null;
+  const raw = typeof value === "number" && Number.isSafeInteger(value) ? String(value) : value;
+  if (typeof raw !== "string" || !/^(0|[1-9]\d{0,18})$/.test(raw) || BigInt(raw) > MAX_BIGINT) {
+    throw new CreatorError(`${name} must be a non-negative whole number within range`);
+  }
+  return raw;
+}
+
+function exactDecimal(value, name, maxWholeDigits, maxValue) {
+  if (value === undefined || value === null || value === "") return null;
+  const raw = typeof value === "number" && Number.isFinite(value) ? String(value) : value;
+  if (typeof raw !== "string" || !new RegExp(`^(?:0|[1-9]\\d{0,${maxWholeDigits - 1}})(?:\\.\\d{1,2})?$`).test(raw) || (maxValue !== null && Number(raw) > maxValue)) {
+    throw new CreatorError(`${name} must be a non-negative amount with at most two decimal places`);
+  }
+  return raw;
+}
+
+function runningAds(value, required = false) {
+  const count = exactInteger(value, "Ads running currently");
+  if (count === null) {
+    if (required) throw new CreatorError("Ads running currently is required");
+    return "0";
+  }
+  if (BigInt(count) > 2147483647n) throw new CreatorError("Ads running currently is too large");
+  return count;
+}
+
+function creatorTeam(value, required = false) {
+  if (value === undefined || value === null || value === "") {
+    if (required) throw new CreatorError("Creator team is required");
+    return null;
+  }
+  const normalized = typeof value === "string" ? value.trim().toUpperCase() : "";
+  if (!CREATOR_TEAMS.has(normalized)) {
+    throw new CreatorError("Creator team must be social or marketing");
+  }
+  return normalized;
+}
+
+function optionalTime(value, name) {
+  const raw = text(value, name, 40);
+  if (!raw) return null;
+  const parts = raw.match(/^(\d{4})-(\d\d)-(\d\d)T(\d\d):(\d\d)(?::(\d\d)(?:\.\d{1,3})?)?(?:Z|[+-]\d\d:\d\d)$/);
+  if (!parts) {
+    throw new CreatorError(`${name} must include a timezone`);
+  }
+  const [year, month, day, hour, minute, second] = parts.slice(1).map(Number);
+  const wall = new Date(Date.UTC(year, month - 1, day, hour, minute, second || 0));
+  if (year < 1000 || wall.getUTCFullYear() !== year || wall.getUTCMonth() !== month - 1 ||
+      wall.getUTCDate() !== day || wall.getUTCHours() !== hour || wall.getUTCMinutes() !== minute ||
+      wall.getUTCSeconds() !== (second || 0)) throw new CreatorError(`${name} is not a valid date`);
+  const date = new Date(raw);
+  if (Number.isNaN(date.getTime())) throw new CreatorError(`${name} is not a valid date`);
+  return date.toISOString();
+}
+
+function normalizeProfile(value) {
+  const input = objectInput(value, "Profile");
+  const name = text(input.name, "Creator name", 120, true);
+  const username = text(input.instagram_username, "Instagram username", 30, true)?.toLowerCase();
+  if (!/^[a-z0-9._]{1,30}$/.test(username)) throw new CreatorError("Invalid Instagram username");
+  const url = text(input.instagram_profile_url, "Instagram profile URL", 300);
+  if (url) {
+    let parsed;
+    try { parsed = new URL(url); } catch { throw new CreatorError("Invalid Instagram profile URL"); }
+    if (parsed.protocol !== "https:" || !["instagram.com", "www.instagram.com"].includes(parsed.hostname)) {
+      throw new CreatorError("Instagram profile URL must be an HTTPS instagram.com link");
+    }
+  }
+  const email = text(input.email, "Email", 254);
+  if (email && !/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(email)) throw new CreatorError("Invalid email");
+  const managerEmail = text(input.manager_email, "Manager email", 254);
+  if (managerEmail && !/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(managerEmail)) throw new CreatorError("Invalid manager email");
+  if (!Array.isArray(input.content_categories ?? [])) throw new CreatorError("Content categories must be a list");
+  const categories = (input.content_categories || []).map(item => text(item, "Content category", 80, true));
+  if (categories.length > 20) throw new CreatorError("Too many content categories");
+  if (typeof input.previously_worked !== "boolean") throw new CreatorError("Previously worked must be Yes or No");
+  const assigned = text(input.assigned_team_member_id, "Assigned team member", 36);
+  if (assigned && !UUID.test(assigned)) throw new CreatorError("Invalid assigned team member");
+  const followers = exactInteger(input.followers_count, "Followers count");
+  if (followers === null) throw new CreatorError("Followers count is required");
+  const profile = {
+    name, instagram_username: username, instagram_profile_url: url,
+    contact_number: text(input.contact_number, "Contact number", 40), email,
+    manager_contact_number: text(input.manager_contact_number, "Manager contact number", 40), manager_email: managerEmail,
+    city: text(input.city, "City", 120), content_categories: categories,
+    content_language: text(input.content_language, "Content language", 120),
+    previously_worked: input.previously_worked, assigned_team_member_id: assigned,
+    followers_count: followers, highest_reel_views: exactInteger(input.highest_reel_views, "Highest reel views"),
+    audience_location: text(input.audience_location, "Audience location", 250)
+  };
+  if (Object.hasOwn(input, "creator_team")) profile.creator_team = creatorTeam(input.creator_team, true);
+  if (Object.hasOwn(input, "total_amount_spent") || Object.hasOwn(input, "ads_running_currently")) {
+    const amount = exactDecimal(input.total_amount_spent, "Total amount spent", 10, null);
+    if (amount === null) throw new CreatorError("Total amount spent is required");
+    profile.total_amount_spent = amount;
+    profile.ads_running_currently = runningAds(input.ads_running_currently, true);
+  }
+  return profile;
+}
+
+function normalizeFollowup(value) {
+  if (value === null || value === undefined) return null;
+  const input = objectInput(value, "Follow-up");
+  const status = input.status ?? "pending";
+  if (!["pending", "completed"].includes(status)) throw new CreatorError("Invalid follow-up status");
+  return {
+    topic_discussed: text(input.topic_discussed, "Topic discussed", 250, true),
+    quoted_price: exactDecimal(input.quoted_price, "Quoted price", 10, null),
+    discussion_notes: text(input.discussion_notes, "Discussion notes", 5000),
+    contacted_at: optionalTime(input.contacted_at, "Contacted at"),
+    next_followup_at: optionalTime(input.next_followup_at, "Next follow-up"),
+    status
+  };
+}
+
+function dateOnly(value, name, required = false) {
+  const raw = text(value, name, 10, required);
+  if (!raw) return null;
+  const parts = raw.match(/^(\d{4})-(\d\d)-(\d\d)$/);
+  if (!parts) throw new CreatorError(`${name} must be a valid date`);
+  const [year, month, day] = parts.slice(1).map(Number);
+  const date = new Date(Date.UTC(year, month - 1, day));
+  if (date.getUTCFullYear() !== year || date.getUTCMonth() !== month - 1 || date.getUTCDate() !== day) {
+    throw new CreatorError(`${name} must be a valid date`);
+  }
+  return raw;
+}
+
+function httpUrl(value, name, required = true) {
+  const raw = text(value, name, 1000, required);
+  if (!raw) return null;
+  let parsed;
+  try { parsed = new URL(raw); } catch { throw new CreatorError(`${name} must be a valid URL`); }
+  if (!['http:', 'https:'].includes(parsed.protocol)) throw new CreatorError(`${name} must use HTTP or HTTPS`);
+  return raw;
+}
+
+function limitedWords(value, name, maxWords, maxCharacters) {
+  const clean = text(value, name, maxCharacters, true);
+  if (clean.split(/\s+/).filter(Boolean).length > maxWords) {
+    throw new CreatorError(`${name} must be ${maxWords} words or fewer`);
+  }
+  return clean;
+}
+
+function approachChannel(value) {
+  const normalized = text(value, "Approached via", 20, true)?.toLowerCase();
+  const channel = APPROACH_CHANNELS.get(normalized);
+  if (!channel) throw new CreatorError("Approached via must be Whatsapp, Call, or Email");
+  return channel;
+}
+
+function quoteLineTotal(months, amount) {
+  if (months === null || amount === null) return 0;
+  const total = Number(months) * Number(amount);
+  if (!Number.isFinite(total) || total > 9999999999.99) throw new CreatorError("Ad Rights total is too large");
+  return total;
+}
+
+function quoteMoney(value, name) {
+  const amount = exactDecimal(value, name, 10, 9999999999.99);
+  return amount;
+}
+
+function moneyCents(value, name) {
+  const amount = exactDecimal(value, name, 10, 9999999999.99);
+  if (amount === null) return null;
+  const [whole, fraction = ""] = amount.split(".");
+  return BigInt(whole) * 100n + BigInt(fraction.padEnd(2, "0"));
+}
+
+function formatMoneyString(cents) {
+  const whole = cents / 100n;
+  const fraction = String(cents % 100n).padStart(2, "0");
+  return fraction === "00" ? String(whole) : `${whole}.${fraction.replace(/0$/, "")}`;
+}
+
+function normalizePaymentAdRights(value, current = {}) {
+  if (Object.hasOwn(value, "ad_rights_entries")) {
+    const rawEntries = text(value.ad_rights_entries, "AD Rights entries", 20000);
+    if (!rawEntries) return { provided: true, value: null };
+    let entries;
+    try { entries = JSON.parse(rawEntries); } catch { throw new CreatorError("AD Rights entries must be valid JSON"); }
+    if (!Array.isArray(entries) || entries.length > 50) throw new CreatorError("AD Rights entries must contain 50 records or fewer");
+    const normalized = entries.map((entry, index) => {
+      const row = objectInput(entry, `AD Rights ${index + 1}`);
+      const rate = exactDecimal(row.rate, `AD Rights ${index + 1} rate`, 10, 9999999999.99);
+      const months = exactInteger(row.months, `AD Rights ${index + 1} months`);
+      if (rate === null || months === null) throw new CreatorError(`AD Rights ${index + 1} rate and number of months must be entered together`);
+      if (BigInt(months) < 1n || BigInt(months) > 2147483647n) throw new CreatorError(`AD Rights ${index + 1} months must be a positive whole number within range`);
+      const rateCents = moneyCents(rate, `AD Rights ${index + 1} rate`);
+      const totalCents = rateCents * BigInt(months);
+      return `${rate}*${months}=${formatMoneyString(totalCents)}`;
+    });
+    return { provided: true, value: normalized.length ? normalized.join(";") : null };
+  }
+  const hasRate = Object.hasOwn(value, "ad_rights_rate");
+  const hasMonths = Object.hasOwn(value, "ad_rights_months");
+  if (!hasRate && !hasMonths) return { provided: false, value: current.payment_ad_rights ?? null };
+  if (hasRate !== hasMonths) throw new CreatorError("AD Rights rate and number of months must be entered together");
+  const rate = exactDecimal(value.ad_rights_rate, "AD Rights rate", 10, 9999999999.99);
+  const months = exactInteger(value.ad_rights_months, "AD Rights months");
+  if (rate === null && months === null) return { provided: true, value: null };
+  if (rate === null || months === null) throw new CreatorError("AD Rights rate and number of months must be entered together");
+  if (BigInt(months) < 1n || BigInt(months) > 2147483647n) throw new CreatorError("AD Rights months must be a positive whole number within range");
+  const rateCents = moneyCents(rate, "AD Rights rate");
+  const totalCents = rateCents * BigInt(months);
+  return { provided: true, value: `${rate}*${months}=${formatMoneyString(totalCents)}` };
+}
+
+function normalizeApproachQuote(value) {
+  const input = objectInput(value, "First quote");
+  if (!Array.isArray(input.videos) || input.videos.length < 1 || input.videos.length > 50) {
+    throw new CreatorError("First quote must contain between 1 and 50 video rows");
+  }
+  if (!Array.isArray(input.ad_rights) || input.ad_rights.length > 50) {
+    throw new CreatorError("Ad Rights records must be a list of 50 records or fewer");
+  }
+  let videoTotal = 0;
+  let adRightsTotal = 0;
+  const videos = input.videos.map((value, index) => {
+    const row = objectInput(value, `Video ${index + 1}`);
+    const videoCost = quoteMoney(row.video_cost, `Video ${index + 1} cost`);
+    if (index === 0 && videoCost === null) throw new CreatorError("Video 1 cost is required");
+    const months = exactInteger(row.ad_rights_months, `Video ${index + 1} Ad Rights months`);
+    const amount = quoteMoney(row.ad_rights_amount, `Video ${index + 1} Ad Rights amount`);
+    if ((months === null) !== (amount === null)) throw new CreatorError(`Video ${index + 1} Ad Rights months and amount must be entered together`);
+    videoTotal += videoCost === null ? 0 : Number(videoCost);
+    adRightsTotal += quoteLineTotal(months, amount);
+    return {
+      video_number: index + 1,
+      video_cost: videoCost,
+      ad_rights_months: months,
+      ad_rights_amount: amount
+    };
+  });
+  const adRights = input.ad_rights.map((value, index) => {
+    const row = objectInput(value, `Ad Rights ${index + 1}`);
+    const months = exactInteger(row.months, `Ad Rights ${index + 1} months`);
+    const amount = quoteMoney(row.amount, `Ad Rights ${index + 1} amount`);
+    if ((months === null) !== (amount === null)) throw new CreatorError(`Ad Rights ${index + 1} months and amount must be entered together`);
+    adRightsTotal += quoteLineTotal(months, amount);
+    return { months, amount };
+  });
+  const totals = [videoTotal, adRightsTotal, videoTotal + adRightsTotal];
+  if (totals.some(total => !Number.isFinite(total) || total > 9999999999.99)) throw new CreatorError("Quote total is too large");
+  return {
+    first_quote: { videos, ad_rights: adRights },
+    video_total: videoTotal.toFixed(2),
+    ad_rights_total: adRightsTotal.toFixed(2),
+    quotation: (videoTotal + adRightsTotal).toFixed(2)
+  };
+}
+
+function normalizeApproach(value) {
+  const input = objectInput(value, "Approach");
+  const conceptIdea = limitedWords(input.concept_idea, "Concept of Idea", 100, 1000);
+  const conceptLink = httpUrl(input.concept_link, "Concept Link");
+  const scriptLink = httpUrl(input.script_link, "Script Link");
+  const approach = {
+    approach_concept_idea: conceptIdea,
+    approach_concept_link: conceptLink,
+    approach_script_link: scriptLink,
+    approach_remarks: text(input.remarks, "Remarks", 5000),
+    approach_date: dateOnly(input.approach_date, "Approach date", true),
+    approached_via: approachChannel(input.approached_via),
+    ...normalizeApproachQuote(input.quote)
+  };
+  return approach;
+}
+
+function normalizeApproachCommunicationFiles(value) {
+  if (!Array.isArray(value) || value.length < 1 || value.length > 50) {
+    throw new CreatorError("Upload between 1 and 50 communication files");
+  }
+  return value.map((file, index) => {
+    const input = objectInput(file, `Communication file ${index + 1}`);
+    const id = text(input.id, `Communication file ${index + 1} id`, 80, true);
+    const path = text(input.path, `Communication file ${index + 1} path`, 1000, true);
+    const fileName = text(input.file_name, `Communication file ${index + 1} name`, 255, true);
+    const contentType = text(input.content_type, `Communication file ${index + 1} type`, 160) || "application/octet-stream";
+    const size = exactInteger(input.size, `Communication file ${index + 1} size`);
+    return { id, path, file_name: fileName, content_type: contentType, size };
+  });
+}
+
+function normalizeCreatorWorkflowNegotiation(value, firstQuoteValue) {
+  const input = objectInput(value, "Negotiation");
+  const firstQuote = quoteMoney(firstQuoteValue, "First Quote");
+  if (firstQuote === null || Number(firstQuote) <= 0) {
+    throw new CreatorError("Save a valid First Quote in Approach before starting Negotiation");
+  }
+  const negotiatedRate = quoteMoney(input.negotiated_rate, "Negotiated Rate");
+  if (negotiatedRate === null) throw new CreatorError("Negotiated Rate is required");
+  const decision = text(input.negotiation_decision, "Negotiation decision", 40, true)?.toLowerCase();
+  if (!CREATOR_WORKFLOW_NEGOTIATION_DECISIONS.has(decision)) {
+    throw new CreatorError("Invalid Negotiation decision");
+  }
+  const nextAction = text(input.negotiation_next_action, "Negotiation next action", 40);
+  if (nextAction && !CREATOR_WORKFLOW_NEGOTIATION_ACTIONS.has(nextAction)) {
+    throw new CreatorError("Invalid Negotiation next action");
+  }
+  if (!Array.isArray(input.negotiation_rounds) || input.negotiation_rounds.length > 50) {
+    throw new CreatorError("Negotiation rounds must be a list of 50 records or fewer");
+  }
+  const rounds = input.negotiation_rounds.map((value, index) => {
+    const round = objectInput(value, `Quotation round ${index + 2}`);
+    const quotationNumber = exactInteger(round.quotation_number, "Quotation number");
+    if (quotationNumber === null || Number(quotationNumber) !== index + 2) {
+      throw new CreatorError("Quotation rounds must be ordered from the Second Quotation onward");
+    }
+    const status = text(round.status, "Quotation status", 20, true)?.toLowerCase();
+    if (!CREATOR_WORKFLOW_ROUND_STATUSES.has(status)) throw new CreatorError("Invalid quotation round status");
+    const price = quoteMoney(round.price, `Quotation ${quotationNumber} price`);
+    if (status !== "pending" && price === null) throw new CreatorError(`Quotation ${quotationNumber} price is required`);
+    return { quotation_number: Number(quotationNumber), price, status };
+  });
+  const acceptedRounds = rounds.filter(round => round.status === "accepted");
+  if (acceptedRounds.length > 1) throw new CreatorError("Only one quotation round can be accepted");
+  const acceptedNumberRaw = exactInteger(input.accepted_quotation_number, "Accepted quotation number");
+  const acceptedNumber = acceptedNumberRaw === null ? null : Number(acceptedNumberRaw);
+  const acceptedPrice = quoteMoney(input.accepted_quotation_price, "Accepted quotation price");
+  if ((acceptedNumber === null) !== (acceptedPrice === null)) {
+    throw new CreatorError("Accepted quotation number and price must be entered together");
+  }
+  const completed = input.negotiation_completed;
+  const paymentAvailable = input.payment_available;
+  if (typeof completed !== "boolean" || typeof paymentAvailable !== "boolean") {
+    throw new CreatorError("Negotiation completion and Payment availability must be true or false");
+  }
+  const highestClosingRate = Number(firstQuote) * 0.3;
+  if (decision === "above_closing_rate") {
+    if (Number(negotiatedRate) <= highestClosingRate || !["send_request_to_anshul", "renegotiate"].includes(nextAction) || completed || paymentAvailable) {
+      throw new CreatorError("A higher Negotiated Rate must be sent to Anshul Sir or renegotiated");
+    }
+  } else if (decision === "team_accepted") {
+    const acceptedRound = acceptedRounds[0];
+    const initialRateAccepted = acceptedNumber === 1 && acceptedRounds.length === 0 && acceptedPrice === negotiatedRate;
+    const laterRoundAccepted = acceptedRound && acceptedNumber === acceptedRound.quotation_number && acceptedPrice === acceptedRound.price;
+    if ((!initialRateAccepted && !laterRoundAccepted) || Number(acceptedPrice) >= highestClosingRate || Number(acceptedPrice) >= 15000 ||
+        nextAction !== "execution" || completed !== true || paymentAvailable) {
+      throw new CreatorError("Team acceptance requires a price below 30% of First Quote and below ₹15,000");
+    }
+  } else {
+    const acceptedRound = acceptedRounds[0];
+    const initialRateAccepted = acceptedNumber === 1 && acceptedRounds.length === 0 && acceptedPrice === negotiatedRate;
+    const laterRoundAccepted = acceptedRound && acceptedNumber === acceptedRound.quotation_number && acceptedPrice === acceptedRound.price;
+    if ((!initialRateAccepted && !laterRoundAccepted) || Number(acceptedPrice) > highestClosingRate ||
+        nextAction !== "founder_confirmation" || completed || paymentAvailable) {
+      throw new CreatorError("Accepted quotation details must match a round at or below the Highest Closing Rate");
+    }
+  }
+  if (!["awaiting_founder_confirmation", "team_accepted"].includes(decision) && (acceptedRounds.length || acceptedNumber !== null || acceptedPrice !== null)) {
+    throw new CreatorError("Accepted quotation details require an accepted quotation decision");
+  }
+  return {
+    negotiated_rate: negotiatedRate,
+    negotiation_decision: decision,
+    negotiation_next_action: nextAction,
+    negotiation_rounds: rounds,
+    accepted_quotation_number: acceptedNumber,
+    accepted_quotation_price: acceptedPrice,
+    negotiation_completed: completed,
+    negotiation_saved_at: new Date().toISOString(),
+    payment_available: paymentAvailable
+  };
+}
+
+function creatorId(value) {
+  if (typeof value !== "string" || !UUID.test(value)) throw new CreatorError("Invalid creator ID");
+  return value;
+}
+
+function quotationStatus(value) {
+  const status = text(value, "Quotation status", 20, true)?.toLowerCase();
+  if (!QUOTATION_STATUSES.has(status)) {
+    throw new CreatorError("Quotation status must be Accept, Negotiate, or Decline");
+  }
+  return status;
+}
+
+function priceHistory(value) {
+  if (!Array.isArray(value)) return [];
+  return value.flatMap(entry => {
+    if (!entry || typeof entry !== "object" || Array.isArray(entry)) return [];
+    const party = entry.party;
+    const amount = exactDecimal(entry.amount, "Price history amount", 10, null);
+    const at = optionalTime(entry.at, "Price history date");
+    return NEGOTIATION_PARTIES.has(party) && amount !== null && at ? [{ party, amount, at }] : [];
+  });
+}
+
+function seedPriceHistory(followup, history) {
+  if (history.length || followup.quoted_price === null || followup.quoted_price === undefined) return history;
+  return [{
+    party: "Creator",
+    amount: String(followup.quoted_price),
+    at: followup.contacted_at || followup.created_at || new Date().toISOString()
+  }];
+}
+
+function appendPriceHistory(followup, party, amount) {
+  return [...seedPriceHistory(followup, priceHistory(followup.price_history)), {
+    party,
+    amount: String(amount),
+    at: new Date().toISOString()
+  }];
+}
+
+function latestPriceHistoryEntry(followup) {
+  const history = seedPriceHistory(followup, priceHistory(followup.price_history));
+  return history.at(-1) || null;
+}
+
+function pageOptions(input) {
+  const offset = input.offset === undefined ? 0 : Number(input.offset);
+  const limit = input.limit === undefined ? 50 : Number(input.limit);
+  if (!Number.isSafeInteger(offset) || offset < 0 || !Number.isSafeInteger(limit) || limit < 1 || limit > 50) {
+    throw new CreatorError("Invalid page size or offset");
+  }
+  return { offset, limit };
+}
+
+function checkDb(result, context) {
+  if (!result.error) return result;
+  const error = result.error;
+  if (error.code === "P0002") throw new CreatorError("Creator not found", 404);
+  if (error.code === "23505") throw new CreatorError("This Instagram username already exists", 409);
+  if (error.code === "23503") throw new CreatorError(context === "followup" ? "Creator not found" : "Assigned team member not found", context === "followup" ? 404 : 400);
+  if (["42P01", "42703", "42883", "PGRST202", "PGRST204", "PGRST205"].includes(error.code)) {
+    if (context === "metrics") {
+      throw new CreatorError("Creator metrics storage is not ready. Apply the creator metrics Supabase SQL before saving.", 503);
+    }
+    if (context === "quotation") {
+      throw new CreatorError("Quotation decisions are not ready. Apply the quotation-status Supabase SQL before saving.", 503);
+    }
+    if (context === "founderPrice") {
+      throw new CreatorError("Founder price storage is not ready. Apply the founder-price Supabase SQL before saving.", 503);
+    }
+    if (context === "negotiation") {
+      throw new CreatorError("Negotiation history storage is not ready. Apply the creator negotiation Supabase SQL before saving.", 503);
+    }
+    if (context === "approach") {
+      throw new CreatorError("Approach storage is not ready. Apply the Approach Supabase SQL before saving.", 503);
+    }
+    if (context === "workflowNegotiation") {
+      throw new CreatorError("Creator workflow Negotiation storage is not ready. Apply the Negotiation columns Supabase SQL before saving.", 503);
+    }
+    throw new CreatorError("Creator storage is not ready. Apply the two-table Supabase SQL before saving.", 503);
+  }
+  if (["23502", "23514", "22P02", "22003"].includes(error.code)) throw new CreatorError("Invalid creator details");
+  console.error("[creators] Database operation failed", { code: error.code || "unknown", context });
+  throw new CreatorError("Could not save or load creators. Please try again.", 500);
+}
+
+async function createCreator(db, body) {
+  const input = objectInput(body, "Request");
+  const profile = normalizeProfile(input.profile);
+  if (!Object.hasOwn(profile, "creator_team")) profile.creator_team = "SOCIAL";
+  const followup = normalizeFollowup(input.followup);
+  if (Object.hasOwn(profile, "total_amount_spent")) await getCreatorMetrics(db);
+  if (profile.assigned_team_member_id) {
+    const result = checkDb(await db.from("employee_users").select("id")
+      .eq("id", profile.assigned_team_member_id).eq("is_active", true).maybeSingle(), "assignee");
+    if (!result.data) throw new CreatorError("Select an active team member");
+  }
+  const result = checkDb(await db.rpc("create_influencer_with_followup", { p_profile: profile, p_followup: followup }), "create");
+  const created = result.data;
+  const savedProfile = created?.profile;
+  if (savedProfile?.id && savedProfile.creator_team !== profile.creator_team) {
+    const corrected = checkDb(await db.from("influencers")
+      .update({ creator_team: profile.creator_team })
+      .eq("id", savedProfile.id)
+      .select("id, creator_team")
+      .maybeSingle(), "create");
+    if (!corrected.data) throw new CreatorError("Creator was saved but its team could not be assigned", 500);
+    return { ...created, profile: { ...savedProfile, creator_team: corrected.data.creator_team || profile.creator_team } };
+  }
+  return created;
+}
+
+async function listCreators(db, query = {}) {
+  const { offset, limit } = pageOptions(query);
+  const team = query.team === undefined || query.team === "" || query.team === "all"
+    ? "all"
+    : creatorTeam(query.team, true);
+  const rpc = team === "all" ? "list_influencers_page" : "list_influencers_page_by_team";
+  const params = team === "all"
+    ? { p_offset: offset, p_limit: limit }
+    : { p_offset: offset, p_limit: limit, p_team: team };
+  const result = checkDb(await db.rpc(rpc, params), "list");
+  const page = result.data;
+  if (Array.isArray(page?.data)) page.data = await addCreatorAssigneeNames(db, page.data);
+  return page;
+}
+
+async function listDispatchProducts(db) {
+  const result = checkDb(await db.from("product_map_items").select("component_name, db_price"), "list");
+  const namesByKey = new Map();
+  for (const row of result.data || []) {
+    const name = typeof row?.component_name === "string" ? row.component_name.trim() : "";
+    const price = Number(row?.db_price);
+    if (name && Number.isFinite(price) && price >= 0 && !namesByKey.has(name.toLocaleLowerCase())) {
+      namesByKey.set(name.toLocaleLowerCase(), { component_name: name, db_price: price.toFixed(2) });
+    }
+  }
+  const products = [...namesByKey.values()];
+  products.sort((left, right) => left.component_name.localeCompare(right.component_name, undefined, { sensitivity: "base" }));
+  return products;
+}
+
+async function addCreatorAssigneeNames(db, creators) {
+  const assigneeIds = [...new Set(creators.map(creator => creator.assigned_team_member_id).filter(Boolean))];
+  if (!assigneeIds.length) return creators;
+  const result = checkDb(await db.from("employee_users")
+    .select("id, employee_name")
+    .in("id", assigneeIds), "list");
+  const names = new Map((result.data || []).map(employee => [employee.id, employee.employee_name]));
+  return creators.map(creator => ({
+    ...creator,
+    assigned_team_member_name: creator.assigned_team_member_id
+      ? names.get(creator.assigned_team_member_id) || null
+      : null
+  }));
+}
+
+async function getCreator(db, id) {
+  creatorId(id);
+  const result = checkDb(await db.from("influencers").select("*").eq("id", id).maybeSingle(), "list");
+  if (!result.data) throw new CreatorError("Creator not found", 404);
+  return (await addCreatorAssigneeNames(db, [result.data]))[0];
+}
+
+async function findCreatorByInstagramUsername(db, username) {
+  const normalized = typeof username === "string" ? username.trim().replace(/^@/, "").toLowerCase() : "";
+  if (!/^[a-z0-9._]{1,30}$/.test(normalized)) throw new CreatorError("Invalid Instagram username");
+  const result = checkDb(await db.from("influencers")
+    .select("*")
+    .eq("instagram_username", normalized)
+    .limit(1)
+    .maybeSingle(), "lookup");
+  if (!result.data) return null;
+  return (await addCreatorAssigneeNames(db, [result.data]))[0];
+}
+
+async function updateCreator(db, id, body) {
+  creatorId(id);
+  const input = objectInput(body, "Request");
+  const profileInput = objectInput(input.profile, "Profile");
+  if (Object.hasOwn(profileInput, "total_amount_spent") || Object.hasOwn(profileInput, "ads_running_currently")) {
+    throw new CreatorError("Use Update totals to change partnership totals");
+  }
+  const profile = normalizeProfile(profileInput);
+  const current = checkDb(await db.from("influencers")
+    .select("id, assigned_team_member_id")
+    .eq("id", id)
+    .maybeSingle(), "update");
+  if (!current.data) throw new CreatorError("Creator not found", 404);
+  const assignmentChanged = (current.data.assigned_team_member_id || null) !== (profile.assigned_team_member_id || null);
+  if (assignmentChanged && profile.assigned_team_member_id) {
+    const assignee = checkDb(await db.from("employee_users").select("id")
+      .eq("id", profile.assigned_team_member_id).eq("is_active", true).maybeSingle(), "assignee");
+    if (!assignee.data) throw new CreatorError("Select an active team member");
+  }
+  const result = checkDb(await db.from("influencers")
+    .update(profile)
+    .eq("id", id)
+    .select("id")
+    .maybeSingle(), "update");
+  if (!result.data) throw new CreatorError("Creator not found", 404);
+  return { id, ...profile };
+}
+
+async function updateCreatorApproach(db, id, value) {
+  const creatorIdValue = creatorId(id);
+  const approach = normalizeApproach(value);
+  const communicationFiles = normalizeApproachCommunicationFiles(value?.communication_files);
+  const payload = {
+    ...approach,
+    approach_communication_files: communicationFiles,
+    approach_saved_at: new Date().toISOString(),
+    approach_completed: true
+  };
+  const selectColumns = [
+    "id", "approach_concept_idea", "approach_concept_link", "approach_script_link", "approach_remarks",
+    "approach_date", "approached_via", "approach_saved_at", "approach_completed", "first_quote",
+    "video_total", "ad_rights_total", "quotation"
+  ];
+  selectColumns.push("approach_communication_files");
+  const result = checkDb(await db.from("influencers")
+    .update(payload)
+    .eq("id", creatorIdValue)
+    .select(selectColumns.join(", "))
+    .maybeSingle(), "approach");
+  if (!result.data) throw new CreatorError("Creator not found", 404);
+  return result.data;
+}
+
+async function updateCreatorWorkflowNegotiation(db, id, value) {
+  const creatorIdValue = creatorId(id);
+  const current = checkDb(await db.from("influencers")
+    .select("id, quotation")
+    .eq("id", creatorIdValue)
+    .maybeSingle(), "workflowNegotiation");
+  if (!current.data) throw new CreatorError("Creator not found", 404);
+  const payload = normalizeCreatorWorkflowNegotiation(value, current.data.quotation);
+  const result = checkDb(await db.from("influencers")
+    .update(payload)
+    .eq("id", creatorIdValue)
+    .select("id, negotiated_rate, negotiation_decision, negotiation_next_action, negotiation_rounds, accepted_quotation_number, accepted_quotation_price, negotiation_completed, negotiation_saved_at, payment_available")
+    .maybeSingle(), "workflowNegotiation");
+  if (!result.data) throw new CreatorError("Creator not found", 404);
+  return result.data;
+}
+
+async function confirmCreatorWorkflowNegotiation(db, id) {
+  const creatorIdValue = creatorId(id);
+  const current = checkDb(await db.from("influencers")
+    .select("id, quotation, negotiated_rate, negotiation_decision, negotiation_next_action, negotiation_rounds, accepted_quotation_number, accepted_quotation_price")
+    .eq("id", creatorIdValue)
+    .maybeSingle(), "workflowNegotiation");
+  if (!current.data) throw new CreatorError("Creator not found", 404);
+  const firstQuote = quoteMoney(current.data.quotation, "First Quote");
+  const isFounderConfirmation = current.data.negotiation_decision === "awaiting_founder_confirmation";
+  const isAnshulRequest = current.data.negotiation_decision === "above_closing_rate" && current.data.negotiation_next_action === "send_request_to_anshul";
+  if (!isFounderConfirmation && !isAnshulRequest) {
+    throw new CreatorError("This quotation is not awaiting Founder review", 409);
+  }
+  const acceptedPrice = quoteMoney(isAnshulRequest ? current.data.negotiated_rate : current.data.accepted_quotation_price, "Accepted quotation price");
+  const acceptedNumberRaw = exactInteger(current.data.accepted_quotation_number, "Accepted quotation number");
+  const rounds = Array.isArray(current.data.negotiation_rounds) ? current.data.negotiation_rounds : [];
+  const acceptedRound = rounds.find(round => round?.status === "accepted");
+  const acceptedNumber = isAnshulRequest ? 1 : (acceptedNumberRaw === null ? null : Number(acceptedNumberRaw));
+  const initialRateAccepted = acceptedNumber === 1 && Number(current.data.negotiated_rate) === Number(acceptedPrice);
+  const laterRoundAccepted = acceptedRound && Number(acceptedRound.quotation_number) === acceptedNumber && Number(acceptedRound.price) === Number(acceptedPrice);
+  if (firstQuote === null || acceptedPrice === null || (isFounderConfirmation && (acceptedNumber === null || (!initialRateAccepted && !laterRoundAccepted) || Number(acceptedPrice) > Number(firstQuote) * 0.3)) ||
+      (isAnshulRequest && Number(acceptedPrice) <= Number(firstQuote) * 0.3)) {
+    throw new CreatorError("The pending quotation is invalid and cannot be confirmed");
+  }
+  const confirmedAt = new Date().toISOString();
+  const payload = {
+    negotiation_decision: "founder_confirmed",
+    negotiation_next_action: "execution",
+    negotiation_completed: true,
+    negotiation_saved_at: confirmedAt,
+    founder_confirmed_at: confirmedAt,
+    payment_available: false,
+    ...(isAnshulRequest ? { accepted_quotation_number: acceptedNumber, accepted_quotation_price: acceptedPrice } : {})
+  };
+  const result = checkDb(await db.from("influencers")
+    .update(payload)
+    .eq("id", creatorIdValue)
+    .select("id, negotiated_rate, negotiation_decision, negotiation_next_action, negotiation_rounds, accepted_quotation_number, accepted_quotation_price, negotiation_completed, negotiation_saved_at, founder_confirmed_at, payment_available")
+    .maybeSingle(), "workflowNegotiation");
+  if (!result.data) throw new CreatorError("Creator not found", 404);
+  return result.data;
+}
+
+async function rejectCreatorWorkflowNegotiation(db, id, rejectionReason, rejectedBy = null) {
+  const reason = text(rejectionReason, "Rejection reason", 1000, true);
+  const actorId = rejectedBy ? creatorId(rejectedBy) : null;
+  const creatorIdValue = creatorId(id);
+  const current = checkDb(await db.from("influencers")
+    .select("id, negotiation_decision, negotiation_next_action, negotiation_rounds, accepted_quotation_number")
+    .eq("id", creatorIdValue)
+    .maybeSingle(), "workflowNegotiation");
+  if (!current.data) throw new CreatorError("Creator not found", 404);
+  const isFounderConfirmation = current.data.negotiation_decision === "awaiting_founder_confirmation";
+  const isAnshulRequest = current.data.negotiation_decision === "above_closing_rate" && current.data.negotiation_next_action === "send_request_to_anshul";
+  if (!isFounderConfirmation && !isAnshulRequest) throw new CreatorError("This quotation is not awaiting Founder review", 409);
+  const rejectedAt = new Date().toISOString();
+  const result = checkDb(await db.from("influencers")
+    .update({
+      quotation_status: "declined",
+      quotation_status_updated_at: rejectedAt,
+      rejection_reason: reason,
+      rejected_at: rejectedAt,
+      rejected_by: actorId,
+      rejection_source: "founder",
+      negotiation_decision: "rejected",
+      negotiation_next_action: null,
+      accepted_quotation_number: null,
+      accepted_quotation_price: null,
+      negotiation_completed: false,
+      negotiation_saved_at: rejectedAt,
+      founder_confirmed_at: null,
+      payment_available: false
+    })
+    .eq("id", creatorIdValue)
+    .select("id, quotation_status, quotation_status_updated_at, rejection_reason, rejected_at, rejected_by, rejection_source, negotiated_rate, negotiation_decision, negotiation_next_action, accepted_quotation_number, accepted_quotation_price, negotiation_completed, negotiation_saved_at, founder_confirmed_at, payment_available")
+    .maybeSingle(), "workflowNegotiation");
+  if (!result.data) throw new CreatorError("Creator not found", 404);
+  return result.data;
+}
+
+function normalizeCreatorExecution(value, acceptedCreatorCost) {
+  const input = objectInput(value, "Execution");
+  if (!Array.isArray(input.products) || input.products.length < 1 || input.products.length > 50) {
+    throw new CreatorError("Products to dispatch must contain between 1 and 50 rows");
+  }
+  const productsByName = new Map();
+  for (const [index, product] of input.products.entries()) {
+    const row = objectInput(product, `Product ${index + 1}`);
+    const componentName = text(row.component_name, `Product ${index + 1}`, 200, true);
+    const quantityRaw = exactInteger(row.quantity, `Quantity for ${componentName}`);
+    const quantity = quantityRaw === null ? null : Number(quantityRaw);
+    if (!quantity || quantity < 1 || quantity > 1000000) {
+      throw new CreatorError(`Quantity for ${componentName} must be between 1 and 1,000,000`);
+    }
+    const key = componentName.toLocaleLowerCase();
+    const existing = productsByName.get(key);
+    productsByName.set(key, {
+      component_name: existing?.component_name || componentName,
+      quantity: (existing?.quantity || 0) + quantity
+    });
+  }
+  const productCost = exactDecimal(input.product_cost, "Product Cost", 10, 9999999999.99);
+  const creatorCost = exactDecimal(acceptedCreatorCost, "Accepted creator rate", 10, 9999999999.99);
+  const deliveryCost = exactDecimal(input.delivery_cost, "Delivery Cost", 10, 9999999999.99);
+  const advance = exactDecimal(input.advance, "Advance", 10, 9999999999.99);
+  if (productCost === null || creatorCost === null || advance === null) {
+    throw new CreatorError("Product Cost, Advance and the Founder-approved Creator Cost are required");
+  }
+  if (Number(creatorCost) > 0 && Number(advance) >= Number(creatorCost)) throw new CreatorError("Advance must be less than the Accepted Creator Rate");
+  const total = (Number(productCost) + Number(creatorCost) + Number(deliveryCost || 0)).toFixed(2);
+  return {
+    execution_contract_path: text(input.contract_path, "Contract path", 1000, true),
+    execution_contract_file_name: text(input.contract_file_name, "Contract filename", 255, true),
+    execution_products: [...productsByName.values()],
+    execution_tracking_link: httpUrl(input.tracking_link, "Tracking Link", false),
+    execution_dispatch_date: dateOnly(input.dispatch_date, "Dispatch Date", true),
+    execution_product_reached_date: dateOnly(input.product_reached_date, "Product Reached Date"),
+    execution_link: httpUrl(input.execution_link, "Execution Link", false),
+    execution_date: dateOnly(input.execution_date, "Execution Date"),
+    execution_product_cost: productCost,
+    execution_delivery_cost: deliveryCost,
+    execution_advance: advance,
+    execution_total_cost: total,
+    execution_remaining: (Number(creatorCost) - Number(advance)).toFixed(2)
+  };
+}
+
+function normalizeCreatorPayment(value) {
+  const input = objectInput(value, "Payment details");
+  const payment = {
+    payment_contract_date: dateOnly(input.contract_date, "Date of Execution"),
+    payment_terms: text(input.payment_terms, "Payment Terms", 1000),
+    payment_unpaid_date: dateOnly(input.unpaid_payment_date, "Date of Payment (Unpaid)"),
+    payment_invoice_path: text(input.invoice_path, "Invoice", 1000, true)
+  };
+  if (Object.hasOwn(input, "unpaid_amount")) {
+    payment.execution_remaining = exactDecimal(input.unpaid_amount, "Unpaid Balance", 10, 9999999999.99);
+  }
+  return payment;
+}
+
+async function updateCreatorExecution(db, id, value) {
+  const creatorIdValue = creatorId(id);
+  const current = checkDb(await db.from("influencers")
+    .select("*")
+    .eq("id", creatorIdValue)
+    .maybeSingle(), "execution");
+  if (!current.data) throw new CreatorError("Creator not found", 404);
+  if (!["founder_confirmed", "team_accepted"].includes(current.data.negotiation_decision) || current.data.negotiation_completed !== true) {
+    throw new CreatorError("The deal must be accepted before Execution can be saved", 409);
+  }
+  const acceptedPrice = quoteMoney(current.data.accepted_quotation_price, "Accepted creator rate");
+  const execution = normalizeCreatorExecution({
+    ...value,
+    contract_path: value.contract_path || current.data.execution_contract_path,
+    contract_file_name: value.contract_file_name || current.data.execution_contract_file_name
+  }, acceptedPrice);
+  const savedAt = new Date().toISOString();
+  const result = checkDb(await db.from("influencers")
+    .update({ ...execution, execution_saved_at: savedAt })
+    .eq("id", creatorIdValue)
+    .select("id, founder_confirmed_at, execution_contract_path, execution_contract_file_name, execution_products, execution_tracking_link, execution_dispatch_date, execution_product_reached_date, execution_link, execution_date, execution_product_cost, execution_delivery_cost, execution_total_cost, execution_advance, execution_remaining, execution_saved_at")
+    .maybeSingle(), "execution");
+  if (!result.data) throw new CreatorError("Creator not found", 404);
+  return result.data;
+}
+
+function paymentJson(value, name) {
+  try { return typeof value === "string" ? JSON.parse(value) : value; }
+  catch { throw new CreatorError(`${name} must be valid JSON`); }
+}
+
+function prepareAdRightsInvoices(value, current, uploads = {}) {
+  const amounts = normalizePaymentAdRights(value, current);
+  if (value.ad_rights_invoice_version === undefined) {
+    if (Object.keys(uploads).length || (amounts.provided && amounts.value !== (current.payment_ad_rights ?? null))) {
+      throw new CreatorError("Reload Payment to save AD Rights with invoices", 409);
+    }
+    return { amounts, invoices: undefined };
+  }
+  if (value.ad_rights_invoice_version !== "1") throw new CreatorError("Unsupported AD Rights invoice version");
+  const baseline = objectInput(paymentJson(value.ad_rights_baseline, "AD Rights baseline"), "AD Rights baseline");
+  if (!Object.hasOwn(baseline, "amounts") || !Object.hasOwn(baseline, "invoices")) throw new CreatorError("AD Rights baseline requires amounts and invoices");
+  if (baseline.amounts !== (current.payment_ad_rights ?? null) ||
+      !isDeepStrictEqual(baseline.invoices ?? [], current.payment_ad_rights_invoices ?? [])) {
+    throw new CreatorError("AD Rights changed; reload Payment before saving", 409);
+  }
+  const entries = paymentJson(value.ad_rights_entries, "AD Rights entries");
+  if (!Array.isArray(entries) || entries.length > 50) throw new CreatorError("AD Rights entries must contain 50 records or fewer");
+  const existing = current.payment_ad_rights_invoices;
+  if (existing != null && !Array.isArray(existing)) throw new CreatorError("Invalid saved AD Rights metadata", 409);
+  const oldRows = new Map((existing || []).map(row => [row.entry_id?.toLowerCase(), row]));
+  const legacy = (current.payment_ad_rights || "").split(";").filter(Boolean);
+  const usedIds = new Set();
+  const usedIndices = new Set();
+  const invoices = entries.map(row => {
+    if (typeof row.entry_id !== "string" || !UUID.test(row.entry_id)) throw new CreatorError("AD Rights entry_id must be a UUID");
+    const id = row.entry_id.toLowerCase();
+    if (usedIds.has(id)) throw new CreatorError("Duplicate AD Rights entry_id");
+    usedIds.add(id);
+    const retained = oldRows.get(id);
+    let verifiedLegacy = false;
+    if (Object.hasOwn(row, "legacy_index")) {
+      const index = row.legacy_index;
+      if ((existing != null && existing.length > 0) || !Number.isInteger(index) || index < 0 || index >= legacy.length || usedIndices.has(index)) {
+        throw new CreatorError("Invalid AD Rights legacy_index");
+      }
+      usedIndices.add(index);
+      verifiedLegacy = true;
+    }
+    // Never accept invoice metadata or storage paths from the request body.
+    const invoice = uploads[id] || (retained?.invoice_path ? {
+      path: retained.invoice_path, file_name: retained.file_name, content_type: retained.content_type
+    } : null);
+    if (!invoice && !retained && !verifiedLegacy) throw new CreatorError("An invoice is required for each new AD Rights row");
+    return {
+      entry_id: id,
+      rate: formatMoneyString(moneyCents(row.rate, "AD Rights rate")),
+      months: String(BigInt(row.months)),
+      invoice_path: invoice?.path || null,
+      file_name: invoice?.file_name || null,
+      content_type: invoice?.content_type || null
+    };
+  });
+  if (Object.keys(uploads).some(id => !usedIds.has(id))) throw new CreatorError("Invoice upload has no matching AD Rights entry");
+  for (const [savedAmounts, savedInvoices] of [[current.payment_ad_rights, existing], [amounts.value, invoices]]) {
+    if (encodeURIComponent(JSON.stringify(savedInvoices ?? null)).length + encodeURIComponent(savedAmounts || "").length > 6000) {
+      throw new CreatorError("AD Rights invoice metadata exceeds the save limit; use fewer rows or shorter filenames");
+    }
+  }
+  return { amounts, invoices };
+}
+
+async function updateCreatorPayment(db, id, value, uploads = {}, outcome = {}) {
+  outcome.cleanupSafe = true; // Until the write starts, these new paths cannot be referenced.
+  const creatorIdValue = creatorId(id);
+  const current = checkDb(await db.from("influencers")
+    .select("*")
+    .eq("id", creatorIdValue)
+    .maybeSingle(), "payment");
+  if (!current.data) throw new CreatorError("Creator not found", 404);
+  if (!current.data.execution_saved_at) {
+    throw new CreatorError("Execution must be saved before Payment details", 409);
+  }
+  if (!current.data.execution_contract_path) {
+    throw new CreatorError("Execution contract must be saved before Payment details", 409);
+  }
+  const prepared = prepareAdRightsInvoices(value, current.data, uploads);
+  const adRights = prepared.amounts;
+  const payment = normalizeCreatorPayment({
+    ...value,
+    contract_date: current.data.execution_date || value.contract_date || current.data.payment_contract_date,
+    invoice_path: value.invoice_path || current.data.payment_invoice_path
+  });
+  if (adRights.provided) payment.payment_ad_rights = adRights.value;
+  if (prepared.invoices !== undefined) payment.payment_ad_rights_invoices = prepared.invoices;
+  let update = db.from("influencers").update(payment).eq("id", creatorIdValue);
+  // Exact JSONB equality, not containment: ordering and removals matter.
+  for (const column of ["payment_ad_rights", "payment_ad_rights_invoices"]) {
+    const baseline = current.data[column] ?? null;
+    update = baseline === null ? update.is(column, null)
+      : update.eq(column, column.endsWith("invoices") ? JSON.stringify(baseline) : baseline);
+  }
+  outcome.cleanupSafe = false;
+  const result = checkDb(await update
+    .select("id, execution_contract_path, execution_remaining, payment_contract_date, payment_terms, payment_unpaid_date, payment_invoice_path, payment_ad_rights, payment_ad_rights_invoices")
+    .maybeSingle(), "payment");
+  if (!result.data) {
+    outcome.cleanupSafe = true; // A successful zero-row CAS did not attach any uploads.
+    throw new CreatorError("AD Rights changed; reload Payment before saving", 409);
+  }
+  if (adRights.provided && (result.data.payment_ad_rights ?? null) !== adRights.value) {
+    throw new CreatorError("Payment was saved, but the AD Rights value was not persisted", 500);
+  }
+  if (prepared.invoices !== undefined && !isDeepStrictEqual(result.data.payment_ad_rights_invoices, prepared.invoices)) {
+    throw new CreatorError("Payment save returned unexpected AD Rights metadata; reload before retrying", 500);
+  }
+  return result.data;
+}
+
+async function getCreatorAdRightsInvoice(db, id, entryId) {
+  if (typeof entryId !== "string" || !UUID.test(entryId)) throw new CreatorError("Invalid AD Rights entry id");
+  const result = checkDb(await db.from("influencers").select("id, payment_ad_rights_invoices")
+    .eq("id", creatorId(id)).maybeSingle(), "payment document");
+  if (!result.data) throw new CreatorError("Creator not found", 404);
+  const invoice = result.data.payment_ad_rights_invoices?.find(row => row.entry_id?.toLowerCase() === entryId.toLowerCase());
+  if (!invoice?.invoice_path) throw new CreatorError("AD Rights invoice not found", 404);
+  return { ...invoice, path: invoice.invoice_path };
+}
+
+async function getCreatorPaymentDocumentPath(db, id, documentType) {
+  const creatorIdValue = creatorId(id);
+  const column = documentType === "contract"
+    ? "execution_contract_path"
+    : documentType === "invoice"
+      ? "payment_invoice_path"
+      : null;
+  if (!column) throw new CreatorError("Payment document must be contract or invoice");
+  const result = checkDb(await db.from("influencers")
+    .select(`id, ${column}`)
+    .eq("id", creatorIdValue)
+    .maybeSingle(), "payment document");
+  if (!result.data) throw new CreatorError("Creator not found", 404);
+  if (!result.data[column]) throw new CreatorError("Payment document not found", 404);
+  return result.data[column];
+}
+
+async function getCreatorExecutionContractPath(db, id) {
+  const creatorIdValue = creatorId(id);
+  const result = checkDb(await db.from("influencers")
+    .select("id, execution_contract_path")
+    .eq("id", creatorIdValue)
+    .maybeSingle(), "execution contract");
+  if (!result.data) throw new CreatorError("Creator not found", 404);
+  if (!result.data.execution_contract_path) throw new CreatorError("Execution contract not found", 404);
+  return result.data.execution_contract_path;
+}
+
+async function getCreatorApproachCommunicationFilePath(db, id, fileId) {
+  const creatorIdValue = creatorId(id);
+  const requestedFileId = text(fileId, "Communication file id", 80, true);
+  const result = checkDb(await db.from("influencers")
+    .select("id, approach_communication_files")
+    .eq("id", creatorIdValue)
+    .maybeSingle(), "approach communication file");
+  if (!result.data) throw new CreatorError("Creator not found", 404);
+  const file = Array.isArray(result.data.approach_communication_files)
+    ? result.data.approach_communication_files.find(item => item?.id === requestedFileId)
+    : null;
+  if (!file?.path) throw new CreatorError("Communication file not found", 404);
+  return file.path;
+}
+
+async function getFounderApprovalCount(db) {
+  const result = checkDb(await db.from("influencers")
+    .select("id", { count: "exact", head: true })
+    .or("negotiation_decision.eq.awaiting_founder_confirmation,and(negotiation_decision.eq.above_closing_rate,negotiation_next_action.eq.send_request_to_anshul)"), "founder approval count");
+  return Number(result.count || 0);
+}
+
+async function deleteCreator(db, id) {
+  creatorId(id);
+  const result = checkDb(await db.rpc("delete_influencer_with_followups", { p_influencer_id: id }), "delete");
+  return result.data;
+}
+
+async function getCreatorMetrics(db) {
+  const result = checkDb(await db.rpc("get_influencer_metrics"), "metrics");
+  return result.data;
+}
+
+async function updateCreatorMetrics(db, id, value) {
+  creatorId(id);
+  const input = objectInput(value, "Creator metrics");
+  const amount = exactDecimal(input.total_amount_spent, "Total amount spent", 10, null);
+  const ads = runningAds(input.ads_running_currently, true);
+  if (amount === null) {
+    throw new CreatorError("Enter actual amount spent and the current number of running ads");
+  }
+  const result = checkDb(await db.from("influencers")
+    .update({ total_amount_spent: amount, ads_running_currently: Number(ads) })
+    .eq("id", id)
+    .select("id, total_amount_spent, ads_running_currently").maybeSingle(), "metrics");
+  if (!result.data) throw new CreatorError("Creator not found", 404);
+  return { ...result.data, total_amount_spent: String(result.data.total_amount_spent) };
+}
+
+function normalizeAcceptedDetails(value) {
+  const input = objectInput(value, "Accepted creator details");
+  const activeAdLink = text(input.active_ad_link, "Active ad link", 500);
+  if (activeAdLink) {
+    let parsed;
+    try { parsed = new URL(activeAdLink); } catch { throw new CreatorError("Active ad link must be a valid URL"); }
+    if (!['http:', 'https:'].includes(parsed.protocol)) {
+      throw new CreatorError("Active ad link must use HTTP or HTTPS");
+    }
+  }
+  return {
+    active_ad_link: activeAdLink,
+    active_domain: text(input.active_domain, "Domain", 160),
+    active_language: text(input.active_language, "Language", 120),
+    active_time: text(input.active_time, "Active time", 120)
+  };
+}
+
+async function acceptedDetailsAvailable(db) {
+  const result = checkDb(await db.from("influencers")
+    .select("active_ad_link, active_domain, active_language, active_time")
+    .limit(1), "acceptedDetails");
+  return Array.isArray(result.data);
+}
+
+async function updateAcceptedCreatorDetails(db, id, value) {
+  creatorId(id);
+  const details = normalizeAcceptedDetails(value);
+  const result = checkDb(await db.from("influencers")
+    .update(details)
+    .eq("id", id)
+    .select("id, active_ad_link, active_domain, active_language, active_time")
+    .maybeSingle(), "acceptedDetails");
+  if (!result.data) throw new CreatorError("Creator not found", 404);
+  return result.data;
+}
+
+async function quotationStatusAvailable(db) {
+  const result = checkDb(await db.from("influencers").select("quotation_status").limit(1), "quotation");
+  return Array.isArray(result.data);
+}
+
+async function updateCreatorQuotationStatus(db, id, value, rejectedBy = null) {
+  creatorId(id);
+  const status = quotationStatus(value?.quotation_status);
+  const now = new Date().toISOString();
+  const reason = status === "declined" ? text(value?.rejection_reason, "Rejection reason", 1000, true) : null;
+  const actorId = status === "declined" && rejectedBy ? creatorId(rejectedBy) : null;
+  const result = checkDb(await db.from("influencers")
+    .update({
+      quotation_status: status,
+      quotation_status_updated_at: now,
+      rejection_reason: reason,
+      rejected_at: status === "declined" ? now : null,
+      rejected_by: actorId,
+      rejection_source: status === "declined" ? "creator_table" : null
+    })
+    .eq("id", id)
+    .select("id, quotation_status, quotation_status_updated_at, rejection_reason, rejected_at, rejected_by, rejection_source").maybeSingle(), "quotation");
+  if (!result.data) throw new CreatorError("Creator not found", 404);
+  if (status === "accepted") {
+    const candidate = checkDb(await db.from("influencer_followups")
+      .select("id, influencer_id, quoted_price, founder_price, contacted_at, created_at, price_history, status")
+      .eq("influencer_id", id)
+      .eq("status", "pending")
+      .order("created_at", { ascending: false })
+      .limit(1)
+      .maybeSingle(), "negotiation");
+    const latest = candidate.data && latestPriceHistoryEntry(candidate.data);
+    if (candidate.data && latest?.party === "Creator") {
+      checkDb(await db.from("influencer_followups")
+        .update({ status: "completed", final_price: latest.amount, finalized_at: now })
+        .eq("id", candidate.data.id)
+        .eq("influencer_id", id), "negotiation");
+    }
+  }
+  return result.data;
+}
+
+async function founderPriceAvailable(db) {
+  const result = checkDb(await db.from("influencer_followups").select("founder_price").limit(1), "founderPrice");
+  return Array.isArray(result.data);
+}
+
+async function teamNegotiationAvailable(db) {
+  const result = checkDb(await db.from("influencer_followups")
+    .select("price_history, final_price, finalized_at")
+    .limit(1), "negotiation");
+  return Array.isArray(result.data);
+}
+
+async function updateFollowupFounderPrice(db, creatorIdValue, followupIdValue, value) {
+  const creatorIdValueChecked = creatorId(creatorIdValue);
+  const followupId = creatorId(followupIdValue);
+  const input = objectInput(value, "Founder price");
+  const founderPrice = exactDecimal(input.founder_price, "Price from Founder", 10, null);
+  const nextFollowupAt = optionalTime(input.next_followup_at, "Next follow-up");
+  if (!nextFollowupAt) throw new CreatorError("Next follow-up date is required");
+  const current = checkDb(await db.from("influencer_followups")
+    .select("id, influencer_id, quoted_price, contacted_at, created_at, price_history")
+    .eq("id", followupId)
+    .eq("influencer_id", creatorIdValueChecked)
+    .maybeSingle(), "negotiation");
+  if (!current.data) throw new CreatorError("Follow-up not found", 404);
+  const history = appendPriceHistory(current.data, "Founder", founderPrice);
+  const result = checkDb(await db.from("influencer_followups")
+    .update({ founder_price: founderPrice, next_followup_at: nextFollowupAt, price_history: history })
+    .eq("id", followupId)
+    .eq("influencer_id", creatorIdValueChecked)
+    .select("id, influencer_id, founder_price, next_followup_at, price_history")
+    .maybeSingle(), "negotiation");
+  if (!result.data) throw new CreatorError("Follow-up not found", 404);
+  return { ...result.data, founder_price: result.data.founder_price === null ? null : String(result.data.founder_price) };
+}
+
+async function listTeamNegotiations(db) {
+  const followupResult = checkDb(await db.from("influencer_followups")
+    .select("id, influencer_id, topic_discussed, quoted_price, founder_price, next_followup_at, contacted_at, created_at, price_history, final_price, finalized_at, status")
+    .eq("status", "pending")
+    .not("founder_price", "is", null)
+    .order("created_at", { ascending: false }), "negotiation");
+  const followups = (followupResult.data || []).filter(followup => latestPriceHistoryEntry(followup)?.party === "Founder");
+  const creatorIds = [...new Set(followups.map(followup => followup.influencer_id))];
+  if (!creatorIds.length) return [];
+  const creatorResult = checkDb(await db.from("influencers")
+    .select("id, name, instagram_username, instagram_profile_url")
+    .in("id", creatorIds), "negotiation");
+  const creators = new Map((creatorResult.data || []).map(creator => [creator.id, creator]));
+  return followups.flatMap(followup => {
+    const creator = creators.get(followup.influencer_id);
+    return creator ? [{
+      ...followup,
+      quoted_price: followup.quoted_price === null ? null : String(followup.quoted_price),
+      founder_price: followup.founder_price === null ? null : String(followup.founder_price),
+      price_history: seedPriceHistory(followup, priceHistory(followup.price_history)),
+      creator
+    }] : [];
+  });
+}
+
+async function respondToFounderOffer(db, creatorIdValue, followupIdValue, value) {
+  const influencerId = creatorId(creatorIdValue);
+  const followupId = creatorId(followupIdValue);
+  const input = objectInput(value, "Team negotiation response");
+  const action = text(input.action, "Team response", 20, true)?.toLowerCase();
+  if (!["accept", "decline", "negotiate"].includes(action)) throw new CreatorError("Team response must be Accept, Decline, or Negotiate");
+  const current = checkDb(await db.from("influencer_followups")
+    .select("id, influencer_id, topic_discussed, quoted_price, founder_price, contacted_at, created_at, price_history, status")
+    .eq("id", followupId)
+    .eq("influencer_id", influencerId)
+    .maybeSingle(), "negotiation");
+  if (!current.data) throw new CreatorError("Follow-up not found", 404);
+  if (current.data.status !== "pending" || latestPriceHistoryEntry(current.data)?.party !== "Founder") {
+    throw new CreatorError("This founder offer has already been handled", 409);
+  }
+  const now = new Date().toISOString();
+  let followupPatch;
+  let creatorPatch;
+  if (action === "accept") {
+    followupPatch = { status: "completed", final_price: current.data.founder_price, finalized_at: now };
+    creatorPatch = { quotation_status: "accepted", quotation_status_updated_at: now };
+  } else if (action === "decline") {
+    followupPatch = { status: "completed" };
+    creatorPatch = { quotation_status: "declined", quotation_status_updated_at: now };
+  } else {
+    const creatorPrice = exactDecimal(input.creator_price, "Creator counter-price", 10, null);
+    if (creatorPrice === null) throw new CreatorError("Creator counter-price is required to negotiate");
+    followupPatch = {
+      quoted_price: creatorPrice,
+      price_history: appendPriceHistory(current.data, "Creator", creatorPrice)
+    };
+    creatorPatch = { quotation_status: "negotiating", quotation_status_updated_at: now };
+  }
+  const updatedFollowup = checkDb(await db.from("influencer_followups")
+    .update(followupPatch)
+    .eq("id", followupId)
+    .eq("influencer_id", influencerId)
+    .select("id, influencer_id, quoted_price, founder_price, next_followup_at, price_history, final_price, finalized_at, status")
+    .maybeSingle(), "negotiation");
+  const updatedCreator = checkDb(await db.from("influencers")
+    .update(creatorPatch)
+    .eq("id", influencerId)
+    .select("id, quotation_status, quotation_status_updated_at")
+    .maybeSingle(), "quotation");
+  if (!updatedFollowup.data || !updatedCreator.data) throw new CreatorError("Creator not found", 404);
+  return {
+    followup: {
+      ...updatedFollowup.data,
+      quoted_price: updatedFollowup.data.quoted_price === null ? null : String(updatedFollowup.data.quoted_price),
+      founder_price: updatedFollowup.data.founder_price === null ? null : String(updatedFollowup.data.founder_price),
+      final_price: updatedFollowup.data.final_price === null ? null : String(updatedFollowup.data.final_price)
+    },
+    creator: updatedCreator.data
+  };
+}
+
+async function listFollowups(db, id, query = {}) {
+  creatorId(id);
+  const { offset, limit } = pageOptions(query);
+  const result = checkDb(await db.rpc("list_influencer_followups_page", { p_influencer_id: id, p_offset: offset, p_limit: limit }), "list");
+  return result.data;
+}
+
+async function addFollowup(db, id, value) {
+  creatorId(id);
+  const followup = normalizeFollowup(value);
+  if (!followup) throw new CreatorError("Follow-up details are required");
+  const priceHistory = followup.quoted_price === null ? [] : [{
+    party: "Creator",
+    amount: followup.quoted_price,
+    at: followup.contacted_at || new Date().toISOString()
+  }];
+  const result = checkDb(await db.from("influencer_followups").insert({ influencer_id: id, ...followup, price_history: priceHistory })
+    .select("id, influencer_id, created_at").single(), "followup");
+  return { ...followup, ...result.data };
+}
+
+async function deleteFollowup(db, creatorIdValue, followupIdValue) {
+  const influencerId = creatorId(creatorIdValue);
+  const followupId = creatorId(followupIdValue);
+  const result = checkDb(await db.from("influencer_followups")
+    .delete()
+    .eq("id", followupId)
+    .eq("influencer_id", influencerId)
+    .select("id, influencer_id")
+    .maybeSingle(), "delete");
+  if (!result.data) throw new CreatorError("Follow-up not found", 404);
+  return result.data;
+}
+
+module.exports = { prepareAdRightsInvoices, getCreatorAdRightsInvoice, CreatorError, normalizeProfile, normalizeFollowup, normalizeApproach, normalizeApproachCommunicationFiles, normalizeCreatorWorkflowNegotiation, normalizeCreatorExecution, normalizeCreatorPayment, normalizePaymentAdRights, normalizeAcceptedDetails, createCreator, listCreators, listDispatchProducts, getCreator, findCreatorByInstagramUsername, updateCreator, updateCreatorApproach, updateCreatorWorkflowNegotiation, confirmCreatorWorkflowNegotiation, rejectCreatorWorkflowNegotiation, updateCreatorExecution, updateCreatorPayment, getCreatorPaymentDocumentPath, getCreatorExecutionContractPath, getCreatorApproachCommunicationFilePath, getFounderApprovalCount, deleteCreator, getCreatorMetrics, updateCreatorMetrics, acceptedDetailsAvailable, updateAcceptedCreatorDetails, quotationStatusAvailable, updateCreatorQuotationStatus, founderPriceAvailable, teamNegotiationAvailable, updateFollowupFounderPrice, listTeamNegotiations, respondToFounderOffer, listFollowups, addFollowup, deleteFollowup };
