@@ -1,5 +1,10 @@
 ﻿# Glasafe Ops Worklog
 
+## 2026-11-03 - Apply product mappings and reconcile local changes
+- What: Added 14 product mappings to GLASAFE OPS with prices left NULL, after making `db_price` nullable. Reconciled the local Creator Execution picker and Founder Products purple-grouping changes onto current `main`.
+- Files: `backend/sql/add_product_map_new_products.sql`, `backend/services/influencerCore.js`, `frontend/founder-dashboard.html`, `docs/PRODUCT_MAPPING.md`, `PROJECT_BRAIN.md`, `docs/WORKLOG.md`
+- Verification: Confirmed `public.product_map_items` on GLASAFE OPS (`srilfkxmkbpjkyryunvm`) before writing; KASA OPS was not modified. Verified 14 of 14 mappings with expected keys, names, quantities, categories, and NULL prices; no conflicts or missing rows. A read-only order scan found four matching Shopify orders (two each for GLS-BG-001 and GLS-SS-003), none delivered yet; the other 12 SKUs had no matching Shopify order lines. Cached completed months currently run through October 2026; November is live. Reviewed the missing-price picker guard and purple suffix grouping. Local code changes remain undeployed. No tests run.
+- Commit(s): pending in working tree
 ## 2026-11-02 - Set productivity adjustment to 30 minutes
 - What: Set the qualifying agent login-detail upload adjustment to 30 minutes (1,800 seconds). Existing stored rows are not retroactively changed.
 - Files: `backend/scripts/sync.js`, `docs/WORKLOG.md`

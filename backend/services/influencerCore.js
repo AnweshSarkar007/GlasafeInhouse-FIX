@@ -540,6 +540,7 @@ async function listDispatchProducts(db) {
   const namesByKey = new Map();
   for (const row of result.data || []) {
     const name = typeof row?.component_name === "string" ? row.component_name.trim() : "";
+    if (row?.db_price === null || row?.db_price === undefined || String(row.db_price).trim() === "") continue;
     const price = Number(row?.db_price);
     if (name && Number.isFinite(price) && price >= 0 && !namesByKey.has(name.toLocaleLowerCase())) {
       namesByKey.set(name.toLocaleLowerCase(), { component_name: name, db_price: price.toFixed(2) });
