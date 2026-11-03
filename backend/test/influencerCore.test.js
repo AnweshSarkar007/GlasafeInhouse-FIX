@@ -1,6 +1,6 @@
 const test = require("node:test");
 const assert = require("node:assert/strict");
-const { normalizeProfile, normalizeFollowup, normalizeApproach, normalizeApproachCommunicationFiles, normalizeCreatorWorkflowNegotiation, normalizeCreatorExecution, normalizePaymentAdRights, normalizeAcceptedDetails, createCreator, listCreators, updateCreatorApproach, updateCreatorWorkflowNegotiation, confirmCreatorWorkflowNegotiation, updateCreatorPayment, updateFollowupFounderPrice, deleteFollowup } = require("../services/influencerCore");
+const { normalizeProfile, normalizeFollowup, normalizeApproach, normalizeApproachCommunicationFiles, normalizeCreatorWorkflowNegotiation, normalizeCreatorExecution, normalizePaymentAdRights, normalizeAcceptedDetails, createCreator, listCreators, getCreatorHistory, updateCreatorApproach, updateCreatorWorkflowNegotiation, confirmCreatorWorkflowNegotiation, updateCreatorPayment, updateFollowupFounderPrice, deleteFollowup } = require("../services/influencerCore");
 
 test("profile inputs are normalized to the two-table schema without accepting client-owned columns", () => {
   const profile = normalizeProfile({
@@ -18,6 +18,35 @@ test("profile inputs are normalized to the two-table schema without accepting cl
   assert.deepEqual(profile.content_categories, ["Beauty", "Lifestyle"]);
   assert.equal("id" in profile, false);
   assert.equal("created_at" in profile, false);
+});
+
+test("creator history groups repeat campaigns and totals paid videos and AD Rights", async () => {
+  const db = {
+    from(table) {
+      assert.equal(table, "influencers");
+      return {
+        select() { return this; },
+        eq(column, value) { assert.equal(column, "instagram_username"); assert.equal(value, "aanya_style"); return this; },
+        async order(column, options) {
+          assert.equal(column, "created_at");
+          assert.deepEqual(options, { ascending: false });
+          return { data: [
+            { id: "campaign-2", instagram_username: "aanya_style", payment_invoice_path: "invoice.pdf", first_quote: { videos: [{}, {}] }, accepted_quotation_price: "3500.00", payment_ad_rights: "100*12=1200;250*2=500", ad_rights_total: "1700.00" },
+            { id: "campaign-1", instagram_username: "aanya_style", payment_invoice_path: null, first_quote: { videos: [{}] }, quotation: "2000.00", payment_ad_rights: "50*2=100", ad_rights_total: "100.00" }
+          ], error: null };
+        }
+      };
+    }
+  };
+  const history = await getCreatorHistory(db, "@Aanya_Style");
+  assert.equal(history.total_records, 2);
+  assert.equal(history.paid_records, 1);
+  assert.equal(history.total_paid_video_count, 2);
+  assert.equal(history.total_paid_video_amount, "3500.00");
+  assert.equal(history.total_paid_ad_rights_amount, "1700.00");
+  assert.equal(history.total_paid_amount, "5200.00");
+  assert.equal(history.records[0].paid_ad_rights_amount, "1700.00");
+  assert.equal(history.records[1].paid_video_count, 0);
 });
 
 test("follow-up inputs preserve exact price and timezone-aware timestamps", () => {
@@ -39,16 +68,9 @@ test("Approach data is normalized and saved with server-calculated quote totals"
       assert.equal(table, "influencers");
       return {
         update(payload) { updatePayload = payload; return this; },
-        eq() { return this; }, is() { return this; }, or() { return this; },
+        eq() { return this; }, is() { return this; },
         select() { return this; },
-        async maybeSingle() {
-          return {
-            data: updatePayload
-              ? { id: creatorId, ...updatePayload }
-              : { id: creatorId, quotation_status: null, approach_completed: true },
-            error: null
-          };
-        }
+        async maybeSingle() { return { data: { id: creatorId, ...updatePayload }, error: null }; }
       };
     }
   };
@@ -393,7 +415,7 @@ test("creator lists use the requested team scope while all remains available for
     { name: "list_influencers_page_by_team", params: { p_offset: 0, p_limit: 50, p_team: "MARKETING" } },
     { name: "list_influencers_page", params: { p_offset: 0, p_limit: 50 } }
   ]);
-  await assert.rejects(() => listCreators(db, { team: "other" }), /social or marketing/);
+  await assert.rejects(() => listCreators(db, { team: "other" }), /social or performance/);
 });
 
 test("dispatch products return unique non-empty component names", async () => {

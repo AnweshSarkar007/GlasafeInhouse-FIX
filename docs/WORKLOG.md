@@ -1,28 +1,34 @@
-﻿# Glasafe Ops Worklog
+# Glasafe Ops Worklog
 
-## 2026-11-03 - Map engineering improvement plan
-- What: Added a codebase system map and phased improvement plan for Supabase Postgres, backend engineering, API contract testing, and 100–200-user k6 testing. Added paired reusable backend, Schemathesis, and k6 specialist roles and expanded the Postgres role.
-- Files: `docs/ENGINEERING_REVIEW.md`, `AGENTS.md`, `PROJECT_BRAIN.md`, `.agents/agents/`, `.claude/agents/`, `docs/WORKLOG.md`
-- Verification: Source inventory found 11 HTML pages, 16 backend services, 68 `.sql` files, 23 test files, and 146 Express route registrations in a 7,579-line `backend/server.js`; no tracked OpenAPI, Schemathesis, k6, or CI workflow files were found. Read-only GLASAFE advisor and metadata checks found `public.chat_messages` RLS disabled with anon/authenticated SELECT/INSERT/UPDATE/DELETE grants. `refresh_report_order_facts` is SECURITY DEFINER, has default-NULL arguments and no fixed search_path, and is executable by anon/authenticated; its checked-in function body truncates/rebuilds the full facts table when all args are NULL. Static review also confirmed no accepted-status guard in the Approach update and found up to 50/51 memory-buffered uploads capped at 20 MB each. Other advisor items: 21 mutable-search-path function warnings; 7 unindexed foreign keys; 1 duplicate-index warning; 92 unused-index notices. No live changes, API fuzzing, load test, or application tests run.
+## 2026-11-03 - Split Instagram Creator view and edit permissions
+- What: Added separate Creator View Access and Creator Edit Access handling across employee auth, User Management, Creator page controls, and creator API routes. Existing `instagram_creator_access` remains a compatibility fallback; SQL is being applied manually by the user and was not executed by the agent.
+- Files: `backend/services/authCore.js`, `backend/server.js`, `frontend/influencer-followup.html`, `frontend/users.html`, `CLAUDE.md`, `PROJECT_BRAIN.md`, `docs/WORKLOG.md`
+- Verification: focused API/frontend/navigation tests passed (69 passed, 5 skipped); syntax checks and `git diff --check` passed. SQL was not executed by the agent.
 - Commit(s): pending in working tree
 
-## 2026-11-03 - Harden chat/RPC access and creator uploads
-- What: On GLASAFE OPS, enabled RLS on `public.chat_messages`, revoked all direct table privileges from `PUBLIC`, `anon`, and `authenticated`, and preserved service-role CRUD. Restricted `refresh_report_order_facts` to `service_role` and pinned its `search_path` to `pg_catalog, public`. Locally, Approach persistence now checks accepted status (preserving completed Approach records with NULL/negotiating status as the existing UI does), and Execution/Payment/Approach uploads spool to temporary disk and upload one file at a time while retaining existing file limits.
-- Files: `backend/sql/harden_chat_and_report_refresh_access.sql`, `backend/services/influencerCore.js`, `backend/server.js`, `backend/test/influencerCore.test.js`, `PROJECT_BRAIN.md`, `docs/ENGINEERING_REVIEW.md`, `docs/WORKLOG.md`
-- Verification: GLASAFE postflight confirmed RLS on `chat_messages`; anon/authenticated CRUD and RPC execution are false; service-role CRUD and RPC execution remain true; RPC `search_path` is `pg_catalog, public`. Security advisor no longer reports disabled RLS or client-executable refresh RPC. Ten other mutable-search-path `SECURITY DEFINER` functions were found to be service-role-only and left unchanged pending per-function search-path review. `node --check` passed for the server and creator service; `git diff --check` passed. No application tests, API fuzzing, or load test run.
-- Rollout: Database changes are live on GLASAFE OPS. Local Approach and upload changes are not deployed; pushing to `origin/main` remains a human decision.
+## 2026-11-03 - Move creator history to Name popup control
+- What: Replaced the inline History pill with a small downward-triangle button beside the creator name. Clicking it opens the existing history popup with the same summary cards and full campaign table; the Instagram username remains a plain identifier.
+- Files: `frontend/influencer-followup.html`, `backend/test/influencerFrontend.test.js`, `PROJECT_BRAIN.md`, `docs/WORKLOG.md`
+- Verification: Creator frontend tests passed (57 passed, 5 skipped); `git diff --check` pending.
 - Commit(s): pending in working tree
 
-## 2026-11-03 - Apply product mappings and reconcile local changes
-- What: Added 14 product mappings to GLASAFE OPS with prices left NULL, after making `db_price` nullable. Reconciled the local Creator Execution picker and Founder Products purple-grouping changes onto current `main`.
-- Files: `backend/sql/add_product_map_new_products.sql`, `backend/services/influencerCore.js`, `frontend/founder-dashboard.html`, `docs/PRODUCT_MAPPING.md`, `PROJECT_BRAIN.md`, `docs/WORKLOG.md`
-- Verification: Confirmed `public.product_map_items` on GLASAFE OPS (`srilfkxmkbpjkyryunvm`) before writing; KASA OPS was not modified. Verified 14 of 14 mappings with expected keys, names, quantities, categories, and NULL prices; no conflicts or missing rows. A read-only order scan found four matching Shopify orders (two each for GLS-BG-001 and GLS-SS-003), none delivered yet; the other 12 SKUs had no matching Shopify order lines. Cached completed months currently run through October 2026; November is live. Reviewed the missing-price picker guard and purple suffix grouping. Local code changes remain undeployed. No tests run.
+## 2026-11-03 - Make explicit Creator Edit=false authoritative
+- What: Fixed the rollout compatibility fallback so an explicit new Edit Access value of false is not overridden by the legacy `instagram_creator_access` flag. View-only users now remain read-only after the new SQL columns are present.
+- Files: `backend/services/authCore.js`, `backend/server.js`, `frontend/influencer-followup.html`, `frontend/users.html`, `frontend/js/premium-ux.js`, `backend/test/influencerApi.test.js`, `docs/WORKLOG.md`
+- Verification: focused API/frontend/navigation tests passed (69 passed, 5 skipped); syntax checks and `git diff --check` passed.
 - Commit(s): pending in working tree
-## 2026-11-02 - Set productivity adjustment to 30 minutes
-- What: Set the qualifying agent login-detail upload adjustment to 30 minutes (1,800 seconds). Existing stored rows are not retroactively changed.
-- Files: `backend/scripts/sync.js`, `docs/WORKLOG.md`
-- Verification: Source inspection confirmed the constant and success/error messages use the 30-minute/1,800-second adjustment. No live row was modified.
-- Commit(s): 20261102-01
+
+## 2026-11-02 - Hide Instagram navigation from unauthorized users
+- What: Instagram navigation and page access now use the same rule: ADMIN users or employees with Instagram Creator Access can see and open the Instagram workspace; other users do not see the icon and are redirected if they request the page directly.
+- Files: `backend/server.js`, `frontend/js/premium-ux.js`, `backend/test/influencerFrontend.test.js`, `backend/test/premiumUxNavigation.test.js`, `CLAUDE.md`, `PROJECT_BRAIN.md`, `docs/WORKLOG.md`
+- Verification: focused navigation/auth tests passed (56 passed, 0 failed, 5 skipped); full `npm test` passed with 172 tests passing, 0 failing, and 7 skipped; syntax checks and `git diff --check` passed.
+- Commit(s): pending in working tree
+
+## 2026-11-02 - Keep the shared Glasafe logo visible
+- What: Scoped the Upload navigation permission selector to `.app-nav__links`, preventing it from hiding the shared Glasafe logo link, which intentionally also points to `/index.html`.
+- Files: `frontend/js/premium-ux.js`, `backend/test/premiumUxNavigation.test.js`, `docs/WORKLOG.md`
+- Verification: logo/navigation regression test passed; full `npm test` passed with 173 tests passing, 0 failing, and 7 skipped; syntax and diff checks passed.
+- Commit(s): pending in working tree
 
 ## 2026-11-02 - Make Instagram Creator Access exclusive for non-admins
 - What: Non-admin users with Instagram Creator Access now see only the Instagram Creator tab and are server-redirected away from all other protected pages, while ADMIN users retain all pages and existing permissions.
@@ -3018,4 +3024,83 @@ Append-only, newest entry first. Per `CLAUDE.md`'s Worklog protocol: after each 
 - What: Successful Execution saves now close the Execution dialog and automatically open the Payment dialog for that creator.
 - Files: `frontend/influencer-followup.html`, `backend/test/influencerFrontend.test.js`, `PROJECT_BRAIN.md`, `docs/WORKLOG.md`
 - Verification: focused Execution/Payment tests, `node --check server.js`, and `git diff --check` passed.
+- Commit(s): pending in working tree
+
+## 2026-11-02 - Support repeat Instagram campaigns and creator history
+- What: Repeat Instagram usernames now auto-mark Previously worked with us as Yes while preserving a fresh campaign form and new Supabase record. Creator List usernames open cross-campaign history with paid campaign/video totals, quoted and payment AD Rights, recorded spend, and total paid amount. Added the manual index migration needed for existing projects that still have the old unique username index.
+- Files: `frontend/influencer-followup.html`, `backend/server.js`, `backend/services/influencerCore.js`, `backend/sql/create_influencer_tables.sql`, `backend/sql/allow_repeat_influencer_campaigns.sql.tmp`, `backend/test/influencerFrontend.test.js`, `backend/test/influencerCore.test.js`, `CLAUDE.md`, `PROJECT_BRAIN.md`, `docs/WORKLOG.md`
+- Verification: focused core/frontend tests passed (74 passed, 5 skipped), `git diff --check` passed. The Supabase migration was not applied by the agent.
+- Commit(s): pending in working tree
+
+## 2026-11-02 - Keep repeat campaigns pending approval
+- What: Creator List Decision Status no longer inherits Accepted for a repeat campaign from a legacy `approach_completed` flag. Repeat campaigns remain visible with fresh Accept and Reject actions until their own quotation decision is saved.
+- Files: `frontend/influencer-followup.html`, `backend/test/influencerFrontend.test.js`, `docs/WORKLOG.md`
+- Verification: creator/core test run passed (75 passed, 5 skipped); syntax checks and `git diff --check` passed.
+- Commit(s): pending in working tree
+
+## 2026-11-02 - Autofill prior creator profile on repeat save
+- What: When a prior Instagram username is detected, Add Creator now loads the saved profile fields into the new-campaign form without switching to edit mode. Duplicate-index errors now point to the manual repeat-campaign migration, which also enforces a false default for new Approach status.
+- Files: `frontend/influencer-followup.html`, `backend/services/influencerCore.js`, `backend/sql/allow_repeat_influencer_campaigns.sql.tmp`, `backend/test/influencerFrontend.test.js`, `docs/WORKLOG.md`
+- Verification: focused repeat-campaign tests passed; syntax checks and `git diff --check` passed. Live Supabase SQL was not applied.
+- Commit(s): pending in working tree
+
+## 2026-11-02 - Protect influencer history route ordering
+- What: Confirmed the history endpoint is registered before `/api/influencers/:id` and added a regression assertion. “Invalid creator ID” on the history dialog indicates a stale backend process or deployment serving the old route map.
+- Files: `backend/test/influencerFrontend.test.js`, `docs/WORKLOG.md`
+- Verification: focused history/page tests passed (2/2); syntax and diff checks passed.
+- Commit(s): pending in working tree
+
+## 2026-11-03 - Rename creator Marketing team to Performance
+- What: Renamed the creator-team UI labels from Marketing to Performance across Creator List, Team Dashboard, Add Creator, and preview text. Existing internal `MARKETING` Supabase values and filter slugs remain unchanged for compatibility.
+- Files: `frontend/influencer-followup.html`, `backend/services/influencerCore.js`, `backend/test/influencerCore.test.js`, `backend/test/influencerFrontend.test.js`, `README.md`, `CLAUDE.md`, `PROJECT_BRAIN.md`, `docs/WORKLOG.md`
+- Verification: pending focused team-label tests and `git diff --check`.
+- Commit(s): pending in working tree
+
+## 2026-11-03 - Format payment AD Rights in influencer history
+- What: Payment AD Rights entries in Influencer History now display one semicolon-delimited entry per line without changing the stored Supabase value.
+- Files: `frontend/influencer-followup.html`, `backend/test/influencerFrontend.test.js`, `docs/WORKLOG.md`
+- Verification: focused history test passed; syntax and `git diff --check` passed.
+- Commit(s): pending in working tree
+
+## 2026-11-03 - Fix later Negotiation quotation acceptance
+- What: Accepting a pending later quotation now submits that round's price as the negotiated rate instead of retaining the previous higher rate. Disabled Accept buttons also explain whether a price is missing, above the closing rate, or already renegotiated.
+- Files: `frontend/influencer-followup.html`, `backend/test/influencerFrontend.test.js`, `docs/WORKLOG.md`
+- Verification: later-quotation acceptance test passed; syntax and `git diff --check` passed.
+- Commit(s): pending in working tree
+## 2026-11-03 - Export filtered Creator List to CSV
+- What: Added an Export CSV button to Creator List. It exports the currently filtered creator profiles with profile, assignment, metrics, decision, and workflow-stage fields, including Excel-compatible escaping and UTF-8 encoding. No backend or SQL changes were needed.
+- Files: `frontend/influencer-followup.html`, `backend/test/influencerFrontend.test.js`, `PROJECT_BRAIN.md`, `docs/WORKLOG.md`
+- Verification: pending focused Creator List export test, syntax checks, and `git diff --check`.
+- Commit(s): pending in working tree
+
+## 2026-11-03 - Link granular Instagram Creator permissions
+- What: Wired the five manually-created `employee_users` stage permissions through Supabase employee reads, JWT user data, User Management controls/table columns, frontend workflow controls, and server-side write guards. Add Creator continues to use View + Edit; Decision, Approach, Negotiation, Execution, and Payment are independent stage permissions. Completed stages remain readable but open read-only when their stage write permission is absent.
+- Files: `backend/services/authCore.js`, `backend/server.js`, `frontend/users.html`, `frontend/influencer-followup.html`, `backend/test/influencerApi.test.js`, `backend/test/influencerFrontend.test.js`, `CLAUDE.md`, `PROJECT_BRAIN.md`, `docs/WORKLOG.md`
+- Rollout: The user reports the five Supabase columns are already applied. No SQL or live database changes were executed by the agent.
+- Verification: focused API/frontend permission tests passed; the full Creator API/frontend/navigation regression passed (70 passed, 5 skipped), plus `node --check server.js`, `node --check services/authCore.js`, and `git diff --check`.
+- Commit(s): pending in working tree
+
+## 2026-11-03 - Repair User Management responsive layout
+- What: Updated the User Management table widths for all 25 columns, kept the table inside its horizontal scroll container on desktop, and added a stacked card layout for mobile widths. The employee permission dialog was widened slightly so the seven Creator permission controls do not feel cramped.
+- Files: `frontend/users.html`, `docs/WORKLOG.md`
+- Verification: inline User Management script parsed successfully, local server returned the protected page route, and `git diff --check` passed.
+- Commit(s): pending in working tree
+
+## 2026-11-03 - Freeze User Management employee names
+- What: Made the Employee Name header and cells sticky at the left edge of the desktop/tablet table while the remaining permission and action columns scroll horizontally. Pinned cells have opaque backgrounds, layered above scrolling cells, and a subtle separator shadow; mobile cards keep their normal flow.
+- Files: `frontend/users.html`, `docs/WORKLOG.md`
+- Verification: inline User Management script parsed successfully and `git diff --check` passed.
+- Commit(s): pending in working tree
+
+## 2026-11-03 - Add fixed User Management scrolling and pagination
+- What: Added a fixed bottom control bar with a synchronized horizontal scrollbar and Left/Right buttons for the desktop/tablet employee table. User Management now renders 10 employees per page with visible range, page count, Previous, and Next controls; edits and status changes preserve the current page, while newly created employees return to page 1. Mobile cards remain paginated and hide horizontal controls when there is no overflow.
+- Files: `frontend/users.html`, `docs/WORKLOG.md`
+- Verification: inline User Management script parsed successfully; `git diff --check` passed. Boundary verification for 0, 1, 10, 11, and 25 employees was attempted with a jsdom harness but did not produce a usable result, so browser verification remains recommended.
+- Rollout: No backend, API, or database changes were made.
+- Commit(s): pending in working tree
+
+## 2026-11-03 - Hide duplicate User Management table scrollbar
+- What: Hid the native horizontal scrollbar on the employee table container while preserving its scrollable `scrollLeft`, leaving the fixed bottom scrollbar as the only visible horizontal scroller.
+- Files: `frontend/users.html`, `docs/WORKLOG.md`
+- Verification: `git diff --check` passed.
 - Commit(s): pending in working tree

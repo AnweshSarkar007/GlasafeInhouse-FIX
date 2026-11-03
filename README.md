@@ -25,7 +25,7 @@ The creator form supports:
 - Creator Handled By, selected from active employees.
 - Creator Name.
 - Instagram Profile URL and Instagram Username.
-- Creator Team: `SOCIAL` or `MARKETING`.
+- Creator Team: Social or Performance in the UI; existing Supabase values remain `SOCIAL` or `MARKETING` for compatibility.
 - Contact Number and Email.
 - Optional Manager Contact Number and Manager Email.
 - Content Category: Lifestyle, Fashion & Beauty, Travel, Fitness & Wellness, Food, or Family & Parenting.
@@ -47,7 +47,7 @@ The clean list shows:
 - Edit action.
 - Download Forms action, which opens a creator-specific print preview containing the profile, all workflow forms, and follow-up history; the browser can print or save it as PDF.
 
-Stage controls start as red crossed circles and become completed indicators as the corresponding stage is saved. Creator data rows use 14px typography. The Creator List is global across Social and Marketing and paginated in pages of 10. The Social and Marketing Team Dashboard views use their corresponding team scope.
+Stage controls start as red crossed circles and become completed indicators as the corresponding stage is saved. Creator data rows use 14px typography. The Creator List is global across Social and Performance and paginated in pages of 10. The Social and Performance Team Dashboard views use their corresponding team scope.
 
 ### Workflow rules
 

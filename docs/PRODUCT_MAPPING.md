@@ -2,12 +2,6 @@
 
 `public.product_map_items` maps Shopify order SKUs to reportable product components. Its `category` field is the canonical category consumed by Founder Products; `component_name` retains the size and color variant used for SKU-level reporting.
 
-Each Shopify SKU belongs in `sku_code`; component rows use `component_sku_code`, `component_name`, and the number of component units in `quantity`. A bundle can have multiple component rows under one Shopify SKU. `db_price` supplies the Creator Execution product picker and its Product Cost calculation. A mapping with no price can still feed Founder Products, but it is omitted from the creator picker until a price is set.
-
-New mappings normally require no product-specific backend or report edits: Shopify sync already captures order line-item SKUs, Founder Products expands them through this table, and the Creator Execution picker reads its component names and prices. Productwise grouping removes recognized color suffixes in `frontend/founder-dashboard.html`; add a suffix there when a new color should be combined with its product family. When mappings change, refresh affected completed Founder Products months so their cached summaries are rebuilt.
-
-`db_price` must allow NULL so unknown prices stay out of the Creator Execution picker instead of being treated as zero. The 2026-11-03 live mapping update found this column was NOT NULL and changed it to nullable before inserting the new rows; the current schema must preserve that condition.
-
 ## Bottle category invariant
 
 All glass water bottle sizes belong to category `bottles`. Component names include both size and color so 550 ml and 750 ml sales remain distinguishable in SKU-level reporting:
