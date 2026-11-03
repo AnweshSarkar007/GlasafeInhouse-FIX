@@ -21,6 +21,7 @@ if (!process.env.SUPABASE_URL || !process.env.SUPABASE_SERVICE_ROLE_KEY || !proc
 
 const express = require("express");
 const multer = require("multer");
+const os = require("node:os");
 const csv = require("csv-parser");
 const { spawn } = require("child_process");
 const crypto = require("crypto");
@@ -99,12 +100,19 @@ const CREATOR_CONTRACT_KEY_PREFIX = "creator-execution-contracts";
 const CREATOR_PAYMENT_INVOICE_KEY_PREFIX = "creator-payment-invoices";
 const CREATOR_AD_RIGHTS_INVOICE_KEY_PREFIX = "creator-ad-rights-invoices";
 const CREATOR_APPROACH_COMMUNICATION_KEY_PREFIX = "creator-approach-communication";
+const creatorUploadTempStorage = multer.diskStorage({
+  destination: (_req, _file, callback) => callback(null, os.tmpdir()),
+  filename: (_req, _file, callback) => callback(null, `glasafe-creator-${crypto.randomUUID()}`)
+});
+async function cleanupCreatorTempUploads(files) {
+  await Promise.all((files || []).map(file => fs.promises.unlink(file.path).catch(() => {})));
+}
 const CREATOR_COMMUNICATION_ALLOWED_EXTENSIONS = new Set([
   ".jpg", ".jpeg", ".png", ".webp", ".gif", ".heic",
   ".pdf", ".doc", ".docx", ".xls", ".xlsx", ".csv", ".txt"
 ]);
 const creatorExecutionUpload = multer({
-  storage: multer.memoryStorage(),
+  storage: creatorUploadTempStorage,
   limits: { fileSize: 20 * 1024 * 1024 },
   fileFilter: (_req, file, callback) => {
     const extension = path.extname(file.originalname || "").toLowerCase();
@@ -116,7 +124,7 @@ const creatorExecutionUpload = multer({
   }
 });
 const creatorPaymentUpload = multer({
-  storage: multer.memoryStorage(),
+  storage: creatorUploadTempStorage,
   limits: { fileSize: 20 * 1024 * 1024, files: 51, fields: 20, parts: 71, fieldSize: 256 * 1024 },
   fileFilter: (_req, file, callback) => {
     if (!/^(?:invoice|ad_rights_invoice_[0-9a-f]{8}-[0-9a-f]{4}-[1-8][0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12})$/i.test(file.fieldname)) {
@@ -126,7 +134,7 @@ const creatorPaymentUpload = multer({
   }
 });
 const creatorApproachCommunicationUpload = multer({
-  storage: multer.memoryStorage(),
+  storage: creatorUploadTempStorage,
   limits: { files: 50, fileSize: 20 * 1024 * 1024 },
   fileFilter: (_req, file, callback) => {
     const extension = path.extname(file.originalname || "").toLowerCase();
@@ -410,6 +418,7 @@ app.patch("/api/influencers/:id", requireAuth, requireInstagramCreatorAccess, re
 app.patch("/api/influencers/:id/approach", requireAuth, requireInstagramCreatorAccess, requireCreatorWriteOrigin, (req, res) => {
   creatorApproachCommunicationUpload.array("communication_files", 50)(req, res, async uploadError => {
     if (uploadError) {
+      await cleanupCreatorTempUploads(req.files);
       return res.status(400).json({
         success: false,
         error: uploadError.code === "LIMIT_FILE_SIZE"
@@ -435,9 +444,10 @@ app.patch("/api/influencers/:id/approach", requireAuth, requireInstagramCreatorA
         return { id: crypto.randomUUID(), path: pathKey, file_name: file.originalname, content_type: file.mimetype || "application/octet-stream", size: file.size };
       });
       for (const [index, file] of (req.files || []).entries()) {
+        const fileBuffer = await fs.promises.readFile(file.path);
         const { error: storageError } = await supabase.storage
           .from(CREATOR_CONTRACT_BUCKET)
-          .upload(communicationFiles[index].path, file.buffer, {
+          .upload(communicationFiles[index].path, fileBuffer, {
             contentType: file.mimetype || "application/octet-stream",
             upsert: false
           });
@@ -454,6 +464,8 @@ app.patch("/api/influencers/:id/approach", requireAuth, requireInstagramCreatorA
     } catch (error) {
       if (uploadedPaths.length) await supabase.storage.from(CREATOR_CONTRACT_BUCKET).remove(uploadedPaths).catch(() => {});
       creatorApiError(res, error);
+    } finally {
+      await cleanupCreatorTempUploads(req.files);
     }
   });
 });
@@ -482,6 +494,7 @@ app.patch("/api/influencers/:id/negotiation/founder-rejection", requireAuth, req
 app.patch("/api/influencers/:id/execution", requireAuth, requireInstagramCreatorAccess, requireCreatorWriteOrigin, (req, res) => {
   creatorExecutionUpload.single("contract")(req, res, async uploadError => {
     if (uploadError) {
+      await cleanupCreatorTempUploads(req.file ? [req.file] : []);
       return res.status(400).json({
         success: false,
         error: uploadError.code === "LIMIT_FILE_SIZE"
@@ -501,9 +514,10 @@ app.patch("/api/influencers/:id/execution", requireAuth, requireInstagramCreator
 
       if (req.file) {
         contractPath = `${CREATOR_CONTRACT_KEY_PREFIX}/${crypto.randomUUID()}-${sanitizeAttachmentName(req.file.originalname)}`;
+        const contractBuffer = await fs.promises.readFile(req.file.path);
         const { error: storageError } = await supabase.storage
           .from(CREATOR_CONTRACT_BUCKET)
-          .upload(contractPath, req.file.buffer, {
+          .upload(contractPath, contractBuffer, {
             contentType: req.file.mimetype || "application/octet-stream",
             upsert: false
           });
@@ -526,6 +540,8 @@ app.patch("/api/influencers/:id/execution", requireAuth, requireInstagramCreator
     } catch (error) {
       if (contractPath) await supabase.storage.from(CREATOR_CONTRACT_BUCKET).remove([contractPath]).catch(() => {});
       creatorApiError(res, error);
+    } finally {
+      await cleanupCreatorTempUploads(req.file ? [req.file] : []);
     }
   });
 });
@@ -542,6 +558,7 @@ function paymentFileContentType(buffer) {
 app.patch("/api/influencers/:id/payment", requireAuth, requireInstagramCreatorAccess, requireCreatorWriteOrigin, (req, res) => {
   creatorPaymentUpload.any()(req, res, async uploadError => {
     if (uploadError) {
+      await cleanupCreatorTempUploads(req.files);
       return res.status(400).json({
         success: false,
         error: uploadError.code === "LIMIT_FILE_SIZE"
@@ -563,15 +580,16 @@ app.patch("/api/influencers/:id/payment", requireAuth, requireInstagramCreatorAc
         if (field !== "invoice" && req.body.ad_rights_invoice_version !== "1") throw new influencerCore.CreatorError("AD Rights invoice version 1 is required");
       }
       for (const file of req.files || []) {
+        const fileBuffer = await fs.promises.readFile(file.path);
         const fileName = sanitizeAttachmentName(file.originalname);
         const generalInvoice = file.fieldname.toLowerCase() === "invoice";
         const prefix = generalInvoice ? CREATOR_PAYMENT_INVOICE_KEY_PREFIX : CREATOR_AD_RIGHTS_INVOICE_KEY_PREFIX;
         const bucket = generalInvoice ? CREATOR_CONTRACT_BUCKET : CREATOR_AD_RIGHTS_BUCKET;
         const storagePath = `${prefix}/${crypto.randomUUID()}-${fileName}`;
-        const contentType = generalInvoice ? file.mimetype || "application/octet-stream" : paymentFileContentType(file.buffer);
+        const contentType = generalInvoice ? file.mimetype || "application/octet-stream" : paymentFileContentType(fileBuffer);
         const { error: storageError } = await supabase.storage
           .from(bucket)
-          .upload(storagePath, file.buffer, {
+          .upload(storagePath, fileBuffer, {
             contentType,
             upsert: false
           });
@@ -602,6 +620,8 @@ app.patch("/api/influencers/:id/payment", requireAuth, requireInstagramCreatorAc
         for (const [bucket, paths] of uploadedPaths) await supabase.storage.from(bucket).remove(paths).catch(() => {});
       }
       creatorApiError(res, error);
+    } finally {
+      await cleanupCreatorTempUploads(req.files);
     }
   });
 });

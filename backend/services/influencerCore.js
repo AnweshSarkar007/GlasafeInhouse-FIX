@@ -615,6 +615,16 @@ async function updateCreator(db, id, body) {
 
 async function updateCreatorApproach(db, id, value) {
   const creatorIdValue = creatorId(id);
+  const current = checkDb(await db.from("influencers")
+    .select("id, quotation_status, approach_completed")
+    .eq("id", creatorIdValue)
+    .maybeSingle(), "approach");
+  if (!current.data) throw new CreatorError("Creator not found", 404);
+  const status = String(current.data.quotation_status || "").trim().toLowerCase();
+  const legacyAccepted = ["", "negotiating"].includes(status) && current.data.approach_completed === true;
+  if (status !== "accepted" && !legacyAccepted) {
+    throw new CreatorError("Creator must be accepted before Approach can be saved", 409);
+  }
   const approach = normalizeApproach(value);
   const communicationFiles = normalizeApproachCommunicationFiles(value?.communication_files);
   const payload = {
@@ -632,9 +642,10 @@ async function updateCreatorApproach(db, id, value) {
   const result = checkDb(await db.from("influencers")
     .update(payload)
     .eq("id", creatorIdValue)
+    .or("quotation_status.eq.accepted,and(quotation_status.is.null,approach_completed.eq.true),and(quotation_status.eq.negotiating,approach_completed.eq.true)")
     .select(selectColumns.join(", "))
     .maybeSingle(), "approach");
-  if (!result.data) throw new CreatorError("Creator not found", 404);
+  if (!result.data) throw new CreatorError("Creator must be accepted before Approach can be saved", 409);
   return result.data;
 }
 

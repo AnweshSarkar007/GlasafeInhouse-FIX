@@ -1,5 +1,18 @@
 ﻿# Glasafe Ops Worklog
 
+## 2026-11-03 - Map engineering improvement plan
+- What: Added a codebase system map and phased improvement plan for Supabase Postgres, backend engineering, API contract testing, and 100–200-user k6 testing. Added paired reusable backend, Schemathesis, and k6 specialist roles and expanded the Postgres role.
+- Files: `docs/ENGINEERING_REVIEW.md`, `AGENTS.md`, `PROJECT_BRAIN.md`, `.agents/agents/`, `.claude/agents/`, `docs/WORKLOG.md`
+- Verification: Source inventory found 11 HTML pages, 16 backend services, 68 `.sql` files, 23 test files, and 146 Express route registrations in a 7,579-line `backend/server.js`; no tracked OpenAPI, Schemathesis, k6, or CI workflow files were found. Read-only GLASAFE advisor and metadata checks found `public.chat_messages` RLS disabled with anon/authenticated SELECT/INSERT/UPDATE/DELETE grants. `refresh_report_order_facts` is SECURITY DEFINER, has default-NULL arguments and no fixed search_path, and is executable by anon/authenticated; its checked-in function body truncates/rebuilds the full facts table when all args are NULL. Static review also confirmed no accepted-status guard in the Approach update and found up to 50/51 memory-buffered uploads capped at 20 MB each. Other advisor items: 21 mutable-search-path function warnings; 7 unindexed foreign keys; 1 duplicate-index warning; 92 unused-index notices. No live changes, API fuzzing, load test, or application tests run.
+- Commit(s): pending in working tree
+
+## 2026-11-03 - Harden chat/RPC access and creator uploads
+- What: On GLASAFE OPS, enabled RLS on `public.chat_messages`, revoked all direct table privileges from `PUBLIC`, `anon`, and `authenticated`, and preserved service-role CRUD. Restricted `refresh_report_order_facts` to `service_role` and pinned its `search_path` to `pg_catalog, public`. Locally, Approach persistence now checks accepted status (preserving completed Approach records with NULL/negotiating status as the existing UI does), and Execution/Payment/Approach uploads spool to temporary disk and upload one file at a time while retaining existing file limits.
+- Files: `backend/sql/harden_chat_and_report_refresh_access.sql`, `backend/services/influencerCore.js`, `backend/server.js`, `backend/test/influencerCore.test.js`, `PROJECT_BRAIN.md`, `docs/ENGINEERING_REVIEW.md`, `docs/WORKLOG.md`
+- Verification: GLASAFE postflight confirmed RLS on `chat_messages`; anon/authenticated CRUD and RPC execution are false; service-role CRUD and RPC execution remain true; RPC `search_path` is `pg_catalog, public`. Security advisor no longer reports disabled RLS or client-executable refresh RPC. Ten other mutable-search-path `SECURITY DEFINER` functions were found to be service-role-only and left unchanged pending per-function search-path review. `node --check` passed for the server and creator service; `git diff --check` passed. No application tests, API fuzzing, or load test run.
+- Rollout: Database changes are live on GLASAFE OPS. Local Approach and upload changes are not deployed; pushing to `origin/main` remains a human decision.
+- Commit(s): pending in working tree
+
 ## 2026-11-03 - Apply product mappings and reconcile local changes
 - What: Added 14 product mappings to GLASAFE OPS with prices left NULL, after making `db_price` nullable. Reconciled the local Creator Execution picker and Founder Products purple-grouping changes onto current `main`.
 - Files: `backend/sql/add_product_map_new_products.sql`, `backend/services/influencerCore.js`, `frontend/founder-dashboard.html`, `docs/PRODUCT_MAPPING.md`, `PROJECT_BRAIN.md`, `docs/WORKLOG.md`

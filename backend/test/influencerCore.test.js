@@ -39,9 +39,16 @@ test("Approach data is normalized and saved with server-calculated quote totals"
       assert.equal(table, "influencers");
       return {
         update(payload) { updatePayload = payload; return this; },
-        eq() { return this; }, is() { return this; },
+        eq() { return this; }, is() { return this; }, or() { return this; },
         select() { return this; },
-        async maybeSingle() { return { data: { id: creatorId, ...updatePayload }, error: null }; }
+        async maybeSingle() {
+          return {
+            data: updatePayload
+              ? { id: creatorId, ...updatePayload }
+              : { id: creatorId, quotation_status: null, approach_completed: true },
+            error: null
+          };
+        }
       };
     }
   };
