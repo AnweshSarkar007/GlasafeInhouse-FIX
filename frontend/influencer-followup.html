@@ -690,6 +690,28 @@
     .creator-list-summary-table th:nth-child(10), .creator-list-summary-table td:nth-child(10) { border-left: 1px solid var(--creator-border); }
     .creator-list-summary-name { color: var(--creator-foreground); font-weight: 800; text-decoration: none; }
     .creator-list-summary-name:hover { color: #6d28d9; text-decoration: underline; text-underline-offset: 2px; }
+    .creator-list-summary-username { padding: 0; border: 0; background: none; color: #6d28d9; cursor: pointer; font: inherit; font-weight: 800; text-decoration: underline; text-underline-offset: 2px; }
+    .creator-list-summary-username:hover { color: #4c1d95; }
+    .creator-list-summary-username:focus-visible { outline: 3px solid var(--creator-ring); outline-offset: 3px; border-radius: 3px; }
+    .creator-list-summary-name-wrap { display: inline-flex; align-items: center; gap: 4px; max-width: 100%; line-height: 1.2; vertical-align: middle; }
+    .creator-history-toggle, .creator-history-toggle:hover, .creator-history-toggle:active { display: inline-flex; align-items: center; justify-content: center; width: 16px; height: 16px; flex: 0 0 16px; margin: 0; padding: 0; border: 0; outline: 0; background: transparent !important; box-shadow: none; cursor: pointer; position: relative; vertical-align: middle; appearance: none; -webkit-appearance: none; }
+    .creator-history-toggle::after { content: ""; position: absolute; top: 50%; left: 2px; transform: translateY(-50%); border-left: 6px solid transparent; border-right: 6px solid transparent; border-top: 7px solid #000; }
+    .creator-history-toggle:hover::after { border-top-color: #4c1d95; }
+    .creator-history-toggle:focus-visible { outline: 3px solid var(--creator-ring); outline-offset: 2px; border-radius: 3px; }
+    .creator-history-dialog-body { display: grid; gap: 14px; padding: 20px 30px 30px; }
+    .creator-history-summary { display: grid; grid-template-columns: repeat(5, minmax(0, 1fr)); gap: 8px; }
+    .creator-history-summary-card { min-width: 0; padding: 12px; border: 1px solid var(--creator-border); border-radius: 10px; background: #fafafa; }
+    .creator-history-summary-card span { display: block; color: var(--creator-muted); font-size: 11px; line-height: 1.35; }
+    .creator-history-summary-card strong { display: block; margin-top: 5px; color: var(--creator-foreground); font-size: 17px; overflow-wrap: anywhere; }
+    .creator-history-dialog-note { margin: 0; color: var(--creator-muted); font-size: 12px; }
+    .creator-history-table-wrap { overflow-x: auto; border: 1px solid var(--creator-border); border-radius: 10px; }
+    .creator-history-table { width: 100%; min-width: 980px; border-collapse: collapse; }
+    .creator-history-table th, .creator-history-table td { padding: 9px 10px; border-bottom: 1px solid var(--creator-border); text-align: left; vertical-align: top; font-size: 12px; }
+    .creator-history-table th { background: #fafafa; color: var(--creator-muted); font-size: 11px; font-weight: 800; letter-spacing: .03em; }
+    .creator-history-table tr:last-child td { border-bottom: 0; }
+    .creator-history-table td { color: var(--creator-foreground); }
+    .creator-history-table td.creator-history-muted { color: var(--creator-muted); }
+    .creator-history-table td.creator-history-ad-rights { white-space: pre-line; }
     .creator-workflow-status { position: relative; display: inline-flex; flex: 0 0 42px; align-items: center; justify-content: center; width: 42px; min-width: 42px; height: 42px; min-height: 42px; box-sizing: border-box; padding: 0; border: 3px solid #dc2626; border-radius: 50%; appearance: none; background: #fff; color: #dc2626; cursor: pointer; }
     .creator-workflow-status::before, .creator-workflow-status::after { position: absolute; width: 23px; height: 5px; border-radius: 4px; background: currentColor; content: ""; }
     .creator-workflow-status::before { transform: rotate(45deg); }
@@ -751,6 +773,8 @@
       .partnership-panel-body { padding: 0 12px 12px; }
       .team-negotiations-head, .partnership-panel-head { padding: 14px; }
       .creator-table-wrap { border-radius: 8px; }
+      .creator-history-dialog-body { padding: 16px; }
+      .creator-history-summary { grid-template-columns: repeat(2, minmax(0, 1fr)); }
     }
     @media (max-width: 900px) {
       .creator-table-wrap { overflow-x: auto; }
@@ -798,12 +822,12 @@
   </div>
   <section id="creatorListPanel" class="creator-list-panel" aria-label="Creator List" hidden>
     <div class="creator-list-panel-head">
-      <div><h2>Creator List</h2><p>All creators across Social and Marketing teams.</p></div>
+      <div><h2>Creator List</h2><p>All creators across Social and Performance teams.</p></div>
       <div class="creator-list-panel-head-actions">
         <select class="creator-filter" id="creatorTeamFilter" aria-label="Filter creators by team">
           <option value="all">All teams</option>
           <option value="social">Social</option>
-          <option value="marketing">Marketing</option>
+          <option value="marketing">Performance</option>
         </select>
         <select class="creator-filter" id="creatorWorkflowFilter" aria-label="Filter creators by completed workflow stage">
           <option value="all">All workflow stages</option>
@@ -821,6 +845,7 @@
           <option value="ongoing_deal">Ongoing deal (Negotiation / Execution pending)</option>
           <option value="rejected">Rejected</option>
         </select>
+        <button type="button" class="creator-button creator-button--muted" id="exportCreatorsCsvBtn" disabled>Export CSV</button>
         <span class="creator-count" id="creatorListSummaryCount">0 creators</span>
       </div>
     </div>
@@ -875,7 +900,7 @@
   <section id="creatorInformationView" role="tabpanel" aria-label="Team Dashboard">
   <div class="team-dashboard-tabs" id="teamDashboardTabs" role="tablist" aria-label="Team Dashboard sections">
     <button type="button" class="team-dashboard-tab" data-team-dashboard-tab="social" role="tab" aria-selected="true">Social Team Dashboard</button>
-    <button type="button" class="team-dashboard-tab" data-team-dashboard-tab="marketing" role="tab" aria-selected="false">Marketing Team Dashboard</button>
+    <button type="button" class="team-dashboard-tab" data-team-dashboard-tab="marketing" role="tab" aria-selected="false">Performance Team Dashboard</button>
   </div>
   <section class="team-dashboard-tab-panel" id="socialTeamDashboardView" role="tabpanel" aria-label="Social Team Dashboard">
   <div class="team-dashboard-section-nav">
@@ -916,9 +941,9 @@
   <button type="button" class="creator-button creator-button--muted creator-load-more" id="loadMoreCreatorsBtn" hidden>Load more creators</button>
   </section>
   </section>
-  <section class="team-dashboard-tab-panel" id="marketingTeamDashboardView" role="tabpanel" aria-label="Marketing Team Dashboard" hidden>
+  <section class="team-dashboard-tab-panel" id="marketingTeamDashboardView" role="tabpanel" aria-label="Performance Team Dashboard" hidden>
     <div class="marketing-dashboard-head">
-      <div><h2>Marketing Team Dashboard</h2><p>Update campaign details for accepted creators as they become available.</p></div>
+      <div><h2>Performance Team Dashboard</h2><p>Update campaign details for accepted creators as they become available.</p></div>
     </div>
   </section>
   </section>
@@ -965,7 +990,7 @@
       <div class="creator-field creator-field--wide"><label for="instagramProfileUrl">Instagram Profile URL <span class="creator-required">*</span></label><input id="instagramProfileUrl" name="instagram_profile_url" type="url" required placeholder="https://www.instagram.com/aanya.creates/"><small>Paste the creator's Instagram profile link.</small></div>
       <div class="creator-field"><label for="instagramUsername">Instagram User Name <span class="creator-required">*</span></label><input id="instagramUsername" name="instagram_username" maxlength="30" pattern="[A-Za-z0-9._]{1,30}" required placeholder="e.g. aanya.creates"><small>Use letters, numbers, periods, or underscores.</small></div>
       <div class="creator-existing-match creator-field--wide" id="creatorExistingMatch" hidden><p id="creatorExistingMatchText"></p><button type="button" class="creator-button creator-button--muted" id="loadExistingCreatorBtn">Load saved details</button></div>
-      <div class="creator-field"><label>Creator Team <span class="creator-required">*</span></label><div class="creator-team-toggle" role="radiogroup" aria-label="Creator team"><button type="button" class="creator-team-option" data-creator-team="social" aria-pressed="true">Social</button><button type="button" class="creator-team-option" data-creator-team="marketing" aria-pressed="false">Marketing</button></div><input id="creatorTeam" name="creator_team" type="hidden" value="social"><small>Select which team owns this creator partnership.</small></div>
+      <div class="creator-field"><label>Creator Team <span class="creator-required">*</span></label><div class="creator-team-toggle" role="radiogroup" aria-label="Creator team"><button type="button" class="creator-team-option" data-creator-team="social" aria-pressed="true">Social</button><button type="button" class="creator-team-option" data-creator-team="marketing" aria-pressed="false">Performance</button></div><input id="creatorTeam" name="creator_team" type="hidden" value="social"><small>Select which team owns this creator partnership.</small></div>
       <div class="creator-field"><label for="contactNumber">Contact No <span class="creator-required">*</span></label><input id="contactNumber" name="contact_number" type="tel" autocomplete="tel" required placeholder="e.g. +91 98765 43210"></div>
       <div class="creator-field"><label for="email">Email <span class="creator-required">*</span></label><input id="email" name="email" type="email" autocomplete="email" required placeholder="creator@example.com"></div>
       <div class="creator-field"><label for="managerContactNumber">Manager Contact No</label><input id="managerContactNumber" name="manager_contact_number" type="tel" autocomplete="tel" placeholder="Optional"></div>
@@ -992,6 +1017,10 @@
   <p id="creatorError" class="creator-error" role="alert" style="margin: 0 30px;" hidden></p>
   <div class="creator-dialog-actions"><p id="creatorDialogActionHint">Review or save the creator and first follow-up.</p><div><button type="button" class="creator-button creator-button--danger" id="deleteCreatorBtn" hidden>Delete Creator</button><button type="button" class="creator-button creator-button--muted" id="cancelCreatorBtn">Cancel</button><button type="button" class="creator-button creator-button--muted" id="reviewCreatorBtn">Review draft</button><button type="button" class="creator-button creator-button--primary" id="saveCreatorBtn">Save Creator</button></div></div>
 </dialog>
+<dialog class="creator-dialog" id="creatorHistoryDialog" aria-labelledby="creatorHistoryDialogTitle">
+  <div class="creator-dialog-head"><div><h2 id="creatorHistoryDialogTitle">Influencer history</h2><p id="creatorHistoryDialogDescription"></p></div><button type="button" class="creator-dialog-close" id="closeCreatorHistoryBtn" aria-label="Close influencer history">×</button></div>
+  <div class="creator-history-dialog-body" id="creatorHistoryDialogBody"></div>
+</dialog>
 <dialog class="creator-dialog" id="approachDialog" aria-labelledby="approachDialogTitle">
   <div class="creator-dialog-head creator-dialog-head--workflow"><div><h2 id="approachDialogTitle">Approach</h2><p id="approachCreatorName"></p></div><div class="creator-workflow-nav" aria-label="Creator workflow navigation"><button type="button" class="creator-workflow-arrow" id="approachPrevBtn" aria-label="Previous workflow stage" title="Previous workflow stage"><svg viewBox="0 0 64 40" aria-hidden="true"><path d="M64 13H25L36 2 27 0 0 20l27 20 9-2-11-11h39z"></path></svg></button><button type="button" class="creator-workflow-arrow" id="approachNextBtn" aria-label="Next workflow stage" title="Next workflow stage"><svg viewBox="0 0 64 40" aria-hidden="true"><path d="M0 13h39L28 2l9-2 27 20-27 20-9-2 11-11H0z"></path></svg></button></div><button type="button" class="creator-dialog-close" id="closeApproachBtn" aria-label="Close Approach form">×</button></div>
   <form id="approachForm" class="creator-form">
@@ -1004,7 +1033,7 @@
       <div class="creator-field"><label for="approachVia">Approached Via <span class="creator-required">*</span></label><select id="approachVia" required><option value="">Select a method</option><option value="whatsapp">Whatsapp</option><option value="call">Call</option><option value="email">Email</option></select></div>
     </div></section>
     <section class="creator-section">
-      <h3>Upload communication screenshot <span class="creator-required">*</span></h3>
+      <h3>Upload First Quote Screenshot <span class="creator-required">*</span></h3>
       <p>Upload at least one screenshot or supporting communication file. You can select or drag and drop multiple files.</p>
       <label class="communication-upload-dropzone" id="approachCommunicationDropzone" for="approachCommunicationFiles">
         <strong>Drop files here or click to browse</strong>
@@ -1139,6 +1168,8 @@
   (function () {
     const doc = document;
     const dialog = doc.getElementById("creatorDialog");
+    const creatorHistoryDialog = doc.getElementById("creatorHistoryDialog");
+    const creatorHistoryDialogBody = doc.getElementById("creatorHistoryDialogBody");
     const form = doc.getElementById("creatorForm");
     const preview = doc.getElementById("creatorPreview");
     const field = id => doc.getElementById(id);
@@ -1162,7 +1193,28 @@
     let approachDialogReadOnly = false;
     let negotiationDialogReadOnly = false;
     let executionDialogReadOnly = false;
-    let canSaveCreators = false;
+    let canViewCreators = false;
+    let canEditCreators = false;
+    let canDecideCreators = false;
+    let canApproachCreators = false;
+    let canNegotiateCreators = false;
+    let canExecuteCreators = false;
+    let canPayCreators = false;
+
+    function creatorStageAccess(stage) {
+      const access = {
+        decision: canDecideCreators,
+        approach: canApproachCreators,
+        negotiation: canNegotiateCreators,
+        execution: canExecuteCreators,
+        payment: canPayCreators
+      };
+      return access[stage] === true;
+    }
+
+    function creatorStageAccessLabel(stage) {
+      return `${CREATOR_WORKFLOW_LABELS[stage] || "Creator"} Access`;
+    }
     let metricsReady = false;
     let founderPriceReady = false;
     let editingCreator = null;
@@ -1237,7 +1289,7 @@
       addPreviewRow("Creator", field("name").value.trim());
       addPreviewRow("Instagram", field("instagramProfileUrl").value.trim());
       addPreviewRow("Instagram username", field("instagramUsername").value.trim());
-      addPreviewRow("Team", field("creatorTeam").value === "marketing" ? "Marketing" : "Social");
+      addPreviewRow("Team", field("creatorTeam").value === "marketing" ? "Performance" : "Social");
       addPreviewRow("Followers", countText(field("followersCount").value));
       addPreviewRow("Previously worked", field("previouslyWorked").value === "true" ? "Yes" : "No");
       addPreviewRow("Categories", contentCategoryValue());
@@ -1298,6 +1350,9 @@
       creatorLookupRequest += 1;
       field("creatorExistingMatch").hidden = true;
       field("creatorExistingMatchText").textContent = "";
+      field("loadExistingCreatorBtn").hidden = true;
+      if (field("previouslyWorked").dataset.detected === "true") field("previouslyWorked").value = "";
+      field("previouslyWorked").dataset.detected = "false";
     }
 
     async function lookupExistingCreator() {
@@ -1315,16 +1370,26 @@
         existingCreatorMatch = result.data || null;
         if (!existingCreatorMatch) {
           field("creatorExistingMatch").hidden = true;
+          const wasDetected = field("previouslyWorked").dataset.detected === "true";
+          field("previouslyWorked").dataset.detected = "false";
+          if (wasDetected) field("previouslyWorked").value = "";
           return null;
         }
-        field("creatorExistingMatchText").textContent = `Saved creator found: ${existingCreatorMatch.name || username}. Load the saved details to update this existing record instead of creating a duplicate.`;
+        field("previouslyWorked").value = "true";
+        field("previouslyWorked").dataset.detected = "true";
+        field("creatorExistingMatchText").textContent = `Previous record found for ${existingCreatorMatch.name || username}. Saving this form will create a new campaign record and repeat approval, Approach, Negotiation, Execution and Payment.`;
         field("creatorExistingMatch").hidden = false;
-        loadExistingCreatorDetails();
+        field("loadExistingCreatorBtn").hidden = true;
+        fillCreatorForm(existingCreatorMatch, "Prior profile loaded · New campaign");
+        field("previouslyWorked").value = "true";
+        field("previouslyWorked").dataset.detected = "true";
+        field("creatorExistingMatch").hidden = false;
         return existingCreatorMatch;
       } catch (error) {
         if (request === creatorLookupRequest) {
           existingCreatorMatch = null;
           field("creatorExistingMatch").hidden = true;
+          field("loadExistingCreatorBtn").hidden = true;
         }
         return null;
       }
@@ -1440,7 +1505,7 @@
         ? "Save changes to this creator's profile."
         : "Review or save the creator and first follow-up.";
       field("saveCreatorBtn").textContent = editing ? "Save changes" : "Save Creator";
-      field("deleteCreatorBtn").hidden = !editing || !canSaveCreators;
+      field("deleteCreatorBtn").hidden = !editing || !canEditCreators;
       field("creatorFollowupSection").hidden = true;
       field("instagramProfileUrl").required = !editing || !creator?.instagram_username;
       field("instagramUsername").required = true;
@@ -1450,7 +1515,7 @@
       updateContentLanguageField();
     }
 
-    function fillCreatorForm(creator) {
+    function fillCreatorForm(creator, previewTitle = "Creator preview · Saved") {
       form.reset();
       field("name").value = creator.name || "";
       field("instagramProfileUrl").value = creator.instagram_profile_url || "";
@@ -1479,12 +1544,12 @@
       field("followersCount").value = creator.followers_count ?? "";
       field("highestReelViews").value = creator.highest_reel_views ?? "";
       field("audienceLocation").value = creator.audience_location || "";
-      renderCreatorPreview("Creator preview · Saved");
+      renderCreatorPreview(previewTitle);
       setError("creatorError", "");
     }
 
     async function openCreatorForEdit(creatorId) {
-      if (!canSaveCreators) {
+      if (!canEditCreators) {
         field("creatorStatus").textContent = "Instagram Creator Access is required to edit creators.";
         return;
       }
@@ -1518,14 +1583,15 @@
     }
 
     async function saveCreator() {
-      if (savingCreator || !canSaveCreators) return;
+      if (savingCreator || !canEditCreators) return;
       updateTopicRequirement();
       updateInstagramProfileValidity();
       syncInstagramUsernameFromProfileUrl();
       if (!form.reportValidity()) return;
       if (!editingCreator) {
         await lookupExistingCreator();
-        if (existingCreatorMatch) {
+        // A duplicate match is informational only; the normal POST below creates a new campaign row.
+        if (existingCreatorMatch && false) {
           setError("creatorError", "This creator is already saved. Click Load saved details to update the existing record, or use the Creator List to add a follow-up.");
           return;
         }
@@ -1666,7 +1732,7 @@
             content.append(priceHistory);
           }
           entry.append(content);
-          if (canSaveCreators) {
+          if (canEditCreators) {
             const deleteFollowupButton = doc.createElement("button");
             deleteFollowupButton.type = "button";
             deleteFollowupButton.className = "creator-button creator-button--muted creator-history-delete";
@@ -1711,6 +1777,8 @@
       const name = doc.createElement("h3");
       const profileUrl = creatorInstagramUrl(creator);
       if (profileUrl) {
+        const nameWrap = doc.createElement("span");
+        nameWrap.className = "creator-list-summary-name-wrap";
         const nameLink = doc.createElement("a");
         nameLink.className = "creator-card-name-link";
         nameLink.href = profileUrl;
@@ -1753,7 +1821,7 @@
         field("followupDialog").showModal();
       });
       actions.append(historyBtn);
-      if (canSaveCreators) {
+      if (canEditCreators) {
         const editBtn = doc.createElement("button");
         editBtn.type = "button";
         editBtn.className = "creator-button creator-button--muted";
@@ -1762,7 +1830,7 @@
         actions.append(editBtn);
       }
       actions.append(deleteBtn);
-      if (canSaveCreators) {
+      if (canEditCreators) {
         const metricsBtn = doc.createElement("button");
         metricsBtn.type = "button";
         metricsBtn.className = "creator-button creator-button--muted";
@@ -1878,7 +1946,11 @@
     }
 
     function creatorDecisionAccepted(creator) {
-      return creator?.quotation_status === "accepted" || creator?.approach_completed === true;
+      if (creator?.quotation_status === "accepted") return true;
+      // Repeat campaigns must receive a fresh decision even if a legacy row
+      // or a database default carried over an old Approach completion flag.
+      if (creator?.previously_worked === true) return false;
+      return creator?.approach_completed === true;
     }
 
     function creatorDecisionCell(creator) {
@@ -1898,6 +1970,14 @@
         const status = doc.createElement("span");
         status.className = "creator-decision accepted";
         status.textContent = "Accepted";
+        cell.append(status);
+        return cell;
+      }
+      if (!canDecideCreators) {
+        const status = doc.createElement("span");
+        status.className = "creator-decision pending";
+        status.textContent = "Decision locked";
+        status.title = "Instagram Creator Decision Access is required";
         cell.append(status);
         return cell;
       }
@@ -1934,6 +2014,80 @@
         (stage === "all" || creatorCurrentWorkflowStage(creator) === stage);
     }
 
+    function creatorListSummaryCreators() {
+      return creatorProfiles
+        .filter(creatorMatchesListFilters)
+        .sort((left, right) => Number(creatorIsRejected(left)) - Number(creatorIsRejected(right)));
+    }
+
+    function creatorCsvValue(value) {
+      if (value === null || value === undefined) return "";
+      const text = String(value);
+      return /[",\r\n]/.test(text) ? `"${text.replaceAll('"', '""')}"` : text;
+    }
+
+    function creatorCsvDate(value) {
+      return value ? creatorSavedAt({ created_at: value }) : "";
+    }
+
+    function creatorCsvBoolean(value) {
+      return value === true ? "Yes" : value === false ? "No" : "";
+    }
+
+    function creatorCsvDecisionStatus(creator) {
+      if (creatorIsRejected(creator)) return "Rejected";
+      if (creatorDecisionAccepted(creator)) return "Accepted";
+      return "Pending";
+    }
+
+    function creatorCsvRows(creators) {
+      const columns = [
+        ["Name", creator => creator.name],
+        ["Instagram Username", creator => creator.instagram_username ? `@${creator.instagram_username}` : ""],
+        ["Instagram Profile URL", creator => creator.instagram_profile_url],
+        ["Contact Number", creator => creator.contact_number],
+        ["Email", creator => creator.email],
+        ["Manager Contact Number", creator => creator.manager_contact_number],
+        ["Manager Email", creator => creator.manager_email],
+        ["City", creator => creator.city],
+        ["Content Categories", creator => creatorContentCategories(creator).join(", ")],
+        ["Content Language", creator => creator.content_language],
+        ["Previously Worked", creator => creatorCsvBoolean(creator.previously_worked)],
+        ["Assigned Team Member", creator => creator.assigned_team_member_name || creator.assigned_team_member_id],
+        ["Team", creator => creatorTeamValue(creator) === "MARKETING" ? "Performance" : "Social"],
+        ["Followers", creator => creator.followers_count],
+        ["Highest Reel Views", creator => creator.highest_reel_views],
+        ["Audience Location", creator => creator.audience_location],
+        ["Total Amount Spent", creator => creator.total_amount_spent],
+        ["Ads Running Currently", creator => creator.ads_running_currently],
+        ["Decision Status", creator => creatorCsvDecisionStatus(creator)],
+        ["Approach", creator => creatorCsvBoolean(creatorStageComplete(creator, "approach"))],
+        ["Negotiation", creator => creatorCsvBoolean(creatorStageComplete(creator, "negotiation"))],
+        ["Execution", creator => creatorCsvBoolean(creatorStageComplete(creator, "execution"))],
+        ["Payment", creator => creatorCsvBoolean(creatorStageComplete(creator, "payment"))],
+        ["Saved At", creator => creatorCsvDate(creator.created_at)]
+      ];
+      return [columns.map(([label]) => label), ...creators.map(creator => columns.map(([, value]) => creatorCsvValue(value(creator))))];
+    }
+
+    function downloadCreatorCsv() {
+      const creators = creatorListSummaryCreators();
+      if (!creators.length) return;
+      const csv = creatorCsvRows(creators).map(row => row.join(",")).join("\r\n") + "\r\n";
+      const blob = new Blob(["\ufeff", csv], { type: "text/csv;charset=utf-8" });
+      const url = typeof window.URL?.createObjectURL === "function"
+        ? window.URL.createObjectURL(blob)
+        : `data:text/csv;charset=utf-8,${encodeURIComponent("\ufeff" + csv)}`;
+      const link = doc.createElement("a");
+      link.href = url;
+      link.download = `creators-${new Date().toISOString().slice(0, 10)}.csv`;
+      link.hidden = true;
+      doc.body.append(link);
+      link.click();
+      link.remove();
+      if (typeof window.URL?.revokeObjectURL === "function" && url.startsWith("blob:")) window.URL.revokeObjectURL(url);
+    }
+
     function creatorTeamValue(creator) {
       return String(creator?.creator_team || "SOCIAL").trim().toUpperCase();
     }
@@ -1944,7 +2098,7 @@
     }
 
     function defaultCreatorEmptyHint() {
-      return canSaveCreators
+      return canEditCreators
         ? "Choose Add Creator to save the first profile and optional conversation."
         : "No creator profiles have been saved yet.";
     }
@@ -2047,7 +2201,7 @@
     }
 
     const CREATOR_WORKFLOW_STAGES = ["approach", "negotiation", "execution", "payment"];
-    const CREATOR_WORKFLOW_LABELS = { approach: "Approach", negotiation: "Negotiation", execution: "Execution", payment: "Payment" };
+    const CREATOR_WORKFLOW_LABELS = { decision: "Decision", approach: "Approach", negotiation: "Negotiation", execution: "Execution", payment: "Payment" };
 
     function creatorWorkflowFor(creator) {
       const localState = creatorWorkflowState.get(String(creator?.id || ""));
@@ -2191,16 +2345,20 @@
         .every(previousStage => creatorStageComplete(creator, previousStage));
       const paymentAvailable = stage === "payment" && workflow.payment_available === true;
       const decisionPending = stage === "approach" && !creatorDecisionAccepted(creator);
+      const stageCanEdit = creatorStageAccess(stage);
       button.type = "button";
       button.className = "creator-workflow-status";
       button.dataset.state = complete ? "complete" : "incomplete";
       button.setAttribute("aria-label", `${CREATOR_WORKFLOW_LABELS[stage]} ${complete ? "completed" : "not completed"}`);
-      button.title = complete
+      button.title = complete && !stageCanEdit
+        ? `${CREATOR_WORKFLOW_LABELS[stage]} completed (read-only)`
+        : complete
         ? `${CREATOR_WORKFLOW_LABELS[stage]} completed`
         : priorStagesComplete
           ? `Start ${CREATOR_WORKFLOW_LABELS[stage]}`
           : `Complete ${CREATOR_WORKFLOW_LABELS[CREATOR_WORKFLOW_STAGES[stageIndex - 1]]} first`;
-      button.disabled = decisionPending || (!complete && !priorStagesComplete && !paymentAvailable);
+      button.disabled = decisionPending || (!complete && (!stageCanEdit || (!priorStagesComplete && !paymentAvailable)));
+      if (!stageCanEdit && !complete) button.title = `${creatorStageAccessLabel(stage)} is required to edit this stage`;
       if (stage === "approach" && decisionPending) {
         button.title = "Accept this creator in Decision Status before opening Approach";
       } else if (stage === "approach" && priorStagesComplete) {
@@ -2224,8 +2382,10 @@
       }
       if (stage === "payment") {
         if (priorStagesComplete) {
-          button.disabled = !creatorStageComplete(creator, "execution");
-          button.title = "Open Payment";
+          button.disabled = !creatorStageComplete(creator, "execution") || (!stageCanEdit && !complete);
+          button.title = !stageCanEdit && !complete
+            ? `${creatorStageAccessLabel(stage)} is required to edit this stage`
+            : "Open Payment";
           button.setAttribute("aria-label", "Open Payment");
           button.addEventListener("click", () => openCreatorPaymentDialog(creator));
         }
@@ -2523,7 +2683,7 @@
       const details = approachState.approach_details || {};
       approachCommunicationFiles = [];
       approachCommunicationSavedFiles = Array.isArray(details.communication_files) ? details.communication_files : [];
-      setApproachDialogReadOnly(false);
+      setApproachDialogReadOnly(!canApproachCreators);
       field("approachForm").reset();
       field("approachCreatorName").textContent = creator.name || "Unnamed creator";
       field("approachConceptIdea").value = details.concept_idea || "";
@@ -2538,7 +2698,7 @@
         ? `Saved at: ${savedAt}`
         : "Save date will be recorded automatically.";
       setError("approachError", "");
-      setApproachDialogReadOnly(approachState.approach === true);
+      setApproachDialogReadOnly(!canApproachCreators || approachState.approach === true);
       renderApproachCommunicationFiles();
       setWorkflowNavigation("approach", creator);
       field("approachDialog").showModal();
@@ -2572,7 +2732,7 @@
     }
 
     async function saveApproach() {
-      if (savingApproach || !selectedApproachCreator || !canSaveCreators) return;
+      if (savingApproach || !selectedApproachCreator || !canApproachCreators) return;
       const approachForm = field("approachForm");
       if (!approachForm.reportValidity()) return;
       if (!approachCommunicationFiles.length) {
@@ -2720,7 +2880,7 @@
       const details = workflow.negotiation_details || {};
       const firstQuote = firstQuoteForNegotiation(creator);
       const highestClosingRate = firstQuote * 0.3;
-      setNegotiationDialogReadOnly(false);
+      setNegotiationDialogReadOnly(!canNegotiateCreators);
       field("negotiationForm").reset();
       field("negotiationCreatorName").textContent = creator.name || "Unnamed creator";
       field("negotiationFirstQuote").value = firstQuote > 0 ? String(firstQuote) : "";
@@ -2738,7 +2898,7 @@
       if (Array.isArray(details.quotation_rounds) && details.quotation_rounds.length) {
         openQuotationRoundsDialog(creator);
       }
-      setNegotiationDialogReadOnly(workflow.negotiation === true);
+      setNegotiationDialogReadOnly(!canNegotiateCreators || workflow.negotiation === true);
       setWorkflowNavigation("negotiation", creator);
     }
 
@@ -2764,7 +2924,7 @@
 
     async function renegotiate() {
       const creator = selectedNegotiationCreator;
-      if (!creator || savingNegotiation) return;
+      if (!creator || savingNegotiation || !canNegotiateCreators) return;
       if (!field("negotiationForm").reportValidity()) return;
       const negotiatedRate = Number(field("negotiationNegotiatedRate").value);
       const highestClosingRate = Number(field("negotiationHighestClosingRate").value);
@@ -2825,6 +2985,7 @@
 
     async function persistNegotiation(creator, payload) {
       if (!creator) throw new Error("Select a creator before saving Negotiation.");
+      if (!canNegotiateCreators) throw new Error("Instagram Creator Negotiation Access is required");
       const result = await window.PremiumUX.apiJson(`/api/influencers/${encodeURIComponent(creator.id)}/negotiation`, {
         method: "PATCH",
         headers: { "Content-Type": "application/json" },
@@ -2862,9 +3023,13 @@
         accepted.disabled = !pending || !validPrice || price > highestClosingRate;
         renegotiateButton.disabled = !pending || !validPrice;
         sendToAnshulButton.disabled = !pending || !validPrice || price <= highestClosingRate;
-        accepted.title = price > highestClosingRate
-          ? "Accepted is available only at or below the Highest Closing Rate"
-          : "Accept this quotation";
+        accepted.title = !pending
+          ? "This quotation has already been marked Re-Negotiated"
+          : !validPrice
+            ? "Enter a quotation price first"
+            : price > highestClosingRate
+              ? "Accepted is available only at or below the Highest Closing Rate"
+              : "Accept this quotation";
         sendToAnshulButton.title = price <= highestClosingRate
           ? "Send to Anshul Sir is available only above the Highest Closing Rate"
           : "Send this quotation to Anshul Sir";
@@ -2975,7 +3140,7 @@
 
     async function addQuotationRound(index) {
       const current = quotationRoundsDraft[index];
-      if (!current || current.status === "accepted" || savingNegotiation) return;
+      if (!current || current.status === "accepted" || savingNegotiation || !canNegotiateCreators) return;
       const previousRounds = quotationRoundsDraft.map(round => ({ ...round }));
       current.status = "renegotiate";
       const nextNumber = current.quotation_number + 1;
@@ -3006,12 +3171,14 @@
       const round = quotationRoundsDraft[index];
       const highestClosingRate = Number(field("quotationRoundsHighestClosingRate").value);
       const price = Number(round?.price);
-      if (!round || round.status !== "pending" || !Number.isFinite(price) || savingNegotiation) return;
+      if (!round || round.status !== "pending" || !Number.isFinite(price) || savingNegotiation || !canNegotiateCreators) return;
       if (price > highestClosingRate) {
         setError("quotationRoundsError", "The creator's quotation must be less than or equal to the Highest Closing Rate.");
         return;
       }
       const creator = selectedQuotationCreator;
+      const previousNegotiatedRate = field("negotiationNegotiatedRate").value;
+      field("negotiationNegotiatedRate").value = String(price);
       round.status = "accepted";
       renderQuotationRounds();
       savingNegotiation = true;
@@ -3037,6 +3204,7 @@
           ? `${quotationRoundLabel(round.quotation_number)} for ${creatorName} was accepted by the team. Execution is now available.`
           : `${quotationRoundLabel(round.quotation_number)} for ${creatorName} was sent to the Founder for confirmation. Execution remains locked until approval.`;
       } catch (error) {
+        field("negotiationNegotiatedRate").value = previousNegotiatedRate;
         round.status = "pending";
         renderQuotationRounds();
         setError("quotationRoundsError", error.message || "Could not save the accepted quotation.");
@@ -3050,7 +3218,7 @@
       const round = quotationRoundsDraft[index];
       const highestClosingRate = Number(field("quotationRoundsHighestClosingRate").value);
       const price = Number(round?.price);
-      if (!round || round.status !== "pending" || !Number.isFinite(price) || savingNegotiation) return;
+      if (!round || round.status !== "pending" || !Number.isFinite(price) || savingNegotiation || !canNegotiateCreators) return;
       if (price <= highestClosingRate) {
         setError("quotationRoundsError", "Send to Anshul Sir is available only when the quotation is above the Highest Closing Rate.");
         return;
@@ -3286,7 +3454,7 @@
       populatePaymentForm(creator);
       field("paymentTrackingLink").required = false;
       field("paymentContractUpload").required = !creator.execution_contract_path;
-      setExecutionDialogReadOnly(false);
+      setExecutionDialogReadOnly(!canExecuteCreators);
       if (creator.execution_saved_at && creator.execution_contract_path) {
         void showPaymentDocumentPreview(creator, "execution", creator.execution_contract_path);
       } else {
@@ -3316,7 +3484,7 @@
     async function savePaymentForm(event) {
       event?.preventDefault();
       const form = field("paymentForm");
-      if (!selectedPaymentCreator || savingPayment || !form.reportValidity()) return;
+      if (!selectedPaymentCreator || savingPayment || !canExecuteCreators || !form.reportValidity()) return;
       const total = Number(field("paymentTotalCost").value) || 0;
       const advance = Number(field("paymentAdvanceAmount").value) || 0;
       const creatorQuotation = Number(field("paymentCreatorCost").value) || 0;
@@ -3650,11 +3818,11 @@
       return valid;
     }
 
-    function setCreatorPaymentFormReadOnly(_readOnly) {
+    function setCreatorPaymentFormReadOnly(readOnly) {
       const form = field("creatorPaymentForm");
-      form.querySelectorAll("input").forEach(control => { control.disabled = false; });
-      field("creatorInvoiceUpload").hidden = false;
-      field("saveCreatorPaymentBtn").hidden = false;
+      form.querySelectorAll("input, select, textarea").forEach(control => { control.disabled = Boolean(readOnly); });
+      field("creatorInvoiceUpload").hidden = Boolean(readOnly);
+      field("saveCreatorPaymentBtn").hidden = Boolean(readOnly);
     }
 
     function openCreatorPaymentDialog(creator) {
@@ -3693,7 +3861,7 @@
       field("creatorPaymentError").textContent = "";
       field("creatorPaymentError").hidden = true;
       selectedCreatorPayment = creator;
-      setCreatorPaymentFormReadOnly(saved);
+      setCreatorPaymentFormReadOnly(!canPayCreators);
       if (contractPath) {
         void showPaymentDocumentPreview(creator, "contract", contractPath);
       } else {
@@ -3729,10 +3897,11 @@
           Object.assign(creator, fresh.data);
           field("paymentContractDate").value = creator.execution_date || creator.payment_contract_date || draft.contract_date || "";
           renderPaymentAdRightsRows(savedPaymentAdRightsEntries(creator), creator);
+          setCreatorPaymentFormReadOnly(!canPayCreators);
         }
         creatorPaymentBaseline = JSON.stringify({ amounts: fresh.data.payment_ad_rights ?? null, invoices: fresh.data.payment_ad_rights_invoices ?? [] });
         creatorPaymentDetailsReady = true;
-        field("saveCreatorPaymentBtn").disabled = false;
+        field("saveCreatorPaymentBtn").disabled = !canPayCreators;
       }).catch(error => {
         if (session === creatorPaymentSession) setError("creatorPaymentError", error.message || "Could not load saved invoice details. Close and reopen Payment to retry.");
       });
@@ -3740,7 +3909,7 @@
 
     async function saveCreatorPaymentDraft(event) {
       event.preventDefault();
-      if (!selectedCreatorPayment || savingCreatorPayment || !creatorPaymentDetailsReady) return;
+      if (!selectedCreatorPayment || savingCreatorPayment || !creatorPaymentDetailsReady || !canPayCreators) return;
       const form = field("creatorPaymentForm");
       if (!updatePaymentAdRightsTotal() || !form.reportValidity()) return;
       const creator = selectedCreatorPayment;
@@ -3813,7 +3982,7 @@
     }
 
     async function saveNegotiation(decision) {
-      if (!selectedNegotiationCreator || savingNegotiation) return;
+      if (!selectedNegotiationCreator || savingNegotiation || !canNegotiateCreators) return;
       const negotiationForm = field("negotiationForm");
       if (!negotiationForm.reportValidity()) return;
       const highestClosingRate = Number(field("negotiationHighestClosingRate").value);
@@ -3996,15 +4165,134 @@
       }
     }
 
+    function historyMoney(value) {
+      const amount = Number(value);
+      return Number.isFinite(amount) ? `₹${amount.toLocaleString("en-IN", { minimumFractionDigits: 2, maximumFractionDigits: 2 })}` : "—";
+    }
+
+    function historyDate(value) {
+      if (!value) return "—";
+      const date = new Date(value);
+      return Number.isNaN(date.getTime()) ? String(value) : date.toLocaleDateString("en-IN", {
+        timeZone: "Asia/Kolkata", day: "2-digit", month: "short", year: "numeric"
+      });
+    }
+
+    function historyAdRightsText(value) {
+      return String(value || "").split(";").map(entry => entry.trim()).filter(Boolean).join(";\n");
+    }
+
+    function appendHistorySummaryCard(parent, label, value) {
+      const card = doc.createElement("div");
+      card.className = "creator-history-summary-card";
+      const labelNode = doc.createElement("span");
+      labelNode.textContent = label;
+      const valueNode = doc.createElement("strong");
+      valueNode.textContent = value;
+      card.append(labelNode, valueNode);
+      parent.append(card);
+    }
+
+    function renderCreatorHistory(data, target = creatorHistoryDialogBody) {
+      target.replaceChildren();
+      const summary = doc.createElement("div");
+      summary.className = "creator-history-summary";
+      appendHistorySummaryCard(summary, "Prior campaign records", String(data.total_records ?? 0));
+      appendHistorySummaryCard(summary, "Paid campaigns", String(data.paid_records ?? 0));
+      appendHistorySummaryCard(summary, "Paid videos", String(data.total_paid_video_count ?? 0));
+      appendHistorySummaryCard(summary, "Paid video amount", historyMoney(data.total_paid_video_amount));
+      appendHistorySummaryCard(summary, "Paid AD Rights", historyMoney(data.total_paid_ad_rights_amount));
+      appendHistorySummaryCard(summary, "Total paid amount", historyMoney(data.total_paid_amount));
+      target.append(summary);
+
+      const note = doc.createElement("p");
+      note.className = "creator-history-dialog-note";
+      note.textContent = "Each row is a separate campaign record. Paid video counts and amounts are calculated for records with a saved payment invoice; AD Rights shows both the quoted total and the payment entries recorded for that campaign.";
+      target.append(note);
+
+      const wrap = doc.createElement("div");
+      wrap.className = "creator-history-table-wrap";
+      const table = doc.createElement("table");
+      table.className = "creator-history-table";
+      const headers = ["Saved", "Campaign status", "Previously worked", "Paid videos", "Paid video amount", "Quoted AD Rights", "Payment AD Rights", "Recorded spend", "Total paid"];
+      const thead = doc.createElement("thead");
+      const headerRow = doc.createElement("tr");
+      headers.forEach(label => { const cell = doc.createElement("th"); cell.textContent = label; headerRow.append(cell); });
+      thead.append(headerRow);
+      const tbody = doc.createElement("tbody");
+      for (const record of data.records || []) {
+        const row = doc.createElement("tr");
+        const values = [
+          historyDate(record.created_at),
+          record.paid ? "Paid" : (record.quotation_status || "Not decided"),
+          record.previously_worked === true ? "Yes" : "No",
+          String(record.paid_video_count ?? 0),
+          historyMoney(record.paid_video_amount),
+          historyMoney(record.ad_rights_total),
+          record.payment_ad_rights ? historyAdRightsText(record.payment_ad_rights) : "—",
+          historyMoney(record.total_amount_spent),
+          historyMoney(record.paid_total_amount)
+        ];
+        values.forEach((value, index) => {
+          const cell = doc.createElement("td");
+          cell.textContent = value;
+          if (value === "—") cell.className = "creator-history-muted";
+          if (index === 6 && value !== "—") cell.classList.add("creator-history-ad-rights");
+          row.append(cell);
+        });
+        tbody.append(row);
+      }
+      if (!tbody.children.length) {
+        const row = doc.createElement("tr");
+        const cell = doc.createElement("td");
+        cell.colSpan = headers.length;
+        cell.className = "creator-history-muted";
+        cell.textContent = "No previous campaign records found.";
+        row.append(cell);
+        tbody.append(row);
+      }
+      table.append(thead, tbody);
+      wrap.append(table);
+      target.append(wrap);
+    }
+
+    async function loadCreatorHistory(creator, target, state = null) {
+      const username = String(creator?.instagram_username || "").trim().replace(/^@/, "").toLowerCase();
+      if (!username) return;
+      target.replaceChildren();
+      const loading = doc.createElement("p");
+      loading.className = "creator-history-dialog-note";
+      loading.textContent = "Loading influencer history…";
+      target.append(loading);
+      if (state) state.loading = "true";
+      try {
+        const result = await window.PremiumUX.apiJson(`/api/influencers/history?instagram_username=${encodeURIComponent(username)}`);
+        renderCreatorHistory(result.data || { total_records: 0, paid_records: 0, total_paid_video_count: 0, total_paid_video_amount: 0, total_paid_ad_rights_amount: 0, total_paid_amount: 0, records: [] }, target);
+        if (state) state.loaded = "true";
+      } catch (error) {
+        loading.textContent = error.message || "Could not load influencer history.";
+      } finally {
+        if (state) state.loading = "false";
+      }
+    }
+
+    async function openCreatorHistory(creator) {
+      const username = String(creator?.instagram_username || "").trim().replace(/^@/, "").toLowerCase();
+      if (!username) return;
+      field("creatorHistoryDialogTitle").textContent = `@${username} · Influencer history`;
+      field("creatorHistoryDialogDescription").textContent = "Previous campaigns, paid videos and AD Rights for this Instagram creator.";
+      if (!creatorHistoryDialog.open) creatorHistoryDialog.showModal();
+      await loadCreatorHistory(creator, creatorHistoryDialogBody);
+    }
+
     function renderCreatorListSummary() {
       const body = field("creatorListSummaryBody");
       const table = body.closest("table");
       const empty = field("creatorListSummaryEmpty");
       refreshCreatorCategoryFilterOptions();
-      const visibleCreators = creatorProfiles
-        .filter(creatorMatchesListFilters)
-        .sort((left, right) => Number(creatorIsRejected(left)) - Number(creatorIsRejected(right)));
+      const visibleCreators = creatorListSummaryCreators();
       body.replaceChildren();
+      field("exportCreatorsCsvBtn").disabled = visibleCreators.length === 0;
       field("creatorListSummaryCount").textContent = !creatorListHasActiveFilters()
         ? `${creatorTotal.toLocaleString("en-IN")} creator${creatorTotal === 1 ? "" : "s"}`
         : `${visibleCreators.length.toLocaleString("en-IN")} matching creator${visibleCreators.length === 1 ? "" : "s"}`;
@@ -4018,14 +4306,27 @@
       for (const creator of visibleCreators) {
         const row = doc.createElement("tr");
         const nameCell = doc.createElement("td");
+        const nameWrap = doc.createElement("span");
+        nameWrap.className = "creator-list-summary-name-wrap";
         const nameLink = doc.createElement("a");
         nameLink.className = "creator-list-summary-name";
         nameLink.href = creatorInstagramUrl(creator);
         nameLink.target = "_blank";
         nameLink.rel = "noopener noreferrer";
         nameLink.textContent = creator.name || "Unnamed creator";
-        nameCell.append(nameLink);
+        nameWrap.append(nameLink);
+        if (creator.instagram_username) {
+          const historyButton = doc.createElement("button");
+          historyButton.type = "button";
+          historyButton.className = "creator-history-toggle";
+          historyButton.setAttribute("aria-label", `Show campaign history for @${creator.instagram_username}`);
+          historyButton.title = `Show campaign history for @${creator.instagram_username}`;
+          historyButton.addEventListener("click", () => openCreatorHistory(creator));
+          nameWrap.append(historyButton);
+        }
+        nameCell.append(nameWrap);
         const usernameCell = doc.createElement("td");
+        usernameCell.replaceChildren();
         usernameCell.textContent = creator.instagram_username ? `@${creator.instagram_username}` : "—";
         const handledByCell = doc.createElement("td");
         handledByCell.textContent = creator.assigned_team_member_name || "—";
@@ -4040,7 +4341,7 @@
         const actionsCell = doc.createElement("td");
         const actions = doc.createElement("div");
         actions.className = "creator-table-actions";
-        if (canSaveCreators) {
+        if (canEditCreators) {
           const editButton = doc.createElement("button");
           editButton.type = "button";
           editButton.className = "creator-table-action";
@@ -4604,7 +4905,7 @@
     function appendCreatorListActions(row, creator) {
       const actions = doc.createElement("div");
       actions.className = "creator-table-actions";
-      actions.append(makePartnershipAction("Delete", "delete", () => deleteCreator(creator)));
+      if (canEditCreators) actions.append(makePartnershipAction("Delete", "delete", () => deleteCreator(creator)));
 
       const phone = String(creator.contact_number || creator.phone || "").trim();
       const email = String(creator.email || "").trim();
@@ -4663,8 +4964,9 @@
       input.value = creator[key] || "";
       input.placeholder = "Add later";
       input.setAttribute("aria-label", `${label} for ${creator.name || "creator"}`);
-      input.disabled = !acceptedDetailsReady;
-      if (!acceptedDetailsReady) input.title = "Apply the accepted creator details Supabase SQL before editing";
+      input.disabled = !acceptedDetailsReady || !canEditCreators;
+      if (!canEditCreators) input.title = "Instagram Creator Edit Access is required to edit accepted details";
+      else if (!acceptedDetailsReady) input.title = "Apply the accepted creator details Supabase SQL before editing";
       return input;
     }
 
@@ -4710,8 +5012,9 @@
       activeTimeEditor.className = "creator-accepted-editor";
       activeTimeEditor.append(inputs.active_time);
       const saveButton = makePartnershipAction("Save", "creator-accepted-save", () => saveAcceptedDetails(creator, inputs, saveButton));
-      saveButton.disabled = !acceptedDetailsReady;
-      if (!acceptedDetailsReady) saveButton.title = "Apply the accepted creator details Supabase SQL before editing";
+      saveButton.disabled = !acceptedDetailsReady || !canEditCreators;
+      if (!canEditCreators) saveButton.title = "Instagram Creator Edit Access is required to edit accepted details";
+      else if (!acceptedDetailsReady) saveButton.title = "Apply the accepted creator details Supabase SQL before editing";
       activeTimeEditor.append(saveButton);
       appendPartnershipCell(row, activeTimeEditor);
     }
@@ -4786,7 +5089,7 @@
         countBadge.textContent = count.toLocaleString("en-IN");
         countBadge.classList.toggle("has-items", count > 0);
       }
-      const teamLabel = teamDashboardTab === "marketing" ? "Marketing" : "Social";
+      const teamLabel = teamDashboardTab === "marketing" ? "Performance" : "Social";
       field("teamNegotiationsStatus").textContent = !teamNegotiationReady
         ? "Frontend preview is available. Apply the creator negotiation Supabase SQL to load live founder offers."
         : rows.length
@@ -4835,8 +5138,9 @@
         quotedPrice.value = rowData.quoted_price ?? "";
         quotedPrice.className = "team-quoted-price-input";
         quotedPrice.setAttribute("aria-label", `Quoted price for ${creator.name || "creator"}`);
-        const canRespond = Boolean(rowData.id && rowData.founder_price !== null && rowData.founder_price !== undefined);
+        const canRespond = canNegotiateCreators && Boolean(rowData.id && rowData.founder_price !== null && rowData.founder_price !== undefined);
         quotedPrice.disabled = !canRespond;
+        if (!canNegotiateCreators) quotedPrice.title = "Instagram Creator Negotiation Access is required to respond";
         appendPartnershipCell(row, quotedPrice);
         appendPartnershipCell(row, partnershipMoney(rowData.founder_price));
         const actions = doc.createElement("div");
@@ -4847,7 +5151,7 @@
         if (!canRespond) {
           for (const button of [accept, decline, negotiate]) {
             button.disabled = true;
-            button.title = "This creator has no pending founder offer.";
+          button.title = canNegotiateCreators ? "This creator has no pending founder offer." : "Instagram Creator Negotiation Access is required to respond";
           }
         }
         actions.append(accept, decline, negotiate);
@@ -4857,7 +5161,7 @@
     }
 
     async function loadTeamNegotiations() {
-      if (!canSaveCreators) return;
+      if (!canViewCreators) return;
       const refresh = field("teamNegotiationsRefreshBtn");
       refresh.disabled = true;
       try {
@@ -4881,6 +5185,7 @@
     }
 
     async function respondToFounderOffer(rowData, action, counterPriceInput) {
+      if (!canNegotiateCreators) return;
       if (action === "negotiate" && !counterPriceInput?.value) {
         counterPriceInput?.focus();
         window.PremiumUX.toast("Enter the creator's counter-price before negotiating.", "error");
@@ -5195,10 +5500,12 @@
           actions.className = "creator-table-actions";
           const acceptButton = makePartnershipAction("Accept", "accept", () => updateCreatorQuotationStatus(creator.id, "accepted"));
           const rejectButton = makePartnershipAction("Reject", "decline", () => updateCreatorQuotationStatus(creator.id, "declined"));
-          if (!partnershipDecisionReady) {
+          if (!partnershipDecisionReady || !canDecideCreators) {
             for (const button of [acceptButton, rejectButton]) {
               button.disabled = true;
-              button.title = "Supabase logic pending";
+              button.title = !canDecideCreators
+                ? "Instagram Creator Decision Access is required"
+                : "Supabase logic pending";
             }
           }
           actions.append(acceptButton, rejectButton);
@@ -5312,7 +5619,7 @@
     }
 
     async function updateCreatorQuotationStatus(creatorId, quotationStatus) {
-      if (!partnershipDecisionReady) return;
+      if (!partnershipDecisionReady || !canDecideCreators) return;
       let rejectionReason = null;
       if (quotationStatus === "declined") {
         rejectionReason = window.prompt("Enter the reason for rejecting this creator:");
@@ -5340,7 +5647,7 @@
     }
 
     async function updateCreatorDecisionStatus(creator, decisionStatus, actions) {
-      if (!creator || actions?.dataset.saving === "true") return;
+      if (!creator || !canDecideCreators || actions?.dataset.saving === "true") return;
       let rejectionReason = null;
       if (decisionStatus === "declined") {
         rejectionReason = window.prompt(`Enter the reason for rejecting ${creator.name || "this creator"}:`);
@@ -5530,7 +5837,7 @@
     }
 
     async function saveFollowup() {
-      if (savingFollowup || !canSaveCreators || !selectedCreator) return;
+      if (savingFollowup || !canEditCreators || !selectedCreator) return;
       const followupForm = field("followupForm");
       if (!followupForm.reportValidity()) return;
       let payload;
@@ -5561,7 +5868,7 @@
     }
 
     async function saveMetrics() {
-      if (savingMetrics || !canSaveCreators || !metricsCreator) return;
+      if (savingMetrics || !canEditCreators || !metricsCreator) return;
       if (!field("metricsForm").reportValidity()) return;
       savingMetrics = true;
       setError("metricsError", "");
@@ -5618,10 +5925,21 @@
         ongoingDealsOpen = false;
         field("ongoingDealsPanel").hidden = true;
       }
-      canSaveCreators = user.instagramCreatorAccess === true;
-      field("addCreatorBtn").hidden = !canSaveCreators;
-      field("heroAddCreatorBtn").disabled = !canSaveCreators;
-      field("creatorReadOnlyNotice").hidden = canSaveCreators;
+      canViewCreators = user.instagramCreatorViewAccess !== undefined
+        ? user.instagramCreatorViewAccess === true
+        : user.instagramCreatorAccess === true;
+      canEditCreators = user.instagramCreatorEditAccess !== undefined
+        ? user.instagramCreatorEditAccess === true
+        : user.instagramCreatorAccess === true;
+      const stageAccess = (key) => user[key] !== undefined ? user[key] === true : canEditCreators;
+      canDecideCreators = stageAccess("instagramCreatorDecisionAccess");
+      canApproachCreators = stageAccess("instagramCreatorApproachAccess");
+      canNegotiateCreators = stageAccess("instagramCreatorNegotiationAccess");
+      canExecuteCreators = stageAccess("instagramCreatorExecutionAccess");
+      canPayCreators = stageAccess("instagramCreatorPaymentAccess");
+      field("addCreatorBtn").hidden = !canEditCreators;
+      field("heroAddCreatorBtn").disabled = !canEditCreators;
+      field("creatorReadOnlyNotice").hidden = canEditCreators;
       field("creatorEmptyHint").textContent = defaultCreatorEmptyHint();
 
       // Keep the creator list on the critical path. Metrics, negotiation data,
@@ -5668,7 +5986,7 @@
     }
 
     function openAddCreatorDialog() {
-      if (!canSaveCreators) {
+      if (!canEditCreators) {
         field("creatorStatus").textContent = "Instagram Creator Access is required to add creators.";
         return;
       }
@@ -5686,6 +6004,7 @@
     field("closeOngoingDealsBtn").addEventListener("click", () => setOngoingDealsOpen(false));
     field("acceptedDealsBtn").addEventListener("click", () => setAcceptedDealsOpen(!acceptedDealsOpen));
     field("closeAcceptedDealsBtn").addEventListener("click", () => setAcceptedDealsOpen(false));
+    field("closeCreatorHistoryBtn").addEventListener("click", () => creatorHistoryDialog.close());
     field("deleteCreatorBtn").addEventListener("click", () => {
       if (editingCreator) deleteCreator(editingCreator);
     });
@@ -5767,6 +6086,7 @@
     field("creatorTeamFilter").addEventListener("change", handleCreatorListFilterChange);
     field("creatorWorkflowFilter").addEventListener("change", handleCreatorListFilterChange);
     field("creatorCategoryFilter").addEventListener("change", handleCreatorListFilterChange);
+    field("exportCreatorsCsvBtn").addEventListener("click", downloadCreatorCsv);
     field("teamDashboardTabs").addEventListener("click", event => {
       const tab = event.target.closest("button[data-team-dashboard-tab]");
       if (!tab) return;

@@ -72,7 +72,7 @@ function creatorTeam(value, required = false) {
   }
   const normalized = typeof value === "string" ? value.trim().toUpperCase() : "";
   if (!CREATOR_TEAMS.has(normalized)) {
-    throw new CreatorError("Creator team must be social or marketing");
+    throw new CreatorError("Creator team must be social or performance");
   }
   return normalized;
 }
@@ -466,7 +466,10 @@ function checkDb(result, context) {
   if (!result.error) return result;
   const error = result.error;
   if (error.code === "P0002") throw new CreatorError("Creator not found", 404);
-  if (error.code === "23505") throw new CreatorError("This Instagram username already exists", 409);
+  if (error.code === "23505") {
+    if (context === "create") throw new CreatorError("This Instagram username already exists. Apply allow_repeat_influencer_campaigns.sql.tmp in Supabase to save a new campaign for this creator.", 409);
+    throw new CreatorError("This Instagram username already exists", 409);
+  }
   if (error.code === "23503") throw new CreatorError(context === "followup" ? "Creator not found" : "Assigned team member not found", context === "followup" ? 404 : 400);
   if (["42P01", "42703", "42883", "PGRST202", "PGRST204", "PGRST205"].includes(error.code)) {
     if (context === "metrics") {
@@ -540,7 +543,6 @@ async function listDispatchProducts(db) {
   const namesByKey = new Map();
   for (const row of result.data || []) {
     const name = typeof row?.component_name === "string" ? row.component_name.trim() : "";
-    if (row?.db_price === null || row?.db_price === undefined || String(row.db_price).trim() === "") continue;
     const price = Number(row?.db_price);
     if (name && Number.isFinite(price) && price >= 0 && !namesByKey.has(name.toLocaleLowerCase())) {
       namesByKey.set(name.toLocaleLowerCase(), { component_name: name, db_price: price.toFixed(2) });
@@ -579,10 +581,78 @@ async function findCreatorByInstagramUsername(db, username) {
   const result = checkDb(await db.from("influencers")
     .select("*")
     .eq("instagram_username", normalized)
+    .order("created_at", { ascending: false })
     .limit(1)
     .maybeSingle(), "lookup");
   if (!result.data) return null;
   return (await addCreatorAssigneeNames(db, [result.data]))[0];
+}
+
+function paymentAdRightsTotal(value) {
+  return String(value || "").split(";").reduce((total, entry) => {
+    const match = entry.match(/=(\d+(?:\.\d+)?)(?:;|$)/);
+    return total + (match ? Number(match[1]) : 0);
+  }, 0);
+}
+
+function creatorHistoryVideoCount(firstQuote) {
+  return Array.isArray(firstQuote?.videos) ? firstQuote.videos.length : 0;
+}
+
+function creatorHistoryVideoAmount(firstQuote) {
+  if (!Array.isArray(firstQuote?.videos) || !firstQuote.videos.length) return null;
+  let hasAmount = false;
+  const total = firstQuote.videos.reduce((sum, video) => {
+    const amount = Number(video?.video_cost);
+    if (!Number.isFinite(amount) || amount < 0) return sum;
+    hasAmount = true;
+    return sum + amount;
+  }, 0);
+  return hasAmount ? total : null;
+}
+
+async function getCreatorHistory(db, username) {
+  const normalized = typeof username === "string" ? username.trim().replace(/^@/, "").toLowerCase() : "";
+  if (!/^[a-z0-9._]{1,30}$/.test(normalized)) throw new CreatorError("Invalid Instagram username");
+  const result = checkDb(await db.from("influencers")
+    .select("id, name, instagram_profile_url, instagram_username, previously_worked, created_at, total_amount_spent, quotation_status, approach_completed, negotiation_completed, execution_saved_at, payment_invoice_path, first_quote, video_total, ad_rights_total, quotation, accepted_quotation_price, payment_ad_rights")
+    .eq("instagram_username", normalized)
+    .order("created_at", { ascending: false }), "history");
+  const records = (result.data || []).map(record => {
+    const paid = Boolean(record.payment_invoice_path);
+    const paidVideoCount = paid ? creatorHistoryVideoCount(record.first_quote) : 0;
+    const quotedVideoAmount = creatorHistoryVideoAmount(record.first_quote);
+    const paidVideoAmount = paid ? (quotedVideoAmount ?? Number(record.accepted_quotation_price ?? record.quotation ?? 0)) : 0;
+    const paidAdRightsAmount = paid ? paymentAdRightsTotal(record.payment_ad_rights) : 0;
+    const recordedSpend = Number(record.total_amount_spent);
+    const hasRecordedSpend = record.total_amount_spent !== null && record.total_amount_spent !== undefined && String(record.total_amount_spent).trim() !== "" && Number.isFinite(recordedSpend);
+    const paidTotalAmount = paid
+      ? (hasRecordedSpend ? recordedSpend : paidVideoAmount + paidAdRightsAmount)
+      : 0;
+    return {
+      ...record,
+      paid,
+      paid_video_count: paidVideoCount,
+      paid_video_amount: paidVideoAmount.toFixed(2),
+      paid_ad_rights_amount: paidAdRightsAmount.toFixed(2),
+      paid_total_amount: paidTotalAmount.toFixed(2)
+    };
+  });
+  const paidRecords = records.filter(record => record.paid);
+  const totalPaidVideoCount = paidRecords.reduce((total, record) => total + record.paid_video_count, 0);
+  const totalPaidVideoAmount = paidRecords.reduce((total, record) => total + Number(record.paid_video_amount), 0);
+  const totalPaidAdRightsAmount = paidRecords.reduce((total, record) => total + Number(record.paid_ad_rights_amount), 0);
+  const totalPaidAmount = paidRecords.reduce((total, record) => total + Number(record.paid_total_amount), 0);
+  return {
+    instagram_username: normalized,
+    total_records: records.length,
+    paid_records: paidRecords.length,
+    total_paid_video_count: totalPaidVideoCount,
+    total_paid_video_amount: totalPaidVideoAmount.toFixed(2),
+    total_paid_ad_rights_amount: totalPaidAdRightsAmount.toFixed(2),
+    total_paid_amount: totalPaidAmount.toFixed(2),
+    records
+  };
 }
 
 async function updateCreator(db, id, body) {
@@ -615,16 +685,6 @@ async function updateCreator(db, id, body) {
 
 async function updateCreatorApproach(db, id, value) {
   const creatorIdValue = creatorId(id);
-  const current = checkDb(await db.from("influencers")
-    .select("id, quotation_status, approach_completed")
-    .eq("id", creatorIdValue)
-    .maybeSingle(), "approach");
-  if (!current.data) throw new CreatorError("Creator not found", 404);
-  const status = String(current.data.quotation_status || "").trim().toLowerCase();
-  const legacyAccepted = ["", "negotiating"].includes(status) && current.data.approach_completed === true;
-  if (status !== "accepted" && !legacyAccepted) {
-    throw new CreatorError("Creator must be accepted before Approach can be saved", 409);
-  }
   const approach = normalizeApproach(value);
   const communicationFiles = normalizeApproachCommunicationFiles(value?.communication_files);
   const payload = {
@@ -642,10 +702,9 @@ async function updateCreatorApproach(db, id, value) {
   const result = checkDb(await db.from("influencers")
     .update(payload)
     .eq("id", creatorIdValue)
-    .or("quotation_status.eq.accepted,and(quotation_status.is.null,approach_completed.eq.true),and(quotation_status.eq.negotiating,approach_completed.eq.true)")
     .select(selectColumns.join(", "))
     .maybeSingle(), "approach");
-  if (!result.data) throw new CreatorError("Creator must be accepted before Approach can be saved", 409);
+  if (!result.data) throw new CreatorError("Creator not found", 404);
   return result.data;
 }
 
@@ -1263,4 +1322,4 @@ async function deleteFollowup(db, creatorIdValue, followupIdValue) {
   return result.data;
 }
 
-module.exports = { prepareAdRightsInvoices, getCreatorAdRightsInvoice, CreatorError, normalizeProfile, normalizeFollowup, normalizeApproach, normalizeApproachCommunicationFiles, normalizeCreatorWorkflowNegotiation, normalizeCreatorExecution, normalizeCreatorPayment, normalizePaymentAdRights, normalizeAcceptedDetails, createCreator, listCreators, listDispatchProducts, getCreator, findCreatorByInstagramUsername, updateCreator, updateCreatorApproach, updateCreatorWorkflowNegotiation, confirmCreatorWorkflowNegotiation, rejectCreatorWorkflowNegotiation, updateCreatorExecution, updateCreatorPayment, getCreatorPaymentDocumentPath, getCreatorExecutionContractPath, getCreatorApproachCommunicationFilePath, getFounderApprovalCount, deleteCreator, getCreatorMetrics, updateCreatorMetrics, acceptedDetailsAvailable, updateAcceptedCreatorDetails, quotationStatusAvailable, updateCreatorQuotationStatus, founderPriceAvailable, teamNegotiationAvailable, updateFollowupFounderPrice, listTeamNegotiations, respondToFounderOffer, listFollowups, addFollowup, deleteFollowup };
+module.exports = { prepareAdRightsInvoices, getCreatorAdRightsInvoice, CreatorError, normalizeProfile, normalizeFollowup, normalizeApproach, normalizeApproachCommunicationFiles, normalizeCreatorWorkflowNegotiation, normalizeCreatorExecution, normalizeCreatorPayment, normalizePaymentAdRights, normalizeAcceptedDetails, createCreator, listCreators, listDispatchProducts, getCreator, findCreatorByInstagramUsername, getCreatorHistory, updateCreator, updateCreatorApproach, updateCreatorWorkflowNegotiation, confirmCreatorWorkflowNegotiation, rejectCreatorWorkflowNegotiation, updateCreatorExecution, updateCreatorPayment, getCreatorPaymentDocumentPath, getCreatorExecutionContractPath, getCreatorApproachCommunicationFilePath, getFounderApprovalCount, deleteCreator, getCreatorMetrics, updateCreatorMetrics, acceptedDetailsAvailable, updateAcceptedCreatorDetails, quotationStatusAvailable, updateCreatorQuotationStatus, founderPriceAvailable, teamNegotiationAvailable, updateFollowupFounderPrice, listTeamNegotiations, respondToFounderOffer, listFollowups, addFollowup, deleteFollowup };

@@ -12,6 +12,8 @@ const savedFollowupId = "00000000-0000-4000-8000-000000000003";
 const calls = [];
 let rpcError = null;
 let creatorAccess = true;
+let creatorViewAccess = true;
+let creatorStageAccess = true;
 let employeeRole = "NON_ADMIN";
 const db = {
   async rpc(name, params) {
@@ -37,7 +39,7 @@ const db = {
 };
 require("@supabase/supabase-js").createClient = () => db;
 require("../services/authCore").loadEmployeeById = async id => id === employeeId
-  ? { id, employee_name: "Staff", user_role: employeeRole, instagram_creator_access: creatorAccess, is_active: true } : null;
+  ? { id, employee_name: "Staff", user_role: employeeRole, instagram_creator_access: creatorAccess, instagram_creator_view_access: creatorViewAccess, instagram_creator_edit_access: creatorAccess, instagram_creator_decision_access: creatorStageAccess, instagram_creator_approach_access: creatorStageAccess, instagram_creator_negotiation_access: creatorStageAccess, instagram_creator_execution_access: creatorStageAccess, instagram_creator_payment_access: creatorStageAccess, is_active: true } : null;
 const app = require("../server");
 const cookie = `glasafe_auth=${jwt.sign({ id: employeeId }, process.env.JWT_SECRET)}`;
 
@@ -53,6 +55,8 @@ const followup = { topic_discussed: "Launch", quoted_price: "12000.50", status: 
 
 test("creator save access is explicit while signed-in staff can still read", async () => {
   creatorAccess = false;
+  creatorViewAccess = true;
+  creatorStageAccess = false;
   try {
     await serve(async base => {
       const headers = { Cookie: cookie, Origin: base, "Content-Type": "application/json" };
@@ -68,6 +72,8 @@ test("creator save access is explicit while signed-in staff can still read", asy
         assert.equal(create.status, 403);
         const add = await fetch(`${base}/api/influencers/${savedId}/followups`, { method: "POST", headers, body: JSON.stringify(followup) });
         assert.equal(add.status, 403);
+        const negotiation = await fetch(`${base}/api/influencers/${savedId}/negotiation`, { method: "PATCH", headers, body: JSON.stringify({ negotiation_decision: "team_accepted" }) });
+        assert.equal(negotiation.status, 403);
         const remove = await fetch(`${base}/api/influencers/${savedId}/followups/${savedFollowupId}`, { method: "DELETE", headers });
         assert.equal(remove.status, 403);
         assert.equal(calls.length, 0);
@@ -75,6 +81,8 @@ test("creator save access is explicit while signed-in staff can still read", asy
     });
   } finally {
     creatorAccess = true;
+    creatorViewAccess = true;
+    creatorStageAccess = true;
     employeeRole = "NON_ADMIN";
   }
 });

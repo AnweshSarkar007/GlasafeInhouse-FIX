@@ -21,7 +21,6 @@ if (!process.env.SUPABASE_URL || !process.env.SUPABASE_SERVICE_ROLE_KEY || !proc
 
 const express = require("express");
 const multer = require("multer");
-const os = require("node:os");
 const csv = require("csv-parser");
 const { spawn } = require("child_process");
 const crypto = require("crypto");
@@ -100,19 +99,12 @@ const CREATOR_CONTRACT_KEY_PREFIX = "creator-execution-contracts";
 const CREATOR_PAYMENT_INVOICE_KEY_PREFIX = "creator-payment-invoices";
 const CREATOR_AD_RIGHTS_INVOICE_KEY_PREFIX = "creator-ad-rights-invoices";
 const CREATOR_APPROACH_COMMUNICATION_KEY_PREFIX = "creator-approach-communication";
-const creatorUploadTempStorage = multer.diskStorage({
-  destination: (_req, _file, callback) => callback(null, os.tmpdir()),
-  filename: (_req, _file, callback) => callback(null, `glasafe-creator-${crypto.randomUUID()}`)
-});
-async function cleanupCreatorTempUploads(files) {
-  await Promise.all((files || []).map(file => fs.promises.unlink(file.path).catch(() => {})));
-}
 const CREATOR_COMMUNICATION_ALLOWED_EXTENSIONS = new Set([
   ".jpg", ".jpeg", ".png", ".webp", ".gif", ".heic",
   ".pdf", ".doc", ".docx", ".xls", ".xlsx", ".csv", ".txt"
 ]);
 const creatorExecutionUpload = multer({
-  storage: creatorUploadTempStorage,
+  storage: multer.memoryStorage(),
   limits: { fileSize: 20 * 1024 * 1024 },
   fileFilter: (_req, file, callback) => {
     const extension = path.extname(file.originalname || "").toLowerCase();
@@ -124,7 +116,7 @@ const creatorExecutionUpload = multer({
   }
 });
 const creatorPaymentUpload = multer({
-  storage: creatorUploadTempStorage,
+  storage: multer.memoryStorage(),
   limits: { fileSize: 20 * 1024 * 1024, files: 51, fields: 20, parts: 71, fieldSize: 256 * 1024 },
   fileFilter: (_req, file, callback) => {
     if (!/^(?:invoice|ad_rights_invoice_[0-9a-f]{8}-[0-9a-f]{4}-[1-8][0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12})$/i.test(file.fieldname)) {
@@ -134,7 +126,7 @@ const creatorPaymentUpload = multer({
   }
 });
 const creatorApproachCommunicationUpload = multer({
-  storage: creatorUploadTempStorage,
+  storage: multer.memoryStorage(),
   limits: { files: 50, fileSize: 20 * 1024 * 1024 },
   fileFilter: (_req, file, callback) => {
     const extension = path.extname(file.originalname || "").toLowerCase();
@@ -303,21 +295,43 @@ function requireCreatorWriteOrigin(req, res, next) {
   return res.status(403).json({ success: false, error: "Creator save origin not allowed" });
 }
 
-function requireInstagramCreatorAccess(req, res, next) {
-  if (req.user?.instagramCreatorAccess !== true) {
-    return res.status(403).json({ success: false, error: "Instagram Creator Access required to save" });
+function requireInstagramCreatorViewAccess(req, res, next) {
+  if (req.user?.instagramCreatorViewAccess !== true) {
+    return res.status(403).json({ success: false, error: "Instagram Creator View Access required" });
   }
   next();
 }
 
-app.get("/api/influencers", requireAuth, async (req, res) => {
+function requireInstagramCreatorEditAccess(req, res, next) {
+  if (req.user?.instagramCreatorEditAccess !== true) {
+    return res.status(403).json({ success: false, error: "Instagram Creator Edit Access required" });
+  }
+  next();
+}
+
+function requireInstagramCreatorStageAccess(userKey, label) {
+  return (req, res, next) => {
+    if (req.user?.instagramCreatorViewAccess !== true || req.user?.[userKey] !== true) {
+      return res.status(403).json({ success: false, error: `Instagram Creator ${label} Access required` });
+    }
+    next();
+  };
+}
+
+const requireInstagramCreatorDecisionAccess = requireInstagramCreatorStageAccess("instagramCreatorDecisionAccess", "Decision");
+const requireInstagramCreatorApproachAccess = requireInstagramCreatorStageAccess("instagramCreatorApproachAccess", "Approach");
+const requireInstagramCreatorNegotiationAccess = requireInstagramCreatorStageAccess("instagramCreatorNegotiationAccess", "Negotiation");
+const requireInstagramCreatorExecutionAccess = requireInstagramCreatorStageAccess("instagramCreatorExecutionAccess", "Execution");
+const requireInstagramCreatorPaymentAccess = requireInstagramCreatorStageAccess("instagramCreatorPaymentAccess", "Payment");
+
+app.get("/api/influencers", requireAuth, requireInstagramCreatorViewAccess, async (req, res) => {
   try {
     const result = await influencerCore.listCreators(supabase, req.query);
     res.json({ success: true, ...result });
   } catch (error) { creatorApiError(res, error); }
 });
 
-app.get("/api/influencers/products", requireAuth, async (req, res) => {
+app.get("/api/influencers/products", requireAuth, requireInstagramCreatorViewAccess, async (req, res) => {
   try {
     const products = await influencerCore.listDispatchProducts(supabase);
     res.json({ success: true, data: products });
@@ -331,14 +345,14 @@ app.get("/api/influencers/metrics", requireAuth, requireAdminFounderDashboardAcc
   } catch (error) { creatorApiError(res, error); }
 });
 
-app.get("/api/influencers/metrics/availability", requireAuth, async (req, res) => {
+app.get("/api/influencers/metrics/availability", requireAuth, requireInstagramCreatorViewAccess, async (req, res) => {
   try {
     await influencerCore.getCreatorMetrics(supabase);
     res.json({ success: true, ready: true });
   } catch (error) { creatorApiError(res, error); }
 });
 
-app.get("/api/influencers/accepted-details/availability", requireAuth, requireInstagramCreatorAccess, async (req, res) => {
+app.get("/api/influencers/accepted-details/availability", requireAuth, requireInstagramCreatorViewAccess, async (req, res) => {
   try {
     const ready = await influencerCore.acceptedDetailsAvailable(supabase);
     res.json({ success: true, ready });
@@ -359,14 +373,14 @@ app.get("/api/influencers/founder-price/availability", requireAuth, requireAdmin
   } catch (error) { creatorApiError(res, error); }
 });
 
-app.get("/api/influencers/team-negotiations/availability", requireAuth, requireInstagramCreatorAccess, async (req, res) => {
+app.get("/api/influencers/team-negotiations/availability", requireAuth, requireInstagramCreatorViewAccess, async (req, res) => {
   try {
     const ready = await influencerCore.teamNegotiationAvailable(supabase);
     res.json({ success: true, ready });
   } catch (error) { creatorApiError(res, error); }
 });
 
-app.get("/api/influencers/team-negotiations", requireAuth, requireInstagramCreatorAccess, async (req, res) => {
+app.get("/api/influencers/team-negotiations", requireAuth, requireInstagramCreatorViewAccess, async (req, res) => {
   try {
     const data = await influencerCore.listTeamNegotiations(supabase);
     res.json({ success: true, data });
@@ -380,45 +394,51 @@ app.get("/api/influencers/founder-approval-count", requireAuth, requireAdminFoun
   } catch (error) { creatorApiError(res, error); }
 });
 
-app.patch("/api/influencers/:id/followups/:followupId/team-response", requireAuth, requireInstagramCreatorAccess, requireCreatorWriteOrigin, async (req, res) => {
+app.patch("/api/influencers/:id/followups/:followupId/team-response", requireAuth, requireInstagramCreatorNegotiationAccess, requireCreatorWriteOrigin, async (req, res) => {
   try {
     const updated = await influencerCore.respondToFounderOffer(supabase, req.params.id, req.params.followupId, req.body);
     res.json({ success: true, data: updated });
   } catch (error) { creatorApiError(res, error); }
 });
 
-app.get("/api/influencers/lookup", requireAuth, async (req, res) => {
+app.get("/api/influencers/lookup", requireAuth, requireInstagramCreatorViewAccess, async (req, res) => {
   try {
     const creator = await influencerCore.findCreatorByInstagramUsername(supabase, req.query.instagram_username);
     res.json({ success: true, data: creator });
   } catch (error) { creatorApiError(res, error); }
 });
 
-app.get("/api/influencers/:id", requireAuth, async (req, res) => {
+app.get("/api/influencers/history", requireAuth, requireInstagramCreatorViewAccess, async (req, res) => {
+  try {
+    const history = await influencerCore.getCreatorHistory(supabase, req.query.instagram_username);
+    res.json({ success: true, data: history });
+  } catch (error) { creatorApiError(res, error); }
+});
+
+app.get("/api/influencers/:id", requireAuth, requireInstagramCreatorViewAccess, async (req, res) => {
   try {
     const creator = await influencerCore.getCreator(supabase, req.params.id);
     res.json({ success: true, data: creator });
   } catch (error) { creatorApiError(res, error); }
 });
 
-app.post("/api/influencers", requireAuth, requireInstagramCreatorAccess, requireCreatorWriteOrigin, async (req, res) => {
+app.post("/api/influencers", requireAuth, requireInstagramCreatorEditAccess, requireCreatorWriteOrigin, async (req, res) => {
   try {
     const created = await influencerCore.createCreator(supabase, req.body);
     res.status(201).json({ success: true, data: created });
   } catch (error) { creatorApiError(res, error); }
 });
 
-app.patch("/api/influencers/:id", requireAuth, requireInstagramCreatorAccess, requireCreatorWriteOrigin, async (req, res) => {
+app.patch("/api/influencers/:id", requireAuth, requireInstagramCreatorEditAccess, requireCreatorWriteOrigin, async (req, res) => {
   try {
     const updated = await influencerCore.updateCreator(supabase, req.params.id, req.body);
     res.json({ success: true, data: updated });
   } catch (error) { creatorApiError(res, error); }
 });
 
-app.patch("/api/influencers/:id/approach", requireAuth, requireInstagramCreatorAccess, requireCreatorWriteOrigin, (req, res) => {
+app.patch("/api/influencers/:id/approach", requireAuth, requireInstagramCreatorApproachAccess, requireCreatorWriteOrigin, (req, res) => {
   creatorApproachCommunicationUpload.array("communication_files", 50)(req, res, async uploadError => {
     if (uploadError) {
-      await cleanupCreatorTempUploads(req.files);
       return res.status(400).json({
         success: false,
         error: uploadError.code === "LIMIT_FILE_SIZE"
@@ -444,10 +464,9 @@ app.patch("/api/influencers/:id/approach", requireAuth, requireInstagramCreatorA
         return { id: crypto.randomUUID(), path: pathKey, file_name: file.originalname, content_type: file.mimetype || "application/octet-stream", size: file.size };
       });
       for (const [index, file] of (req.files || []).entries()) {
-        const fileBuffer = await fs.promises.readFile(file.path);
         const { error: storageError } = await supabase.storage
           .from(CREATOR_CONTRACT_BUCKET)
-          .upload(communicationFiles[index].path, fileBuffer, {
+          .upload(communicationFiles[index].path, file.buffer, {
             contentType: file.mimetype || "application/octet-stream",
             upsert: false
           });
@@ -464,13 +483,11 @@ app.patch("/api/influencers/:id/approach", requireAuth, requireInstagramCreatorA
     } catch (error) {
       if (uploadedPaths.length) await supabase.storage.from(CREATOR_CONTRACT_BUCKET).remove(uploadedPaths).catch(() => {});
       creatorApiError(res, error);
-    } finally {
-      await cleanupCreatorTempUploads(req.files);
     }
   });
 });
 
-app.patch("/api/influencers/:id/negotiation", requireAuth, requireInstagramCreatorAccess, requireCreatorWriteOrigin, async (req, res) => {
+app.patch("/api/influencers/:id/negotiation", requireAuth, requireInstagramCreatorNegotiationAccess, requireCreatorWriteOrigin, async (req, res) => {
   try {
     const updated = await influencerCore.updateCreatorWorkflowNegotiation(supabase, req.params.id, req.body);
     res.json({ success: true, data: updated });
@@ -491,10 +508,9 @@ app.patch("/api/influencers/:id/negotiation/founder-rejection", requireAuth, req
   } catch (error) { creatorApiError(res, error); }
 });
 
-app.patch("/api/influencers/:id/execution", requireAuth, requireInstagramCreatorAccess, requireCreatorWriteOrigin, (req, res) => {
+app.patch("/api/influencers/:id/execution", requireAuth, requireInstagramCreatorExecutionAccess, requireCreatorWriteOrigin, (req, res) => {
   creatorExecutionUpload.single("contract")(req, res, async uploadError => {
     if (uploadError) {
-      await cleanupCreatorTempUploads(req.file ? [req.file] : []);
       return res.status(400).json({
         success: false,
         error: uploadError.code === "LIMIT_FILE_SIZE"
@@ -514,10 +530,9 @@ app.patch("/api/influencers/:id/execution", requireAuth, requireInstagramCreator
 
       if (req.file) {
         contractPath = `${CREATOR_CONTRACT_KEY_PREFIX}/${crypto.randomUUID()}-${sanitizeAttachmentName(req.file.originalname)}`;
-        const contractBuffer = await fs.promises.readFile(req.file.path);
         const { error: storageError } = await supabase.storage
           .from(CREATOR_CONTRACT_BUCKET)
-          .upload(contractPath, contractBuffer, {
+          .upload(contractPath, req.file.buffer, {
             contentType: req.file.mimetype || "application/octet-stream",
             upsert: false
           });
@@ -540,8 +555,6 @@ app.patch("/api/influencers/:id/execution", requireAuth, requireInstagramCreator
     } catch (error) {
       if (contractPath) await supabase.storage.from(CREATOR_CONTRACT_BUCKET).remove([contractPath]).catch(() => {});
       creatorApiError(res, error);
-    } finally {
-      await cleanupCreatorTempUploads(req.file ? [req.file] : []);
     }
   });
 });
@@ -555,10 +568,9 @@ function paymentFileContentType(buffer) {
   return "application/octet-stream";
 }
 
-app.patch("/api/influencers/:id/payment", requireAuth, requireInstagramCreatorAccess, requireCreatorWriteOrigin, (req, res) => {
+app.patch("/api/influencers/:id/payment", requireAuth, requireInstagramCreatorPaymentAccess, requireCreatorWriteOrigin, (req, res) => {
   creatorPaymentUpload.any()(req, res, async uploadError => {
     if (uploadError) {
-      await cleanupCreatorTempUploads(req.files);
       return res.status(400).json({
         success: false,
         error: uploadError.code === "LIMIT_FILE_SIZE"
@@ -580,16 +592,15 @@ app.patch("/api/influencers/:id/payment", requireAuth, requireInstagramCreatorAc
         if (field !== "invoice" && req.body.ad_rights_invoice_version !== "1") throw new influencerCore.CreatorError("AD Rights invoice version 1 is required");
       }
       for (const file of req.files || []) {
-        const fileBuffer = await fs.promises.readFile(file.path);
         const fileName = sanitizeAttachmentName(file.originalname);
         const generalInvoice = file.fieldname.toLowerCase() === "invoice";
         const prefix = generalInvoice ? CREATOR_PAYMENT_INVOICE_KEY_PREFIX : CREATOR_AD_RIGHTS_INVOICE_KEY_PREFIX;
         const bucket = generalInvoice ? CREATOR_CONTRACT_BUCKET : CREATOR_AD_RIGHTS_BUCKET;
         const storagePath = `${prefix}/${crypto.randomUUID()}-${fileName}`;
-        const contentType = generalInvoice ? file.mimetype || "application/octet-stream" : paymentFileContentType(fileBuffer);
+        const contentType = generalInvoice ? file.mimetype || "application/octet-stream" : paymentFileContentType(file.buffer);
         const { error: storageError } = await supabase.storage
           .from(bucket)
-          .upload(storagePath, fileBuffer, {
+          .upload(storagePath, file.buffer, {
             contentType,
             upsert: false
           });
@@ -620,13 +631,11 @@ app.patch("/api/influencers/:id/payment", requireAuth, requireInstagramCreatorAc
         for (const [bucket, paths] of uploadedPaths) await supabase.storage.from(bucket).remove(paths).catch(() => {});
       }
       creatorApiError(res, error);
-    } finally {
-      await cleanupCreatorTempUploads(req.files);
     }
   });
 });
 
-app.get("/api/influencers/:id/ad-rights-invoices/:entryId", requireAuth, requireInstagramCreatorAccess, async (req, res) => {
+app.get("/api/influencers/:id/ad-rights-invoices/:entryId", requireAuth, requireInstagramCreatorViewAccess, async (req, res) => {
   try {
     const invoice = await influencerCore.getCreatorAdRightsInvoice(supabase, req.params.id, req.params.entryId);
     const inline = ["application/pdf", "image/png", "image/jpeg", "image/gif", "image/webp"].includes(invoice.content_type);
@@ -637,7 +646,7 @@ app.get("/api/influencers/:id/ad-rights-invoices/:entryId", requireAuth, require
   } catch (error) { creatorApiError(res, error); }
 });
 
-app.get("/api/influencers/:id/payment-documents/:documentType", requireAuth, requireInstagramCreatorAccess, async (req, res) => {
+app.get("/api/influencers/:id/payment-documents/:documentType", requireAuth, requireInstagramCreatorViewAccess, async (req, res) => {
   try {
     const pathKey = await influencerCore.getCreatorPaymentDocumentPath(supabase, req.params.id, req.params.documentType);
     const { data, error } = await supabase.storage
@@ -648,7 +657,7 @@ app.get("/api/influencers/:id/payment-documents/:documentType", requireAuth, req
   } catch (error) { creatorApiError(res, error); }
 });
 
-app.get("/api/influencers/:id/execution-contract", requireAuth, requireInstagramCreatorAccess, async (req, res) => {
+app.get("/api/influencers/:id/execution-contract", requireAuth, requireInstagramCreatorViewAccess, async (req, res) => {
   try {
     const pathKey = await influencerCore.getCreatorExecutionContractPath(supabase, req.params.id);
     const { data, error } = await supabase.storage
@@ -659,7 +668,7 @@ app.get("/api/influencers/:id/execution-contract", requireAuth, requireInstagram
   } catch (error) { creatorApiError(res, error); }
 });
 
-app.get("/api/influencers/:id/approach-communication/:fileId", requireAuth, requireInstagramCreatorAccess, async (req, res) => {
+app.get("/api/influencers/:id/approach-communication/:fileId", requireAuth, requireInstagramCreatorViewAccess, async (req, res) => {
   try {
     const pathKey = await influencerCore.getCreatorApproachCommunicationFilePath(supabase, req.params.id, req.params.fileId);
     const { data, error } = await supabase.storage
@@ -670,28 +679,28 @@ app.get("/api/influencers/:id/approach-communication/:fileId", requireAuth, requ
   } catch (error) { creatorApiError(res, error); }
 });
 
-app.delete("/api/influencers/:id", requireAuth, requireCreatorWriteOrigin, async (req, res) => {
+app.delete("/api/influencers/:id", requireAuth, requireInstagramCreatorEditAccess, requireCreatorWriteOrigin, async (req, res) => {
   try {
     const deleted = await influencerCore.deleteCreator(supabase, req.params.id);
     res.json({ success: true, data: deleted });
   } catch (error) { creatorApiError(res, error); }
 });
 
-app.patch("/api/influencers/:id/metrics", requireAuth, requireInstagramCreatorAccess, requireCreatorWriteOrigin, async (req, res) => {
+app.patch("/api/influencers/:id/metrics", requireAuth, requireInstagramCreatorEditAccess, requireCreatorWriteOrigin, async (req, res) => {
   try {
     const metrics = await influencerCore.updateCreatorMetrics(supabase, req.params.id, req.body);
     res.json({ success: true, data: metrics });
   } catch (error) { creatorApiError(res, error); }
 });
 
-app.patch("/api/influencers/:id/accepted-details", requireAuth, requireInstagramCreatorAccess, requireCreatorWriteOrigin, async (req, res) => {
+app.patch("/api/influencers/:id/accepted-details", requireAuth, requireInstagramCreatorEditAccess, requireCreatorWriteOrigin, async (req, res) => {
   try {
     const details = await influencerCore.updateAcceptedCreatorDetails(supabase, req.params.id, req.body);
     res.json({ success: true, data: details });
   } catch (error) { creatorApiError(res, error); }
 });
 
-app.patch("/api/influencers/:id/quotation-status", requireAuth, requireAdminFounderDashboardAccess, requireCreatorWriteOrigin, async (req, res) => {
+app.patch("/api/influencers/:id/quotation-status", requireAuth, requireInstagramCreatorDecisionAccess, requireCreatorWriteOrigin, async (req, res) => {
   try {
     const updated = await influencerCore.updateCreatorQuotationStatus(supabase, req.params.id, req.body, req.user?.id);
     res.json({ success: true, data: updated });
@@ -705,21 +714,21 @@ app.patch("/api/influencers/:id/followups/:followupId/founder-price", requireAut
   } catch (error) { creatorApiError(res, error); }
 });
 
-app.get("/api/influencers/:id/followups", requireAuth, async (req, res) => {
+app.get("/api/influencers/:id/followups", requireAuth, requireInstagramCreatorViewAccess, async (req, res) => {
   try {
     const result = await influencerCore.listFollowups(supabase, req.params.id, req.query);
     res.json({ success: true, ...result });
   } catch (error) { creatorApiError(res, error); }
 });
 
-app.post("/api/influencers/:id/followups", requireAuth, requireInstagramCreatorAccess, requireCreatorWriteOrigin, async (req, res) => {
+app.post("/api/influencers/:id/followups", requireAuth, requireInstagramCreatorEditAccess, requireCreatorWriteOrigin, async (req, res) => {
   try {
     const created = await influencerCore.addFollowup(supabase, req.params.id, req.body);
     res.status(201).json({ success: true, data: created });
   } catch (error) { creatorApiError(res, error); }
 });
 
-app.delete("/api/influencers/:id/followups/:followupId", requireAuth, requireInstagramCreatorAccess, requireCreatorWriteOrigin, async (req, res) => {
+app.delete("/api/influencers/:id/followups/:followupId", requireAuth, requireInstagramCreatorEditAccess, requireCreatorWriteOrigin, async (req, res) => {
   try {
     const deleted = await influencerCore.deleteFollowup(supabase, req.params.id, req.params.followupId);
     res.json({ success: true, data: deleted });
@@ -1118,7 +1127,7 @@ async function requirePageAuth(req, res, next) {
 
     req.employeeRow = employee;
     req.user = safeUser(employee);
-    if (req.user.userRole !== "ADMIN" && req.path.toLowerCase() !== "/influencer-followup.html" && hasPermission(req.user, "instagramCreatorAccess")) {
+    if (req.user.userRole !== "ADMIN" && req.path.toLowerCase() !== "/influencer-followup.html" && hasPermission(req.user, "instagramCreatorViewAccess")) {
       return res.redirect("/influencer-followup.html");
     }
     return next();
@@ -1128,7 +1137,7 @@ async function requirePageAuth(req, res, next) {
 }
 
 function firstAvailablePageFor(user) {
-  if (user?.userRole !== "ADMIN" && hasPermission(user, "instagramCreatorAccess")) return "/influencer-followup.html";
+  if (user?.userRole !== "ADMIN" && hasPermission(user, "instagramCreatorViewAccess")) return "/influencer-followup.html";
   if (hasPermission(user, "ndrOfdRtoAccess")) return "/work.html";
   if (hasPermission(user, "opsWorkspaceAccess")) return "/ops-workspace.html";
   if (hasPermission(user, "codWorkspaceAccess")) return "/cod-confirmation.html";
@@ -1137,11 +1146,18 @@ function firstAvailablePageFor(user) {
   if (hasPermission(user, "uploadPortalAccess")) return "/index.html";
   if (["codReportAccess", "abcReportAccess", "opsReportAccess", "ofdNdrRtoReportAccess", "teamPerformanceAccess"].some(key => hasPermission(user, key))) return "/report.html";
   if (hasPermission(user, "founderDashboardAccess")) return "/founder-dashboard.html";
-  if (user?.userRole !== "ADMIN" && hasPermission(user, "instagramCreatorAccess")) return "/influencer-followup.html";
+  if (hasInstagramCreatorPageAccess(user)) return "/influencer-followup.html";
   return "/login.html?denied=1";
 }
 function requirePagePermission(key) {
-  return (req, res, next) => hasPermission(req.user, key) ? next() : res.redirect(firstAvailablePageFor(req.user));
+  return (req, res, next) => hasPagePermission(req.user, key) ? next() : res.redirect(firstAvailablePageFor(req.user));
+}
+function hasInstagramCreatorPageAccess(user) {
+  return user?.userRole === "ADMIN" || hasPermission(user, "instagramCreatorViewAccess");
+}
+function hasPagePermission(user, key) {
+  if (key === "instagramCreatorPageAccess") return hasInstagramCreatorPageAccess(user);
+  return hasPermission(user, key);
 }
 function requirePageFounderDashboardAccess(req, res, next) {
   if (!hasPermission(req.user, "founderDashboardAccess")) {
@@ -1166,7 +1182,7 @@ app.get("/cs-workspace.html", requirePageAuth, requirePagePermission("csWorkspac
 
 app.get("/report.html", requirePageAuth, sendFrontendFile("report.html"));
 
-app.get("/influencer-followup.html", requirePageAuth, requirePagePermission("instagramCreatorAccess"), sendFrontendFile("influencer-followup.html"));
+app.get("/influencer-followup.html", requirePageAuth, requirePagePermission("instagramCreatorPageAccess"), sendFrontendFile("influencer-followup.html"));
 
 app.get("/founder-dashboard.html", requirePageAuth, requirePageFounderDashboardAccess, sendFrontendFile("founder-dashboard.html"));
 
@@ -1181,7 +1197,7 @@ const protectedPagePermissions = new Map([
   ["/abc-workspace.html", "abcWorkspaceAccess"],
   ["/cs-workspace.html", "csWorkspaceAccess"],
   ["/report.html", null],
-  ["/influencer-followup.html", "instagramCreatorAccess"],
+  ["/influencer-followup.html", "instagramCreatorPageAccess"],
   ["/founder-dashboard.html", "founderDashboardAccess"],
   ["/users.html", null]
 ]);
@@ -1196,7 +1212,7 @@ app.use((req, res, next) => {
   if (protectedPagePermissions.has(normalizedPagePath)) {
     return requirePageAuth(req, res, () => {
       const permission = protectedPagePermissions.get(normalizedPagePath);
-      if (permission && !hasPermission(req.user, permission)) {
+      if (permission && !hasPagePermission(req.user, permission)) {
         return res.redirect(firstAvailablePageFor(req.user));
       }
       return next();
@@ -1227,6 +1243,15 @@ function normalizeBoolean(value) {
 }
 
 function employeeListRow(row) {
+  const creatorViewAccess = Object.hasOwn(row, "instagram_creator_view_access")
+    ? row.instagram_creator_view_access === true
+    : row.instagram_creator_access === true;
+  const creatorEditAccess = Object.hasOwn(row, "instagram_creator_edit_access")
+    ? row.instagram_creator_edit_access === true
+    : row.instagram_creator_access === true;
+  const creatorStageAccess = (column) => Object.hasOwn(row, column)
+    ? row[column] === true
+    : creatorEditAccess;
   return {
     id: row.id,
     employee_name: row.employee_name || "",
@@ -1247,7 +1272,14 @@ function employeeListRow(row) {
     remark_delete_access: row.remark_delete_access === true,
     team_performance_access: row.team_performance_access === true,
     founder_dashboard_access: row.founder_dashboard_access === true,
-    instagram_creator_access: row.instagram_creator_access === true,
+    instagram_creator_access: creatorEditAccess,
+    instagram_creator_view_access: creatorViewAccess || creatorEditAccess,
+    instagram_creator_edit_access: creatorEditAccess,
+    instagram_creator_decision_access: creatorStageAccess("instagram_creator_decision_access"),
+    instagram_creator_approach_access: creatorStageAccess("instagram_creator_approach_access"),
+    instagram_creator_negotiation_access: creatorStageAccess("instagram_creator_negotiation_access"),
+    instagram_creator_execution_access: creatorStageAccess("instagram_creator_execution_access"),
+    instagram_creator_payment_access: creatorStageAccess("instagram_creator_payment_access"),
     is_active: row.is_active === true,
     cod_report_tags: Array.isArray(row.cod_report_tags) ? row.cod_report_tags : [],
     abc_report_tags: Array.isArray(row.abc_report_tags) ? row.abc_report_tags : [],
@@ -1677,7 +1709,7 @@ app.get("/api/admin/employees", requireAuth, requireUserManagementAccess, async 
   try {
     const { data, error } = await supabase
       .from("employee_users")
-      .select("id, employee_name, email, designation, user_role, upload_portal_access, ndr_ofd_rto_access, ops_workspace_access, cod_workspace_access, abc_workspace_access, cs_workspace_access, cod_report_access, abc_report_access, ops_report_access, ofd_ndr_rto_report_access, user_management_access, remark_delete_access, team_performance_access, founder_dashboard_access, instagram_creator_access, is_active, cod_report_tags, abc_report_tags, cod_c2p_tags, cs_tags, last_login_at, created_at, updated_at")
+      .select(EMPLOYEE_SELECT_COLUMNS)
       .order("created_at", { ascending: false });
 
     if (error) throw error;
@@ -1699,6 +1731,17 @@ function validateEmployeePayload(body, { requirePassword = false } = {}) {
   const abc_report_tags = parseReportTags(body.abc_report_tags);
   const cod_c2p_tags = parseReportTags(body.cod_c2p_tags);
   const cs_tags = parseReportTags(body.cs_tags);
+  const creatorEditAccess = normalizeBoolean(body.instagram_creator_edit_access) || normalizeBoolean(body.instagram_creator_access);
+  const hasCreatorStagePayload = [
+    "instagram_creator_decision_access",
+    "instagram_creator_approach_access",
+    "instagram_creator_negotiation_access",
+    "instagram_creator_execution_access",
+    "instagram_creator_payment_access"
+  ].some(column => Object.hasOwn(body, column));
+  const creatorStageAccess = (column) => hasCreatorStagePayload
+    ? normalizeBoolean(body[column])
+    : creatorEditAccess;
 
   if (!employee_name) throw new Error("Employee name is required");
   if (!email || !email.includes("@")) throw new Error("Valid email is required");
@@ -1727,7 +1770,15 @@ function validateEmployeePayload(body, { requirePassword = false } = {}) {
     remark_delete_access: normalizeBoolean(body.remark_delete_access),
     team_performance_access: normalizeBoolean(body.team_performance_access),
     founder_dashboard_access: normalizeBoolean(body.founder_dashboard_access),
-    instagram_creator_access: normalizeBoolean(body.instagram_creator_access),
+    instagram_creator_view_access: normalizeBoolean(body.instagram_creator_view_access) || normalizeBoolean(body.instagram_creator_edit_access) || normalizeBoolean(body.instagram_creator_access),
+    instagram_creator_edit_access: creatorEditAccess,
+    // Keep the legacy field synchronized while older clients are still in use.
+    instagram_creator_access: creatorEditAccess,
+    instagram_creator_decision_access: creatorStageAccess("instagram_creator_decision_access"),
+    instagram_creator_approach_access: creatorStageAccess("instagram_creator_approach_access"),
+    instagram_creator_negotiation_access: creatorStageAccess("instagram_creator_negotiation_access"),
+    instagram_creator_execution_access: creatorStageAccess("instagram_creator_execution_access"),
+    instagram_creator_payment_access: creatorStageAccess("instagram_creator_payment_access"),
     is_active: body.is_active === undefined ? true : normalizeBoolean(body.is_active),
     cod_report_tags,
     abc_report_tags,
@@ -1754,7 +1805,7 @@ app.post("/api/admin/employees", requireAuth, requireUserManagementAccess, async
     const { data, error } = await supabase
       .from("employee_users")
       .insert({ ...payload, password_hash })
-      .select("id, employee_name, email, designation, user_role, upload_portal_access, ndr_ofd_rto_access, ops_workspace_access, cod_workspace_access, abc_workspace_access, cs_workspace_access, cod_report_access, abc_report_access, ops_report_access, ofd_ndr_rto_report_access, user_management_access, remark_delete_access, team_performance_access, founder_dashboard_access, instagram_creator_access, is_active, cod_report_tags, abc_report_tags, cod_c2p_tags, cs_tags, last_login_at, created_at, updated_at")
+      .select(EMPLOYEE_SELECT_COLUMNS)
       .single();
 
     if (error) throw error;
@@ -1785,7 +1836,7 @@ app.patch("/api/admin/employees/:id", requireAuth, requireUserManagementAccess, 
       .from("employee_users")
       .update(payload)
       .eq("id", req.params.id)
-      .select("id, employee_name, email, designation, user_role, upload_portal_access, ndr_ofd_rto_access, ops_workspace_access, cod_workspace_access, abc_workspace_access, cs_workspace_access, cod_report_access, abc_report_access, ops_report_access, ofd_ndr_rto_report_access, user_management_access, remark_delete_access, team_performance_access, founder_dashboard_access, instagram_creator_access, is_active, cod_report_tags, abc_report_tags, cod_c2p_tags, cs_tags, last_login_at, created_at, updated_at")
+      .select(EMPLOYEE_SELECT_COLUMNS)
       .single();
 
     if (error) throw error;
@@ -1829,7 +1880,7 @@ app.post("/api/admin/employees/:id/toggle-active", requireAuth, requireUserManag
       .from("employee_users")
       .update({ is_active, updated_at: new Date().toISOString() })
       .eq("id", req.params.id)
-      .select("id, employee_name, email, designation, user_role, upload_portal_access, ndr_ofd_rto_access, ops_workspace_access, cod_workspace_access, abc_workspace_access, cs_workspace_access, cod_report_access, abc_report_access, ops_report_access, ofd_ndr_rto_report_access, user_management_access, remark_delete_access, team_performance_access, founder_dashboard_access, instagram_creator_access, is_active, cod_report_tags, abc_report_tags, cod_c2p_tags, cs_tags, last_login_at, created_at, updated_at")
+      .select(EMPLOYEE_SELECT_COLUMNS)
       .single();
 
     if (error) throw error;

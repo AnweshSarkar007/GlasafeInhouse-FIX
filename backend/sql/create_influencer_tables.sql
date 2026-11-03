@@ -39,8 +39,9 @@ create table public.influencers (
   created_at timestamptz not null default now()
 );
 
--- Case-insensitive uniqueness includes all profiles, including old ones.
-create unique index influencers_username_uq
+-- Repeat campaigns for the same creator are allowed; application history
+-- groups records by this normalized username.
+create index influencers_username_lookup_idx
   on public.influencers (lower(btrim(instagram_username)));
 
 create table public.influencer_followups (

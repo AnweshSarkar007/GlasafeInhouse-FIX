@@ -8,7 +8,7 @@ const { JSDOM } = require("jsdom");
 const pagePath = path.join(__dirname, "../../frontend/influencer-followup.html");
 const serverSource = fs.readFileSync(path.join(__dirname, "../server.js"), "utf8");
 
-async function openPage({ saveFails = false, initialCreators = [], creatorDetails = {}, creatorPages = null, followups = [], followupPages = null, canSaveCreators = true, founderDashboardAccess = false, userRole = "ADMIN", teamNegotiations = [], teamNegotiationsReady = false, paymentSaveResults = [], executionSaveResults = [], creatorListInitiallyOpen = false } = {}) {
+async function openPage({ saveFails = false, initialCreators = [], creatorDetails = {}, creatorPages = null, followups = [], followupPages = null, canSaveCreators = true, creatorViewAccess = null, creatorEditAccess = null, creatorDecisionAccess = null, creatorApproachAccess = null, creatorNegotiationAccess = null, creatorExecutionAccess = null, creatorPaymentAccess = null, founderDashboardAccess = false, userRole = "ADMIN", teamNegotiations = [], teamNegotiationsReady = false, paymentSaveResults = [], executionSaveResults = [], creatorListInitiallyOpen = false } = {}) {
   const html = fs.readFileSync(pagePath, "utf8");
   const dom = new JSDOM(html, { url: "http://localhost:5000/influencer-followup.html", runScripts: "outside-only" });
   const { window } = dom;
@@ -16,7 +16,7 @@ async function openPage({ saveFails = false, initialCreators = [], creatorDetail
   const stored = [...initialCreators];
   window.fetch = async (url, options) => {
     calls.push({ url, options });
-    if (url === "/api/auth/me") return { ok: true, json: async () => ({ success: true, user: { id: "self", employeeName: "Alex", userRole, instagramCreatorAccess: canSaveCreators, founderDashboardAccess } }) };
+    if (url === "/api/auth/me") return { ok: true, json: async () => ({ success: true, user: { id: "self", employeeName: "Alex", userRole, instagramCreatorAccess: canSaveCreators, instagramCreatorViewAccess: creatorViewAccess === null ? canSaveCreators : creatorViewAccess, instagramCreatorEditAccess: creatorEditAccess === null ? canSaveCreators : creatorEditAccess, instagramCreatorDecisionAccess: creatorDecisionAccess === null ? canSaveCreators : creatorDecisionAccess, instagramCreatorApproachAccess: creatorApproachAccess === null ? canSaveCreators : creatorApproachAccess, instagramCreatorNegotiationAccess: creatorNegotiationAccess === null ? canSaveCreators : creatorNegotiationAccess, instagramCreatorExecutionAccess: creatorExecutionAccess === null ? canSaveCreators : creatorExecutionAccess, instagramCreatorPaymentAccess: creatorPaymentAccess === null ? canSaveCreators : creatorPaymentAccess, founderDashboardAccess } }) };
     if (url === "/api/chat/directory") return { ok: true, text: async () => JSON.stringify({ success: true, data: [{ id: "teammate", employee_name: "Sam" }] }) };
     if (url === "/api/influencers/team-negotiations/availability") return { ok: true, text: async () => JSON.stringify({ success: true, ready: teamNegotiationsReady }) };
     if (url === "/api/influencers/team-negotiations") return { ok: true, text: async () => JSON.stringify({ success: true, data: teamNegotiations }) };
@@ -41,6 +41,25 @@ async function openPage({ saveFails = false, initialCreators = [], creatorDetail
         const username = new URL(`http://localhost${url}`).searchParams.get("instagram_username");
         const creator = stored.find(item => String(item.instagram_username || "").toLowerCase() === String(username || "").toLowerCase()) || null;
         return { ok: true, text: async () => JSON.stringify({ success: true, data: creator }) };
+      }
+      if (url.startsWith("/api/influencers/history")) {
+        const username = new URL(`http://localhost${url}`).searchParams.get("instagram_username");
+        const records = stored.filter(item => String(item.instagram_username || "").toLowerCase() === String(username || "").toLowerCase()).map(item => ({
+          ...item,
+          paid: Boolean(item.payment_invoice_path),
+          paid_video_count: item.payment_invoice_path ? (Array.isArray(item.first_quote?.videos) ? item.first_quote.videos.length : 0) : 0,
+          paid_video_amount: item.payment_invoice_path ? String(item.accepted_quotation_price ?? item.quotation ?? "0") : "0.00",
+          paid_ad_rights_amount: "0.00",
+          paid_total_amount: item.payment_invoice_path ? String(item.total_amount_spent ?? item.accepted_quotation_price ?? item.quotation ?? "0") : "0.00"
+        }));
+        const paid = records.filter(item => item.paid);
+        return { ok: true, text: async () => JSON.stringify({ success: true, data: {
+          instagram_username: username, total_records: records.length, paid_records: paid.length,
+          total_paid_video_count: paid.reduce((sum, item) => sum + item.paid_video_count, 0),
+          total_paid_video_amount: paid.reduce((sum, item) => sum + Number(item.paid_video_amount), 0).toFixed(2),
+          total_paid_ad_rights_amount: "0.00",
+          total_paid_amount: paid.reduce((sum, item) => sum + Number(item.paid_total_amount), 0).toFixed(2), records
+        } }) };
       }
       if (/^\/api\/influencers\/[^/]+$/.test(url) && !options?.method) {
         const id = url.split("/").at(-1);
@@ -172,7 +191,7 @@ async function openPage({ saveFails = false, initialCreators = [], creatorDetail
     }
     throw new Error(`Unexpected request: ${url}`);
   };
-  for (const dialog of [window.document.getElementById("creatorDialog"), window.document.getElementById("approachDialog"), window.document.getElementById("negotiationDialog"), window.document.getElementById("paymentDialog"), window.document.getElementById("creatorPaymentDialog"), window.document.getElementById("followupDialog")].filter(Boolean)) {
+  for (const dialog of [...window.document.querySelectorAll("dialog")].filter(Boolean)) {
     dialog.showModal = () => { dialog.open = true; };
     dialog.close = () => { dialog.open = false; };
   }
@@ -220,12 +239,43 @@ test("Creator List workflow filters show only each creator's latest completed st
       filter.value = value;
       filter.dispatchEvent(new window.Event("change", { bubbles: true }));
       await new Promise(resolve => setImmediate(resolve));
-      return [...doc.querySelectorAll("#creatorListSummaryBody tr")].map(row => row.cells[0].textContent.trim());
+      return [...doc.querySelectorAll("#creatorListSummaryBody tr")].map(row => row.querySelector(".creator-list-summary-name").textContent.trim());
     };
     assert.deepEqual(await namesFor("approach"), ["Approach only"]);
     assert.deepEqual(await namesFor("negotiation"), ["Negotiation only"]);
     assert.deepEqual(await namesFor("execution"), ["Execution only"]);
     assert.deepEqual(await namesFor("payment"), ["Payment only"]);
+  } finally { close(); }
+});
+
+test("Creator List exports the filtered creator profiles as escaped CSV", async () => {
+  const { window, close } = await openPage({ creatorListInitiallyOpen: true, initialCreators: [
+    {
+      id: "csv-match", name: 'Aanya, "Prime"', instagram_username: "aanya_prime", instagram_profile_url: "https://instagram.com/aanya_prime",
+      contact_number: "+91 98765 43210", email: "aanya@example.com", city: "Bengaluru", content_categories: ["Food", "Family & Parenting"],
+      content_language: "English", previously_worked: true, assigned_team_member_name: "Sam", creator_team: "MARKETING",
+      followers_count: "1500", audience_location: "India\nSouth", approach_completed: true
+    },
+    { id: "csv-hidden", name: "Hidden creator", instagram_username: "hidden_creator", creator_team: "SOCIAL", approach_completed: true, negotiation_completed: true }
+  ] });
+  try {
+    const doc = window.document;
+    let downloaded = null;
+    window.URL.createObjectURL = blob => { downloaded = blob; return "blob:creator-export"; };
+    window.URL.revokeObjectURL = () => {};
+    const filter = doc.getElementById("creatorTeamFilter");
+    filter.value = "marketing";
+    filter.dispatchEvent(new window.Event("change", { bubbles: true }));
+    await new Promise(resolve => setImmediate(resolve));
+    const button = doc.getElementById("exportCreatorsCsvBtn");
+    assert.equal(button.disabled, false);
+    button.click();
+    assert.ok(downloaded instanceof window.Blob);
+    const csv = await downloaded.text();
+    assert.match(csv, /Name,Instagram Username/);
+    assert.match(csv, /"Aanya, ""Prime""",@aanya_prime/);
+    assert.match(csv, /"India\nSouth"/);
+    assert.doesNotMatch(csv, /Hidden creator/);
   } finally { close(); }
 });
 
@@ -267,7 +317,9 @@ function savedExecutionCreator(overrides = {}) {
 }
 
 test("creator page exposes the agreed profile and initial follow-up fields in an Add Creator dialog", async () => {
-    assert.match(serverSource, /app\.get\("\/influencer-followup\.html",\s*requirePageAuth,\s*requirePagePermission\("instagramCreatorAccess"\)/);
+    assert.match(serverSource, /app\.get\("\/influencer-followup\.html",\s*requirePageAuth,\s*requirePagePermission\("instagramCreatorPageAccess"\)/);
+    assert.match(serverSource, /function hasInstagramCreatorPageAccess\(user\)/);
+    assert.ok(serverSource.indexOf('app.get("/api/influencers/history"') < serverSource.indexOf('app.get("/api/influencers/:id"'), "history route must be registered before the single-creator route");
   const { window, close } = await openPage();
   try {
     const doc = window.document;
@@ -275,6 +327,9 @@ test("creator page exposes the agreed profile and initial follow-up fields in an
     assert.equal(doc.querySelector('.app-nav__influencer-tab[aria-current="page"]') !== null, true);
     assert.equal(doc.getElementById("creatorDirectoryTab").textContent, "Creator List");
     assert.equal(doc.getElementById("heroAddCreatorBtn").textContent, "Add Creator");
+    assert.equal(doc.querySelector('[data-team-dashboard-tab="marketing"]').textContent, "Performance Team Dashboard");
+    assert.equal(doc.querySelector('#creatorTeamFilter option[value="marketing"]').textContent, "Performance");
+    assert.equal(doc.querySelector('[data-creator-team="marketing"]').textContent, "Performance");
     doc.getElementById("heroAddCreatorBtn").click();
     assert.equal(doc.getElementById("creatorDialog").open, true);
     for (const id of [
@@ -301,7 +356,7 @@ test("creator page exposes the agreed profile and initial follow-up fields in an
   } finally { close(); }
 });
 
-test("Add Creator finds a saved Instagram creator and loads the existing profile", async () => {
+test("Add Creator detects a prior campaign and loads its profile into a new campaign form", async () => {
   const { window, calls, close } = await openPage({ initialCreators: [{
     id: "00000000-0000-4000-8000-000000000002",
     name: "Aanya Kapoor",
@@ -320,13 +375,50 @@ test("Add Creator finds a saved Instagram creator and loads the existing profile
     doc.getElementById("instagramProfileUrl").value = "https://www.instagram.com/aanya_style/";
     doc.getElementById("instagramProfileUrl").dispatchEvent(new window.Event("input", { bubbles: true }));
     await new Promise(resolve => setTimeout(resolve, 550));
-    assert.equal(doc.getElementById("creatorDialogTitle").textContent, "View Creator");
-    assert.match(doc.getElementById("creatorPreview").textContent, /Creator preview/);
-    assert.ok(doc.getElementById("creatorPreview").compareDocumentPosition(doc.getElementById("creatorForm")) & 4);
+    assert.equal(doc.getElementById("creatorDialogTitle").textContent, "Add Creator");
+    assert.equal(doc.getElementById("creatorPreview").hidden, false);
+    assert.match(doc.getElementById("creatorPreview").textContent, /Prior profile loaded/);
     assert.equal(doc.getElementById("name").value, "Aanya Kapoor");
     assert.equal(doc.getElementById("email").value, "aanya@example.com");
     assert.equal(doc.getElementById("previouslyWorked").value, "true");
+    assert.match(doc.getElementById("creatorExistingMatchText").textContent, /new campaign record/);
+    assert.equal(doc.getElementById("loadExistingCreatorBtn").hidden, true);
     assert.equal(calls.some(call => call.options?.method === "POST"), false);
+  } finally { close(); }
+});
+
+test("Creator List name history button opens the repeat-campaign popup", async () => {
+  const { window, calls, close } = await openPage({
+    creatorListInitiallyOpen: true,
+    initialCreators: [
+      { id: "campaign-2", name: "Aanya", instagram_username: "aanya_style", created_at: "2026-11-01T10:00:00.000Z", payment_invoice_path: "invoice.pdf", first_quote: { videos: [{ video_cost: "1000" }] }, accepted_quotation_price: "1000.00", ad_rights_total: "250.00", payment_ad_rights: "400*15=6000;500*3=1500;100*100=10000" },
+      { id: "campaign-1", name: "Aanya", instagram_username: "aanya_style", created_at: "2026-10-01T10:00:00.000Z", previously_worked: false, ad_rights_total: "150.00" }
+    ]
+  });
+  try {
+    const doc = window.document;
+    const historyButton = doc.querySelector("#creatorListSummaryBody .creator-history-toggle");
+    assert.ok(historyButton);
+    historyButton.click();
+    await new Promise(resolve => setImmediate(resolve));
+    assert.equal(doc.getElementById("creatorHistoryDialog").open, true);
+    assert.match(doc.getElementById("creatorHistoryDialogBody").textContent, /Prior campaign records/);
+    assert.match(doc.getElementById("creatorHistoryDialogBody").textContent, /Paid videos/);
+    assert.match(doc.getElementById("creatorHistoryDialogBody").textContent, /400\*15=6000;\s+500\*3=1500;\s+100\*100=10000/);
+    assert.ok(calls.some(call => call.url.startsWith("/api/influencers/history")));
+  } finally { close(); }
+});
+
+test("repeat campaigns keep Accept and Reject visible until explicitly accepted", async () => {
+  const { window, close } = await openPage({
+    creatorListInitiallyOpen: true,
+    initialCreators: [{ id: "repeat-campaign", name: "Aanya", instagram_username: "aanya_style", previously_worked: true, approach_completed: true }]
+  });
+  try {
+    const decisionCell = window.document.querySelector("#creatorListSummaryBody tr td:nth-child(5)");
+    assert.match(decisionCell.textContent, /Accept/);
+    assert.match(decisionCell.textContent, /Reject/);
+    assert.equal(decisionCell.querySelectorAll("button").length, 2);
   } finally { close(); }
 });
 
@@ -345,6 +437,47 @@ test("staff without Instagram Creator Access see creators but no save actions", 
     doc.getElementById("saveCreatorBtn").click();
     doc.getElementById("saveFollowupBtn").click();
     assert.equal(calls.filter(call => call.options?.method === "POST").length, 0);
+  } finally { close(); }
+});
+
+test("Creator View Access shows creator data while hiding edit controls", async () => {
+  const { window, close } = await openPage({
+    canSaveCreators: false,
+    creatorViewAccess: true,
+    creatorEditAccess: false,
+    initialCreators: [{ id: "view-only", name: "Aanya", instagram_username: "aanya", followers_count: "1500" }]
+  });
+  try {
+    const doc = window.document;
+    assert.equal(doc.getElementById("creatorReadOnlyNotice").hidden, false);
+    assert.equal(doc.getElementById("addCreatorBtn").hidden, true);
+    assert.equal(doc.querySelectorAll("#creatorList .creator-table-action").length, 0);
+    assert.match(doc.querySelector("#creatorListSummaryBody").textContent, /@aanya/);
+  } finally { close(); }
+});
+
+test("granular Creator workflow access locks only the assigned stages", async () => {
+  const { window, close } = await openPage({
+    creatorViewAccess: true,
+    creatorEditAccess: true,
+    creatorDecisionAccess: false,
+    creatorApproachAccess: true,
+    creatorNegotiationAccess: false,
+    creatorExecutionAccess: true,
+    creatorPaymentAccess: false,
+    creatorListInitiallyOpen: true,
+    initialCreators: [{ id: "granular-access", name: "Aanya", instagram_username: "aanya", followers_count: "1500" }]
+  });
+  try {
+    const doc = window.document;
+    const row = doc.querySelector("#creatorListSummaryBody tr");
+    assert.equal(row.querySelector(".creator-decision-status-cell button"), null);
+    assert.match(row.querySelector(".creator-decision-status-cell").textContent, /Decision locked/);
+    const stages = [...row.querySelectorAll(".creator-workflow-status")];
+    assert.equal(stages[0].disabled, true, "Approach remains gated until Decision is accepted");
+    assert.equal(stages[1].disabled, true, "Negotiation access is denied");
+    assert.equal(stages[2].disabled, true, "Execution waits for the earlier stages");
+    assert.equal(stages[3].disabled, true, "Payment access is denied");
   } finally { close(); }
 });
 
@@ -372,7 +505,7 @@ test("Creator Information searches saved creators by name and Instagram username
 test("Creator List always loads creators from both teams", async () => {
   const { window, calls, close } = await openPage({ initialCreators: [
     { id: "00000000-0000-4000-8000-000000000002", name: "Social creator", instagram_username: "social_creator", followers_count: "1500", creator_team: "SOCIAL" },
-    { id: "00000000-0000-4000-8000-000000000003", name: "Marketing creator", instagram_username: "marketing_creator", followers_count: "1800", creator_team: "MARKETING" }
+    { id: "00000000-0000-4000-8000-000000000003", name: "Performance creator", instagram_username: "marketing_creator", followers_count: "1800", creator_team: "MARKETING" }
   ] });
   try {
     const doc = window.document;
@@ -380,7 +513,7 @@ test("Creator List always loads creators from both teams", async () => {
     await new Promise(resolve => setImmediate(resolve));
     await new Promise(resolve => setImmediate(resolve));
     assert.match(doc.getElementById("creatorListSummaryBody").textContent, /Social creator/);
-    assert.match(doc.getElementById("creatorListSummaryBody").textContent, /Marketing creator/);
+    assert.match(doc.getElementById("creatorListSummaryBody").textContent, /Performance creator/);
     const allCreatorsCall = calls.find(call => call.url.includes("/api/influencers?") && call.url.includes("team=all"));
     assert.ok(allCreatorsCall);
     assert.match(allCreatorsCall.url, /limit=10/);
@@ -966,6 +1099,38 @@ test("Negotiation calculates the 30 percent closing rate and enables the matchin
     doc.getElementById("creatorDirectoryTab").click();
     assert.equal(summaryPanel.hidden, false);
     assert.equal(doc.getElementById("ongoingDealsPanel").hidden, true);
+  } finally { close(); }
+});
+
+test("Negotiation accepts a later quotation using that round's price", async () => {
+  const creator = {
+    id: "00000000-0000-4000-8000-000000000002",
+    name: "Heisenberg",
+    instagram_username: "heisenberg",
+    followers_count: "1500",
+    approach_completed: true,
+    quotation: "21000.00",
+    first_quote: { videos: [{ video_cost: "21000.00" }], ad_rights: [] },
+    negotiated_rate: "7000.00",
+    negotiation_decision: "above_closing_rate",
+    negotiation_next_action: "renegotiate",
+    negotiation_rounds: [{ quotation_number: 2, price: "5000.00", status: "pending" }],
+    negotiation_completed: false
+  };
+  const { window, calls, close } = await openPage({ initialCreators: [creator] });
+  try {
+    const doc = window.document;
+    doc.getElementById("creatorDirectoryTab").click();
+    [...doc.querySelectorAll("#creatorListSummaryBody .creator-workflow-status")][1].click();
+    const accept = doc.querySelector("#quotationRoundsRows [data-quotation-action='accepted']");
+    assert.equal(accept.disabled, false);
+    accept.click();
+    await new Promise(resolve => setImmediate(resolve));
+    const payload = JSON.parse(calls.find(call => call.url.endsWith("/negotiation") && call.options?.method === "PATCH").options.body);
+    assert.equal(payload.negotiated_rate, "5000");
+    assert.equal(payload.negotiation_decision, "team_accepted");
+    assert.equal(payload.accepted_quotation_number, 2);
+    assert.equal(payload.accepted_quotation_price, "5000");
   } finally { close(); }
 });
 
@@ -1636,7 +1801,7 @@ test("Saved Execution remains editable with optional fields available for later 
   } finally { close(); }
 });
 
-test("Social and Marketing use the same three-tab partnership table", async () => {
+test("Social and Performance use the same three-tab partnership table", async () => {
   const { window, close } = await openPage({
     initialCreators: [{ id: "00000000-0000-4000-8000-000000000002", name: "Aanya", instagram_username: "aanya", followers_count: "1500" }]
   });

@@ -16,15 +16,24 @@
     h1 { margin: 0; font-size: 24px; }
     .muted { color: #64748b; font-size: 13px; }
     .page-actions { display: flex; gap: 6px; flex-wrap: wrap; }
-    .users-page { min-width: 0; }
-    .users-table-wrap { overflow-x: auto; overflow-y: visible; }
+    .users-page { min-width: 0; padding-bottom: 124px !important; }
+    .users-table-wrap {
+      width: 100%;
+      min-width: 0;
+      overflow-x: auto;
+      overflow-y: visible;
+      scrollbar-width: none;
+    }
+    .users-table-wrap::-webkit-scrollbar { height: 0; }
     button { border: none; border-radius: 9px; padding: 9px 11px; font-weight: 900; cursor: pointer; background: #0f172a; color: white; }
     button.secondary { background: #e5e7eb; color: #111827; }
     button.danger { background: #991b1b; }
-    table { width: 100%; min-width: 2260px; border-collapse: collapse; table-layout: fixed; }
+    table { width: 100%; min-width: 3470px; border-collapse: collapse; table-layout: fixed; }
     th, td { padding: 10px 12px; border-bottom: 1px solid #e5edf6; font-size: 12px; text-align: left; vertical-align: top; overflow-wrap: anywhere; }
     th { background: #f8fafc; color: #475569; text-transform: uppercase; font-size: 10px; line-height: 1.25; white-space: normal; overflow-wrap: normal; word-break: normal; }
     th:nth-child(1), td:nth-child(1) { width: 145px; }
+    th:nth-child(1), td:nth-child(1) { position: sticky; left: 0; background: #fff; z-index: 2; box-shadow: 8px 0 12px -12px rgba(15,23,42,.55); }
+    th:nth-child(1) { z-index: 4; background: #f8fafc; }
     th:nth-child(2), td:nth-child(2) { width: 205px; }
     th:nth-child(3), td:nth-child(3) { width: 125px; }
     th:nth-child(4), td:nth-child(4) { width: 105px; }
@@ -36,17 +45,25 @@
     th:nth-child(10), td:nth-child(10) { width: 155px; }
     th:nth-child(11), td:nth-child(11) { width: 155px; }
     th.upload-portal-column, td.upload-portal-column { width: 120px; white-space: nowrap; text-align: center; }
-    th:nth-child(17), td:nth-child(17) { width: 105px; }
-    th:nth-child(18), td:nth-child(18) { width: 165px; }
-    th:nth-child(19), td:nth-child(19) { width: 295px; }
+    th:nth-child(16), td:nth-child(16),
+    th:nth-child(17), td:nth-child(17),
+    th:nth-child(18), td:nth-child(18),
+    th:nth-child(19), td:nth-child(19),
+    th:nth-child(20), td:nth-child(20),
+    th:nth-child(21), td:nth-child(21),
+    th:nth-child(22), td:nth-child(22) { width: 125px; }
+    th:nth-child(23), td:nth-child(23) { width: 105px; }
+    th:nth-child(24), td:nth-child(24) { width: 165px; }
+    th:nth-child(25), td:nth-child(25) { width: 295px; }
     tbody tr:hover { background: #f8fbff; }
+    tbody tr:hover td:nth-child(1) { background: #f8fbff; }
     .access-cell { text-align: center; }
     .access-list { display: flex; flex-wrap: wrap; gap: 4px; }
     .access-chip { display: inline-flex; align-items: center; padding: 3px 7px; border-radius: 999px; background: #eef2ff; color: #3730a3; font-size: 11px; font-weight: 800; white-space: nowrap; }
     .badge { display: inline-block; padding: 4px 7px; border-radius: 999px; background: #eef2ff; color: #3730a3; font-weight: 900; font-size: 11px; }
     .badge.off { background: #fee2e2; color: #991b1b; }
     .actions { display: flex; gap: 6px; flex-wrap: wrap; }
-    dialog { width: min(620px, calc(100% - 24px)); max-height: calc(100vh - 24px); border: none; border-radius: 14px; box-shadow: 0 20px 60px rgba(15,23,42,.25); }
+    dialog { width: min(760px, calc(100% - 24px)); max-height: calc(100vh - 24px); border: none; border-radius: 14px; box-shadow: 0 20px 60px rgba(15,23,42,.25); }
     dialog form { max-height: calc(100vh - 48px); overflow-y: auto; }
     dialog::backdrop { background: rgba(15,23,42,.35); }
     .form-grid { display: grid; grid-template-columns: repeat(2, 1fr); gap: 12px; }
@@ -55,13 +72,68 @@
     .full { grid-column: 1 / -1; }
     .modal-actions { display: flex; justify-content: flex-end; gap: 8px; margin-top: 16px; }
     .error { color: #b91c1c; font-weight: 800; margin-top: 10px; min-height: 18px; }
+    .users-bottom-controls {
+      position: fixed;
+      left: var(--app-gutter, 12px);
+      right: var(--app-gutter, 12px);
+      bottom: 0;
+      z-index: 30;
+      display: flex;
+      align-items: center;
+      gap: 12px;
+      padding: 10px 12px;
+      background: rgba(255,255,255,.98);
+      border: 1px solid #dbe3ee;
+      border-bottom: 0;
+      border-radius: 14px 14px 0 0;
+      box-shadow: 0 -8px 24px rgba(15,23,42,.12);
+    }
+    .users-horizontal-controls {
+      display: grid;
+      grid-template-columns: auto minmax(180px, 1fr) auto;
+      align-items: center;
+      gap: 8px;
+      flex: 1 1 auto;
+      min-width: 0;
+    }
+    .users-horizontal-controls[hidden] { display: none; }
+    .users-scrollbar {
+      min-width: 0;
+      height: 18px;
+      overflow-x: auto;
+      overflow-y: hidden;
+      scrollbar-gutter: stable;
+    }
+    .users-scrollbar > div { height: 1px; }
+    .users-pagination {
+      display: flex;
+      align-items: center;
+      gap: 8px;
+      margin-left: auto;
+      white-space: nowrap;
+    }
+    .users-page-summary { color: #64748b; font-size: 12px; }
+    .users-bottom-controls button { padding: 8px 10px; }
     @media (max-width: 1200px) {
       .users-table-wrap { overflow-x: auto; }
     }
     @media (max-width: 700px) {
       .topbar { align-items: stretch; flex-direction: column; }
       .form-grid { grid-template-columns: 1fr; }
-      tbody { grid-template-columns: 1fr; padding: 8px; }
+      .users-table-wrap { overflow-x: visible; background: transparent; border: 0; box-shadow: none; }
+      table, tbody, tr, td { display: block; width: 100%; min-width: 0; }
+      table { min-width: 0; table-layout: auto; }
+      thead { display: none; }
+      tbody { padding: 0; }
+      tbody tr { margin-bottom: 12px; padding: 8px; border: 1px solid #dbe3ee; border-radius: 12px; background: #fff; box-shadow: 0 6px 18px rgba(15,23,42,.06); }
+      tbody td { display: grid; grid-template-columns: minmax(118px, 42%) minmax(0, 1fr); gap: 8px; align-items: start; padding: 9px 6px; text-align: left; }
+      tbody td::before { content: attr(data-label); color: #64748b; font-size: 10px; font-weight: 900; line-height: 1.25; text-transform: uppercase; }
+      tbody td.access-cell { text-align: left; }
+      tbody td .actions { min-width: 0; }
+      th:nth-child(1), td:nth-child(1) { position: static; box-shadow: none; }
+      .users-bottom-controls { left: 12px; right: 12px; flex-direction: column; align-items: stretch; gap: 8px; }
+      .users-pagination { justify-content: space-between; margin-left: 0; }
+      .users-page-summary { overflow: hidden; text-overflow: ellipsis; }
     }
   </style>
 </head>
@@ -107,11 +179,25 @@
     <table>
       <thead>
         <tr>
-          <th>Employee Name</th><th>Email</th><th>Designation</th><th>Role</th><th>COD Tags</th><th>COD C2P Tags</th><th>ABC Tags</th><th>CS Tags</th><th class="upload-portal-column">Upload Portal</th><th>Workspace Access</th><th>Report Access</th><th>User Management</th><th>Delete Remarks</th><th>Team Performance</th><th>Founder Dashboard</th><th>Instagram Creator Access</th><th>Status</th><th>Last Login</th><th>Actions</th>
+        <th>Employee Name</th><th>Email</th><th>Designation</th><th>Role</th><th>COD Tags</th><th>COD C2P Tags</th><th>ABC Tags</th><th>CS Tags</th><th class="upload-portal-column">Upload Portal</th><th>Workspace Access</th><th>Report Access</th><th>User Management</th><th>Delete Remarks</th><th>Team Performance</th><th>Founder Dashboard</th><th>Instagram Creator View</th><th>Instagram Creator Edit</th><th>Instagram Creator Decision</th><th>Instagram Creator Approach</th><th>Instagram Creator Negotiation</th><th>Instagram Creator Execution</th><th>Instagram Creator Payment</th><th>Status</th><th>Last Login</th><th>Actions</th>
         </tr>
       </thead>
       <tbody id="employeeRows"></tbody>
     </table>
+  </div>
+  <div class="users-bottom-controls" id="usersControls">
+    <div class="users-horizontal-controls" id="usersHorizontalControls" hidden>
+      <button type="button" class="secondary" id="usersScrollLeft" aria-label="Scroll employee table left">←</button>
+      <div class="users-scrollbar" id="usersHorizontalScrollbar" aria-label="Scroll employee table horizontally" role="scrollbar" tabindex="0">
+        <div id="usersHorizontalScrollbarContent"></div>
+      </div>
+      <button type="button" class="secondary" id="usersScrollRight" aria-label="Scroll employee table right">→</button>
+    </div>
+    <div class="users-pagination">
+      <span class="users-page-summary" id="employeePageSummary" aria-live="polite">Showing 0 employees · Page 1 of 1</span>
+      <button type="button" class="secondary" id="employeePrevious" disabled>Previous</button>
+      <button type="button" id="employeeNext" disabled>Next</button>
+    </div>
   </div>
 </div>
 
@@ -144,7 +230,13 @@
         <div><label>Remark Delete Access</label><select id="remarkDeleteAccess"><option value="false">No</option><option value="true">Yes</option></select></div>
         <div><label>Team Performance Access</label><select id="teamPerformanceAccess"><option value="false">No</option><option value="true">Yes</option></select></div>
         <div><label>Founder Dashboard Access</label><select id="founderDashboardAccess"><option value="false">No</option><option value="true">Yes</option></select></div>
-        <div><label>Instagram Creator Access</label><select id="instagramCreatorAccess"><option value="false">No</option><option value="true">Yes</option></select></div>
+        <div><label>Instagram Creator View Access</label><select id="instagramCreatorViewAccess"><option value="false">No</option><option value="true">Yes</option></select></div>
+        <div><label>Instagram Creator Edit Access</label><select id="instagramCreatorEditAccess"><option value="false">No</option><option value="true">Yes</option></select></div>
+        <div><label>Instagram Creator Decision Access</label><select id="instagramCreatorDecisionAccess"><option value="false">No</option><option value="true">Yes</option></select></div>
+        <div><label>Instagram Creator Approach Access</label><select id="instagramCreatorApproachAccess"><option value="false">No</option><option value="true">Yes</option></select></div>
+        <div><label>Instagram Creator Negotiation Access</label><select id="instagramCreatorNegotiationAccess"><option value="false">No</option><option value="true">Yes</option></select></div>
+        <div><label>Instagram Creator Execution Access</label><select id="instagramCreatorExecutionAccess"><option value="false">No</option><option value="true">Yes</option></select></div>
+        <div><label>Instagram Creator Payment Access</label><select id="instagramCreatorPaymentAccess"><option value="false">No</option><option value="true">Yes</option></select></div>
         <div><label>Active</label><select id="isActive"><option value="true">Yes</option><option value="false">No</option></select></div>
       </div>
       <div class="error" id="formError"></div>
@@ -178,6 +270,16 @@
     const employeeDialog = document.getElementById("employeeDialog");
     const passwordDialog = document.getElementById("passwordDialog");
     const usersPanel = document.getElementById("usersPanel");
+    const usersHorizontalControls = document.getElementById("usersHorizontalControls");
+    const usersHorizontalScrollbar = document.getElementById("usersHorizontalScrollbar");
+    const usersHorizontalScrollbarContent = document.getElementById("usersHorizontalScrollbarContent");
+    const usersScrollLeft = document.getElementById("usersScrollLeft");
+    const usersScrollRight = document.getElementById("usersScrollRight");
+    const employeePageSummary = document.getElementById("employeePageSummary");
+    const employeePrevious = document.getElementById("employeePrevious");
+    const employeeNext = document.getElementById("employeeNext");
+    const EMPLOYEES_PER_PAGE = 10;
+    let employeePage = 1;
 
     const escapeHtml = window.WorkspaceUtils.escapeHtml;
     const api = (url, options = {}) => window.PremiumUX.apiJson(url, options);
@@ -194,10 +296,57 @@
       const on = pairs.filter(([key]) => e[key]).map(([, label]) => `<span class="access-chip">${escapeHtml(label)}</span>`);
       return on.length ? `<div class="access-list">${on.join("")}</div>` : '<span class="muted">None</span>';
     }
+    function employeePageCount() { return Math.max(1, Math.ceil(employees.length / EMPLOYEES_PER_PAGE)); }
+    function updateUsersScrollButtons() {
+      const maxScroll = Math.max(0, usersPanel.scrollWidth - usersPanel.clientWidth);
+      usersScrollLeft.disabled = usersPanel.scrollLeft <= 1;
+      usersScrollRight.disabled = usersPanel.scrollLeft >= maxScroll - 1;
+    }
+    function syncUsersHorizontalControls() {
+      const hasOverflow = usersPanel.scrollWidth > usersPanel.clientWidth + 1;
+      usersHorizontalControls.hidden = !hasOverflow;
+      if (!hasOverflow) {
+        usersHorizontalScrollbarContent.style.width = "0px";
+        usersHorizontalScrollbar.scrollLeft = 0;
+        updateUsersScrollButtons();
+        return;
+      }
+      usersHorizontalScrollbarContent.style.width = `${usersPanel.scrollWidth}px`;
+      if (Math.abs(usersHorizontalScrollbar.scrollLeft - usersPanel.scrollLeft) > 1) {
+        usersHorizontalScrollbar.scrollLeft = usersPanel.scrollLeft;
+      }
+      updateUsersScrollButtons();
+    }
+    function setUsersHorizontalScroll(nextScrollLeft) {
+      const maxScroll = Math.max(0, usersPanel.scrollWidth - usersPanel.clientWidth);
+      usersPanel.scrollLeft = Math.max(0, Math.min(maxScroll, nextScrollLeft));
+      syncUsersHorizontalControls();
+    }
+    function setEmployeePage(nextPage) {
+      const next = Math.max(1, Math.min(employeePageCount(), nextPage));
+      if (next === employeePage) return;
+      employeePage = next;
+      renderEmployees();
+    }
     const permissionFieldIds = ["uploadAccess","ndrOfdRtoAccess","opsWorkspaceAccess","codWorkspaceAccess","abcWorkspaceAccess","csWorkspaceAccess","codReportAccess","abcReportAccess","opsReportAccess","ofdNdrRtoReportAccess","userManagementAccess","remarkDeleteAccess","teamPerformanceAccess","founderDashboardAccess"];
     function syncAdminPermissionUI() {
       const admin = userRole.value === "ADMIN";
       permissionFieldIds.forEach(id => { const field = document.getElementById(id); if (!field) return; field.disabled = admin; if (admin) field.value = "true"; });
+    }
+
+    function syncCreatorPermissionUI() {
+      if (instagramCreatorEditAccess.value === "true") instagramCreatorViewAccess.value = "true";
+      instagramCreatorEditAccess.disabled = instagramCreatorViewAccess.value !== "true";
+      const creatorViewEnabled = instagramCreatorViewAccess.value === "true";
+      if (!creatorViewEnabled) {
+        instagramCreatorEditAccess.value = "false";
+        [instagramCreatorDecisionAccess, instagramCreatorApproachAccess, instagramCreatorNegotiationAccess, instagramCreatorExecutionAccess, instagramCreatorPaymentAccess].forEach(field => {
+          field.value = "false";
+          field.disabled = true;
+        });
+      } else {
+        [instagramCreatorDecisionAccess, instagramCreatorApproachAccess, instagramCreatorNegotiationAccess, instagramCreatorExecutionAccess, instagramCreatorPaymentAccess].forEach(field => { field.disabled = false; });
+      }
     }
 
     async function loadMe() {
@@ -223,26 +372,48 @@
     }
 
     function renderEmployees() {
-      const labels = ["Employee Name", "Email", "Designation", "Role", "COD Tags", "COD C2P Tags", "ABC Tags", "CS Tags", "Upload Portal", "Workspace Access", "Report Access", "User Management", "Delete Remarks", "Team Performance", "Founder Dashboard", "Instagram Creator Access", "Status", "Last Login", "Actions"];
-      employeeRows.innerHTML = employees.map(e => `
+      const labels = ["Employee Name", "Email", "Designation", "Role", "COD Tags", "COD C2P Tags", "ABC Tags", "CS Tags", "Upload Portal", "Workspace Access", "Report Access", "User Management", "Delete Remarks", "Team Performance", "Founder Dashboard", "Instagram Creator View Access", "Instagram Creator Edit Access", "Instagram Creator Decision Access", "Instagram Creator Approach Access", "Instagram Creator Negotiation Access", "Instagram Creator Execution Access", "Instagram Creator Payment Access", "Status", "Last Login", "Actions"];
+      const previousScrollLeft = usersPanel.scrollLeft;
+      employeePage = Math.max(1, Math.min(employeePage, employeePageCount()));
+      const pageStart = (employeePage - 1) * EMPLOYEES_PER_PAGE;
+      const pageEmployees = employees.slice(pageStart, pageStart + EMPLOYEES_PER_PAGE);
+      employeeRows.innerHTML = pageEmployees.map(e => `
         <tr>
           <td data-label="${labels[0]}">${escapeHtml(e.employee_name)}</td><td data-label="${labels[1]}">${escapeHtml(e.email)}</td><td data-label="${labels[2]}">${escapeHtml(e.designation || "-")}</td><td data-label="${labels[3]}">${escapeHtml(e.user_role)}</td>
           <td data-label="${labels[4]}">${formatTags(e.cod_report_tags)}</td><td data-label="${labels[5]}">${formatTags(e.cod_c2p_tags)}</td><td data-label="${labels[6]}">${formatTags(e.abc_report_tags)}</td><td data-label="${labels[7]}">${formatTags(e.cs_tags)}</td>
           <td class="access-cell upload-portal-column" data-label="${labels[8]}">${boolText(e.upload_portal_access)}</td><td class="access-cell" data-label="${labels[9]}">${accessSummary(e, workspacePairs)}</td><td class="access-cell" data-label="${labels[10]}">${accessSummary(e, reportPairs)}</td>
           <td class="access-cell" data-label="${labels[11]}">${boolText(e.user_management_access)}</td><td class="access-cell" data-label="${labels[12]}">${boolText(e.remark_delete_access)}</td>
           <td class="access-cell" data-label="${labels[13]}">${boolText(e.team_performance_access)}</td><td class="access-cell" data-label="${labels[14]}">${boolText(e.founder_dashboard_access)}</td>
-          <td class="access-cell" data-label="${labels[15]}">${boolText(e.instagram_creator_access)}</td>
-          <td class="access-cell" data-label="${labels[16]}">${e.is_active ? '<span class="badge">Active</span>' : '<span class="badge off">Inactive</span>'}</td>
-          <td data-label="${labels[17]}">${formatDate(e.last_login_at)}</td>
-          <td data-label="${labels[18]}"><div class="actions">
+          <td class="access-cell" data-label="${labels[15]}">${boolText(e.instagram_creator_view_access !== undefined ? e.instagram_creator_view_access : e.instagram_creator_access)}</td>
+          <td class="access-cell" data-label="${labels[16]}">${boolText(e.instagram_creator_edit_access !== undefined ? e.instagram_creator_edit_access : e.instagram_creator_access)}</td>
+          <td class="access-cell" data-label="${labels[17]}">${boolText(e.instagram_creator_decision_access !== undefined ? e.instagram_creator_decision_access : (e.instagram_creator_edit_access !== undefined ? e.instagram_creator_edit_access : e.instagram_creator_access))}</td>
+          <td class="access-cell" data-label="${labels[18]}">${boolText(e.instagram_creator_approach_access !== undefined ? e.instagram_creator_approach_access : (e.instagram_creator_edit_access !== undefined ? e.instagram_creator_edit_access : e.instagram_creator_access))}</td>
+          <td class="access-cell" data-label="${labels[19]}">${boolText(e.instagram_creator_negotiation_access !== undefined ? e.instagram_creator_negotiation_access : (e.instagram_creator_edit_access !== undefined ? e.instagram_creator_edit_access : e.instagram_creator_access))}</td>
+          <td class="access-cell" data-label="${labels[20]}">${boolText(e.instagram_creator_execution_access !== undefined ? e.instagram_creator_execution_access : (e.instagram_creator_edit_access !== undefined ? e.instagram_creator_edit_access : e.instagram_creator_access))}</td>
+          <td class="access-cell" data-label="${labels[21]}">${boolText(e.instagram_creator_payment_access !== undefined ? e.instagram_creator_payment_access : (e.instagram_creator_edit_access !== undefined ? e.instagram_creator_edit_access : e.instagram_creator_access))}</td>
+          <td class="access-cell" data-label="${labels[22]}">${e.is_active ? '<span class="badge">Active</span>' : '<span class="badge off">Inactive</span>'}</td>
+          <td data-label="${labels[23]}">${formatDate(e.last_login_at)}</td>
+          <td data-label="${labels[24]}"><div class="actions">
             <button class="secondary" onclick="openEdit('${e.id}')">Edit</button>
             <button class="secondary" onclick="openReset('${e.id}')">Reset Password</button>
             <button class="${e.is_active ? 'danger' : ''}" onclick="toggleActive('${e.id}', ${!e.is_active})">${e.is_active ? 'Deactivate' : 'Activate'}</button>
           </div></td>
         </tr>`).join("");
+      const totalPages = employeePageCount();
+      if (employees.length) {
+        const pageEnd = Math.min(pageStart + pageEmployees.length, employees.length);
+        employeePageSummary.textContent = `Showing ${pageStart + 1}–${pageEnd} of ${employees.length} · Page ${employeePage} of ${totalPages}`;
+      } else {
+        employeePageSummary.textContent = "Showing 0 employees · Page 1 of 1";
+      }
+      employeePrevious.disabled = employeePage <= 1;
+      employeeNext.disabled = employeePage >= totalPages;
+      usersPanel.scrollLeft = previousScrollLeft;
+      syncUsersHorizontalControls();
     }
 
-    function upsertEmployee(row) {
+    function upsertEmployee(row, options = {}) {
+      if (options.resetPage) employeePage = 1;
       const index = employees.findIndex(item => String(item.id) === String(row.id));
       if (index >= 0) employees[index] = row;
       else employees.unshift(row);
@@ -281,7 +452,13 @@
         remark_delete_access: remarkDeleteAccess.value === "true",
         team_performance_access: teamPerformanceAccess.value === "true",
         founder_dashboard_access: founderDashboardAccess.value === "true",
-        instagram_creator_access: instagramCreatorAccess.value === "true",
+        instagram_creator_view_access: instagramCreatorViewAccess.value === "true",
+        instagram_creator_edit_access: instagramCreatorEditAccess.value === "true",
+        instagram_creator_decision_access: instagramCreatorDecisionAccess.value === "true",
+        instagram_creator_approach_access: instagramCreatorApproachAccess.value === "true",
+        instagram_creator_negotiation_access: instagramCreatorNegotiationAccess.value === "true",
+        instagram_creator_execution_access: instagramCreatorExecutionAccess.value === "true",
+        instagram_creator_payment_access: instagramCreatorPaymentAccess.value === "true",
         is_active: isActive.value === "true"
       };
       if (includePassword) payload.password = employeePassword.value;
@@ -295,10 +472,13 @@
       document.querySelectorAll(".password-field").forEach(el => el.style.display = "block");
       formError.textContent = "";
       userRole.dispatchEvent(new Event("change"));
+      syncCreatorPermissionUI();
       employeeDialog.showModal();
     });
 
     userRole.addEventListener("change", syncAdminPermissionUI);
+    instagramCreatorViewAccess.addEventListener("change", syncCreatorPermissionUI);
+    instagramCreatorEditAccess.addEventListener("change", syncCreatorPermissionUI);
 
     window.openEdit = id => {
       const e = employees.find(item => String(item.id) === String(id));
@@ -326,7 +506,14 @@
       remarkDeleteAccess.value = String(e.remark_delete_access);
       teamPerformanceAccess.value = String(e.team_performance_access);
       founderDashboardAccess.value = String(e.founder_dashboard_access);
-      instagramCreatorAccess.value = String(e.instagram_creator_access);
+      instagramCreatorViewAccess.value = String(e.instagram_creator_view_access !== undefined ? e.instagram_creator_view_access : e.instagram_creator_access);
+      instagramCreatorEditAccess.value = String(e.instagram_creator_edit_access !== undefined ? e.instagram_creator_edit_access : e.instagram_creator_access);
+      instagramCreatorDecisionAccess.value = String(e.instagram_creator_decision_access !== undefined ? e.instagram_creator_decision_access : (e.instagram_creator_edit_access !== undefined ? e.instagram_creator_edit_access : e.instagram_creator_access));
+      instagramCreatorApproachAccess.value = String(e.instagram_creator_approach_access !== undefined ? e.instagram_creator_approach_access : (e.instagram_creator_edit_access !== undefined ? e.instagram_creator_edit_access : e.instagram_creator_access));
+      instagramCreatorNegotiationAccess.value = String(e.instagram_creator_negotiation_access !== undefined ? e.instagram_creator_negotiation_access : (e.instagram_creator_edit_access !== undefined ? e.instagram_creator_edit_access : e.instagram_creator_access));
+      instagramCreatorExecutionAccess.value = String(e.instagram_creator_execution_access !== undefined ? e.instagram_creator_execution_access : (e.instagram_creator_edit_access !== undefined ? e.instagram_creator_edit_access : e.instagram_creator_access));
+      instagramCreatorPaymentAccess.value = String(e.instagram_creator_payment_access !== undefined ? e.instagram_creator_payment_access : (e.instagram_creator_edit_access !== undefined ? e.instagram_creator_edit_access : e.instagram_creator_access));
+      syncCreatorPermissionUI();
       isActive.value = String(e.is_active);
       dialogTitle.textContent = "Edit Employee";
       document.querySelectorAll(".password-field").forEach(el => el.style.display = "none");
@@ -345,7 +532,7 @@
         const url = editing ? `/api/admin/employees/${employeeId.value}` : "/api/admin/employees";
         const method = editing ? "PATCH" : "POST";
         const result = await api(url, { method, body: JSON.stringify(formPayload(!editing)) });
-        upsertEmployee(result.data);
+        upsertEmployee(result.data, { resetPage: !editing });
         employeeDialog.close();
         PremiumUX.toast("Employee saved.", "success");
         void refreshEmployeesAfterSave();
@@ -397,6 +584,24 @@
         PremiumUX.toast(err.message, "error");
       }
     };
+
+    employeePrevious.addEventListener("click", () => setEmployeePage(employeePage - 1));
+    employeeNext.addEventListener("click", () => setEmployeePage(employeePage + 1));
+    usersPanel.addEventListener("scroll", () => {
+      if (Math.abs(usersHorizontalScrollbar.scrollLeft - usersPanel.scrollLeft) > 1) {
+        usersHorizontalScrollbar.scrollLeft = usersPanel.scrollLeft;
+      }
+      updateUsersScrollButtons();
+    });
+    usersHorizontalScrollbar.addEventListener("scroll", () => {
+      if (Math.abs(usersPanel.scrollLeft - usersHorizontalScrollbar.scrollLeft) > 1) {
+        usersPanel.scrollLeft = usersHorizontalScrollbar.scrollLeft;
+      }
+      updateUsersScrollButtons();
+    });
+    usersScrollLeft.addEventListener("click", () => setUsersHorizontalScroll(usersPanel.scrollLeft - Math.max(usersPanel.clientWidth * .75, 240)));
+    usersScrollRight.addEventListener("click", () => setUsersHorizontalScroll(usersPanel.scrollLeft + Math.max(usersPanel.clientWidth * .75, 240)));
+    window.addEventListener("resize", syncUsersHorizontalControls);
 
     PremiumUX.initLogout();
 
