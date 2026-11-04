@@ -1,6 +1,6 @@
 # Glasafe Ops
 
-Internal order-operations dashboard for Glasafe, a D2C e-commerce brand (India; INR, IST). Single Express 5 service (`backend/server.js`, ~5,200 lines, ~81 routes) serves both a JSON API and a static multi-page HTML frontend (`frontend/`), backed by Supabase Postgres. Deployed as one Render web service at `https://glasafe-ops-2.onrender.com`.
+Internal order-operations dashboard for Glasafe, a D2C e-commerce brand (India; INR, IST). Single Express 5 service (`backend/server.js`, ~5,200 lines, ~81 routes) serves both a JSON API and a static multi-page HTML frontend (`frontend/`), backed by Supabase Postgres. The verified Render workspace host is `https://glasafe-ops-ofd-ndr-rto.onrender.com`.
 
 **Read this file first in any new session.** After finishing a task, follow the [Worklog protocol](#worklog-protocol) below and update this file if architecture or commands changed.
 
@@ -131,13 +131,13 @@ From `backend/`:
 - **Pushing to `origin/main` auto-deploys.** Commit locally; pushing is always an explicit human decision, never done automatically by an agent.
 - Supabase runs a `pg_cron` job that HTTP-POSTs to `POST /api/internal/sync-shopify-customers` (guarded by `requireCronAuth` / Bearer `CRON_SECRET`) at the Render URL every 12h.
 - Uniware's reference cron calls `POST /api/internal/sync-uniware` every 10 minutes with the same `requireCronAuth` / Bearer `CRON_SECRET` guard; see `docs/UNIWARE_SYNC.md` for setup and assumptions.
-- **Status check before assuming this is live:** as of 2026-09-09, `glasafe-ops-2.onrender.com`
-  returns `x-render-routing: no-server`, meaning no Render service is currently bound to that
-  hostname. Confirm the service is up before treating it as the running deploy.
+- **Status check before assuming this is live:** on 2026-11-04, the authenticated NDR workspace was
+  available at `glasafe-ops-ofd-ndr-rto.onrender.com`; the alternate `glasafe-ops-2.onrender.com`
+  returned `x-render-routing: no-server`. Recheck the verified workspace host before deployment claims.
 
 ## Database (Supabase)
 
-Postgres, accessed via the service-role key (`@supabase/supabase-js`). Key tables: `employee_users`, `master_orders`, `order_journey_logs`, `order_logs`, `abc_leads`, `kwikengage`, `kwikengage_agent_assignments`, `report_order_facts`, `daily_agent_team_assignments`, `founder_dashboard_targets`, `founder_monthly_inputs`, `founder_product_monthly_cache`, `incentive_engine_settings`, `deleted_journey_events`, `shopify`, `shopify_customers`, `uniware_orders`, `uniware_order_items`, `uniware_shipments`, `uniware_order_events`, `uniware_sync_runs`, `delhivery`, `shiprocket`, `chat_messages`, `chat_conversations`, `chat_conversation_members`, `chat_completed_tasks`, `chat_hidden_conversations`. Shadowfax tables are prepared locally in `backend/sql/create_shadowfax_tables.sql` and are not live until that SQL and the updated `update_master_orders.sql` are manually applied.
+Postgres, accessed via the service-role key (`@supabase/supabase-js`). Key tables: `employee_users`, `master_orders`, `order_journey_logs`, `order_logs`, `abc_leads`, `kwikengage`, `kwikengage_agent_assignments`, `report_order_facts`, `daily_agent_team_assignments`, `founder_dashboard_targets`, `founder_monthly_inputs`, `founder_product_monthly_cache`, `incentive_engine_settings`, `deleted_journey_events`, `shopify`, `shopify_customers`, `uniware_orders`, `uniware_order_items`, `uniware_shipments`, `uniware_order_events`, `uniware_sync_runs`, `delhivery`, `shadowfax`, `shadowfax_status_observations`, `shiprocket`, `chat_messages`, `chat_conversations`, `chat_conversation_members`, `chat_completed_tasks`, `chat_hidden_conversations`. Shadowfax schema and courier-priority SQL were applied to GLASAFE Supabase on 2026-11-04; keep `backend/sql/create_shadowfax_tables.sql` and the courier RPC definitions aligned with live state.
 
 RPCs (defined in `backend/sql/`, called via `.rpc()`): `get_workspace_orders_paginated`, `get_abc_workspace_orders_paginated`, `save_abc_workspace_case`, `delete_abc_workspace_case`, `get_cod_confirmation_orders_paginated`, `get_ops_workspace_orders_paginated`, `save_workspace_case`, `get_cs_workspace_orders_paginated_v2`, `save_cs_workspace_case`, `record_manual_rto_transition`, `delete_workspace_action`, `update_master_orders`, `update_order_journey_logs`, `update_shopify_customers_last_order_date`, `refresh_report_order_facts`, `get_team_performance_dashboard_v2`, `get_report_summary`, `get_agent_performance_report`, `get_recent_transitions_report`, `get_operations_report`, `get_cod_team_report_v2`, `get_abc_team_report`, `get_ops_team_report`, `get_ofd_ndr_rto_report`, `get_founder_orders_dashboard`, `get_founder_products_dashboard`, `get_founder_customers_dashboard`, `get_founder_pnl_dashboard`, `save_founder_orders_targets`, `get_daily_ndr_work_report`, `get_repeat_customers_paginated`, `save_repeat_customer_case`, `delete_repeat_customer_case`, `complete_chat_task`, `acknowledge_chat_task`, `get_chat_unread_counts`, `send_chat_message`, `delete_influencer_with_followups`.
 

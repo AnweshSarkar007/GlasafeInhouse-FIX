@@ -2,15 +2,15 @@
 
 ## 2026-11-04 - Add NDR/OFD/RTO courier filter
 - What: Added an All Couriers / Delhivery / Shadowfax / Shiprocket selector to the NDR/OFD/RTO workspace. The selection filters paginated results and CSV exports, works through the fallback query path, and clears with Reset. Updated the live Supabase RPC.
-- Files: `frontend/work.html`, `backend/server.js`, `backend/services/workspaceOrderFilters.js`, `backend/sql/get_workspace_orders_paginated.sql`, `backend/test/workspaceOrderFilters.test.js`, `PROJECT_BRAIN.md`, `docs/WORKLOG.md`
-- Verification: 7 focused workspace filter tests passed; backend syntax and `git diff --check` passed. Live RPC returned only the selected courier in each filtered page (54,093 Delhivery, 153 Shadowfax, 34,087 Shiprocket; 95,407 for All Couriers).
-- Commit(s): pending
+- Files: `frontend/work.html`, `backend/server.js`, `backend/services/workspaceOrderFilters.js`, `backend/sql/get_workspace_orders_paginated.sql`, `backend/test/workspaceOrderFilters.test.js`, `CLAUDE.md`, `PROJECT_BRAIN.md`, `docs/WORKLOG.md`
+- Verification: 7 focused workspace filter tests passed; backend syntax and `git diff --check` passed. Live RPC returned only the selected courier in each filtered page (54,093 Delhivery, 153 Shadowfax, 34,087 Shiprocket; 95,407 for All Couriers). The authenticated Render workspace showed the new selector; selecting Delhivery showed Delhivery-only cards, and restoring All Couriers showed mixed courier rows.
+- Commit(s): b419922 Add courier filter to NDR workspace
 
 ## 2026-11-04 - Add Shadowfax daily shipment import
 - What: Added the Shadowfax daily CSV upload and AWB-keyed delta upsert, initial status mapping with unmapped-status review, Delhivery > Shadowfax > Shiprocket precedence, journey attempts, RTO courier choice, and Shadowfax shipping charges in Founder P&L. Applied the Shadowfax schema, founder cost column, courier RPC updates, and service-role-only courier RPC grants to the GLASAFE Supabase project.
 - Files: `frontend/index.html`, `frontend/work.html`, `frontend/founder-dashboard.html`, `backend/server.js`, `backend/scripts/sync.js`, `backend/services/shadowfaxImport.js`, `backend/services/courierStatus.js`, `backend/services/founderMetrics.js`, `backend/services/syncService.js`, `backend/sql/`, `backend/test/`, `CLAUDE.md`, `PROJECT_BRAIN.md`, `docs/WORKLOG.md`
 - Verification: 22 focused tests passed before the Founder P&L addition. After that addition, JavaScript syntax checks and `git diff --check` passed. Supabase checks confirmed the new tables/column and service-role-only function grants.
-- Commit(s): 793efd5 Add Shadowfax courier support
+- Commit(s): f0e3dd4 Add Shadowfax courier support
 
 ## 2026-11-04 - Search the visible Creator List
 - What: Added a search box and magnifying-glass submit button to the main Creator List, supporting Enter, partial names/usernames, and Instagram profile URLs. Search loads all pages, respects filters/export, distinguishes unique creators from campaign records, and restores pagination when cleared.

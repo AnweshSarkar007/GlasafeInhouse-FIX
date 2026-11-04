@@ -80,7 +80,7 @@ Internal order-operations dashboard for Glasafe, a D2C e-commerce brand in India
 ## Open questions and assumptions
 
 - Product intent is documented primarily in `CLAUDE.md` and source; no separate product brief was found. Ask when a behavior decision cannot be inferred from those sources.
-- The documented Render hostname had a `no-server` status on 2026-09-09. Recheck current availability before describing the service as live.
+- The authenticated NDR workspace was observed serving at `glasafe-ops-ofd-ndr-rto.onrender.com` on 2026-11-04. The alternate documented host `glasafe-ops-2.onrender.com` returns `x-render-routing: no-server`; recheck the verified host before deployment claims.
 
 ## Maintenance
 
