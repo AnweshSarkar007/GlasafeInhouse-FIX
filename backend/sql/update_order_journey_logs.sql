@@ -89,7 +89,7 @@ BEGIN
 
       COALESCE(
         CASE
-          WHEN m.courier_service = 'DELHIVERY'
+          WHEN m.courier_service IN ('DELHIVERY', 'SHADOWFAX')
           THEN COALESCE(m.attempt_count, d.attempt_count)
           ELSE NULL
         END,
@@ -664,4 +664,7 @@ BEGIN
     created_at = v_now;
 
 END;
-$function$
+$function$;
+
+REVOKE ALL ON FUNCTION public.update_order_journey_logs(text[]) FROM public, anon, authenticated;
+GRANT EXECUTE ON FUNCTION public.update_order_journey_logs(text[]) TO service_role;

@@ -21,6 +21,11 @@ test("sync status uses each source table's authoritative timestamp", () => {
     column: "synced_at"
   });
   assert.equal(bySource.KWIKENGAGE_AGENT_REPORT.column, "agent_report_imported_at");
+  assert.deepEqual(bySource.SHADOWFAX_SHIPMENT, {
+    source: "SHADOWFAX_SHIPMENT",
+    table: "shadowfax",
+    column: "synced_at"
+  });
   assert.equal(bySource.OZONTEL_AGENT_CALL_SUMMARY.column, "imported_at");
   assert.equal(bySource.AGENT_LOGIN_DETAILS.column, "imported_at");
 });
@@ -165,6 +170,18 @@ test("buildSyncSummary marks shipment import complete when function fails later"
   assert.equal(summary.syncFailed, false);
   assert.equal(summary.functionFailed, true);
   assert.equal(summary.downstreamStatus, "FAILED");
+});
+
+test("buildSyncSummary reads Shadowfax daily report row count", () => {
+  const summary = buildSyncSummary("SHADOWFAX_SHIPMENT", [
+    "Shadowfax shipment synced: 38 rows",
+    "SYNC_COUNT_JSON:38",
+    "updateMasterOrders completed"
+  ].join("\n"));
+  assert.equal(summary.syncCompleted, true);
+  assert.equal(summary.syncCount, 38);
+  assert.equal(summary.functionCompleted, true);
+  assert.equal(summary.syncFailed, false);
 });
 
 test("buildSyncSummary treats skipped downstream work as completed", () => {

@@ -24,6 +24,7 @@ test("derivePnlSummary computes packaging, bleed, MER, and delivered-order AOV",
       adSpendsMeta: 10,
       shippingChargesShiprocket: 5,
       shippingChargesDelhivery: 5,
+      shippingChargesShadowfax: 5,
       shiprocketPlatformFees: 1,
       shopifyCommission: 2,
       shopifyPlatformFees: 3,
@@ -42,9 +43,10 @@ test("derivePnlSummary computes packaging, bleed, MER, and delivered-order AOV",
   assert.deepEqual(summary.packagingBuckets.map(bucket => bucket.bucket), ["1", "2", "3", "4plus", "unknown"]);
   assert.equal(summary.indirectCosts.packagingCost, 41);
   assert.equal(summary.calculations.totalIndirectExp, 107);
-  assert.equal(summary.calculations.contribution, 156);
-  assert.equal(summary.calculations.platformLevelPerformance, 49);
-  assert.equal(summary.calculations.finalPerformance, 37);
+  assert.equal(summary.directCosts.shippingCharges, 15);
+  assert.equal(summary.calculations.contribution, 151);
+  assert.equal(summary.calculations.platformLevelPerformance, 44);
+  assert.equal(summary.calculations.finalPerformance, 32);
   assert.equal(summary.sales.totalSalesAfterCancellations, 400);
   assert.equal(summary.sales.totalSalesNet, 400);
   assert.equal(summary.calculations.aov, 100);

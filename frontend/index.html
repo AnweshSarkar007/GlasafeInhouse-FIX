@@ -302,6 +302,33 @@ Status: Waiting</pre>
     </div>
 
     <div class="card">
+      <span class="tag">Shadowfax</span>
+      <h2>Shadowfax Daily Order Report</h2>
+      <p>Upload the daily Shadowfax report. Only rows in the file are updated; other saved shipments are retained.</p>
+
+      <form class="uploadForm" data-type="SHADOWFAX_SHIPMENT">
+        <input type="file" name="csvFile" accept=".csv" required>
+        <label class="checkbox-row">
+          <input type="checkbox" name="historicalImport" value="true">
+          <span>
+            <strong>Historical import</strong>
+            Skip automatic OFD/NDR/RTO journey creation when this file is old backfill data.
+          </span>
+        </label>
+        <button type="submit">Upload Shadowfax Daily Report</button>
+      </form>
+      <div class="last-updated" data-source="SHADOWFAX_SHIPMENT">Last updated: -</div>
+      <pre class="status-screen" data-screen="SHADOWFAX_SHIPMENT">Ready...
+Time: 0 sec
+Status: Waiting</pre>
+      <details class="shadowfax-status-review">
+        <summary>Unmapped Shadowfax statuses <span id="shadowfaxUnmappedCount">(loading)</span></summary>
+        <p class="muted">These raw combinations were saved for review and currently use a safe fallback.</p>
+        <div id="shadowfaxUnmappedList" aria-live="polite">Loading…</div>
+      </details>
+    </div>
+
+    <div class="card">
       <span class="tag">Shiprocket</span>
       <h2>Shiprocket Shipment Upload</h2>
       <p>Upload latest Shiprocket shipment CSV.</p>
@@ -513,6 +540,8 @@ Status: Waiting</pre>
       ? getShopifyBackfillLabel(summary)
       : type === "DELHIVERY_SHIPMENT"
         ? "Delhivery Upload"
+        : type === "SHADOWFAX_SHIPMENT"
+          ? "Shadowfax Upload"
         : type === "ABC"
           ? "ABC Upload"
         : type === "KWIKENGAGE_AGENT_REPORT"
@@ -628,6 +657,42 @@ Status: Waiting</pre>
       });
     } catch {
       // leave placeholders
+    }
+  }
+
+  async function loadShadowfaxUnmappedStatuses() {
+    const countEl = document.getElementById("shadowfaxUnmappedCount");
+    const listEl = document.getElementById("shadowfaxUnmappedList");
+    if (!countEl || !listEl) return;
+    try {
+      const res = await apiFetch("/api/shadowfax/unmapped-statuses");
+      const result = await res.json();
+      if (!res.ok || !result.success) throw new Error(result.error || "Could not load status list");
+      const statuses = result.statuses || [];
+      countEl.textContent = `(${statuses.length})`;
+      if (!statuses.length) {
+        listEl.textContent = "No unmapped statuses recorded.";
+        return;
+      }
+      const table = document.createElement("table");
+      table.className = "compact-table";
+      const header = document.createElement("tr");
+      ["Status", "Order Status", "Subcategory", "Category", "Observations", "First seen", "Last seen", "Example Order / AWB"].forEach(label => {
+        const th = document.createElement("th"); th.textContent = label; header.appendChild(th);
+      });
+      const thead = document.createElement("thead"); thead.appendChild(header); table.appendChild(thead);
+      const tbody = document.createElement("tbody");
+      statuses.forEach(item => {
+        const tr = document.createElement("tr");
+        const values = [item.raw_status, item.raw_order_status, item.raw_subcategory, item.raw_category, item.observation_count, formatIst(item.first_seen_at), formatIst(item.last_seen_at), `${item.sample_client_order_id || "-"} / ${item.sample_awb || "-"}`];
+        values.forEach(value => { const td = document.createElement("td"); td.textContent = value ?? "-"; tr.appendChild(td); });
+        tbody.appendChild(tr);
+      });
+      table.appendChild(tbody);
+      listEl.replaceChildren(table);
+    } catch (error) {
+      countEl.textContent = "(unavailable)";
+      listEl.textContent = `Status review is unavailable: ${error.message}`;
     }
   }
 
@@ -750,12 +815,15 @@ Status: Waiting</pre>
       shopifyBackfillStart.disabled = false;
       PremiumUX.setSectionLoading(screen, false);
       loadSyncStatus();
+      if (uploadType === "SHADOWFAX_SHIPMENT") loadShadowfaxUnmappedStatuses();
     }
   });
 
   (async () => {
     const canUseUploadPortal = await loadCurrentUser();
-    if (canUseUploadPortal) await loadSyncStatus();
+    if (canUseUploadPortal) {
+      await Promise.all([loadSyncStatus(), loadShadowfaxUnmappedStatuses()]);
+    }
   })();
 </script>
   <script src="./js/chat.js?v=20260921"></script>

@@ -48,6 +48,22 @@ begin
       d.dispatch_count desc nulls last,
       d.waybill desc nulls last
   ),
+  latest_shadowfax as (
+    select distinct on (sf.client_order_id)
+      sf.*
+    from public.shadowfax sf
+    where sf.client_order_id is not null
+      and trim(sf.client_order_id) <> ''
+      and (
+        p_order_ids is null
+        or sf.client_order_id = any (p_order_ids)
+      )
+    order by
+      sf.client_order_id,
+      sf.last_status_updated_at desc nulls last,
+      sf.synced_at desc nulls last,
+      sf.awb desc nulls last
+  ),
   latest_shiprocket as (
     select distinct on (sr.order_id_clean)
       sr.*
@@ -95,12 +111,14 @@ begin
 
       case
         when d.reference_no is not null then 'DELHIVERY'
+        when sf.client_order_id is not null then 'SHADOWFAX'
         when sr.order_id_clean is not null then 'SHIPROCKET'
         else s.delivery_partner
       end as courier_service,
 
       case
         when d.reference_no is not null then d.waybill
+        when sf.client_order_id is not null then sf.awb
         when sr.order_id_clean is not null then sr.awb_code
         else s.tracking_number
       end as awb,
@@ -108,6 +126,8 @@ begin
       case
         when d.reference_no is not null
           then coalesce(d.final_status, d.current_status)
+        when sf.client_order_id is not null
+          then coalesce(sf.final_status, sf.status, sf.order_status)
         when sr.order_id_clean is not null
           then coalesce(sr.final_status, sr.status)
         else s.current_status
@@ -115,6 +135,7 @@ begin
 
       case
         when d.reference_no is not null then coalesce(d.attempt_count, 0)
+        when sf.client_order_id is not null then coalesce(sf.no_of_attempts, 0)
         else 0
       end as attempt_count,
 
@@ -137,6 +158,9 @@ begin
     left join latest_delhivery d
       on s.order_id_clean = d.reference_no
 
+    left join latest_shadowfax sf
+      on s.order_id_clean = sf.client_order_id
+
     left join latest_shiprocket sr
       on s.order_id_clean = sr.order_id_clean
 
@@ -148,6 +172,7 @@ begin
               trim(
                 coalesce(
                   nullif(trim(d.pickup_date), ''),
+                  nullif(to_char(sf.picked_timestamp at time zone 'Asia/Kolkata', 'DD-MM-YYYY HH24:MI'), ''),
                   nullif(trim(sr.order_picked_up_date), '')
                 )
               ),
@@ -164,6 +189,7 @@ begin
               trim(
                 coalesce(
                   nullif(trim(d.delivered_date), ''),
+                  nullif(to_char(sf.delivery_date at time zone 'Asia/Kolkata', 'DD-MM-YYYY HH24:MI'), ''),
                   nullif(trim(sr.order_delivered_date), '')
                 )
               ),
@@ -307,3 +333,6 @@ begin
   return v_changed_order_ids;
 end;
 $function$;
+
+revoke all on function public.update_master_orders(text[]) from public, anon, authenticated;
+grant execute on function public.update_master_orders(text[]) to service_role;

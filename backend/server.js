@@ -51,6 +51,7 @@ const {
   extractNumericMarker,
   loadSyncStatuses,
 } = require("./services/syncService");
+const { getUnmappedShadowfaxStatus } = require("./services/courierStatus");
 const founderMetrics = require("./services/founderMetrics");
 const incentiveEngine = require("./services/incentiveEngine");
 const {
@@ -1912,6 +1913,25 @@ app.get("/api/sync-status", requireAuth, requireUploadAccess, async (_req, res) 
   }
 });
 
+app.get("/api/shadowfax/unmapped-statuses", requireAuth, requireUploadAccess, async (_req, res) => {
+  try {
+    const { data, error } = await supabase
+      .from("shadowfax_status_observations")
+      .select("raw_status, raw_order_status, raw_subcategory, raw_category, first_seen_at, last_seen_at, observation_count, sample_client_order_id, sample_awb")
+      .order("observation_count", { ascending: false });
+    if (error) throw error;
+    const statuses = (data || []).filter(row => getUnmappedShadowfaxStatus({
+      status: row.raw_status,
+      orderStatus: row.raw_order_status,
+      subcategory: row.raw_subcategory,
+      category: row.raw_category
+    }));
+    res.json({ success: true, statuses });
+  } catch (err) {
+    res.status(500).json({ success: false, error: err.message });
+  }
+});
+
 app.post("/api/upload", requireAuth, requireUploadAccess, upload.single("csvFile"), async (req, res) => {
   try {
     const uploadType = req.body.uploadType;
@@ -1928,7 +1948,7 @@ app.post("/api/upload", requireAuth, requireUploadAccess, upload.single("csvFile
       uploadType,
       uploadedFilePath
     ];
-    if (historicalImport && (uploadType === "DELHIVERY_SHIPMENT" || uploadType === "SHIPROCKET_SHIPMENT")) {
+    if (historicalImport && ["DELHIVERY_SHIPMENT", "SHADOWFAX_SHIPMENT", "SHIPROCKET_SHIPMENT"].includes(uploadType)) {
       scriptArgs.push("--historical-import");
     }
 
@@ -6175,6 +6195,7 @@ const FOUNDER_MONTHLY_INPUT_FIELDS = [
   ["adSpendsMeta", "ad_spends_meta"],
   ["shippingChargesShiprocket", "shipping_charges_shiprocket"],
   ["shippingChargesDelhivery", "shipping_charges_delhivery"],
+  ["shippingChargesShadowfax", "shipping_charges_shadowfax"],
   ["shiprocketPlatformFees", "shiprocket_platform_fees"],
   ["shopifyCommission", "shopify_commission"],
   ["shopifyPlatformFees", "shopify_platform_fees"],

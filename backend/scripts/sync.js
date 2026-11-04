@@ -7,6 +7,11 @@ const { createClient } = require("@supabase/supabase-js");
 
 const { updateMasterOrders } = require("../services/updateMasterOrders");
 const {
+  buildShadowfaxStatusObservations,
+  dedupeShadowfaxRows,
+  mapShadowfaxShipment
+} = require("../services/shadowfaxImport");
+const {
   getDelhiveryFinalStatus,
   getShiprocketFinalStatus,
   isDelhiveryTerminalStatus
@@ -31,6 +36,7 @@ const csvRoot = path.join(__dirname, "..", "csv");
 
 const files = {
   delhiveryShipment: path.join(csvRoot, "delhivery", "shipment.csv"),
+  shadowfaxShipment: path.join(csvRoot, "shadowfax", "shipment.csv"),
   shiprocketShipment: path.join(csvRoot, "shiprocket", "shipment.csv"),
   abcLeads: path.join(csvRoot, "abc", "leads.csv"),
   kwikengageAgentReport: path.join(csvRoot, "kwikengage", "agent-report.csv"),
@@ -1100,6 +1106,44 @@ async function syncShiprocketShipment() {
     .filter(Boolean);
 }
 
+async function syncShadowfaxShipment() {
+  if (!exists(files.shadowfaxShipment)) {
+    console.log("Shadowfax shipment.csv missing. Skipping...");
+    console.log("Shadowfax shipment synced: 0 rows");
+    return { orderIds: [], importedRows: 0 };
+  }
+
+  console.log("Syncing Shadowfax shipment...");
+  const rawRows = await parseCSV(files.shadowfaxShipment);
+  const sourceFile = path.basename(files.shadowfaxShipment);
+  const mappedRows = rawRows.map(row => mapShadowfaxShipment(row, { sourceFile })).filter(row => row.awb && row.client_order_id);
+  if (!mappedRows.length) {
+    console.log("No valid Shadowfax shipment rows found (AWB Number and Client Order ID are required).");
+    console.log("Shadowfax shipment synced: 0 rows");
+    return { orderIds: [], importedRows: 0 };
+  }
+
+  const dedupedRows = dedupeShadowfaxRows(mappedRows);
+
+  const { error } = await supabase.from("shadowfax").upsert(dedupedRows, { onConflict: "awb" });
+  if (error) throw error;
+
+  const groupedUnknown = buildShadowfaxStatusObservations(dedupedRows);
+  if (groupedUnknown.length) {
+    const { error: observationError } = await supabase.rpc("record_shadowfax_status_observations", {
+      p_observations: groupedUnknown
+    });
+    if (observationError) throw observationError;
+  }
+
+  console.log(`Shadowfax shipment synced: ${dedupedRows.length} rows`);
+  console.log(`Shadowfax unmapped status combinations: ${groupedUnknown.length}`);
+  return {
+    orderIds: [...new Set(dedupedRows.map(row => row.client_order_id).filter(Boolean))],
+    importedRows: dedupedRows.length
+  };
+}
+
 function perfLog(scope, step, startedAt, extra = {}) {
   const duration_ms = Date.now() - startedAt;
   const parts = [`[perf] scope=${scope}`, `step=${step}`, `duration_ms=${duration_ms}`];
@@ -1146,6 +1190,13 @@ async function main() {
         const s = Date.now();
         changedOrderIds = await syncDelhiveryShipment();
         perfLog(scope, "syncDelhiveryShipment", s, { success: true, changedOrderCount: changedOrderIds.length });
+      } else if (uploadType === "SHADOWFAX_SHIPMENT") {
+        files.shadowfaxShipment = uploadedFilePath;
+        const s = Date.now();
+        const syncResult = await syncShadowfaxShipment();
+        changedOrderIds = syncResult.orderIds;
+        standaloneSyncCount = syncResult.importedRows;
+        perfLog(scope, "syncShadowfaxShipment", s, { success: true, changedOrderCount: changedOrderIds.length });
       } else if (uploadType === "SHIPROCKET_SHIPMENT") {
         files.shiprocketShipment = uploadedFilePath;
         const s = Date.now();
@@ -1160,18 +1211,24 @@ async function main() {
       perfLog(scope, "syncDelhiveryShipment", s1, { success: true, changedOrderCount: Array.isArray(delhiveryOrderIds) ? delhiveryOrderIds.length : 0 });
 
       const s2 = Date.now();
+      const shadowfaxResult = await syncShadowfaxShipment();
+      const shadowfaxOrderIds = shadowfaxResult.orderIds;
+      perfLog(scope, "syncShadowfaxShipment", s2, { success: true, changedOrderCount: shadowfaxOrderIds.length });
+
+      const s3 = Date.now();
       const shiprocketOrderIds = await syncShiprocketShipment();
-      perfLog(scope, "syncShiprocketShipment", s2, { success: true, changedOrderCount: Array.isArray(shiprocketOrderIds) ? shiprocketOrderIds.length : 0 });
+      perfLog(scope, "syncShiprocketShipment", s3, { success: true, changedOrderCount: Array.isArray(shiprocketOrderIds) ? shiprocketOrderIds.length : 0 });
 
       changedOrderIds = [...new Set([
         ...(Array.isArray(delhiveryOrderIds) ? delhiveryOrderIds : []),
+        ...(Array.isArray(shadowfaxOrderIds) ? shadowfaxOrderIds : []),
         ...(Array.isArray(shiprocketOrderIds) ? shiprocketOrderIds : [])
       ].filter(Boolean))];
     }
 
     if (shouldUpdateMasterOrders) {
       const s = Date.now();
-      if (["DELHIVERY_SHIPMENT", "SHIPROCKET_SHIPMENT"].includes(uploadType) || !uploadType) {
+      if (["DELHIVERY_SHIPMENT", "SHADOWFAX_SHIPMENT", "SHIPROCKET_SHIPMENT"].includes(uploadType) || !uploadType) {
         await updateMasterOrders(changedOrderIds, { skipJourneyLogs: historicalImportMode });
       } else {
         await updateMasterOrders();

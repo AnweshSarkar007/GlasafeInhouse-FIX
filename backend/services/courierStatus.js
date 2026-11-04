@@ -35,6 +35,33 @@ const SHIPROCKET_RTO_IN_TRANSIT_STATUSES = new Set([
   "RETURN PENDING"
 ]);
 
+const SHADOWFAX_STATUS_MAP = new Map([
+  ["NEW", "READY_FOR_PICKUP"],
+  ["OUT FOR PICKUP", "READY_FOR_PICKUP"],
+  ["IN MANIFEST", "IN TRANSIT"],
+  ["IN TRANSIT", "IN TRANSIT"],
+  ["PICKED AND IN-TRANSIT", "IN TRANSIT"],
+  ["AT HUB", "IN TRANSIT"],
+  ["RECEIVED AT HUB", "IN TRANSIT"],
+  ["AT DESTINATION HUB", "IN TRANSIT"],
+  ["YET TO BE ATTEMPTED", "IN TRANSIT"],
+  ["YET TO BE ATTMEPTED", "IN TRANSIT"],
+  ["OUT FOR DELIVERY", "OUT_FOR_DELIVERY"],
+  ["OUT_FOR_DELIVERY", "OUT_FOR_DELIVERY"],
+  ["NDR", "NDR"],
+  ["DELIVERED", "DELIVERED"],
+  ["ALL", "OTHER"],
+  ["ALL ORDERS", "OTHER"],
+  ["PENDING PICKUP", "READY_FOR_PICKUP"],
+  ["CANCELLED", "CANCELLED"],
+  ["CANCELED", "CANCELLED"],
+  ["RTO", "RTO"],
+  ["RTO INITIATED", "RTO In Transit"],
+  ["RTO IN TRANSIT", "RTO In Transit"],
+  ["RETURNING TO ORIGIN", "RTO In Transit"],
+  ["RETURNED TO ORIGIN", "RTO"]
+]);
+
 function isDelhiveryTerminalStatus(currentStatus) {
   const status = normalizeStatus(currentStatus);
   return [
@@ -96,13 +123,33 @@ function getShiprocketFinalStatus(status) {
   return clean(status);
 }
 
+function getShadowfaxFinalStatus({ status, orderStatus, subcategory, category, deliveryDate, rtoDate, cancelledDate } = {}) {
+  if (clean(rtoDate)) return "RTO";
+  if (clean(deliveryDate)) return "DELIVERED";
+  if (clean(cancelledDate)) return "CANCELLED";
+
+  for (const candidate of [status, orderStatus, subcategory, category]) {
+    const normalized = normalizeStatus(candidate).replace(/\s+/g, " ");
+    if (SHADOWFAX_STATUS_MAP.has(normalized)) return SHADOWFAX_STATUS_MAP.get(normalized);
+  }
+
+  return "OTHER";
+}
+
+function getUnmappedShadowfaxStatus({ status, orderStatus, subcategory, category, deliveryDate, rtoDate, cancelledDate } = {}) {
+  const values = [status, orderStatus, subcategory, category].map(value => normalizeStatus(value).replace(/\s+/g, " ")).filter(Boolean);
+  return values.some(value => !SHADOWFAX_STATUS_MAP.has(value));
+}
+
 module.exports = {
   DELHIVERY_RTO_IN_TRANSIT_STATUSES,
   DELHIVERY_RTO_STATUSES,
   SHIPROCKET_RTO_IN_TRANSIT_STATUSES,
   SHIPROCKET_RTO_STATUSES,
   getDelhiveryFinalStatus,
+  getShadowfaxFinalStatus,
   getShiprocketFinalStatus,
+  getUnmappedShadowfaxStatus,
   isDelhiveryTerminalStatus,
   normalizeStatus
 };

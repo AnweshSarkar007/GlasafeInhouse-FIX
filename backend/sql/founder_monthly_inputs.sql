@@ -30,6 +30,7 @@ create table if not exists public.founder_monthly_inputs (
   ad_spends_meta numeric(14,2) not null default 0,
   shipping_charges_shiprocket numeric(14,2) not null default 0,
   shipping_charges_delhivery numeric(14,2) not null default 0,
+  shipping_charges_shadowfax numeric(14,2) not null default 0,
   shiprocket_platform_fees numeric(14,2) not null default 0,
   shopify_commission numeric(14,2) not null default 0,
   shopify_platform_fees numeric(14,2) not null default 0,
@@ -57,6 +58,9 @@ alter table public.founder_monthly_inputs enable row level security;
 
 alter table if exists public.founder_monthly_inputs
   add column if not exists website_team_cost numeric(14,2) not null default 0;
+
+alter table if exists public.founder_monthly_inputs
+  add column if not exists shipping_charges_shadowfax numeric(14,2) not null default 0;
 
 revoke all on table public.founder_monthly_inputs from public;
 revoke all on table public.founder_monthly_inputs from anon;

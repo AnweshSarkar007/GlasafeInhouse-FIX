@@ -52,7 +52,9 @@ function derivePnlSummary(metrics = {}, inputs = null) {
   const packagingBuckets = buildPackagingBuckets(metrics.qtyBuckets);
   const packagingCost = packagingBuckets.reduce((sum, bucket) => sum + bucket.total, 0);
   const adSpends = toNumericOrZero(normalizedInputs.adSpendsGoogle) + toNumericOrZero(normalizedInputs.adSpendsMeta);
-  const shippingCharges = toNumericOrZero(normalizedInputs.shippingChargesShiprocket) + toNumericOrZero(normalizedInputs.shippingChargesDelhivery);
+  const shippingCharges = toNumericOrZero(normalizedInputs.shippingChargesShiprocket)
+    + toNumericOrZero(normalizedInputs.shippingChargesDelhivery)
+    + toNumericOrZero(normalizedInputs.shippingChargesShadowfax);
   const totalIndirectExp =
     toNumericOrZero(normalizedInputs.shiprocketPlatformFees) +
     toNumericOrZero(normalizedInputs.shopifyCommission) +

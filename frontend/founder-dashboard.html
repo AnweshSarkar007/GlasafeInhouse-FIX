@@ -2356,6 +2356,7 @@
       fields: [
         ["shippingChargesShiprocket", "Shipping Charges - Shiprocket"],
         ["shippingChargesDelhivery", "Shipping Charges - Delhivery"],
+        ["shippingChargesShadowfax", "Shipping Charges - Shadowfax"],
         ["shiprocketPlatformFees", "Shiprocket Platform Fees"],
         ["shopifyCommission", "Shopify Commission"],
         ["shopifyPlatformFees", "Shopify Platform Fees"],
@@ -4609,7 +4610,7 @@
         <h3 class="pnl-group-title">Direct Costs</h3>
         ${renderPnlRow({ label: "Cost of Product", note: "Shown as a share of Basic Sales.", value: summary.directCosts.costOfProduct, sidePct: costOfProductPct })}
         ${renderPnlRow({ label: "Ad Spends", note: "Meta + Google from Monthly Inputs, shown as a share of Basic Sales.", value: summary.directCosts.adSpends, sidePct: adSpendsPct })}
-        ${renderPnlRow({ label: "Shipping Charges", note: "Shiprocket + Delhivery from Monthly Inputs, shown as a share of Basic Sales.", value: summary.directCosts.shippingCharges, sidePct: shippingPct })}
+        ${renderPnlRow({ label: "Shipping Charges", note: "Shiprocket + Delhivery + Shadowfax from Monthly Inputs, shown as a share of Basic Sales.", value: summary.directCosts.shippingCharges, sidePct: shippingPct })}
         ${renderPnlRow({ label: "Contribution", value: summary.calculations.contribution, className: "is-subtotal" })}
       </section>
       <section class="pnl-group">

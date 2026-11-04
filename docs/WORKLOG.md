@@ -1,9 +1,19 @@
 # Glasafe Ops Worklog
 
+## 2026-11-04 - Add Shadowfax daily shipment import
+- What: Added the Shadowfax daily CSV upload and AWB-keyed delta upsert, initial status mapping with unmapped-status review, Delhivery > Shadowfax > Shiprocket precedence, journey attempts, RTO courier choice, and Shadowfax shipping charges in Founder P&L. Applied the Shadowfax schema, founder cost column, courier RPC updates, and service-role-only courier RPC grants to the GLASAFE Supabase project.
+- Files: `frontend/index.html`, `frontend/work.html`, `frontend/founder-dashboard.html`, `backend/server.js`, `backend/scripts/sync.js`, `backend/services/shadowfaxImport.js`, `backend/services/courierStatus.js`, `backend/services/founderMetrics.js`, `backend/services/syncService.js`, `backend/sql/`, `backend/test/`, `CLAUDE.md`, `PROJECT_BRAIN.md`, `docs/WORKLOG.md`
+- Verification: 22 focused tests passed before the Founder P&L addition. After that addition, JavaScript syntax checks and `git diff --check` passed. Supabase checks confirmed the new tables/column and service-role-only function grants.
+- Commit(s): 793efd5 Add Shadowfax courier support
+
 ## 2026-11-03 - Split Instagram Creator view and edit permissions
 - What: Added separate Creator View Access and Creator Edit Access handling across employee auth, User Management, Creator page controls, and creator API routes. Existing `instagram_creator_access` remains a compatibility fallback; SQL is being applied manually by the user and was not executed by the agent.
 - Files: `backend/services/authCore.js`, `backend/server.js`, `frontend/influencer-followup.html`, `frontend/users.html`, `CLAUDE.md`, `PROJECT_BRAIN.md`, `docs/WORKLOG.md`
 - Verification: focused API/frontend/navigation tests passed (69 passed, 5 skipped); syntax checks and `git diff --check` passed. SQL was not executed by the agent.
+## 2026-11-03 - Map engineering improvement plan
+- What: Added a codebase system map and phased improvement plan for Supabase Postgres, backend engineering, API contract testing, and 100–200-user k6 testing. Added paired reusable backend, Schemathesis, and k6 specialist roles and expanded the Postgres role.
+- Files: `docs/ENGINEERING_REVIEW.md`, `AGENTS.md`, `PROJECT_BRAIN.md`, `.agents/agents/`, `.claude/agents/`, `docs/WORKLOG.md`
+- Verification: Source inventory found 11 HTML pages, 16 backend services, 68 `.sql` files, 23 test files, and 146 Express route registrations in a 7,579-line `backend/server.js`; no tracked OpenAPI, Schemathesis, k6, or CI workflow files were found. Read-only GLASAFE advisor and metadata checks found `public.chat_messages` RLS disabled with anon/authenticated SELECT/INSERT/UPDATE/DELETE grants. `refresh_report_order_facts` is SECURITY DEFINER, has default-NULL arguments and no fixed search_path, and is executable by anon/authenticated; its checked-in function body truncates/rebuilds the full facts table when all args are NULL. Static review also confirmed no accepted-status guard in the Approach update and found up to 50/51 memory-buffered uploads capped at 20 MB each. Other advisor items: 21 mutable-search-path function warnings; 7 unindexed foreign keys; 1 duplicate-index warning; 92 unused-index notices. No live changes, API fuzzing, load test, or application tests run.
 - Commit(s): pending in working tree
 
 ## 2026-11-03 - Move creator history to Name popup control

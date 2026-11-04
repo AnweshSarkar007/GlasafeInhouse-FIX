@@ -1,5 +1,6 @@
 const SYNC_STATUS_SOURCES = Object.freeze([
   { source: "DELHIVERY_SHIPMENT", table: "delhivery", column: "synced_at" },
+  { source: "SHADOWFAX_SHIPMENT", table: "shadowfax", column: "synced_at" },
   { source: "SHIPROCKET_SHIPMENT", table: "shiprocket", column: "synced_at" },
   { source: "SHOPIFY_SYNC", table: "shopify", column: "synced_at" },
   { source: "ABC", table: "abc_leads", column: "imported_at" },
@@ -108,9 +109,11 @@ function buildSyncSummary(type, text) {
       ? parseFirstMatch(raw, /Final total orders:\s*(\d+)/i)
       : type === "DELHIVERY_SHIPMENT"
         ? parseFirstMatch(raw, /Delhivery shipment synced:\s*(\d+)\s+rows/i)
-        : type === "SHIPROCKET_SHIPMENT"
-          ? parseFirstMatch(raw, /Shiprocket shipment synced:\s*(\d+)\s+rows/i)
-          : type === "OZONTEL_AGENT_CALL_SUMMARY"
+        : type === "SHADOWFAX_SHIPMENT"
+          ? parseFirstMatch(raw, /Shadowfax shipment synced:\s*(\d+)\s+rows/i)
+          : type === "SHIPROCKET_SHIPMENT"
+            ? parseFirstMatch(raw, /Shiprocket shipment synced:\s*(\d+)\s+rows/i)
+            : type === "OZONTEL_AGENT_CALL_SUMMARY"
             ? parseFirstMatch(raw, /Ozontel agent call summary synced:\s*(\d+)\s+rows/i)
             : type === "KWIKENGAGE_AGENT_REPORT"
               ? parseFirstMatch(raw, /Kwikengage agent report synced:\s*(\d+)\s+rows/i)
