@@ -4,6 +4,7 @@
 drop function if exists public.get_workspace_orders_paginated(text, text, text, integer, text, text, text, text, text, uuid, integer, integer);
 drop function if exists public.get_workspace_orders_paginated(text, text, text, integer, text, text, text, text, text, text[], uuid, integer, integer);
 drop function if exists public.get_workspace_orders_paginated(text, text, text, integer, text, text, text, text, text, text[], uuid, integer, integer, text, boolean);
+drop function if exists public.get_workspace_orders_paginated(text, text, text, integer, text, text, text, text, text, text[], uuid, integer, integer, text);
 
 create or replace function public.get_workspace_orders_paginated(
   p_type text default 'NDR',
@@ -19,7 +20,8 @@ create or replace function public.get_workspace_orders_paginated(
   p_current_user_id uuid default null,
   p_page integer default 1,
   p_page_size integer default 50,
-  p_sort_dir text default 'asc'
+  p_sort_dir text default 'asc',
+  p_courier text default 'ALL'
 )
 returns jsonb
 language sql
@@ -45,6 +47,7 @@ with params as (
       else null
     end as search_awbs,
     upper(trim(coalesce(p_payment, 'ALL'))) as payment,
+    upper(trim(coalesce(p_courier, 'ALL'))) as courier,
     p_transit_days as transit_days,
     upper(trim(coalesce(p_previous_ndr, 'ALL'))) as previous_ndr,
     upper(trim(coalesce(p_ndr_filter, 'ALL'))) as ndr_filter,
@@ -130,6 +133,7 @@ candidate_scope as materialized (
       or (p.search_order_ids is null and p.search_awbs is null and (mo.order_id_clean ilike '%' || p.search || '%' or mo.order_id ilike '%' || p.search || '%' or mo.customer_name ilike '%' || p.search || '%' or mo.phone ilike '%' || p.search || '%' or mo.awb ilike '%' || p.search || '%'))
     )
     and (p.payment = 'ALL' or (p.payment = 'COD' and upper(trim(coalesce(mo.payment_method, ''))) = 'COD') or (p.payment = 'PREPAID' and upper(trim(coalesce(mo.payment_method, ''))) = 'PREPAID') or (p.payment = 'UNDEFINED' and upper(trim(coalesce(mo.payment_method, ''))) not in ('COD', 'PREPAID')))
+    and (p.courier = 'ALL' or upper(trim(coalesce(mo.courier_service, ''))) = p.courier)
     and ((p.transit_days is null and (p.type <> 'RTO' or upper(replace(trim(coalesce(mo.current_status, '')), '_', ' ')) like '%IN TRANSIT%' or upper(replace(trim(coalesce(mo.current_status, '')), '_', ' ')) like '%RETURNING%')) or (p.type in ('NDR', 'OFD') and mo.transit_days > p.transit_days) or (p.type = 'RTO' and mo.transit_days > p.transit_days and (upper(replace(trim(coalesce(mo.current_status, '')), '_', ' ')) like '%IN TRANSIT%' or upper(replace(trim(coalesce(mo.current_status, '')), '_', ' ')) like '%RETURNING%')) or (p.type = 'SEARCH' and upper(replace(trim(coalesce(mo.current_status, '')), '_', ' ')) in ('READY FOR PICKUP', 'READY TO SHIP', 'SHIPPED', 'IN TRANSIT', 'OUT FOR DELIVERY', 'OFD') and mo.transit_days > p.transit_days))
     and (p.type <> 'NDR' or p.ndr_filter = 'ALL' or (p.ndr_filter = 'FRESH_NDR' and not (nullif(trim(coalesce(mo.ops_remarks, '')), '') is not null and (mo.ops_updated_at is null or mo.ops_updated_at < p.today_start_utc) or nullif(trim(coalesce(mo.cs_remarks, '')), '') is not null and (mo.cs_updated_at is null or mo.cs_updated_at < p.today_start_utc))) or (p.ndr_filter = 'ACTION_TAKEN' and (nullif(trim(coalesce(mo.ops_remarks, '')), '') is not null and (mo.ops_updated_at is null or mo.ops_updated_at < p.today_start_utc) or nullif(trim(coalesce(mo.cs_remarks, '')), '') is not null and (mo.cs_updated_at is null or mo.cs_updated_at < p.today_start_utc))) or (p.ndr_filter = 'WITHOUT_OFD' and not (upper(replace(trim(coalesce(mo.current_status, '')), '_', ' ')) like '%OUT FOR DELIVERY%' or upper(replace(trim(coalesce(mo.current_status, '')), '_', ' ')) like '%OFD%')) or (p.ndr_filter = 'ONLY_OFD' and (upper(replace(trim(coalesce(mo.current_status, '')), '_', ' ')) like '%OUT FOR DELIVERY%' or upper(replace(trim(coalesce(mo.current_status, '')), '_', ' ')) like '%OFD%')))
     and (p.type <> 'OFD' or p.previous_ndr = 'ALL' or (p.previous_ndr = 'PREVIOUS_NDR' and exists (select 1 from public.order_journey_logs x where x.order_id_clean = mo.order_id_clean and x.event_type = 'NDR' and x.event_date < (select today_india from params))) or (p.previous_ndr = 'FRESH_OFD' and not exists (select 1 from public.order_journey_logs x where x.order_id_clean = mo.order_id_clean and x.event_type = 'NDR' and x.event_date < (select today_india from params))))

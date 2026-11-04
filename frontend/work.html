@@ -1391,6 +1391,10 @@
       width: 112px;
     }
 
+    .toolbar-courier {
+      width: 126px;
+    }
+
     .toolbar-transit {
       width: 112px;
     }
@@ -1501,6 +1505,7 @@
 
       .filter-toolbar .toolbar-select,
       .toolbar-payment,
+      .toolbar-courier,
       .toolbar-transit,
       .toolbar-checked,
       .filter-multiselect,
@@ -1613,6 +1618,13 @@
               <option value="COD">COD</option>
               <option value="PREPAID">Paid</option>
               <option value="UNDEFINED">Undefined</option>
+            </select>
+
+            <select id="courierFilter" class="toolbar-select toolbar-courier" aria-label="Courier filter" title="Courier filter">
+              <option value="ALL">All Couriers</option>
+              <option value="DELHIVERY">Delhivery</option>
+              <option value="SHADOWFAX">Shadowfax</option>
+              <option value="SHIPROCKET">Shiprocket</option>
             </select>
 
             <select id="transitFilter" class="toolbar-select toolbar-transit transit-control" aria-label="In transit days filter" title="Transit filter">
@@ -1907,6 +1919,7 @@
   const searchInput = document.getElementById("searchInput");
   const filterRow = document.querySelector(".filter-row");
   const paymentFilter = document.getElementById("paymentFilter");
+  const courierFilter = document.getElementById("courierFilter");
   const transitFilter = document.getElementById("transitFilter");
   const checkedFilter = document.getElementById("checkedFilter");
   const remarkFilter = document.getElementById("remarkFilter");
@@ -2129,7 +2142,7 @@
   }
 
   function setupFilterToolbar() {
-    if (!filterRow || !searchInput || !paymentFilter || !transitFilter || !checkedFilter || !remarkFilter || !remarkFilterToggle || !remarkFilterPanel || !transitionFilter || !resetFilters || !exportCsvBtn) {
+    if (!filterRow || !searchInput || !paymentFilter || !courierFilter || !transitFilter || !checkedFilter || !remarkFilter || !remarkFilterToggle || !remarkFilterPanel || !transitionFilter || !resetFilters || !exportCsvBtn) {
       return;
     }
 
@@ -2449,6 +2462,7 @@
     const params = new URLSearchParams();
     params.set("type", currentView);
     params.set("payment", paymentFilterState[currentView] || "ALL");
+    params.set("courier", courierFilter.value || "ALL");
     if (selectedRemarks.size) {
       params.set("remarks", [...selectedRemarks].join(","));
     }
@@ -3182,6 +3196,9 @@
     paymentFilterState[currentView] = paymentFilter.value;
     applyListFilters();
   });
+  courierFilter.addEventListener("change", () => {
+    applyListFilters();
+  });
   remarkFilterToggle.addEventListener("click", e => {
     e.stopPropagation();
     remarkFilter.classList.toggle("open");
@@ -3202,6 +3219,7 @@
     searchInput.value = "";
     paymentFilterState[currentView] = "ALL";
     paymentFilter.value = "ALL";
+    courierFilter.value = "ALL";
     selectedRemarks.clear();
     renderRemarkFilterOptions();
     transitFilter.value = "ALL";

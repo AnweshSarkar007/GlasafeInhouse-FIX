@@ -33,6 +33,8 @@ const { createClient } = require("@supabase/supabase-js");
 const reportEngine = require("./services/reportEngine");
 const {
   isWorkspaceQueueMatch,
+  matchesCourierFilter,
+  normalizeCourierFilter,
   normalizeStatusValue
 } = require("./services/workspaceOrderFilters");
 const {
@@ -2589,6 +2591,7 @@ async function getWorkspaceOrdersFallback(params) {
     type,
     search,
     payment,
+    courier,
     transitDays,
     ndrFilter,
     rtoJourney,
@@ -2619,6 +2622,8 @@ async function getWorkspaceOrdersFallback(params) {
     }
     return isWorkspaceQueueMatch(row, type);
   });
+
+  rows = rows.filter(row => matchesCourierFilter(row.courier_service, courier));
 
   if (searchValue) {
     rows = multiSearchTokens
@@ -2784,6 +2789,7 @@ function resolveWorkspaceOrderFilters(query) {
   const type = normalizeAllowed(query.type, ["NDR", "OFD", "RTO", "SEARCH"], "NDR");
   const search = String(query.search || "").trim();
   const payment = normalizeAllowed(query.payment, ["ALL", "COD", "PREPAID", "UNDEFINED"], "ALL");
+  const courier = normalizeCourierFilter(query.courier);
   const ndrFilter = normalizeAllowed(query.ndrFilter, ["ALL", "FRESH_NDR", "ACTION_TAKEN", "WITHOUT_OFD", "ONLY_OFD"], "ALL");
   const rtoJourney = normalizeAllowed(query.rtoJourney, ["ALL", "NDR_TO_RTO", "DIRECT_RTO"], "ALL");
   const remarks = (toFilterArray(query.remarks) || [])
@@ -2804,7 +2810,7 @@ function resolveWorkspaceOrderFilters(query) {
   const transitDays = [5, 7, 10].includes(parsedTransitDays) ? parsedTransitDays : null;
   const sortDir = parseSortDir(query.sortDir);
 
-  return { type, search, payment, transitDays, ndrFilter, rtoJourney, remark, remarks, transitionTag, sortDir };
+  return { type, search, payment, courier, transitDays, ndrFilter, rtoJourney, remark, remarks, transitionTag, sortDir };
 }
 
 async function getWorkspaceOrdersPage(filters, page, pageSize, currentUserId, signal = null) {
@@ -2812,6 +2818,7 @@ async function getWorkspaceOrdersPage(filters, page, pageSize, currentUserId, si
     p_type: filters.type,
     p_search: filters.search,
     p_payment: filters.payment,
+    p_courier: filters.courier,
     p_transit_days: filters.transitDays,
     p_ndr_filter: filters.ndrFilter,
     p_rto_journey: filters.rtoJourney,

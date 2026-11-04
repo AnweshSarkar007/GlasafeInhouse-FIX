@@ -4,7 +4,9 @@ const assert = require("node:assert/strict");
 const {
   hasCancelledSignal,
   hasDeliveredSignal,
-  isWorkspaceQueueMatch
+  isWorkspaceQueueMatch,
+  matchesCourierFilter,
+  normalizeCourierFilter
 } = require("../services/workspaceOrderFilters");
 
 test("stale NDR rows with delivered_date are excluded from the NDR queue", () => {
@@ -55,4 +57,15 @@ test("cancelled OFD rows are excluded from the OFD queue", () => {
   };
 
   assert.equal(isWorkspaceQueueMatch(row, "OFD"), false);
+});
+
+test("courier filter matches only the selected canonical courier", () => {
+  assert.equal(matchesCourierFilter("SHADOWFAX", "shadowfax"), true);
+  assert.equal(matchesCourierFilter("DELHIVERY", "SHADOWFAX"), false);
+  assert.equal(matchesCourierFilter("SHIPROCKET", "ALL"), true);
+});
+
+test("unsupported courier filter values safely fall back to all couriers", () => {
+  assert.equal(normalizeCourierFilter("BLUEDART"), "ALL");
+  assert.equal(matchesCourierFilter("DELHIVERY", "BLUEDART"), true);
 });

@@ -18,6 +18,19 @@ function hasCancelledSignal(row) {
   return cancelledAt !== "";
 }
 
+function normalizeCourierFilter(value) {
+  const courier = String(value || "ALL").trim().toUpperCase();
+  return ["ALL", "DELHIVERY", "SHADOWFAX", "SHIPROCKET"].includes(courier)
+    ? courier
+    : "ALL";
+}
+
+function matchesCourierFilter(courierService, filter) {
+  const selectedCourier = normalizeCourierFilter(filter);
+  if (selectedCourier === "ALL") return true;
+  return String(courierService || "").trim().toUpperCase() === selectedCourier;
+}
+
 function isWorkspaceQueueMatch(row, type) {
   const normalizedType = String(type || "").trim().toUpperCase();
   const status = normalizeStatusValue(row?.current_status);
@@ -44,6 +57,8 @@ module.exports = {
   hasCancelledSignal,
   hasDeliveredSignal,
   isDeliveredStatus,
+  matchesCourierFilter,
+  normalizeCourierFilter,
   isWorkspaceQueueMatch,
   normalizeStatusValue
 };
