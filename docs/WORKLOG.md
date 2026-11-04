@@ -6,6 +6,24 @@
 - Verification: 22 focused tests passed before the Founder P&L addition. After that addition, JavaScript syntax checks and `git diff --check` passed. Supabase checks confirmed the new tables/column and service-role-only function grants.
 - Commit(s): 793efd5 Add Shadowfax courier support
 
+## 2026-11-04 - Search the visible Creator List
+- What: Added a search box and magnifying-glass submit button to the main Creator List, supporting Enter, partial names/usernames, and Instagram profile URLs. Search loads all pages, respects filters/export, distinguishes unique creators from campaign records, and restores pagination when cleared.
+- Files: `frontend/influencer-followup.html`, `backend/test/influencerFrontend.test.js`, `PROJECT_BRAIN.md`, `docs/WORKLOG.md`
+- Verification: Focused jsdom checks cover partial/case-insensitive search, handles, shared profile URLs, matches beyond page one, repeated campaigns, no matches, clearing, filters, CSV export, and pagination. No live database writes or backend changes.
+- Commit(s): pending in working tree
+
+## 2026-11-04 - Show imported campaign rates and execution dates in history
+- What: Extended creator history responses with negotiated rates and execution dates, and added original quotation, video rate, negotiated rate, and execution-date columns to the repeat-campaign popup. No Supabase schema or data changes were needed.
+- Files: `backend/services/influencerCore.js`, `frontend/influencer-followup.html`, `backend/test/influencerCore.test.js`, `backend/test/influencerFrontend.test.js`, `docs/WORKLOG.md`
+- Verification: Read-only Supabase audit confirmed Krishna has 8 records with saved quotation, video rate, negotiated rate, and execution dates. Focused creator tests passed: 79 passed, 0 failed, 5 skipped. Live service check returned all 8 execution dates.
+- Commit(s): pending in working tree
+
+## 2026-11-04 - Import legacy creator campaigns
+- What: Added a guarded one-time CSV importer and loaded the approved legacy creator CSV into the existing Supabase `influencers` table. The importer preserves repeated Instagram usernames as separate campaign rows, converts product text when unambiguous, leaves confirmed missing workflow/payment fields blank, and refuses to run against a non-empty creator table.
+- Files: `backend/scripts/import-influencer-csv.js`, `docs/WORKLOG.md`
+- Verification: Dry-run validated 165 rows, 123 unique usernames, and 42 repeat rows. Live import inserted and verified 165 rows; final Supabase check confirmed 123 unique usernames, 27 repeat groups, 0 assignment mismatches, 36 blank execution-product arrays, 25 blank execution dates, and 0 payment invoice rows. No tables or SQL schema were changed; 2 ambiguous product lines were left blank for review and `active_domain` was skipped because the live table does not expose that column.
+- Commit(s): pending in working tree
+
 ## 2026-11-03 - Split Instagram Creator view and edit permissions
 - What: Added separate Creator View Access and Creator Edit Access handling across employee auth, User Management, Creator page controls, and creator API routes. Existing `instagram_creator_access` remains a compatibility fallback; SQL is being applied manually by the user and was not executed by the agent.
 - Files: `backend/services/authCore.js`, `backend/server.js`, `frontend/influencer-followup.html`, `frontend/users.html`, `CLAUDE.md`, `PROJECT_BRAIN.md`, `docs/WORKLOG.md`

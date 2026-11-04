@@ -615,7 +615,7 @@ async function getCreatorHistory(db, username) {
   const normalized = typeof username === "string" ? username.trim().replace(/^@/, "").toLowerCase() : "";
   if (!/^[a-z0-9._]{1,30}$/.test(normalized)) throw new CreatorError("Invalid Instagram username");
   const result = checkDb(await db.from("influencers")
-    .select("id, name, instagram_profile_url, instagram_username, previously_worked, created_at, total_amount_spent, quotation_status, approach_completed, negotiation_completed, execution_saved_at, payment_invoice_path, first_quote, video_total, ad_rights_total, quotation, accepted_quotation_price, payment_ad_rights")
+    .select("id, name, instagram_profile_url, instagram_username, previously_worked, created_at, total_amount_spent, quotation_status, approach_completed, negotiation_completed, execution_saved_at, payment_invoice_path, first_quote, video_total, ad_rights_total, quotation, negotiated_rate, accepted_quotation_price, execution_date, payment_ad_rights")
     .eq("instagram_username", normalized)
     .order("created_at", { ascending: false }), "history");
   const records = (result.data || []).map(record => {

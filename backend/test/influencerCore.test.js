@@ -31,8 +31,8 @@ test("creator history groups repeat campaigns and totals paid videos and AD Righ
           assert.equal(column, "created_at");
           assert.deepEqual(options, { ascending: false });
           return { data: [
-            { id: "campaign-2", instagram_username: "aanya_style", payment_invoice_path: "invoice.pdf", first_quote: { videos: [{}, {}] }, accepted_quotation_price: "3500.00", payment_ad_rights: "100*12=1200;250*2=500", ad_rights_total: "1700.00" },
-            { id: "campaign-1", instagram_username: "aanya_style", payment_invoice_path: null, first_quote: { videos: [{}] }, quotation: "2000.00", payment_ad_rights: "50*2=100", ad_rights_total: "100.00" }
+            { id: "campaign-2", instagram_username: "aanya_style", payment_invoice_path: "invoice.pdf", first_quote: { videos: [{}, {}] }, quotation: "5000.00", video_total: "3500.00", negotiated_rate: "3500.00", accepted_quotation_price: "3500.00", execution_date: "2026-10-12", payment_ad_rights: "100*12=1200;250*2=500", ad_rights_total: "1700.00" },
+            { id: "campaign-1", instagram_username: "aanya_style", payment_invoice_path: null, first_quote: { videos: [{}] }, quotation: "2000.00", video_total: "2000.00", negotiated_rate: "1800.00", execution_date: "2026-09-05", payment_ad_rights: "50*2=100", ad_rights_total: "100.00" }
           ], error: null };
         }
       };
@@ -47,6 +47,9 @@ test("creator history groups repeat campaigns and totals paid videos and AD Righ
   assert.equal(history.total_paid_amount, "5200.00");
   assert.equal(history.records[0].paid_ad_rights_amount, "1700.00");
   assert.equal(history.records[1].paid_video_count, 0);
+  assert.equal(history.records[0].quotation, "5000.00");
+  assert.equal(history.records[0].negotiated_rate, "3500.00");
+  assert.equal(history.records[0].execution_date, "2026-10-12");
 });
 
 test("follow-up inputs preserve exact price and timezone-aware timestamps", () => {

@@ -391,8 +391,8 @@ test("Creator List name history button opens the repeat-campaign popup", async (
   const { window, calls, close } = await openPage({
     creatorListInitiallyOpen: true,
     initialCreators: [
-      { id: "campaign-2", name: "Aanya", instagram_username: "aanya_style", created_at: "2026-11-01T10:00:00.000Z", payment_invoice_path: "invoice.pdf", first_quote: { videos: [{ video_cost: "1000" }] }, accepted_quotation_price: "1000.00", ad_rights_total: "250.00", payment_ad_rights: "400*15=6000;500*3=1500;100*100=10000" },
-      { id: "campaign-1", name: "Aanya", instagram_username: "aanya_style", created_at: "2026-10-01T10:00:00.000Z", previously_worked: false, ad_rights_total: "150.00" }
+      { id: "campaign-2", name: "Aanya", instagram_username: "aanya_style", created_at: "2026-11-01T10:00:00.000Z", payment_invoice_path: "invoice.pdf", first_quote: { videos: [{ video_cost: "1000" }] }, quotation: "1500.00", video_total: "1000.00", negotiated_rate: "900.00", accepted_quotation_price: "900.00", execution_date: "2026-10-28", ad_rights_total: "250.00", payment_ad_rights: "400*15=6000;500*3=1500;100*100=10000" },
+      { id: "campaign-1", name: "Aanya", instagram_username: "aanya_style", created_at: "2026-10-01T10:00:00.000Z", previously_worked: false, quotation: "800.00", video_total: "800.00", negotiated_rate: "700.00", execution_date: "2026-09-20", ad_rights_total: "150.00" }
     ]
   });
   try {
@@ -404,6 +404,10 @@ test("Creator List name history button opens the repeat-campaign popup", async (
     assert.equal(doc.getElementById("creatorHistoryDialog").open, true);
     assert.match(doc.getElementById("creatorHistoryDialogBody").textContent, /Prior campaign records/);
     assert.match(doc.getElementById("creatorHistoryDialogBody").textContent, /Paid videos/);
+    assert.match(doc.getElementById("creatorHistoryDialogBody").textContent, /Original quotation/);
+    assert.match(doc.getElementById("creatorHistoryDialogBody").textContent, /₹1,500/);
+    assert.match(doc.getElementById("creatorHistoryDialogBody").textContent, /₹900/);
+    assert.match(doc.getElementById("creatorHistoryDialogBody").textContent, /28 Oct 2026/);
     assert.match(doc.getElementById("creatorHistoryDialogBody").textContent, /400\*15=6000;\s+500\*3=1500;\s+100\*100=10000/);
     assert.ok(calls.some(call => call.url.startsWith("/api/influencers/history")));
   } finally { close(); }
@@ -492,13 +496,69 @@ test("Creator Information searches saved creators by name and Instagram username
     const doc = window.document;
     const search = doc.getElementById("creatorSearch");
     search.value = "ROHIT_CREATES";
-    search.dispatchEvent(new window.Event("input", { bubbles: true }));
+    doc.getElementById("creatorSearchForm").requestSubmit();
     await new Promise(resolve => setTimeout(resolve, 260));
     const cards = [...doc.querySelectorAll(".creator-card")];
     assert.equal(cards.length, 2);
     assert.equal(cards[0].hidden, true);
     assert.equal(cards[1].hidden, false);
     assert.equal(doc.getElementById("creatorCount").textContent, "1 matching creator");
+  } finally { close(); }
+});
+
+test("Creator search submits partial names, handles and profile links across pages and counts unique creators", async () => {
+  const first = { id: "abhra-1", name: "Abhra", instagram_username: "abhra_one", creator_team: "SOCIAL" };
+  const second = { id: "abhra-2", name: "Abhra", instagram_username: "abhra_two", creator_team: "MARKETING" };
+  const repeat = { ...first, id: "abhra-repeat" };
+  const unrelated = { id: "other", name: "Rohit", instagram_username: "rohit" };
+  const { window, calls, close } = await openPage({ creatorListInitiallyOpen: true, creatorPages: {
+    0: { data: [first, unrelated], total: 4, hasMore: true },
+    2: { data: [second, repeat], total: 4, hasMore: false }
+  } });
+  try {
+    const doc = window.document;
+    const input = doc.getElementById("creatorSearch");
+    const form = doc.getElementById("creatorSearchForm");
+    const names = () => [...doc.querySelectorAll("#creatorListSummaryBody .creator-list-summary-name")].map(node => node.textContent).sort();
+    const settle = async () => { for (let i = 0; i < 8; i++) await new Promise(resolve => setImmediate(resolve)); };
+    assert.ok(doc.getElementById("creatorListPanel").contains(form));
+    input.value = "ab";
+    input.dispatchEvent(new window.Event("input", { bubbles: true }));
+    assert.deepEqual(names(), ["Abhra", "Rohit"], "Typing alone does not apply the query");
+    for (const query of ["ab", "ABH", " abhr "]) {
+      input.value = query;
+      form.querySelector("button").click();
+      await settle();
+      assert.deepEqual(names(), ["Abhra", "Abhra", "Abhra"]);
+      assert.equal(doc.getElementById("creatorListSummaryCount").textContent, "2 matching creators · 3 campaign records");
+      assert.equal(doc.getElementById("creatorListSummaryMore").hidden, true);
+    }
+    assert.ok(calls.some(call => call.url.includes("offset=2")), "Fetches matching creators beyond the first page");
+    const team = doc.getElementById("creatorTeamFilter");
+    team.value = "marketing";
+    team.dispatchEvent(new window.Event("change", { bubbles: true }));
+    await new Promise(resolve => setTimeout(resolve, 260));
+    await settle();
+    assert.equal(doc.getElementById("creatorListSummaryCount").textContent, "1 matching creator · 1 campaign record");
+    team.value = "all";
+    team.dispatchEvent(new window.Event("change", { bubbles: true }));
+    for (const query of ["@ABHRA_TWO", "https://www.instagram.com/abhra_two/?igsh=example", "instagram.com/abhra_two/"]) {
+      input.value = query;
+      form.requestSubmit();
+      await settle();
+      assert.deepEqual(names(), ["Abhra"]);
+      assert.equal(doc.getElementById("creatorListSummaryCount").textContent, "1 matching creator · 1 campaign record");
+    }
+    input.value = "missing-name";
+    form.requestSubmit();
+    await settle();
+    assert.deepEqual(names(), []);
+    assert.equal(doc.getElementById("creatorListSummaryEmpty").hidden, false);
+    input.value = "";
+    input.dispatchEvent(new window.Event("input", { bubbles: true }));
+    await settle();
+    assert.deepEqual(names(), ["Abhra", "Rohit"]);
+    assert.equal(doc.getElementById("creatorListSummaryMore").hidden, false);
   } finally { close(); }
 });
 

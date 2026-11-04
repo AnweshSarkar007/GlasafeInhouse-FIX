@@ -72,6 +72,10 @@
     .creator-search { width: min(270px, 100%); min-height: 40px; padding: 9px 12px; border: 1px solid #dcd8e3; border-radius: 10px; color: #252238; background: #fff; font: inherit; font-size: 13px; }
     .creator-search::placeholder { color: #898494; }
     .creator-search:focus-visible { outline: 3px solid #d88fac; outline-offset: 2px; }
+    .creator-search-form { display: flex; align-items: center; gap: 8px; flex: 1 1 330px; min-width: 0; margin: 0; }
+    .creator-search-form .creator-search { flex: 1; min-width: 0; width: 100%; }
+    .creator-search-submit { display: inline-flex; align-items: center; justify-content: center; flex: 0 0 40px; padding: 8px; }
+    .creator-search-submit svg { width: 20px; height: 20px; }
     .creator-filter { min-height: 40px; padding: 9px 32px 9px 12px; border: 1px solid #dcd8e3; border-radius: 10px; color: #252238; background: #fff; font: inherit; font-size: 13px; }
     .creator-filter:focus-visible { outline: 3px solid #d88fac; outline-offset: 2px; }
     .creator-add-symbol { font-size: 22px; font-weight: 400; line-height: 1; }
@@ -705,7 +709,7 @@
     .creator-history-summary-card strong { display: block; margin-top: 5px; color: var(--creator-foreground); font-size: 17px; overflow-wrap: anywhere; }
     .creator-history-dialog-note { margin: 0; color: var(--creator-muted); font-size: 12px; }
     .creator-history-table-wrap { overflow-x: auto; border: 1px solid var(--creator-border); border-radius: 10px; }
-    .creator-history-table { width: 100%; min-width: 980px; border-collapse: collapse; }
+    .creator-history-table { width: 100%; min-width: 1320px; border-collapse: collapse; }
     .creator-history-table th, .creator-history-table td { padding: 9px 10px; border-bottom: 1px solid var(--creator-border); text-align: left; vertical-align: top; font-size: 12px; }
     .creator-history-table th { background: #fafafa; color: var(--creator-muted); font-size: 11px; font-weight: 800; letter-spacing: .03em; }
     .creator-history-table tr:last-child td { border-bottom: 0; }
@@ -824,6 +828,12 @@
     <div class="creator-list-panel-head">
       <div><h2>Creator List</h2><p>All creators across Social and Performance teams.</p></div>
       <div class="creator-list-panel-head-actions">
+        <form id="creatorSearchForm" class="creator-search-form" role="search">
+          <input class="creator-search" id="creatorSearch" type="search" placeholder="Name, Instagram username or profile link" aria-label="Search creators by name, Instagram username or profile link" autocomplete="off">
+          <button class="creator-button creator-search-submit" type="submit" title="Search creators" aria-label="Search creators">
+            <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true"><circle cx="10.5" cy="10.5" r="6.5"/><path d="m16 16 5 5"/></svg>
+          </button>
+        </form>
         <select class="creator-filter" id="creatorTeamFilter" aria-label="Filter creators by team">
           <option value="all">All teams</option>
           <option value="social">Social</option>
@@ -846,7 +856,7 @@
           <option value="rejected">Rejected</option>
         </select>
         <button type="button" class="creator-button creator-button--muted" id="exportCreatorsCsvBtn" disabled>Export CSV</button>
-        <span class="creator-count" id="creatorListSummaryCount">0 creators</span>
+        <span class="creator-count" id="creatorListSummaryCount" role="status" aria-live="polite">0 creators</span>
       </div>
     </div>
     <div class="creator-list-panel-body">
@@ -928,7 +938,6 @@
   <div class="creator-page-head">
     <div><h2>Creators</h2><p>Saved profiles and their follow-up history.</p></div>
     <div class="creator-page-actions">
-      <input class="creator-search" id="creatorSearch" type="search" placeholder="Search by name or Instagram" aria-label="Search creators by name or Instagram username" autocomplete="off">
       <span class="creator-count" id="creatorCount">Loading…</span>
       <button type="button" class="creator-button creator-button--primary" id="addCreatorBtn" hidden><span class="creator-add-symbol" aria-hidden="true">+</span> Add Creator</button>
     </div>
@@ -1238,6 +1247,9 @@
     let creatorListScope = "social";
     let creatorListRequest = 0;
     let creatorSearchRequest = 0;
+    let appliedCreatorSearch = "";
+    let creatorSearchBusy = false;
+    let creatorSearchIncomplete = false;
     let founderApprovalCountRequest = 0;
     let creatorSearchTimer;
     let creatorDirectoryOpen = false;
@@ -1888,7 +1900,7 @@
     }
 
     function creatorSearchQuery() {
-      return field("creatorSearch").value.trim().toLowerCase();
+      return appliedCreatorSearch;
     }
 
     function creatorListFilterValue() {
@@ -1923,7 +1935,7 @@
     }
 
     function creatorListHasActiveFilters() {
-      return creatorListFilterValue() !== "all" || field("creatorTeamFilter").value !== "all" ||
+      return Boolean(creatorSearchQuery()) || creatorListFilterValue() !== "all" || field("creatorTeamFilter").value !== "all" ||
         field("creatorWorkflowFilter").value !== "all" || field("creatorCategoryFilter").value !== "all";
     }
 
@@ -2017,6 +2029,7 @@
     function creatorListSummaryCreators() {
       return creatorProfiles
         .filter(creatorMatchesListFilters)
+        .filter(creator => !creatorSearchQuery() || creatorMatchesSearch(creator, creatorSearchQuery()))
         .sort((left, right) => Number(creatorIsRejected(left)) - Number(creatorIsRejected(right)));
     }
 
@@ -2093,8 +2106,12 @@
     }
 
     function creatorMatchesSearch(creator, query) {
-      return [creator.name, creator.instagram_username]
-        .some(value => String(value || "").toLowerCase().includes(query));
+      let normalized = query.trim().toLowerCase().replace(/^@/, "");
+      // Profile URLs may include a trailing slash or Instagram share parameters.
+      const profile = normalized.match(/^(?:https?:\/\/)?(?:www\.|m\.)?instagram\.com\/([a-z0-9._]+)(?:[/?#].*)?$/);
+      if (profile) normalized = profile[1];
+      return [creator.name, creator.instagram_username, creator.instagram_profile_url]
+        .some(value => String(value || "").toLowerCase().includes(normalized));
     }
 
     function defaultCreatorEmptyHint() {
@@ -2137,26 +2154,26 @@
 
     async function searchCreators(request) {
       if (request !== creatorSearchRequest) return;
+      creatorSearchBusy = true;
+      creatorSearchIncomplete = false;
       updateCreatorListPresentation();
-      if (!creatorSearchQuery() && !creatorListHasActiveFilters()) return;
+      renderCreatorListSummary();
 
-      const search = field("creatorSearch");
-      const activeFilter = ["creatorStatusFilter", "creatorTeamFilter", "creatorWorkflowFilter", "creatorCategoryFilter"]
-        .map(id => field(id)).find(control => control.value !== "all") || field("creatorStatusFilter");
-      const busyControl = creatorSearchQuery() ? search : activeFilter;
+      const busyControl = field("creatorSearchForm");
       busyControl.setAttribute("aria-busy", "true");
       try {
-        if (creatorListScope !== "all" || creatorListPageOffset !== 0) {
-          await loadCreatorListPage(0);
-        }
-        while (creatorHasMore && request === creatorSearchRequest) {
+        await loadCreatorListPage(0);
+        while (creatorListHasActiveFilters() && creatorHasMore && request === creatorSearchRequest) {
           const profiles = await loadCreators(true, creatorListScope);
           if (!profiles.length) break;
         }
       } finally {
         if (request === creatorSearchRequest) {
+          creatorSearchBusy = false;
+          creatorSearchIncomplete = !field("creatorLoadError").hidden || (creatorListHasActiveFilters() && creatorHasMore);
           busyControl.removeAttribute("aria-busy");
           updateCreatorListPresentation();
+          renderCreatorListSummary();
         }
       }
     }
@@ -4214,7 +4231,7 @@
       wrap.className = "creator-history-table-wrap";
       const table = doc.createElement("table");
       table.className = "creator-history-table";
-      const headers = ["Saved", "Campaign status", "Previously worked", "Paid videos", "Paid video amount", "Quoted AD Rights", "Payment AD Rights", "Recorded spend", "Total paid"];
+      const headers = ["Saved", "Campaign status", "Previously worked", "Original quotation", "Video rate", "Negotiated rate", "Execution date", "Paid videos", "Paid video amount", "Quoted AD Rights", "Payment AD Rights", "Recorded spend", "Total paid"];
       const thead = doc.createElement("thead");
       const headerRow = doc.createElement("tr");
       headers.forEach(label => { const cell = doc.createElement("th"); cell.textContent = label; headerRow.append(cell); });
@@ -4226,6 +4243,10 @@
           historyDate(record.created_at),
           record.paid ? "Paid" : (record.quotation_status || "Not decided"),
           record.previously_worked === true ? "Yes" : "No",
+          historyMoney(record.quotation),
+          historyMoney(record.video_total),
+          historyMoney(record.accepted_quotation_price ?? record.negotiated_rate),
+          historyDate(record.execution_date),
           String(record.paid_video_count ?? 0),
           historyMoney(record.paid_video_amount),
           historyMoney(record.ad_rights_total),
@@ -4296,11 +4317,19 @@
       field("creatorListSummaryCount").textContent = !creatorListHasActiveFilters()
         ? `${creatorTotal.toLocaleString("en-IN")} creator${creatorTotal === 1 ? "" : "s"}`
         : `${visibleCreators.length.toLocaleString("en-IN")} matching creator${visibleCreators.length === 1 ? "" : "s"}`;
+      if (creatorSearchQuery()) {
+        const unique = new Set(visibleCreators.map(creator => String(creator.instagram_username || creator.id).trim().toLowerCase())).size;
+        field("creatorListSummaryCount").textContent = `${unique} matching creator${unique === 1 ? "" : "s"} · ${visibleCreators.length} campaign record${visibleCreators.length === 1 ? "" : "s"}`;
+      }
+      if (creatorSearchBusy) field("creatorListSummaryCount").textContent = "Searching all creators…";
+      else if (creatorSearchIncomplete) field("creatorListSummaryCount").textContent = "Could not complete search. Please try again.";
+      field("exportCreatorsCsvBtn").disabled = creatorSearchBusy || creatorSearchIncomplete || visibleCreators.length === 0;
       table.hidden = visibleCreators.length === 0;
       empty.hidden = visibleCreators.length > 0;
       empty.textContent = !creatorListHasActiveFilters()
         ? "No creators saved yet."
-        : "No creators match this workflow filter.";
+        : "No creators match your search and filters.";
+      if (creatorSearchBusy || creatorSearchIncomplete) empty.hidden = true;
       field("creatorListSummaryPrevious").hidden = creatorListHasActiveFilters() || creatorListPageOffset <= 0;
       field("creatorListSummaryMore").hidden = creatorListHasActiveFilters() || !creatorHasMore;
       for (const creator of visibleCreators) {
@@ -6075,12 +6104,18 @@
       await primePartnershipFollowups(profiles);
       renderCreatorListSummary();
     });
-    field("creatorSearch").addEventListener("input", scheduleCreatorSearch);
+    field("creatorSearchForm").addEventListener("submit", event => {
+      event.preventDefault();
+      appliedCreatorSearch = field("creatorSearch").value.trim().toLowerCase();
+      window.clearTimeout(creatorSearchTimer);
+      void searchCreators(++creatorSearchRequest);
+    });
+    field("creatorSearch").addEventListener("input", () => {
+      if (!field("creatorSearch").value && appliedCreatorSearch) field("creatorSearchForm").requestSubmit();
+    });
     const handleCreatorListFilterChange = () => {
       renderCreatorListSummary();
-      if (!creatorListHasActiveFilters()) {
-        void loadCreatorListPage(0).then(() => renderCreatorListSummary());
-      } else scheduleCreatorSearch();
+      scheduleCreatorSearch();
     };
     field("creatorStatusFilter").addEventListener("change", handleCreatorListFilterChange);
     field("creatorTeamFilter").addEventListener("change", handleCreatorListFilterChange);

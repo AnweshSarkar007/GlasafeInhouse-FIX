@@ -53,6 +53,8 @@ Internal order-operations dashboard for Glasafe, a D2C e-commerce brand in India
 
 ## Creator repeat-campaign workflow
 
+- Creator List has a submitted search form (magnifying-glass button or Enter) for case-insensitive partial names, usernames, and Instagram profile links. It loads all result pages through the existing authorized list API, combines search with the list filters and CSV export, and reports unique usernames separately from campaign record counts. Clearing the query restores ordinary pagination; missing pages show an incomplete-search message rather than a final count.
+
 - A normalized Instagram username is the cross-campaign identity. When Add Creator finds an earlier row, the form automatically sets Previously worked with us to Yes and keeps the saved profile out of the new draft; submitting still calls the normal create RPC so every campaign has a separate approval and Approach, Negotiation, Execution, Payment, and follow-up lifecycle.
 - Creator List Instagram usernames open `GET /api/influencers/history`, which groups all campaign rows and reports paid campaign count, paid video count/amount, quoted AD Rights, payment AD Rights entries, recorded spend, and total paid amount. A payment invoice is the current application marker for a paid campaign; files and storage paths are not exposed by the history response.
 - Fresh installs use a non-unique username lookup index. Existing projects require the manual `backend/sql/allow_repeat_influencer_campaigns.sql.tmp` rollout before a repeat save can succeed; no live SQL was applied by the agent.
