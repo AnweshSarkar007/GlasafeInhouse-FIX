@@ -5,7 +5,7 @@
 - What: New works copy the Creator Handled By value into a work-level assignee. Work List now supports changing that assignee without changing the creator profile, and work details plus CSV exports show assignment periods and who made each change.
 - Schema: Applied `creator_work_assignment_history` and `creator_work_assignment_indexes` to GLASAFE Supabase. Backfilled 170 current works with their creator handler and an initial assignment history row; verified all 170 works have one active history period, the two RPCs exist, and history is RLS-enabled with no authenticated read grant.
 - Files: `backend/server.js`, `backend/services/influencerCore.js`, `backend/sql/creator_work_assignment_history.sql`, `backend/sql/creator_work_assignment_indexes.sql`, `frontend/influencer-followup.html`, `CLAUDE.md`, `PROJECT_BRAIN.md`, `docs/WORKLOG.md`
-- Commit(s): pending
+- Commit(s): 79b47d5 Track creator work ownership independently
 - Verification: Supabase read-only verification confirmed 170 works, 170 history rows, 170 active periods, no work missing a current period, expected indexes, and correct history-table access. Backend and frontend inline script syntax parsed; `git diff --check` passed. No app server or workflow test was run.
 ## 2026-11-05 - Restore work visibility and stage actions
 - What: The Work List now falls back to the existing profile/work APIs when the running backend has not yet registered the global work-directory route; newly saved works are inserted immediately if a refresh cannot return them. Work details now show explicit Open form/Review/Locked actions for Approach, Negotiation, Execution, and Payment, and refresh after decision or stage saves so the next eligible form unlocks without reopening the deal.
