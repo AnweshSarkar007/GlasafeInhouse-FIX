@@ -3264,3 +3264,7 @@ Append-only, newest entry first. Per `CLAUDE.md`'s Worklog protocol: after each 
 - Verification: Core/API/workflow tests: 33 passed, 0 failed, 1 isolated-PostgreSQL test skipped because `INFLUENCER_PGLITE_PATH` is unset. Work List pagination/filter/detailed CSV regression (51 rows): passed. `git diff --check` passed. The full legacy frontend file has failures tied to retired Creator List/Add Creator/Founder Approval UI assumptions; its new Work List regression passes.
 - Scope: No permissions matrix testing, live database access, app server, push, or deployment. Permissions were excluded per request.
 - Files: `backend/services/influencerCore.js`, `backend/test/influencerCore.test.js`, `backend/test/influencerFrontend.test.js`, `frontend/influencer-followup.html`, `PROJECT_BRAIN.md`, `docs/WORKLOG.md`
+## 2026-11-05 - Remove obsolete creator acceptance gate from Approach
+- What: New works can open Approach without first accepting the creator in the retired Creator List Decision Status flow. Rejected creators remain blocked. Updated the frontend regression to reflect the Founder-first quote flow.
+- Verification: Focused frontend regression passed; `git diff --check` passed.
+- Files: `frontend/influencer-followup.html`, `backend/test/influencerFrontend.test.js`, `docs/WORKLOG.md`, `PROJECT_BRAIN.md`

@@ -2516,7 +2516,7 @@
         .slice(0, stageIndex)
         .every(previousStage => creatorStageComplete(creator, previousStage));
       const paymentAvailable = stage === "payment" && workflow.payment_available === true;
-      const decisionPending = stage === "approach" && !creatorDecisionAccepted(creator);
+      const approachRejected = stage === "approach" && creatorIsRejected(creator);
       const founderQuotePending = stage === "negotiation" && ["initial_quote", "team_counter"].includes(creator?.founder_decision_type) &&
         (creator.founder_decision === "pending" || creator.team_response_status === "pending");
       const stageCanEdit = creatorStageAccess(stage);
@@ -2543,10 +2543,10 @@
         : priorStagesComplete
           ? `Start ${CREATOR_WORKFLOW_LABELS[stage]}`
           : `Complete ${CREATOR_WORKFLOW_LABELS[CREATOR_WORKFLOW_STAGES[stageIndex - 1]]} first`;
-      button.disabled = decisionPending || founderQuotePending || (!complete && (!stageCanEdit || (!priorStagesComplete && !paymentAvailable)));
+      button.disabled = approachRejected || founderQuotePending || (!complete && (!stageCanEdit || (!priorStagesComplete && !paymentAvailable)));
       if (!stageCanEdit && !complete) button.title = `${creatorStageAccessLabel(stage)} is required to edit this stage`;
-      if (stage === "approach" && decisionPending) {
-        button.title = "Accept this creator in Decision Status before opening Approach";
+      if (stage === "approach" && approachRejected) {
+        button.title = "This creator was rejected in Decision Status";
       } else if (stage === "negotiation" && founderQuotePending) {
         button.title = creator.founder_decision === "pending"
           ? "Wait for the Founder to review the first quote or counter-offer"

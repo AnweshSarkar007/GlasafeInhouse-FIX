@@ -681,7 +681,7 @@ test("Creator Forms preview keeps incomplete workflow sections and follows all f
   } finally { close(); printDom.window.close(); }
 });
 
-test("Creator decision status gates Approach and removes rejected creators", async () => {
+test("Creator decision status does not gate Approach and rejected creators remain marked", async () => {
   const { window, calls, close } = await openPage({ initialCreators: [
     { id: "00000000-0000-4000-8000-000000000002", name: "Pending creator", instagram_username: "pending_creator", followers_count: "1500" },
     { id: "00000000-0000-4000-8000-000000000003", name: "Already accepted", instagram_username: "already_accepted", followers_count: "1800", quotation_status: "accepted" },
@@ -700,7 +700,8 @@ test("Creator decision status gates Approach and removes rejected creators", asy
     assert.equal(rows.at(-1).classList.contains("creator-list-row--rejected"), true);
     assert.equal(rows.at(-1).querySelector(".creator-decision-status-cell").textContent.trim(), "Rejected");
     assert.deepEqual([...pendingRow.querySelectorAll(".creator-decision-status-cell .creator-table-action")].map(button => button.textContent), ["Accept", "Reject"]);
-    assert.equal(pendingRow.querySelector(".creator-workflow-status").disabled, true);
+    assert.equal(pendingRow.querySelector(".creator-workflow-status").disabled, false);
+    assert.notEqual(pendingRow.querySelector(".creator-workflow-status").title, "Accept this creator in Decision Status before opening Approach");
     assert.equal(acceptedRow.querySelector(".creator-workflow-status").disabled, false);
 
     pendingRow.querySelector(".creator-table-action.accept").click();
