@@ -539,6 +539,9 @@
     .creator-table.creator-work-directory-table th:nth-child(3), .creator-table.creator-work-directory-table td:nth-child(3) { width: 23% !important; }
     .creator-table.creator-work-directory-table th:nth-child(4), .creator-table.creator-work-directory-table td:nth-child(4) { width: 14% !important; }
     .creator-table.creator-work-directory-table th:nth-child(5), .creator-table.creator-work-directory-table td:nth-child(5) { width: 17% !important; }
+    .creator-work-assignee-select { width: 100%; min-width: 140px; }
+    .creator-work-assignment-history h4 { margin: 0 0 8px; font-size: 13px; }
+    .creator-work-assignment-history ul { margin: 0; padding-left: 20px; }
     .creator-table.creator-work-directory-table th:nth-child(6), .creator-table.creator-work-directory-table td:nth-child(6) { width: 17% !important; }
     #newCreatorDashboardPanel .creator-table.creator-work-directory-table th:nth-child(1), #newCreatorDashboardPanel .creator-table.creator-work-directory-table td:nth-child(1) { width: 12% !important; }
     #newCreatorDashboardPanel .creator-table.creator-work-directory-table th:nth-child(2), #newCreatorDashboardPanel .creator-table.creator-work-directory-table td:nth-child(2) { width: 15% !important; }
@@ -913,7 +916,7 @@
     <div hidden aria-hidden="true"><div id="founderApprovalDashboardAlert"><p id="founderApprovalDashboardMessage"></p><button id="reviewFounderApprovalsBtn" type="button">Review</button></div><input id="splitCreatorSearch"><select id="splitCreatorTeamFilter"></select><select id="splitCreatorRelationshipFilter"></select><select id="splitCreatorWorkFilter"></select><button id="refreshCreatorDashboardBtn" type="button"></button><p id="newCreatorDashboardStatus"></p><table><tbody id="newCreatorDashboardBody"></tbody></table><div id="newCreatorDashboardEmpty"></div><button id="newCreatorDashboardMore" type="button"></button></div>
   </section>
   <section id="createWorkPanel" class="creator-list-panel" role="tabpanel" aria-label="Work List" hidden>
-    <div class="creator-list-panel-head"><div><h2>Work List</h2><p>Add a work or open a deal below to review its details.</p></div><div class="creator-list-panel-head-actions"><button type="button" class="creator-button creator-button--primary" id="openCreateWorkBtn" aria-expanded="false" aria-controls="createWorkFormPanel">Add Work</button><button type="button" class="creator-hero__action-button" id="ongoingDealsBtn" data-creator-nav="ongoing" aria-expanded="false" aria-controls="ongoingDealsPanel" hidden>Legacy Founder Queue</button></div></div>
+    <div class="creator-list-panel-head"><div><h2>Work List</h2><p>Add a work or open a deal below to review its details. Each work starts with the creator's handler; you can reassign this work independently and view its assignment timeline.</p></div><div class="creator-list-panel-head-actions"><button type="button" class="creator-button creator-button--primary" id="openCreateWorkBtn" aria-expanded="false" aria-controls="createWorkFormPanel">Add Work</button><button type="button" class="creator-hero__action-button" id="ongoingDealsBtn" data-creator-nav="ongoing" aria-expanded="false" aria-controls="ongoingDealsPanel" hidden>Legacy Founder Queue</button></div></div>
     <div id="createWorkFormPanel" hidden><div class="creator-list-panel-body"><form id="createWorkForm" class="creator-form"><section class="creator-section"><div class="creator-grid"><div class="creator-field creator-field--wide"><label for="createWorkCreator">Creator <span class="creator-required">*</span></label><select id="createWorkCreator" required><option value="">Loading creators…</option></select></div><div class="creator-field creator-field--wide"><label for="createWorkName">Work name <span class="creator-required">*</span></label><input id="createWorkName" maxlength="160" required placeholder="e.g. Diwali campaign video"></div><div class="creator-field creator-field--wide"><label for="createWorkBrief">Work brief</label><textarea id="createWorkBrief" maxlength="4000" placeholder="Deliverables, campaign context, or initial scope (optional)"></textarea></div></div></section><p id="createWorkError" class="creator-error" role="alert" hidden></p><p>While this work is active, the creator will be marked as currently working.</p><button type="submit" class="creator-button creator-button--primary" id="saveCreateWorkBtn">Save Work</button><button type="button" class="creator-button creator-button--muted" id="cancelCreateWorkBtn">Cancel</button></form></div></div>
     <div class="creator-list-panel-body"><section class="creator-section creator-work-directory" aria-labelledby="creatorWorkDirectoryTitle"><div class="creator-list-panel-head"><div><h3 id="creatorWorkDirectoryTitle">All Work Records</h3><p>All creator deals, newest first. Assigned To follows the creator profile handler; current status shows the work stage and any pending approval.</p></div><button type="button" class="creator-button creator-button--muted" id="refreshCreatorWorkListBtn">Refresh</button></div><div class="creator-list-panel-head-actions creator-directory-filters creator-work-filters"><input class="creator-search" id="creatorWorkSearch" type="search" placeholder="Search creator name" aria-label="Search works by creator name"><select class="creator-filter" id="creatorWorkStatusFilter" aria-label="Filter works by current status"><option value="all">All current statuses</option><option value="founder_pending">Awaiting Founder</option><option value="founder_response">Waiting for creator response</option><option value="not_started">Not started</option><option value="approach_complete">Approach complete</option><option value="negotiation_complete">Negotiation complete</option><option value="execution_complete">Execution complete</option><option value="payment_complete">Payment complete</option><option value="rejected">Rejected</option><option value="cancelled">Cancelled</option></select><select class="creator-filter" id="creatorWorkAssigneeFilter" aria-label="Filter works by assigned team member"><option value="all">All assignees</option></select><label class="creator-work-date-filter">From <input class="creator-filter" id="creatorWorkDateFrom" type="date" aria-label="Works added from date"></label><label class="creator-work-date-filter">To <input class="creator-filter" id="creatorWorkDateTo" type="date" aria-label="Works added through date"></label><button type="button" class="creator-button creator-button--muted" id="exportCreatorWorksCsvBtn" disabled>Export CSV</button></div><p id="creatorWorkListStatus" class="creator-status" role="status" aria-live="polite"></p><div class="creator-table-wrap"><table class="creator-table creator-work-directory-table"><thead><tr><th>Date Added</th><th>Creator</th><th>Work</th><th>Assigned To</th><th>Current Status</th><th>Open</th></tr></thead><tbody id="creatorWorkListBody"></tbody></table><div class="creator-list-summary-empty" id="creatorWorkListEmpty" hidden>No work matches these filters.</div></div><div class="creator-list-summary-pagination"><button type="button" class="creator-button creator-button--muted" id="creatorWorkListMore" hidden>Load more works</button></div></section></div>
   </section>
@@ -1333,6 +1336,7 @@
     let metricsCreator = null;
     let shownCreators = 0;
     let currentUser = null;
+    let creatorTeamMembers = [];
     let creatorProfiles = [];
     let splitCreatorProfiles = [];
     let splitCreatorProfilesLoaded = false;
@@ -6484,6 +6488,33 @@
         decisionValue.textContent = creatorFounderDecisionLabel(work);
         meta.append(decisionLabel, decisionValue);
         card.append(meta);
+        if (Array.isArray(work.assignment_history)) {
+          const assignmentSection = doc.createElement("section");
+          assignmentSection.className = "creator-work-negotiation-history creator-work-assignment-history";
+          const assignmentHeading = doc.createElement("h4");
+          assignmentHeading.textContent = "Assignment history";
+          assignmentSection.append(assignmentHeading);
+          const assignmentRows = work.assignment_history;
+          if (!assignmentRows.length) {
+            const emptyAssignment = doc.createElement("p");
+            emptyAssignment.className = "creator-history-dialog-note";
+            emptyAssignment.textContent = "No assignment changes recorded yet.";
+            assignmentSection.append(emptyAssignment);
+          } else {
+          const assignmentList = doc.createElement("ul");
+          for (const assignment of assignmentRows) {
+            const item = doc.createElement("li");
+            const start = assignment.assigned_at ? new Intl.DateTimeFormat("en-IN", { dateStyle: "medium", timeStyle: "short", timeZone: "Asia/Kolkata" }).format(new Date(assignment.assigned_at)) : "Time not recorded";
+            const end = assignment.ended_at ? new Intl.DateTimeFormat("en-IN", { dateStyle: "medium", timeStyle: "short", timeZone: "Asia/Kolkata" }).format(new Date(assignment.ended_at)) : "Current";
+            const assigneeName = assignment.assigned_team_member_name || "Unassigned";
+            const assignedBy = assignment.assigned_by_name ? ` · assigned by ${assignment.assigned_by_name}` : " · initial assignment";
+            item.textContent = `${assigneeName} · ${start} to ${end}${assignedBy}`;
+            assignmentList.append(item);
+          }
+          assignmentSection.append(assignmentList);
+          }
+          card.append(assignmentSection);
+        }
         const negotiation = workflow.negotiation_details || {};
         const quotationRounds = Array.isArray(negotiation.quotation_rounds) ? negotiation.quotation_rounds : [];
         const negotiationHistory = doc.createElement("details");
@@ -6865,7 +6896,7 @@
       const to = field("creatorWorkDateTo").value;
       const creatorText = [work.creator?.name, work.creator?.instagram_username, work.title]
         .map(value => String(value || "").toLowerCase());
-      const assignedKey = work.creator?.assigned_team_member_id || work.creator?.assigned_team_member_name || "unassigned";
+      const assignedKey = work.assigned_team_member_id || work.assigned_team_member_name || "unassigned";
       const date = work.created_at ? new Date(work.created_at) : null;
       const dateParts = date && !Number.isNaN(date.getTime())
         ? Object.fromEntries(new Intl.DateTimeFormat("en", { timeZone: "Asia/Kolkata", year: "numeric", month: "2-digit", day: "2-digit" }).formatToParts(date).map(part => [part.type, part.value]))
@@ -6928,13 +6959,10 @@
       const assigneeFilter = field("creatorWorkAssigneeFilter");
       const selectedAssignee = assigneeFilter.value || "all";
       const assignees = new Map();
-      for (const profile of splitCreatorProfiles) {
-        const id = profile.assigned_team_member_id || profile.assigned_team_member_name || "unassigned";
-        assignees.set(String(id), profile.assigned_team_member_name || "Unassigned");
-      }
+      for (const employee of creatorTeamMembers) assignees.set(String(employee.id), employee.employee_name || "Team member");
       for (const work of creatorWorkDirectoryRows) {
-        const id = work.creator?.assigned_team_member_id || work.creator?.assigned_team_member_name || "unassigned";
-        assignees.set(String(id), work.creator?.assigned_team_member_name || "Unassigned");
+        const id = work.assigned_team_member_id || work.assigned_team_member_name || "unassigned";
+        assignees.set(String(id), work.assigned_team_member_name || "Unassigned");
       }
       assigneeFilter.replaceChildren(new Option("All assignees", "all"), ...[...assignees.entries()]
         .sort((left, right) => left[1].localeCompare(right[1], "en", { sensitivity: "base" }))
@@ -6959,7 +6987,18 @@
         const title = doc.createElement("td");
         title.textContent = work.title || "Creator work";
         const assigned = doc.createElement("td");
-        assigned.textContent = work.creator?.assigned_team_member_name || "Unassigned";
+        const assignmentSelect = doc.createElement("select");
+        assignmentSelect.className = "creator-filter creator-work-assignee-select";
+        assignmentSelect.setAttribute("aria-label", `Assigned to for ${work.title || "creator work"}`);
+        assignmentSelect.disabled = !canEditCreators;
+        assignmentSelect.append(new Option("Unassigned", ""));
+        for (const employee of creatorTeamMembers) assignmentSelect.append(new Option(employee.employee_name || "Team member", employee.id));
+        if (work.assigned_team_member_id && !creatorTeamMembers.some(employee => String(employee.id) === String(work.assigned_team_member_id))) {
+          assignmentSelect.append(new Option(work.assigned_team_member_name || "Former team member", work.assigned_team_member_id));
+        }
+        assignmentSelect.value = work.assigned_team_member_id || "";
+        assignmentSelect.addEventListener("change", () => saveCreatorWorkAssignment(work, assignmentSelect));
+        assigned.append(assignmentSelect);
         const status = doc.createElement("td");
         const stage = doc.createElement("span");
         stage.className = "creator-dashboard-current-status";
@@ -7009,6 +7048,28 @@
       }
     }
 
+    async function saveCreatorWorkAssignment(work, select) {
+      const priorId = work.assigned_team_member_id || "";
+      const requestedId = select.value;
+      if (requestedId === priorId) return;
+      select.disabled = true;
+      try {
+        await window.PremiumUX.apiJson(`/api/creator-works/${encodeURIComponent(work.id)}/assignment`, {
+          method: "PATCH", body: JSON.stringify({ assigned_team_member_id: requestedId || null })
+        });
+        work.assigned_team_member_id = requestedId || null;
+        work.assigned_team_member_name = requestedId
+          ? creatorTeamMembers.find(employee => String(employee.id) === String(requestedId))?.employee_name || "Former team member"
+          : null;
+        renderCreatorWorkDirectory();
+        window.PremiumUX.toast("Work assignment updated. Assignment history is available in View details.", "success");
+      } catch (error) {
+        select.value = priorId;
+        select.disabled = !canEditCreators;
+        window.PremiumUX.toast(error.message || "Could not update the work assignment.", "error");
+      }
+    }
+
     async function fetchDetailedCreatorWorksForExport() {
       if (creatorWorkDirectoryFallbackRows) return ensureAllCreatorWorkDirectoryRows();
       const works = [];
@@ -7050,11 +7111,17 @@
         const profileBaseKeys = new Set(["id", "name", "instagram_username", "creator_team", "assigned_team_member_id", "assigned_team_member_name"]);
         const creatorFields = [...new Set(works.flatMap(work => Object.keys(work.creator || {}).filter(key => !profileBaseKeys.has(key))))].sort((a, b) => a.localeCompare(b));
         const legacyFields = [...new Set(works.flatMap(work => Object.keys(work.work_data || {})))].sort((a, b) => a.localeCompare(b));
-        const headers = ["Work ID", "Creator Profile ID", "Creator Name", "Instagram Username", "Team", "Assigned To", "Work Name", "Current Status", "Date Added", "Founder Decision", "Founder Decision Type", "Founder Offer Price", "Founder Decision Note", "Team Response Status", "Team Counter Price", "Team Response Note", ...creatorFields.map(key => `Creator Detail: ${key}`), ...legacyFields.map(key => `Work Detail: ${key}`)];
+        const headers = ["Work ID", "Creator Profile ID", "Creator Name", "Instagram Username", "Team", "Creator Handled By", "Assigned To", "Work Name", "Current Status", "Date Added", "Founder Decision", "Founder Decision Type", "Founder Offer Price", "Founder Decision Note", "Team Response Status", "Team Counter Price", "Team Response Note", "Assignment History", ...creatorFields.map(key => `Creator Detail: ${key}`), ...legacyFields.map(key => `Work Detail: ${key}`)];
         const rows = [headers.map(creatorWorkCsvCell)];
         for (const work of works) {
           const creator = work.creator || {};
-          const values = [work.id, work.creator_profile_id, creator.name, creator.instagram_username ? `@${creator.instagram_username}` : "", creator.creator_team === "MARKETING" ? "Performance" : "Social", creator.assigned_team_member_name, work.title, creatorWorkCurrentStatusLabel(work), work.created_at, work.founder_decision, work.founder_decision_type, work.founder_offer_price, work.founder_decision_note, work.team_response_status, work.team_counter_price, work.team_response_note, ...creatorFields.map(key => creator[key]), ...legacyFields.map(key => work.work_data?.[key])];
+          const assignmentTimeline = (work.assignment_history || []).map(item => ({
+            assigned_to: item.assigned_team_member_name || "Unassigned",
+            assigned_at: item.assigned_at,
+            ended_at: item.ended_at,
+            assigned_by: item.assigned_by_name || "Initial assignment"
+          }));
+          const values = [work.id, work.creator_profile_id, creator.name, creator.instagram_username ? `@${creator.instagram_username}` : "", creator.creator_team === "MARKETING" ? "Performance" : "Social", creator.assigned_team_member_name || "Unassigned", work.assigned_team_member_name || "Unassigned", work.title, creatorWorkCurrentStatusLabel(work), work.created_at, work.founder_decision, work.founder_decision_type, work.founder_offer_price, work.founder_decision_note, work.team_response_status, work.team_counter_price, work.team_response_note, assignmentTimeline, ...creatorFields.map(key => creator[key]), ...legacyFields.map(key => work.work_data?.[key])];
           rows.push(values.map(creatorWorkCsvCell));
         }
         const csv = "\ufeff" + rows.map(row => row.join(",")).join("\r\n") + "\r\n";
@@ -7304,10 +7371,17 @@
       select.disabled = false;
       void window.PremiumUX.apiJson("/api/chat/directory")
         .then(result => {
-          for (const employee of result.data || []) addTeamOption(employee.id, employee.employee_name);
+          creatorTeamMembers = [...new Map([
+            { id: user.id, employee_name: user.employeeName || "You" },
+            ...(result.data || []).map(employee => ({ id: employee.id, employee_name: employee.employee_name }))
+          ].filter(employee => employee.id).map(employee => [String(employee.id), employee])).values()];
+          for (const employee of creatorTeamMembers) addTeamOption(employee.id, employee.employee_name);
+          if (creatorWorkDirectoryLoaded) renderCreatorWorkDirectory();
         })
         .catch(() => {
+          creatorTeamMembers = [{ id: user.id, employee_name: user.employeeName || "You" }];
           field("teamMemberHint").textContent = "Team list unavailable; select yourself if your name is available.";
+          if (creatorWorkDirectoryLoaded) renderCreatorWorkDirectory();
         });
       if (requestedCreatorId) await openCreatorForEdit(requestedCreatorId);
     }

@@ -494,11 +494,12 @@ function checkDb(result, context) {
     if (context === "workflowNegotiation") {
       throw new CreatorError("Creator workflow Negotiation storage is not ready. Apply the Negotiation columns Supabase SQL before saving.", 503);
     }
-    if (["createProfile", "updateProfile", "listProfiles", "createWork", "listWorks"].includes(context)) {
-      throw new CreatorError("Creator workspace schema is incomplete. Confirm creator_profiles_and_works.sql and creator_founder_decision_workflow.sql are applied in Supabase.", 503);
+    if (["createProfile", "updateProfile", "listProfiles", "createWork", "listWorks", "workAssignment"].includes(context)) {
+      throw new CreatorError("Creator workspace schema is incomplete. Confirm creator_profiles_and_works.sql, creator_founder_decision_workflow.sql, and creator_work_assignment_history.sql are applied in Supabase.", 503);
     }
     throw new CreatorError("Creator storage is not ready. Apply the two-table Supabase SQL before saving.", 503);
   }
+  if (context === "workAssignment" && error.code === "23514" && /active team member/i.test(error.message || "")) throw new CreatorError("Select an active team member");
   if (["23502", "23514", "22P02", "22003"].includes(error.code)) throw new CreatorError("Invalid creator details");
   console.error("[creators] Database operation failed", { code: error.code || "unknown", context });
   throw new CreatorError("Could not save or load creators. Please try again.", 500);
@@ -711,7 +712,7 @@ async function getCreatorProfile(db, id) {
   return (await addCreatorAssigneeNames(db, [result.data]))[0];
 }
 
-async function createCreatorWork(db, profileId, body) {
+async function createCreatorWork(db, profileId, body, actorId) {
   creatorId(profileId);
   const input = objectInput(body, "Work");
   const title = text(input.title, "Work title", 160, true);
@@ -721,8 +722,30 @@ async function createCreatorWork(db, profileId, body) {
   const result = checkDb(await db.rpc("create_creator_work", {
     p_creator_profile_id: profileId,
     p_title: title,
-    p_brief: brief
+    p_brief: brief,
+    p_created_by: actorId || null
   }), "createWork");
+  return result.data;
+}
+
+async function reassignCreatorWork(db, id, value, actorId) {
+  creatorId(id);
+  const input = objectInput(value, "Work assignment");
+  const assigneeId = input.assigned_team_member_id == null || input.assigned_team_member_id === ""
+    ? null : creatorId(input.assigned_team_member_id);
+  const actor = actorId ? creatorId(actorId) : null;
+  if (assigneeId) {
+    const assignee = checkDb(await db.from("employee_users").select("id")
+      .eq("id", assigneeId).eq("is_active", true).maybeSingle(), "assignee");
+    if (!assignee.data) throw new CreatorError("Select an active team member");
+  }
+  const result = await db.rpc("reassign_creator_work", {
+    p_creator_work_id: id,
+    p_assigned_team_member_id: assigneeId,
+    p_assigned_by: actor
+  });
+  if (result.error?.code === "23514" && /active team member/i.test(result.error.message || "")) throw new CreatorError("Select an active team member");
+  checkDb(result, "workAssignment");
   return result.data;
 }
 
@@ -751,7 +774,7 @@ async function listCreatorWorkDirectory(db, query = {}) {
   const { offset, limit } = pageOptions(query);
   const includeDetails = ["1", "true"].includes(String(query.includeDetails || "").toLowerCase());
   const result = checkDb(await db.from("creator_works")
-    .select("id, creator_profile_id, title, work_status, founder_decision, founder_decision_type, founder_offer_price, founder_decision_note, team_response_status, team_counter_price, team_response_note, legacy_influencer_id, created_at, updated_at", { count: "exact" })
+    .select("id, creator_profile_id, title, work_status, assigned_team_member_id, founder_decision, founder_decision_type, founder_offer_price, founder_decision_note, team_response_status, team_counter_price, team_response_note, legacy_influencer_id, created_at, updated_at", { count: "exact" })
     .order("created_at", { ascending: false }).range(offset, offset + limit - 1), "listWorks");
   const works = result.data || [];
   const profileIds = [...new Set(works.map(work => work.creator_profile_id))];
@@ -765,10 +788,29 @@ async function listCreatorWorkDirectory(db, query = {}) {
     ? checkDb(await db.from("influencers").select("*").in("id", legacyIds), "listWorks")
     : { data: [] };
   const legacyById = new Map((legacyResult.data || []).map(row => [row.id, row]));
+  const assignmentRows = includeDetails && works.length
+    ? checkDb(await db.from("creator_work_assignment_history").select("id, creator_work_id, assigned_team_member_id, assigned_by, assigned_at, ended_at")
+      .in("creator_work_id", works.map(work => work.id)).order("assigned_at", { ascending: true }), "workAssignment").data || []
+    : [];
+  const historyEmployeeIds = [...new Set(assignmentRows.flatMap(row => [row.assigned_team_member_id, row.assigned_by]).filter(Boolean))];
+  const historyEmployees = historyEmployeeIds.length
+    ? checkDb(await db.from("employee_users").select("id, employee_name").in("id", historyEmployeeIds), "assignee")
+    : { data: [] };
+  const historyNames = new Map((historyEmployees.data || []).map(row => [row.id, row.employee_name]));
+  const assignmentsByWork = new Map();
+  for (const row of assignmentRows) {
+    if (!assignmentsByWork.has(row.creator_work_id)) assignmentsByWork.set(row.creator_work_id, []);
+    assignmentsByWork.get(row.creator_work_id).push({
+      ...row,
+      assigned_team_member_name: row.assigned_team_member_id ? historyNames.get(row.assigned_team_member_id) || "Former team member" : null,
+      assigned_by_name: row.assigned_by ? historyNames.get(row.assigned_by) || "Former team member" : null
+    });
+  }
   return {
-    data: works.map(work => ({
+    data: (await addCreatorAssigneeNames(db, works)).map(work => ({
       ...work,
       creator: profilesById.get(work.creator_profile_id) || null,
+      ...(includeDetails ? { assignment_history: assignmentsByWork.get(work.id) || [] } : {}),
       ...(includeDetails ? { work_data: legacyById.get(work.legacy_influencer_id) || work.work_data || {} } : {})
     })),
     total: result.count || 0,
@@ -906,17 +948,32 @@ async function getCreatorWork(db, id) {
   const result = checkDb(await db.from("creator_works").select("*").eq("id", id).maybeSingle(), "listWorks");
   if (!result.data) throw new CreatorError("Creator work not found", 404);
   const work = result.data;
+  const [assignedWork] = await addCreatorAssigneeNames(db, [work]);
+  const assignmentResult = checkDb(await db.from("creator_work_assignment_history")
+    .select("id, assigned_team_member_id, assigned_by, assigned_at, ended_at")
+    .eq("creator_work_id", id).order("assigned_at", { ascending: true }), "workAssignment");
+  const assignmentRows = assignmentResult.data || [];
+  const historyEmployeeIds = [...new Set(assignmentRows.flatMap(row => [row.assigned_team_member_id, row.assigned_by]).filter(Boolean))];
+  const historyEmployees = historyEmployeeIds.length
+    ? checkDb(await db.from("employee_users").select("id, employee_name").in("id", historyEmployeeIds), "assignee")
+    : { data: [] };
+  const historyNames = new Map((historyEmployees.data || []).map(row => [row.id, row.employee_name]));
+  const assignmentHistory = assignmentRows.map(row => ({
+    ...row,
+    assigned_team_member_name: row.assigned_team_member_id ? historyNames.get(row.assigned_team_member_id) || "Former team member" : null,
+    assigned_by_name: row.assigned_by ? historyNames.get(row.assigned_by) || "Former team member" : null
+  }));
   const creator = await getCreatorProfile(db, work.creator_profile_id);
-  if (!work.legacy_influencer_id) return { ...work, creator, work_data: work.work_data || {} };
+  if (!work.legacy_influencer_id) return { ...assignedWork, creator, assignment_history: assignmentHistory, work_data: work.work_data || {} };
   const legacyResult = checkDb(await db.from("influencers").select("*").eq("id", work.legacy_influencer_id).maybeSingle(), "listWorks");
   const legacy = legacyResult.data;
-  if (!legacy) return { ...work, creator, work_data: work.work_data || {} };
+  if (!legacy) return { ...assignedWork, creator, assignment_history: assignmentHistory, work_data: work.work_data || {} };
   const status = legacy.quotation_status === "declined" ? "rejected"
     : legacy.payment_invoice_path ? "payment_complete"
       : legacy.execution_saved_at ? "execution_complete"
         : legacy.negotiation_completed ? "negotiation_complete"
           : legacy.approach_completed ? "approach_complete" : "not_started";
-  return { ...work, creator, work_data: legacy, work_status: status };
+  return { ...assignedWork, creator, assignment_history: assignmentHistory, work_data: legacy, work_status: status };
 }
 
 async function listCreatorProfileFollowups(db, profileId, query = {}) {
@@ -1774,4 +1831,4 @@ async function deleteFollowup(db, creatorIdValue, followupIdValue) {
   return result.data;
 }
 
-module.exports = { prepareAdRightsInvoices, getCreatorAdRightsInvoice, CreatorError, normalizeProfile, normalizeFollowup, normalizeApproach, normalizeApproachCommunicationFiles, normalizeCreatorWorkflowNegotiation, normalizeCreatorExecution, normalizeCreatorPayment, normalizePaymentAdRights, normalizeAcceptedDetails, createCreator, createCreatorProfile, updateCreatorProfile, listCreatorProfiles, getCreatorProfile, createCreatorWork, listCreatorWorks, listCreatorWorkDirectory, listCreatorFounderDecisionQueue, decideCreatorWork, respondToCreatorWorkOffer, getCreatorWork, listCreatorProfileFollowups, addCreatorProfileFollowup, deleteCreatorProfileFollowup, listCreators, listDispatchProducts, getCreator, findCreatorByInstagramUsername, getCreatorHistory, updateCreator, updateCreatorApproach, updateCreatorWorkflowNegotiation, confirmCreatorWorkflowNegotiation, rejectCreatorWorkflowNegotiation, updateCreatorExecution, updateCreatorPayment, getCreatorPaymentDocumentPath, getCreatorExecutionContractPath, getCreatorApproachCommunicationFilePath, getFounderApprovalCount, deleteCreator, getCreatorMetrics, updateCreatorMetrics, acceptedDetailsAvailable, updateAcceptedCreatorDetails, quotationStatusAvailable, updateCreatorQuotationStatus, founderPriceAvailable, teamNegotiationAvailable, updateFollowupFounderPrice, listTeamNegotiations, respondToFounderOffer, listFollowups, addFollowup, deleteFollowup };
+module.exports = { prepareAdRightsInvoices, getCreatorAdRightsInvoice, CreatorError, normalizeProfile, normalizeFollowup, normalizeApproach, normalizeApproachCommunicationFiles, normalizeCreatorWorkflowNegotiation, normalizeCreatorExecution, normalizeCreatorPayment, normalizePaymentAdRights, normalizeAcceptedDetails, createCreator, createCreatorProfile, updateCreatorProfile, listCreatorProfiles, getCreatorProfile, createCreatorWork, reassignCreatorWork, listCreatorWorks, listCreatorWorkDirectory, listCreatorFounderDecisionQueue, decideCreatorWork, respondToCreatorWorkOffer, getCreatorWork, listCreatorProfileFollowups, addCreatorProfileFollowup, deleteCreatorProfileFollowup, listCreators, listDispatchProducts, getCreator, findCreatorByInstagramUsername, getCreatorHistory, updateCreator, updateCreatorApproach, updateCreatorWorkflowNegotiation, confirmCreatorWorkflowNegotiation, rejectCreatorWorkflowNegotiation, updateCreatorExecution, updateCreatorPayment, getCreatorPaymentDocumentPath, getCreatorExecutionContractPath, getCreatorApproachCommunicationFilePath, getFounderApprovalCount, deleteCreator, getCreatorMetrics, updateCreatorMetrics, acceptedDetailsAvailable, updateAcceptedCreatorDetails, quotationStatusAvailable, updateCreatorQuotationStatus, founderPriceAvailable, teamNegotiationAvailable, updateFollowupFounderPrice, listTeamNegotiations, respondToFounderOffer, listFollowups, addFollowup, deleteFollowup };

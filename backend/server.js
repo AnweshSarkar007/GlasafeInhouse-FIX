@@ -367,6 +367,13 @@ app.patch("/api/creator-works/:id/team-response", requireAuth, requireInstagramC
   } catch (error) { creatorApiError(res, error); }
 });
 
+app.patch("/api/creator-works/:id/assignment", requireAuth, requireInstagramCreatorEditAccess, requireCreatorWriteOrigin, async (req, res) => {
+  try {
+    const data = await influencerCore.reassignCreatorWork(supabase, req.params.id, req.body, req.user?.id);
+    res.json({ success: true, data });
+  } catch (error) { creatorApiError(res, error); }
+});
+
 app.get("/api/creator-works/:id", requireAuth, requireInstagramCreatorViewOrFounderAccess, async (req, res) => {
   try {
     const work = await influencerCore.getCreatorWork(supabase, req.params.id);
@@ -424,7 +431,7 @@ app.delete("/api/creator-profiles/:id/followups/:followupId", requireAuth, requi
 
 app.post("/api/creator-profiles/:id/works", requireAuth, requireInstagramCreatorEditAccess, requireCreatorWriteOrigin, async (req, res) => {
   try {
-    const work = await influencerCore.createCreatorWork(supabase, req.params.id, req.body);
+    const work = await influencerCore.createCreatorWork(supabase, req.params.id, req.body, req.user?.id);
     res.status(201).json({ success: true, data: work });
   } catch (error) { creatorApiError(res, error); }
 });
