@@ -305,6 +305,11 @@ function requireInstagramCreatorViewAccess(req, res, next) {
   next();
 }
 
+function requireInstagramCreatorViewOrFounderAccess(req, res, next) {
+  if (req.user?.userRole === "ADMIN") return next();
+  return requireInstagramCreatorViewAccess(req, res, next);
+}
+
 function requireInstagramCreatorEditAccess(req, res, next) {
   if (req.user?.instagramCreatorEditAccess !== true) {
     return res.status(403).json({ success: false, error: "Instagram Creator Edit Access required" });
@@ -326,6 +331,103 @@ const requireInstagramCreatorApproachAccess = requireInstagramCreatorStageAccess
 const requireInstagramCreatorNegotiationAccess = requireInstagramCreatorStageAccess("instagramCreatorNegotiationAccess", "Negotiation");
 const requireInstagramCreatorExecutionAccess = requireInstagramCreatorStageAccess("instagramCreatorExecutionAccess", "Execution");
 const requireInstagramCreatorPaymentAccess = requireInstagramCreatorStageAccess("instagramCreatorPaymentAccess", "Payment");
+
+// Split creator directory and work-record API. SQL rollout is additive and
+// remains a manual Supabase operation; legacy /api/influencers routes are kept
+// during the UI/data migration.
+app.get("/api/creator-profiles", requireAuth, requireInstagramCreatorViewAccess, async (req, res) => {
+  try {
+    res.json({ success: true, ...(await influencerCore.listCreatorProfiles(supabase, req.query)) });
+  } catch (error) { creatorApiError(res, error); }
+});
+
+app.get("/api/creator-works", requireAuth, requireInstagramCreatorViewAccess, async (req, res) => {
+  try {
+    res.json({ success: true, ...(await influencerCore.listCreatorWorkDirectory(supabase, req.query)) });
+  } catch (error) { creatorApiError(res, error); }
+});
+
+app.get("/api/creator-works/founder-decisions", requireAuth, requireAdminFounderDashboardAccess, async (req, res) => {
+  try {
+    res.json({ success: true, data: await influencerCore.listCreatorFounderDecisionQueue(supabase) });
+  } catch (error) { creatorApiError(res, error); }
+});
+
+app.patch("/api/creator-works/:id/founder-decision", requireAuth, requireAdminFounderDashboardAccess, requireCreatorWriteOrigin, async (req, res) => {
+  try {
+    const data = await influencerCore.decideCreatorWork(supabase, req.params.id, req.body, req.user?.id);
+    res.json({ success: true, data });
+  } catch (error) { creatorApiError(res, error); }
+});
+
+app.patch("/api/creator-works/:id/team-response", requireAuth, requireInstagramCreatorNegotiationAccess, requireCreatorWriteOrigin, async (req, res) => {
+  try {
+    const data = await influencerCore.respondToCreatorWorkOffer(supabase, req.params.id, req.body, req.user?.id);
+    res.json({ success: true, data });
+  } catch (error) { creatorApiError(res, error); }
+});
+
+app.get("/api/creator-works/:id", requireAuth, requireInstagramCreatorViewOrFounderAccess, async (req, res) => {
+  try {
+    const work = await influencerCore.getCreatorWork(supabase, req.params.id);
+    res.json({ success: true, data: work });
+  } catch (error) { creatorApiError(res, error); }
+});
+
+app.post("/api/creator-profiles", requireAuth, requireInstagramCreatorEditAccess, requireCreatorWriteOrigin, async (req, res) => {
+  try {
+    const profile = await influencerCore.createCreatorProfile(supabase, req.body?.profile || req.body);
+    res.status(201).json({ success: true, data: profile });
+  } catch (error) { creatorApiError(res, error); }
+});
+
+app.patch("/api/creator-profiles/:id", requireAuth, requireInstagramCreatorEditAccess, requireCreatorWriteOrigin, async (req, res) => {
+  try {
+    const profile = await influencerCore.updateCreatorProfile(supabase, req.params.id, req.body?.profile || req.body);
+    res.json({ success: true, data: profile });
+  } catch (error) { creatorApiError(res, error); }
+});
+
+app.get("/api/creator-profiles/:id", requireAuth, requireInstagramCreatorViewAccess, async (req, res) => {
+  try {
+    const profile = await influencerCore.getCreatorProfile(supabase, req.params.id);
+    res.json({ success: true, data: profile });
+  } catch (error) { creatorApiError(res, error); }
+});
+
+app.get("/api/creator-profiles/:id/works", requireAuth, requireInstagramCreatorViewAccess, async (req, res) => {
+  try {
+    const data = await influencerCore.listCreatorWorks(supabase, req.params.id);
+    res.json({ success: true, data });
+  } catch (error) { creatorApiError(res, error); }
+});
+
+app.get("/api/creator-profiles/:id/followups", requireAuth, requireInstagramCreatorViewAccess, async (req, res) => {
+  try {
+    res.json({ success: true, ...(await influencerCore.listCreatorProfileFollowups(supabase, req.params.id, req.query)) });
+  } catch (error) { creatorApiError(res, error); }
+});
+
+app.post("/api/creator-profiles/:id/followups", requireAuth, requireInstagramCreatorEditAccess, requireCreatorWriteOrigin, async (req, res) => {
+  try {
+    const data = await influencerCore.addCreatorProfileFollowup(supabase, req.params.id, req.body);
+    res.status(201).json({ success: true, data });
+  } catch (error) { creatorApiError(res, error); }
+});
+
+app.delete("/api/creator-profiles/:id/followups/:followupId", requireAuth, requireInstagramCreatorEditAccess, requireCreatorWriteOrigin, async (req, res) => {
+  try {
+    const data = await influencerCore.deleteCreatorProfileFollowup(supabase, req.params.id, req.params.followupId);
+    res.json({ success: true, data });
+  } catch (error) { creatorApiError(res, error); }
+});
+
+app.post("/api/creator-profiles/:id/works", requireAuth, requireInstagramCreatorEditAccess, requireCreatorWriteOrigin, async (req, res) => {
+  try {
+    const work = await influencerCore.createCreatorWork(supabase, req.params.id, req.body);
+    res.status(201).json({ success: true, data: work });
+  } catch (error) { creatorApiError(res, error); }
+});
 
 app.get("/api/influencers", requireAuth, requireInstagramCreatorViewAccess, async (req, res) => {
   try {
@@ -499,7 +601,7 @@ app.patch("/api/influencers/:id/negotiation", requireAuth, requireInstagramCreat
 
 app.patch("/api/influencers/:id/negotiation/founder-confirmation", requireAuth, requireAdminFounderDashboardAccess, requireCreatorWriteOrigin, async (req, res) => {
   try {
-    const updated = await influencerCore.confirmCreatorWorkflowNegotiation(supabase, req.params.id);
+    const updated = await influencerCore.confirmCreatorWorkflowNegotiation(supabase, req.params.id, req.user?.id);
     res.json({ success: true, data: updated });
   } catch (error) { creatorApiError(res, error); }
 });

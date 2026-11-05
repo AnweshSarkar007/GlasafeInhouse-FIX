@@ -1,5 +1,77 @@
 # Glasafe Ops Worklog
 
+## 2026-11-05 - Restore work visibility and stage actions
+- What: The Work List now falls back to the existing profile/work APIs when the running backend has not yet registered the global work-directory route; newly saved works are inserted immediately if a refresh cannot return them. Work details now show explicit Open form/Review/Locked actions for Approach, Negotiation, Execution, and Payment, and refresh after decision or stage saves so the next eligible form unlocks without reopening the deal.
+- Files: `frontend/influencer-followup.html`, `docs/WORKLOG.md`
+- Verification: Inline page script parsed successfully; `git diff --check` passed. No server or tests were run.
+- Commit(s): pending in working tree
+
+## 2026-11-05 - Rename creator tabs and simplify current status dashboard
+- What: Renamed Create Work to Work List and Creator Dashboard to Dashboard. Dashboard now shows Creator, Team, and Current Status; active works show the latest active stage underneath, while creators with no active work show Previously worked and their latest work status (including Payment complete). Status filters follow the displayed main/substatus values.
+- Files: `frontend/influencer-followup.html`, `backend/services/influencerCore.js`, `CLAUDE.md`, `PROJECT_BRAIN.md`, `docs/WORKLOG.md`
+- Verification: `node --check services/influencerCore.js`; inline page script parsed successfully; `git diff --check` passed. No server was started.
+- Commit(s): pending in working tree
+
+## 2026-11-05 - Remove duplicate preview from creator profile editing
+- What: Editing a saved creator now hides the preview card because the same profile values are already in the editable form. Updated the dialog description and kept the draft preview behavior for Add Creator.
+- Files: `frontend/influencer-followup.html`, `docs/WORKLOG.md`
+- Verification: Inline page script parsed successfully; `git diff --check` passed. No server was started.
+- Commit(s): pending in working tree
+
+## 2026-11-05 - Collapse Add Work form by default
+- What: The Create Work destination now opens on the Work List; the form appears only after clicking Add Work. Added Save Work and Cancel controls, and close the form after saving or switching away.
+- Files: `frontend/influencer-followup.html`, `docs/WORKLOG.md`
+- Verification: Inline page script parsed successfully; `git diff --check` passed. No server was started.
+- Commit(s): pending in working tree
+
+## 2026-11-05 - Add a date-sorted work directory to Create Work
+- What: Added an Add Work action followed by a newest-first paginated work list. Opening a work loads its linked campaign record in the existing deal-history dialog, including negotiation rounds, rate, founder decision, and workflow stages. Added lightweight list and individual detail APIs; legacy campaign details are fetched only when a work is opened. Follow-up screenshot review also set explicit work-table column widths and replaced raw HTML from an outdated running API with a clear restart/deploy message.
+- Files: `backend/server.js`, `backend/services/influencerCore.js`, `frontend/influencer-followup.html`, `CLAUDE.md`, `PROJECT_BRAIN.md`, `docs/WORKLOG.md`
+- Verification: `node --check server.js`; `node --check services/influencerCore.js`; inline page script parsed successfully; `git diff --check` passed. No server or tests were run.
+- Commit(s): pending in working tree
+
+## 2026-11-05 - Speed up Creator Dashboard loading
+- What: Added a lightweight creator-profile summary response that avoids loading full legacy campaign rows for every dashboard record. Creator profile pages now load concurrently after the first page, work history loads only when opened, and the dashboard renders 50 rows at a time with Load more and filter-reset pagination.
+- Files: `backend/services/influencerCore.js`, `frontend/influencer-followup.html`, `docs/WORKLOG.md`
+- Verification: `node --check services/influencerCore.js`; inline page script parsed successfully; `git diff --check` passed. No server was started.
+- Commit(s): pending in working tree
+
+## 2026-11-05 - Show founder approvals on Creator Dashboard
+- What: Added an Admin-only pending price-approval alert to Creator Dashboard with a direct action that opens the Founder Approval queue. The existing Create Work badge remains the persistent count indicator; non-Admin users do not see the dashboard alert, and the server-side Admin check remains authoritative for access.
+- Files: `frontend/influencer-followup.html`, `docs/WORKLOG.md`
+- Verification: Inline page script syntax check and `git diff --check` passed.
+- Commit(s): pending in working tree
+
+## 2026-11-05 - Add creator profile and work workspace
+- What: Added the three primary creator destinations: profile-only Add Creator, Create Work with a creator, work name, and optional brief, and a one-row-per-profile Creator Dashboard with search/team/relationship/latest-status filters, profile details, follow-up history, work history, and active-work counts. Added profile/work APIs, an additive migration that maps every existing influencer row to a work and follow-up to a profile, a transactional work-creation RPC, founder decision audit fields, and a trigger to mirror compatibility workflow writes into the linked work record.
+- Files: `backend/sql/creator_profiles_and_works.sql`, `backend/services/influencerCore.js`, `backend/server.js`, `frontend/influencer-followup.html`, `CLAUDE.md`, `PROJECT_BRAIN.md`, `docs/WORKLOG.md`
+- Verification: `node --check server.js`; `node --check services/influencerCore.js`; inline page script parsed successfully; `git diff --check`. No tests or live database operations were run. The manual Supabase migration is required before deploying/using the new creator workspace.
+- Commit(s): pending in working tree
+
+## 2026-11-05 - Separate creator relationship from latest campaign status
+- What: Replaced per-stage Creator List columns with Relationship and Latest work status. Relationship is stored independently from the intake question about whether the creator previously worked with us; existing campaign rows are backfilled to Previously worked, and new profiles default to that value. Applied the additive migration to GLASAFE Supabase after user approval; a read-only query verified all 167 rows are `previously_worked`.
+- Files: `backend/services/influencerCore.js`, `backend/sql/add_creator_relationship_status.sql`, `frontend/influencer-followup.html`, `backend/test/influencerCore.test.js`, `backend/test/influencerFrontend.test.js`, `PROJECT_BRAIN.md`, `docs/WORKLOG.md`
+- Verification: `node --test test/influencerCore.test.js test/influencerFrontend.test.js` (82 passed, 0 failed, 5 skipped); `node --check services/influencerCore.js`; `git diff --check`. Live schema verified with `relationship_status` counts (167 previously_worked, 0 currently_working).
+- Commit(s): pending in working tree
+
+## 2026-11-05 - Align creator workflow columns and smooth creator search
+- What: Centered the Approach, Negotiation, Execution, Payment, and Actions columns within the creator list table while keeping creator names left-aligned for readable identity scanning. Search keeps the current table visible during a fresh result load, and dropdown filters now apply immediately to the already-loaded rows without triggering a network reload.
+- Files: `frontend/influencer-followup.html`, `docs/WORKLOG.md`
+- Verification: `node --test test/influencerFrontend.test.js` (59 passed, 5 skipped); `git diff --check`.
+- Commit(s): pending in working tree
+
+## 2026-11-05 - Include negotiated rates in creator history totals
+- What: Creator history Total paid now includes each campaign's accepted/negotiated rate even when no payment invoice has been uploaded, with recorded payment AD Rights added when applicable. Updated the history explanation and added regression coverage for Krishna's eight campaigns (₹64,000 total).
+- Files: `backend/services/influencerCore.js`, `backend/test/influencerCore.test.js`, `frontend/influencer-followup.html`, `docs/WORKLOG.md`
+- Verification: `node --test test/influencerCore.test.js` (22 passed); `git diff --check`.
+- Commit(s): pending in working tree
+
+## 2026-11-04 - Deduplicate Creator List and refine workflow indicators
+- What: The Creator List now loads all creator profile pages, groups case-insensitive Instagram usernames into one row using the newest matching profile, and paginates/counts/exports unique creators. Replaced oversized CSS check/cross marks with compact accessible SVG status icons while preserving stage permissions and history actions.
+- Files: `frontend/influencer-followup.html`, `backend/test/influencerFrontend.test.js`, `CLAUDE.md`, `PROJECT_BRAIN.md`, `docs/WORKLOG.md`
+- Verification: `node --test test/influencerFrontend.test.js` (59 passed, 0 failed, 5 skipped); `git diff --check`.
+- Commit(s): pending in working tree
+
 ## 2026-11-04 - Add NDR/OFD/RTO courier filter
 - What: Added an All Couriers / Delhivery / Shadowfax / Shiprocket selector to the NDR/OFD/RTO workspace. The selection filters paginated results and CSV exports, works through the fallback query path, and clears with Reset. Updated the live Supabase RPC.
 - Files: `frontend/work.html`, `backend/server.js`, `backend/services/workspaceOrderFilters.js`, `backend/sql/get_workspace_orders_paginated.sql`, `backend/test/workspaceOrderFilters.test.js`, `CLAUDE.md`, `PROJECT_BRAIN.md`, `docs/WORKLOG.md`
@@ -3133,8 +3205,62 @@ Append-only, newest entry first. Per `CLAUDE.md`'s Worklog protocol: after each 
 - Rollout: No backend, API, or database changes were made.
 - Commit(s): pending in working tree
 
+## 2026-11-05 - Refine Creator List and work history
+- What: Replaced the primary Add Creator tab with Creator List and placed the Add Creator action in that list. Creator Dashboard no longer has Create Work or Edit Profile actions or a separate Instagram column; the handle under each creator opens work history. Work history now uses summary cards and per-work panels with decision, quote, execution/payment details, and stage controls. Creator List names open profile editing. Creator data is deduplicated by normalized Instagram handle when paging, and Create Work retains the selected creator while its dropdown refreshes.
+- Visual correction: The dashboard tables inherited a global 58px first-column width intended for numbered tables, forcing creator names and handles to wrap and collide with adjacent cells. Added explicit column widths and minimum table widths for Creator List and Creator Dashboard so narrow viewports scroll rather than crush the identity column.
+- Verification: Frontend inline script parse and `git diff --check`; no server was started.
+- Files: `frontend/influencer-followup.html`, `CLAUDE.md`, `PROJECT_BRAIN.md`, `docs/WORKLOG.md`
+- Rollout: Local UI changes only; no push or deployment.
+
+## 2026-11-05 - Split creator profiles from campaign work
+- What: Completed the creator workspace split into Add Creator, Create Work, and Creator Dashboard. Profiles now represent reusable creator identities; each campaign is a separate work with its own workflow, decision, status, and history. Existing creator stage routes continue through a linked legacy row, mirrored to the work record by a trigger.
+- UI correction: The primary navigation is Creator List, Create Work, and Creator Dashboard. Add Creator lives inside Creator List. The dashboard opens history from the Instagram handle and shows works as separate cards. Creating a work explains that its creator is marked currently working while the work remains active.
+- Database: Applied `backend/sql/creator_profiles_and_works.sql` to the configured GLASAFE Supabase project. Preflight found 167 influencer rows, 124 normalized usernames, 28 repeated-username groups, no blank usernames, no existing creator split tables, and an already non-unique username index. Verification confirmed 124 profiles, 167 works linked one-to-one with all 167 legacy rows, no orphan rows, and all profiles marked `previously_worked`. Existing records had no follow-ups to backfill; 2 works were already approved and 1 payment complete.
+- Data correction: Replaced the mis-encoded separator in the 167 backfilled work titles with an ASCII hyphen. Corrected the migration source and verified no affected titles remain.
+- Advisories: Existing project-wide RLS-without-policy, mutable-search-path, unindexed foreign-key, unused/duplicate-index, and Auth connection configuration advisories were observed. They are not introduced by this migration; the app accesses these tables through the service-role backend.
+- Verification: Read-only Supabase count/link/status checks after migration; `node --check` on changed backend files; frontend inline script parse; `git diff --check`. No server was started and no deployment or push was performed.
+- Files: `backend/server.js`, `backend/services/influencerCore.js`, `frontend/influencer-followup.html`, `backend/sql/creator_profiles_and_works.sql`, `CLAUDE.md`, `PROJECT_BRAIN.md`, `docs/WORKLOG.md`
+- Rollout: Code remains local. Apply/deployment sequence is documented above; `influencers` remains the compatibility source for stage writes until those endpoints move to work IDs.
+
 ## 2026-11-03 - Hide duplicate User Management table scrollbar
 - What: Hid the native horizontal scrollbar on the employee table container while preserving its scrollable `scrollLeft`, leaving the fixed bottom scrollbar as the only visible horizontal scroller.
 - Files: `frontend/users.html`, `docs/WORKLOG.md`
 - Verification: `git diff --check` passed.
+
+## 2026-11-05 - Show work ownership and progress in Work List
+- What: Added the creator profile handler and a clear work-stage/progress line to each Work List row. The progress line calls out pending Founder approval, stage readiness, and completed work.
+- Files: `backend/services/influencerCore.js`, `frontend/influencer-followup.html`, `docs/WORKLOG.md`
+- Verification: Pending inline script and backend syntax checks; no server was started.
+- Rollout: Local UI/API changes only; no push or deployment.
+
+## 2026-11-05 - Add Founder-first creator quote decisions
+- What: Replaced the generic creator Dashboard with an Admin-only Founder Decision Dashboard. Saving Approach now places a work's first quote in the Founder queue. The Founder can accept the quote, set a counter-offer, or reject with a reason after opening the work details. Employees with Negotiation access record creator acceptance or submit a counter-offer from Work List; counters return to the Founder queue, and accepted prices complete Negotiation so Execution can proceed. Existing later founder counters are included in the same queue.
+- Schema: Added the manual rollout artifact `backend/sql/creator_founder_decision_workflow.sql`, which adds decision/response fields, backfills eligible saved first quotes, and updates the legacy-work trigger. It has not been applied to Supabase; apply it manually before deploying the API/UI changes.
+- Verification: `node --check` passed for the backend service and server; the page's main inline script parsed with `vm.Script`; `git diff --check` passed. No server, tests, live SQL, or push.
+- Files: `backend/server.js`, `backend/services/influencerCore.js`, `backend/sql/creator_founder_decision_workflow.sql`, `frontend/influencer-followup.html`, `CLAUDE.md`, `PROJECT_BRAIN.md`, `docs/WORKLOG.md`
 - Commit(s): pending in working tree
+## 2026-11-05 - Apply creator Founder decision schema
+- What: Diagnosed the Creator workspace storage error using the live Supabase schema and PostgreSQL logs. The base `creator_profiles` / `creator_works` migration was already applied (124 profiles, 169 works); the Founder Dashboard failed because `creator_works.founder_decision_type` and related decision fields were missing.
+- Database: Applied `backend/sql/creator_founder_decision_workflow.sql` to the configured GLASAFE Supabase project. Verified all eight Founder decision/response columns now exist on `creator_works`.
+- Code: Corrected the generic missing-schema message so it names both required creator migrations.
+- Verification: Read-only table/column inspection after the migration. No app server was started, and no push or deployment was performed.
+- Files: `backend/services/influencerCore.js`, `CLAUDE.md`, `docs/WORKLOG.md`
+## 2026-11-05 - Add explicit Founder decision details action
+- What: Changed the Founder Decision Dashboard work title from a link-style click target to plain work-name text with a clearly labeled “View details” button. The button opens the same deal detail dialog.
+- Verification: `git diff --check` passed; no server was started.
+- Files: `frontend/influencer-followup.html`, `docs/WORKLOG.md`
+## 2026-11-05 - Add Creator List filters and export
+- What: Added content-category and maximum negotiated-rate filters to Creator List alongside its team filter. A creator matches the rate ceiling when any linked work has an accepted/negotiated rate at or below the amount. Added CSV export for the filtered profiles, including profile fields and one row per related work with its deal/decision/payment summary.
+- API: Extended the paginated profile summary response with projected work-rate and status data; raw legacy work payloads remain server-side.
+- Verification: `git diff --check` passed. No server was started.
+- Files: `backend/services/influencerCore.js`, `frontend/influencer-followup.html`, `PROJECT_BRAIN.md`, `docs/WORKLOG.md`
+## 2026-11-05 - Add Work List filters and complete CSV export
+- What: Added current status, assigned handler, creator name/Instagram search, and inclusive IST date-added range filters to Work List. Filters fetch remaining directory pages before matching, so they cover the complete list. Added CSV export for matching works with creator profile data, work/Founder decision fields, and every linked legacy campaign field.
+- API: `/api/creator-works?includeDetails=1` now optionally returns the complete linked campaign row and complete creator profile only for the authenticated export request; normal directory responses remain lightweight.
+- Verification: `git diff --check` passed. No server was started.
+- Files: `backend/services/influencerCore.js`, `frontend/influencer-followup.html`, `PROJECT_BRAIN.md`, `docs/WORKLOG.md`
+## 2026-11-05 - Verify creator follow-up workflow and Work List filters
+- What: Added local mocked regression coverage for profile then work creation, Founder initial quote handling, team counter-offer return, and Founder acceptance. Fixed Founder quote handling so the legacy creator does not appear accepted while a team/creator response is still pending. Fixed the Work List filter path waiting for the first directory request and included Cancelled in the status filter.
+- Verification: Core/API/workflow tests: 33 passed, 0 failed, 1 isolated-PostgreSQL test skipped because `INFLUENCER_PGLITE_PATH` is unset. Work List pagination/filter/detailed CSV regression (51 rows): passed. `git diff --check` passed. The full legacy frontend file has failures tied to retired Creator List/Add Creator/Founder Approval UI assumptions; its new Work List regression passes.
+- Scope: No permissions matrix testing, live database access, app server, push, or deployment. Permissions were excluded per request.
+- Files: `backend/services/influencerCore.js`, `backend/test/influencerCore.test.js`, `backend/test/influencerFrontend.test.js`, `frontend/influencer-followup.html`, `PROJECT_BRAIN.md`, `docs/WORKLOG.md`

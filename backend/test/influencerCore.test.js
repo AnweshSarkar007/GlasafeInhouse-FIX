@@ -1,6 +1,6 @@
 const test = require("node:test");
 const assert = require("node:assert/strict");
-const { normalizeProfile, normalizeFollowup, normalizeApproach, normalizeApproachCommunicationFiles, normalizeCreatorWorkflowNegotiation, normalizeCreatorExecution, normalizePaymentAdRights, normalizeAcceptedDetails, createCreator, listCreators, getCreatorHistory, updateCreatorApproach, updateCreatorWorkflowNegotiation, confirmCreatorWorkflowNegotiation, updateCreatorPayment, updateFollowupFounderPrice, deleteFollowup } = require("../services/influencerCore");
+const { normalizeProfile, normalizeFollowup, normalizeApproach, normalizeApproachCommunicationFiles, normalizeCreatorWorkflowNegotiation, normalizeCreatorExecution, normalizePaymentAdRights, normalizeAcceptedDetails, createCreator, createCreatorProfile, createCreatorWork, listCreators, getCreatorHistory, updateCreatorApproach, updateCreatorWorkflowNegotiation, confirmCreatorWorkflowNegotiation, updateCreatorPayment, updateFollowupFounderPrice, deleteFollowup, decideCreatorWork, respondToCreatorWorkOffer } = require("../services/influencerCore");
 
 test("profile inputs are normalized to the two-table schema without accepting client-owned columns", () => {
   const profile = normalizeProfile({
@@ -13,11 +13,18 @@ test("profile inputs are normalized to the two-table schema without accepting cl
   assert.equal(profile.instagram_username, "aanya.creates");
   assert.equal(profile.followers_count, "9007199254740993");
   assert.equal(profile.previously_worked, false);
+  assert.equal(profile.relationship_status, "previously_worked");
   assert.equal(profile.manager_contact_number, "+91 91234 56789");
   assert.equal(profile.manager_email, "manager@example.com");
   assert.deepEqual(profile.content_categories, ["Beauty", "Lifestyle"]);
   assert.equal("id" in profile, false);
   assert.equal("created_at" in profile, false);
+});
+
+test("profile relationship status accepts only the two supported values", () => {
+  const base = { name: "A", instagram_username: "a_creator", followers_count: "1", previously_worked: false };
+  assert.equal(normalizeProfile({ ...base, relationship_status: "currently_working" }).relationship_status, "currently_working");
+  assert.throws(() => normalizeProfile({ ...base, relationship_status: "prospect" }), /relationship status/i);
 });
 
 test("creator history groups repeat campaigns and totals paid videos and AD Rights", async () => {
@@ -44,12 +51,43 @@ test("creator history groups repeat campaigns and totals paid videos and AD Righ
   assert.equal(history.total_paid_video_count, 2);
   assert.equal(history.total_paid_video_amount, "3500.00");
   assert.equal(history.total_paid_ad_rights_amount, "1700.00");
-  assert.equal(history.total_paid_amount, "5200.00");
+  assert.equal(history.total_paid_amount, "7000.00");
   assert.equal(history.records[0].paid_ad_rights_amount, "1700.00");
   assert.equal(history.records[1].paid_video_count, 0);
+  assert.equal(history.records[1].paid_total_amount, "1800.00");
   assert.equal(history.records[0].quotation, "5000.00");
   assert.equal(history.records[0].negotiated_rate, "3500.00");
   assert.equal(history.records[0].execution_date, "2026-10-12");
+});
+
+test("creator history total includes negotiated rates when invoices are not yet saved", async () => {
+  const rates = ["7000", "6000", "12000", "7000", "8000", "6000", "8000", "10000"];
+  const db = {
+    from(table) {
+      assert.equal(table, "influencers");
+      return {
+        select() { return this; },
+        eq(column, value) { assert.equal(column, "instagram_username"); assert.equal(value, "krishna_ganguli"); return this; },
+        async order() {
+          return { data: rates.map((rate, index) => ({
+            id: `campaign-${index}`,
+            instagram_username: "krishna_ganguli",
+            payment_invoice_path: null,
+            negotiated_rate: rate,
+            accepted_quotation_price: null,
+            quotation: rate,
+            payment_ad_rights: null,
+            total_amount_spent: null
+          })), error: null };
+        }
+      };
+    }
+  };
+  const history = await getCreatorHistory(db, "@krishna_ganguli");
+  assert.equal(history.total_records, 8);
+  assert.equal(history.paid_records, 0);
+  assert.equal(history.total_paid_amount, "64000.00");
+  assert.equal(history.records[0].paid_total_amount, "7000.00");
 });
 
 test("follow-up inputs preserve exact price and timezone-aware timestamps", () => {
@@ -161,6 +199,9 @@ test("creator workflow Negotiation is validated against the saved First Quote an
   let operation = "read";
   const db = {
     from(table) {
+      if (table === "creator_works") {
+        return { select() { return this; }, eq() { return this; }, async maybeSingle() { return { data: null, error: null }; } };
+      }
       assert.equal(table, "influencers");
       return {
         select() { return this; },
@@ -486,6 +527,118 @@ test("an inactive assignee is rejected before creating a profile", async () => {
     assigned_team_member_id: "00000000-0000-4000-8000-000000000002"
   } }), /active team member/);
   assert.equal(wrote, false);
+});
+
+test("creating a saved creator then creating work uses separate profile storage and the atomic work RPC", async () => {
+  const profileId = "00000000-0000-4000-8000-000000000020";
+  const workId = "00000000-0000-4000-8000-000000000021";
+  let insertedProfile;
+  let rpcCall;
+  const db = {
+    from(table) {
+      assert.equal(table, "creator_profiles");
+      return {
+        select() { return this; },
+        eq() { return this; },
+        async maybeSingle() { return { data: null, error: null }; },
+        insert(payload) { insertedProfile = payload; return this; },
+        async single() { return { data: { id: profileId, ...insertedProfile }, error: null }; }
+      };
+    },
+    async rpc(name, params) {
+      rpcCall = { name, params };
+      return { data: { id: workId, creator_profile_id: params.p_creator_profile_id, title: params.p_title, work_status: "not_started" }, error: null };
+    }
+  };
+  const profile = await createCreatorProfile(db, { name: "Zara Creator", instagram_username: "zara_creator", creator_team: "SOCIAL", followers_count: 1000 });
+  const work = await createCreatorWork(db, profile.id, { title: "Diwali Campaign", brief: "One short-form video" });
+  assert.equal(insertedProfile.name, "Zara Creator");
+  assert.equal(profile.relationship_status, "not_worked_yet");
+  assert.deepEqual(rpcCall, { name: "create_creator_work", params: { p_creator_profile_id: profileId, p_title: "Diwali Campaign", p_brief: "One short-form video" } });
+  assert.equal(work.id, workId);
+});
+
+test("Founder quote approval waits for the team response instead of marking the creator accepted", async () => {
+  const workId = "00000000-0000-4000-8000-000000000010";
+  const legacyId = "00000000-0000-4000-8000-000000000011";
+  const actorId = "00000000-0000-4000-8000-000000000012";
+  const updates = [];
+  const work = {
+    id: workId, legacy_influencer_id: legacyId, founder_decision: "pending",
+    founder_decision_type: "initial_quote", team_counter_price: null
+  };
+  const creator = { id: legacyId, quotation: "12000", negotiated_rate: null };
+  const db = {
+    from(table) {
+      let payload = null;
+      return {
+        select() { return this; },
+        eq() { return this; },
+        update(value) { payload = value; updates.push({ table, payload }); return this; },
+        async maybeSingle() {
+          if (payload) return { data: { id: table === "creator_works" ? workId : legacyId }, error: null };
+          return { data: table === "creator_works" ? work : creator, error: null };
+        }
+      };
+    }
+  };
+
+  const saved = await decideCreatorWork(db, workId, { action: "renegotiate", price: "9000" }, actorId);
+  assert.equal(saved.founder_decision, "approved");
+  assert.equal(saved.team_response_status, "pending");
+  const legacyUpdate = updates.find(update => update.table === "influencers").payload;
+  assert.equal(legacyUpdate.quotation_status, "negotiating");
+  assert.equal(legacyUpdate.accepted_quotation_price, undefined);
+  assert.equal(legacyUpdate.negotiation_completed, undefined);
+});
+
+test("team counter returns to Founder and accepting it closes Negotiation", async () => {
+  const workId = "00000000-0000-4000-8000-000000000030";
+  const legacyId = "00000000-0000-4000-8000-000000000031";
+  const actorId = "00000000-0000-4000-8000-000000000032";
+  let work = { id: workId, legacy_influencer_id: legacyId, founder_decision: "approved", founder_offer_price: "10000", team_response_status: "pending" };
+  const updates = [];
+  const responseDb = {
+    from(table) {
+      let payload = null;
+      return {
+        select() { return this; }, eq() { return this; },
+        update(value) { payload = value; updates.push({ table, payload }); return this; },
+        async maybeSingle() {
+          if (!payload) return { data: work, error: null };
+          work = { ...work, ...payload };
+          return { data: { id: workId }, error: null };
+        }
+      };
+    }
+  };
+  const counter = await respondToCreatorWorkOffer(responseDb, workId, { action: "renegotiate", price: "9500", note: "Creator needs this rate" }, actorId);
+  assert.equal(counter.founder_decision, "pending");
+  assert.equal(work.founder_decision_type, "team_counter");
+  assert.equal(work.team_response_status, "countered");
+  assert.equal(work.team_counter_price, "9500");
+
+  const legacyUpdates = [];
+  const decisionDb = {
+    from(table) {
+      let payload = null;
+      return {
+        select() { return this; }, eq() { return this; },
+        update(value) { payload = value; legacyUpdates.push({ table, payload }); return this; },
+        async maybeSingle() {
+          if (!payload) return { data: table === "creator_works" ? work : { id: legacyId, quotation: "12000", negotiated_rate: "9500" }, error: null };
+          work = { ...work, ...payload };
+          return { data: { id: table === "creator_works" ? workId : legacyId }, error: null };
+        }
+      };
+    }
+  };
+  const accepted = await decideCreatorWork(decisionDb, workId, { action: "accept" }, actorId);
+  assert.equal(accepted.team_response_status, "accepted");
+  assert.equal(work.team_response_status, "accepted");
+  const acceptedLegacy = legacyUpdates.find(update => update.table === "influencers").payload;
+  assert.equal(acceptedLegacy.negotiation_completed, true);
+  assert.equal(acceptedLegacy.accepted_quotation_price, "9500");
 });
 
 test("saving a founder counter-offer also updates its required next follow-up date", async () => {

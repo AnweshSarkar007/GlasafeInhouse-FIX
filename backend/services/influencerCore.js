@@ -10,6 +10,7 @@ const APPROACH_CHANNELS = new Map([["whatsapp", "Whatsapp"], ["call", "Call"], [
 const CREATOR_WORKFLOW_NEGOTIATION_DECISIONS = new Set(["above_closing_rate", "awaiting_founder_confirmation", "team_accepted"]);
 const CREATOR_WORKFLOW_NEGOTIATION_ACTIONS = new Set(["execution", "send_request_to_anshul", "renegotiate", "founder_confirmation"]);
 const CREATOR_WORKFLOW_ROUND_STATUSES = new Set(["pending", "renegotiate", "accepted"]);
+const CREATOR_PROFILE_COLUMNS = "id, name, instagram_profile_url, instagram_username, contact_number, email, manager_contact_number, manager_email, city, content_categories, content_language, assigned_team_member_id, followers_count, highest_reel_views, audience_location, previously_worked, total_amount_spent, ads_running_currently, creator_team, relationship_status, created_at, updated_at";
 
 class CreatorError extends Error {
   constructor(message, status = 400) {
@@ -119,13 +120,15 @@ function normalizeProfile(value) {
   if (assigned && !UUID.test(assigned)) throw new CreatorError("Invalid assigned team member");
   const followers = exactInteger(input.followers_count, "Followers count");
   if (followers === null) throw new CreatorError("Followers count is required");
+  const relationshipStatus = input.relationship_status ?? "previously_worked";
+  if (!["not_worked_yet", "currently_working", "previously_worked"].includes(relationshipStatus)) throw new CreatorError("Invalid creator relationship status");
   const profile = {
     name, instagram_username: username, instagram_profile_url: url,
     contact_number: text(input.contact_number, "Contact number", 40), email,
     manager_contact_number: text(input.manager_contact_number, "Manager contact number", 40), manager_email: managerEmail,
     city: text(input.city, "City", 120), content_categories: categories,
     content_language: text(input.content_language, "Content language", 120),
-    previously_worked: input.previously_worked, assigned_team_member_id: assigned,
+    previously_worked: input.previously_worked, relationship_status: relationshipStatus, assigned_team_member_id: assigned,
     followers_count: followers, highest_reel_views: exactInteger(input.highest_reel_views, "Highest reel views"),
     audience_location: text(input.audience_location, "Audience location", 250)
   };
@@ -467,6 +470,7 @@ function checkDb(result, context) {
   const error = result.error;
   if (error.code === "P0002") throw new CreatorError("Creator not found", 404);
   if (error.code === "23505") {
+    if (context === "createProfile") throw new CreatorError("This creator profile already exists. Open it from Creator Dashboard or create work for that creator.", 409);
     if (context === "create") throw new CreatorError("This Instagram username already exists. Apply allow_repeat_influencer_campaigns.sql.tmp in Supabase to save a new campaign for this creator.", 409);
     throw new CreatorError("This Instagram username already exists", 409);
   }
@@ -489,6 +493,9 @@ function checkDb(result, context) {
     }
     if (context === "workflowNegotiation") {
       throw new CreatorError("Creator workflow Negotiation storage is not ready. Apply the Negotiation columns Supabase SQL before saving.", 503);
+    }
+    if (["createProfile", "updateProfile", "listProfiles", "createWork", "listWorks"].includes(context)) {
+      throw new CreatorError("Creator workspace schema is incomplete. Confirm creator_profiles_and_works.sql and creator_founder_decision_workflow.sql are applied in Supabase.", 503);
     }
     throw new CreatorError("Creator storage is not ready. Apply the two-table Supabase SQL before saving.", 503);
   }
@@ -521,6 +528,430 @@ async function createCreator(db, body) {
     return { ...created, profile: { ...savedProfile, creator_team: corrected.data.creator_team || profile.creator_team } };
   }
   return created;
+}
+
+// New profile/work model. Legacy influencer endpoints remain available during
+// rollout; these functions are the only writers for the split tables.
+async function createCreatorProfile(db, body) {
+  const input = objectInput(body, "Profile");
+  const normalized = normalizeProfile({
+    ...input,
+    previously_worked: typeof input.previously_worked === "boolean" ? input.previously_worked : false,
+    relationship_status: input.relationship_status || "not_worked_yet"
+  });
+  const duplicate = checkDb(await db.from("creator_profiles").select("id").eq("instagram_username", normalized.instagram_username).maybeSingle(), "createProfile");
+  if (duplicate.data) throw new CreatorError("This creator profile already exists. Open it from Creator Dashboard or create work for that creator.", 409);
+  const profile = {
+    name: normalized.name,
+    instagram_profile_url: normalized.instagram_profile_url,
+    instagram_username: normalized.instagram_username,
+    contact_number: normalized.contact_number,
+    email: normalized.email,
+    manager_contact_number: normalized.manager_contact_number,
+    manager_email: normalized.manager_email,
+    city: normalized.city,
+    content_categories: normalized.content_categories,
+    content_language: normalized.content_language,
+    assigned_team_member_id: normalized.assigned_team_member_id,
+    followers_count: normalized.followers_count,
+    highest_reel_views: normalized.highest_reel_views,
+    audience_location: normalized.audience_location,
+    previously_worked: normalized.previously_worked,
+    relationship_status: normalized.relationship_status,
+    creator_team: normalized.creator_team || "SOCIAL",
+    updated_at: new Date().toISOString()
+  };
+  if (Object.hasOwn(normalized, "total_amount_spent")) {
+    profile.total_amount_spent = normalized.total_amount_spent;
+    profile.ads_running_currently = normalized.ads_running_currently;
+  }
+  if (profile.assigned_team_member_id) {
+    const assignee = checkDb(await db.from("employee_users").select("id")
+      .eq("id", profile.assigned_team_member_id).eq("is_active", true).maybeSingle(), "assignee");
+    if (!assignee.data) throw new CreatorError("Select an active team member");
+  }
+  const result = checkDb(await db.from("creator_profiles").insert(profile).select(CREATOR_PROFILE_COLUMNS).single(), "createProfile");
+  return result.data;
+}
+
+async function updateCreatorProfile(db, id, body) {
+  creatorId(id);
+  const input = objectInput(body, "Profile");
+  const normalized = normalizeProfile({
+    ...input,
+    previously_worked: typeof input.previously_worked === "boolean" ? input.previously_worked : false,
+    relationship_status: input.relationship_status || "not_worked_yet"
+  });
+  const duplicate = checkDb(await db.from("creator_profiles").select("id")
+    .eq("instagram_username", normalized.instagram_username).neq("id", id).maybeSingle(), "updateProfile");
+  if (duplicate.data) throw new CreatorError("Another creator profile already uses this Instagram username.", 409);
+  const profile = {
+    name: normalized.name,
+    instagram_profile_url: normalized.instagram_profile_url,
+    instagram_username: normalized.instagram_username,
+    contact_number: normalized.contact_number,
+    email: normalized.email,
+    manager_contact_number: normalized.manager_contact_number,
+    manager_email: normalized.manager_email,
+    city: normalized.city,
+    content_categories: normalized.content_categories,
+    content_language: normalized.content_language,
+    assigned_team_member_id: normalized.assigned_team_member_id,
+    followers_count: normalized.followers_count,
+    highest_reel_views: normalized.highest_reel_views,
+    audience_location: normalized.audience_location,
+    previously_worked: normalized.previously_worked,
+    relationship_status: normalized.relationship_status,
+    creator_team: normalized.creator_team || "SOCIAL",
+    updated_at: new Date().toISOString()
+  };
+  if (profile.assigned_team_member_id) {
+    const assignee = checkDb(await db.from("employee_users").select("id")
+      .eq("id", profile.assigned_team_member_id).eq("is_active", true).maybeSingle(), "assignee");
+    if (!assignee.data) throw new CreatorError("Select an active team member");
+  }
+  const result = checkDb(await db.from("creator_profiles").update(profile).eq("id", id).select("id").maybeSingle(), "updateProfile");
+  if (!result.data) throw new CreatorError("Creator not found", 404);
+  return { id, ...profile };
+}
+
+async function listCreatorProfiles(db, query = {}) {
+  const { offset, limit } = pageOptions(query);
+  const result = checkDb(await db.from("creator_profiles").select(CREATOR_PROFILE_COLUMNS, { count: "exact" })
+    .order("created_at", { ascending: false }).range(offset, offset + limit - 1), "listProfiles");
+  const profiles = result.data || [];
+  const ids = profiles.map(profile => profile.id);
+  if (query.summary === "1" || query.summary === "true") {
+    const summaryWorks = ids.length
+      ? checkDb(await db.from("creator_works").select("id, creator_profile_id, title, work_status, founder_decision, founder_decision_type, founder_offer_price, team_response_status, team_counter_price, work_data, created_at")
+        .in("creator_profile_id", ids).order("created_at", { ascending: false }), "listProfiles")
+      : { data: [] };
+    const worksByProfile = new Map();
+    for (const work of summaryWorks.data || []) {
+      if (!worksByProfile.has(work.creator_profile_id)) worksByProfile.set(work.creator_profile_id, []);
+      worksByProfile.get(work.creator_profile_id).push(work);
+    }
+    const data = profiles.map(profile => {
+      const works = worksByProfile.get(profile.id) || [];
+      const activeWorks = works.filter(work => !["payment_complete", "cancelled", "rejected"].includes(work.work_status));
+      const workSummaries = works.map(work => {
+        const data = work.work_data && typeof work.work_data === "object" ? work.work_data : {};
+        return {
+          id: work.id,
+          title: work.title,
+          work_status: work.work_status,
+          created_at: work.created_at,
+          founder_decision: work.founder_decision,
+          founder_decision_type: work.founder_decision_type,
+          founder_offer_price: work.founder_offer_price,
+          team_response_status: work.team_response_status,
+          team_counter_price: work.team_counter_price,
+          original_quote: data.quotation ?? data.first_quote ?? null,
+          negotiated_rate: data.accepted_quotation_price ?? data.negotiated_rate ?? null,
+          execution_date: data.execution_date ?? data.execution_saved_at ?? null,
+          payment_recorded: Boolean(data.payment_invoice_path)
+        };
+      });
+      return {
+        ...profile,
+        work_count: works.length,
+        works: workSummaries,
+        latest_work: workSummaries[0] || null,
+        latest_active_work: workSummaries.find(work => !["payment_complete", "cancelled", "rejected"].includes(work.work_status)) || null,
+        has_active_work: activeWorks.length > 0,
+        active_work_count: activeWorks.length
+      };
+    });
+    return {
+      data: await addCreatorAssigneeNames(db, data),
+      total: result.count || 0,
+      hasMore: offset + profiles.length < (result.count || 0)
+    };
+  }
+  const worksResult = ids.length
+    ? checkDb(await db.from("creator_works").select("id, creator_profile_id, title, work_status, founder_decision, founder_decision_type, founder_offer_price, team_response_status, team_counter_price, legacy_influencer_id, work_data, created_at, updated_at")
+      .in("creator_profile_id", ids).order("created_at", { ascending: false }), "listProfiles")
+    : { data: [] };
+  const legacyIds = (worksResult.data || []).map(work => work.legacy_influencer_id).filter(Boolean);
+  const legacyResult = legacyIds.length
+    ? checkDb(await db.from("influencers").select("*").in("id", legacyIds), "listProfiles")
+    : { data: [] };
+  const legacyById = new Map((legacyResult.data || []).map(row => [row.id, row]));
+  const worksByProfile = new Map();
+  for (const storedWork of worksResult.data || []) {
+    const legacy = legacyById.get(storedWork.legacy_influencer_id);
+    const work = legacy ? {
+      ...storedWork,
+      work_data: legacy,
+      work_status: legacy.quotation_status === "declined" ? "rejected"
+        : legacy.payment_invoice_path ? "payment_complete"
+          : legacy.execution_saved_at ? "execution_complete"
+          : legacy.negotiation_completed ? "negotiation_complete"
+            : legacy.approach_completed ? "approach_complete" : "not_started"
+    } : storedWork;
+    if (!worksByProfile.has(work.creator_profile_id)) worksByProfile.set(work.creator_profile_id, []);
+    worksByProfile.get(work.creator_profile_id).push(work);
+  }
+  return {
+    data: await addCreatorAssigneeNames(db, profiles.map(profile => {
+      const works = worksByProfile.get(profile.id) || [];
+      const hasActiveWork = works.some(work => !["payment_complete", "cancelled", "rejected"].includes(work.work_status));
+      const activeWorkCount = works.filter(work => !["payment_complete", "cancelled", "rejected"].includes(work.work_status)).length;
+      return { ...profile, works, latest_work: works[0] || null, has_active_work: hasActiveWork, active_work_count: activeWorkCount };
+    })),
+    total: result.count || 0,
+    hasMore: offset + profiles.length < (result.count || 0)
+  };
+}
+
+async function getCreatorProfile(db, id) {
+  creatorId(id);
+  const result = checkDb(await db.from("creator_profiles").select(CREATOR_PROFILE_COLUMNS).eq("id", id).maybeSingle(), "listProfiles");
+  if (!result.data) throw new CreatorError("Creator not found", 404);
+  return (await addCreatorAssigneeNames(db, [result.data]))[0];
+}
+
+async function createCreatorWork(db, profileId, body) {
+  creatorId(profileId);
+  const input = objectInput(body, "Work");
+  const title = text(input.title, "Work title", 160, true);
+  const brief = text(input.brief, "Work brief", 4000);
+  // The RPC creates a compatibility campaign row, links it to creator_works,
+  // and updates relationship status in one transaction.
+  const result = checkDb(await db.rpc("create_creator_work", {
+    p_creator_profile_id: profileId,
+    p_title: title,
+    p_brief: brief
+  }), "createWork");
+  return result.data;
+}
+
+async function listCreatorWorks(db, profileId) {
+  creatorId(profileId);
+  const result = checkDb(await db.from("creator_works").select("*")
+    .eq("creator_profile_id", profileId).order("created_at", { ascending: false }), "listWorks");
+  const works = result.data || [];
+  const legacyIds = works.map(work => work.legacy_influencer_id).filter(Boolean);
+  if (!legacyIds.length) return works;
+  const legacyResult = checkDb(await db.from("influencers").select("*").in("id", legacyIds), "listWorks");
+  const legacyById = new Map((legacyResult.data || []).map(row => [row.id, row]));
+  return works.map(work => {
+    const legacy = legacyById.get(work.legacy_influencer_id);
+    if (!legacy) return work;
+    const status = legacy.quotation_status === "declined" ? "rejected"
+      : legacy.payment_invoice_path ? "payment_complete"
+        : legacy.execution_saved_at ? "execution_complete"
+          : legacy.negotiation_completed ? "negotiation_complete"
+            : legacy.approach_completed ? "approach_complete" : "not_started";
+    return { ...work, work_data: legacy, work_status: status };
+  });
+}
+
+async function listCreatorWorkDirectory(db, query = {}) {
+  const { offset, limit } = pageOptions(query);
+  const includeDetails = ["1", "true"].includes(String(query.includeDetails || "").toLowerCase());
+  const result = checkDb(await db.from("creator_works")
+    .select("id, creator_profile_id, title, work_status, founder_decision, founder_decision_type, founder_offer_price, founder_decision_note, team_response_status, team_counter_price, team_response_note, legacy_influencer_id, created_at, updated_at", { count: "exact" })
+    .order("created_at", { ascending: false }).range(offset, offset + limit - 1), "listWorks");
+  const works = result.data || [];
+  const profileIds = [...new Set(works.map(work => work.creator_profile_id))];
+  const profilesResult = profileIds.length
+    ? checkDb(await db.from("creator_profiles").select(includeDetails ? "*" : "id, name, instagram_username, creator_team, assigned_team_member_id").in("id", profileIds), "listWorks")
+    : { data: [] };
+  const assignedProfiles = await addCreatorAssigneeNames(db, profilesResult.data || []);
+  const profilesById = new Map(assignedProfiles.map(profile => [profile.id, profile]));
+  const legacyIds = includeDetails ? works.map(work => work.legacy_influencer_id).filter(Boolean) : [];
+  const legacyResult = legacyIds.length
+    ? checkDb(await db.from("influencers").select("*").in("id", legacyIds), "listWorks")
+    : { data: [] };
+  const legacyById = new Map((legacyResult.data || []).map(row => [row.id, row]));
+  return {
+    data: works.map(work => ({
+      ...work,
+      creator: profilesById.get(work.creator_profile_id) || null,
+      ...(includeDetails ? { work_data: legacyById.get(work.legacy_influencer_id) || work.work_data || {} } : {})
+    })),
+    total: result.count || 0,
+    hasMore: offset + works.length < (result.count || 0)
+  };
+}
+
+async function listCreatorFounderDecisionQueue(db) {
+  const result = checkDb(await db.from("creator_works")
+    .select("id, creator_profile_id, legacy_influencer_id, title, work_status, founder_decision, founder_decision_type, founder_offer_price, founder_decision_note, team_response_status, team_counter_price, created_at, updated_at")
+    .eq("founder_decision", "pending").order("updated_at", { ascending: false }), "listWorks");
+  const works = result.data || [];
+  const profileIds = [...new Set(works.map(work => work.creator_profile_id))];
+  const profilesResult = profileIds.length
+    ? checkDb(await db.from("creator_profiles").select("id, name, instagram_username, creator_team, assigned_team_member_id")
+      .in("id", profileIds), "listWorks")
+    : { data: [] };
+  const creators = await addCreatorAssigneeNames(db, profilesResult.data || []);
+  const creatorsById = new Map(creators.map(creator => [creator.id, creator]));
+  const legacyIds = works.map(work => work.legacy_influencer_id).filter(Boolean);
+  const legacyResult = legacyIds.length
+    ? checkDb(await db.from("influencers").select("id, first_quote, video_total, ad_rights_total, quotation, negotiated_rate, approach_remarks, approach_concept_idea, approach_concept_link, approach_script_link, approach_date, approached_via")
+      .in("id", legacyIds), "listWorks")
+    : { data: [] };
+  const legacyById = new Map((legacyResult.data || []).map(row => [row.id, row]));
+  return works.map(work => ({
+    ...work,
+    creator: creatorsById.get(work.creator_profile_id) || null,
+    quote: legacyById.get(work.legacy_influencer_id) || null,
+    team_counter_price: work.team_counter_price ?? legacyById.get(work.legacy_influencer_id)?.negotiated_rate ?? null
+  }));
+}
+
+async function decideCreatorWork(db, id, value, actorId) {
+  creatorId(id);
+  const input = objectInput(value, "Founder decision");
+  const action = text(input.action, "Founder action", 20, true)?.toLowerCase();
+  if (!["accept", "renegotiate", "reject"].includes(action)) throw new CreatorError("Choose accept, renegotiate, or reject");
+  const actor = actorId ? creatorId(actorId) : null;
+  const workResult = checkDb(await db.from("creator_works").select("*").eq("id", id).maybeSingle(), "listWorks");
+  const work = workResult.data;
+  if (!work) throw new CreatorError("Creator work not found", 404);
+  if (work.founder_decision !== "pending") throw new CreatorError("This work is no longer awaiting a Founder decision", 409);
+  const creator = work.legacy_influencer_id
+    ? checkDb(await db.from("influencers").select("id, quotation, negotiated_rate, negotiation_decision, quotation_status").eq("id", work.legacy_influencer_id).maybeSingle(), "workflowNegotiation").data
+    : null;
+  if (!creator) throw new CreatorError("Creator work details are not ready for Founder review", 409);
+  if (action === "reject") {
+    const reason = text(input.reason, "Rejection reason", 1000, true);
+    const now = new Date().toISOString();
+    const update = checkDb(await db.from("influencers").update({
+      quotation_status: "declined", quotation_status_updated_at: now, rejection_reason: reason,
+      rejected_at: now, rejected_by: actor, rejection_source: "founder",
+      negotiation_decision: "rejected", negotiation_next_action: null, negotiation_completed: false,
+      negotiation_saved_at: now, accepted_quotation_number: null, accepted_quotation_price: null, payment_available: false
+    }).eq("id", creator.id).select("id").maybeSingle(), "workflowNegotiation");
+    if (!update.data) throw new CreatorError("Creator not found", 404);
+    return { id, action, founder_decision: "rejected", reason };
+  }
+  const isCounter = work.founder_decision_type === "team_counter";
+  const amountInput = action === "accept" ? (isCounter ? work.team_counter_price ?? creator.negotiated_rate : creator.quotation) : input.price;
+  const price = quoteMoney(amountInput, "Founder-approved price");
+  if (price === null) throw new CreatorError("Enter a price before sending a counter-offer");
+  const now = new Date().toISOString();
+  if (action === "accept" && isCounter) {
+    const savedWork = checkDb(await db.from("creator_works").update({
+      founder_decision: "approved", founder_decision_by: actor, founder_decision_at: now,
+      founder_offer_price: price, founder_decision_note: text(input.note, "Decision note", 1000),
+      team_response_status: "accepted", team_response_at: now
+    }).eq("id", id).eq("founder_decision", "pending").select("id").maybeSingle(), "listWorks");
+    if (!savedWork.data) throw new CreatorError("This work was already handled by another user", 409);
+    checkDb(await db.from("influencers").update({
+      quotation_status: "accepted", quotation_status_updated_at: now,
+      accepted_quotation_price: price, accepted_quotation_number: 1,
+      negotiation_decision: "founder_confirmed", negotiation_next_action: "execution",
+      negotiation_completed: true, negotiation_saved_at: now, founder_confirmed_at: now,
+      founder_confirmed_by: actor, payment_available: false
+    }).eq("id", creator.id).select("id").maybeSingle(), "workflowNegotiation");
+    return { id, action, founder_decision: "approved", team_response_status: "accepted" };
+  }
+  const savedWork = checkDb(await db.from("creator_works").update({
+    founder_decision: "approved", founder_decision_by: actor, founder_decision_at: now,
+    founder_offer_price: price, founder_decision_note: text(input.note, "Decision note", 1000),
+    team_response_status: "pending", team_counter_price: null, team_response_note: null,
+    team_response_by: null, team_response_at: null
+  }).eq("id", id).eq("founder_decision", "pending").select("id").maybeSingle(), "listWorks");
+  if (!savedWork.data) throw new CreatorError("This work was already handled by another user", 409);
+  checkDb(await db.from("influencers").update({ quotation_status: "negotiating", quotation_status_updated_at: now })
+    .eq("id", creator.id).select("id").maybeSingle(), "quotation");
+  return { id, action, founder_decision: "approved", founder_offer_price: price, team_response_status: "pending" };
+}
+
+async function respondToCreatorWorkOffer(db, id, value, actorId) {
+  creatorId(id);
+  const input = objectInput(value, "Team response");
+  const action = text(input.action, "Team response", 20, true)?.toLowerCase();
+  if (!["accept", "renegotiate"].includes(action)) throw new CreatorError("Choose accept or renegotiate");
+  const actor = actorId ? creatorId(actorId) : null;
+  const workResult = checkDb(await db.from("creator_works").select("id, legacy_influencer_id, founder_decision, founder_offer_price, team_response_status").eq("id", id).maybeSingle(), "listWorks");
+  const work = workResult.data;
+  if (!work) throw new CreatorError("Creator work not found", 404);
+  if (work.founder_decision !== "approved" || work.team_response_status !== "pending") throw new CreatorError("This work is not awaiting a team response", 409);
+  if (!work.legacy_influencer_id) throw new CreatorError("Creator work details are not ready for a response", 409);
+  const note = text(input.note, "Response note", 1000);
+  const now = new Date().toISOString();
+  if (action === "renegotiate") {
+    const price = quoteMoney(input.price, "Creator counter-price");
+    if (price === null) throw new CreatorError("Enter the creator's counter-price");
+    const savedWork = checkDb(await db.from("creator_works").update({
+      founder_decision: "pending", founder_decision_type: "team_counter",
+      team_response_status: "countered", team_counter_price: price,
+      team_response_note: note, team_response_by: actor, team_response_at: now
+    }).eq("id", id).eq("team_response_status", "pending").select("id").maybeSingle(), "listWorks");
+    if (!savedWork.data) throw new CreatorError("This Founder offer was already answered", 409);
+    return { id, action, founder_decision: "pending", team_counter_price: price };
+  }
+  const savedWork = checkDb(await db.from("creator_works").update({
+    work_status: "negotiation_complete", founder_decision: "approved",
+    team_response_status: "accepted", team_response_note: note,
+    team_response_by: actor, team_response_at: now
+  }).eq("id", id).eq("team_response_status", "pending").select("id").maybeSingle(), "listWorks");
+  if (!savedWork.data) throw new CreatorError("This Founder offer was already answered", 409);
+  checkDb(await db.from("influencers").update({
+    quotation_status: "accepted", quotation_status_updated_at: now,
+    accepted_quotation_price: work.founder_offer_price, accepted_quotation_number: 1,
+    negotiation_decision: "founder_confirmed", negotiation_next_action: "execution",
+    negotiation_completed: true, negotiation_saved_at: now, founder_confirmed_at: now,
+    founder_confirmed_by: actor, payment_available: false
+  }).eq("id", work.legacy_influencer_id).select("id").maybeSingle(), "workflowNegotiation");
+  return { id, action, work_status: "negotiation_complete" };
+}
+
+async function getCreatorWork(db, id) {
+  creatorId(id);
+  const result = checkDb(await db.from("creator_works").select("*").eq("id", id).maybeSingle(), "listWorks");
+  if (!result.data) throw new CreatorError("Creator work not found", 404);
+  const work = result.data;
+  const creator = await getCreatorProfile(db, work.creator_profile_id);
+  if (!work.legacy_influencer_id) return { ...work, creator, work_data: work.work_data || {} };
+  const legacyResult = checkDb(await db.from("influencers").select("*").eq("id", work.legacy_influencer_id).maybeSingle(), "listWorks");
+  const legacy = legacyResult.data;
+  if (!legacy) return { ...work, creator, work_data: work.work_data || {} };
+  const status = legacy.quotation_status === "declined" ? "rejected"
+    : legacy.payment_invoice_path ? "payment_complete"
+      : legacy.execution_saved_at ? "execution_complete"
+        : legacy.negotiation_completed ? "negotiation_complete"
+          : legacy.approach_completed ? "approach_complete" : "not_started";
+  return { ...work, creator, work_data: legacy, work_status: status };
+}
+
+async function listCreatorProfileFollowups(db, profileId, query = {}) {
+  creatorId(profileId);
+  const { offset, limit } = pageOptions(query);
+  const result = checkDb(await db.from("influencer_followups").select("*", { count: "exact" })
+    .eq("creator_profile_id", profileId).order("created_at", { ascending: false })
+    .range(offset, offset + limit - 1), "listWorks");
+  const data = (result.data || []).map(row => ({ ...row, quoted_price: row.quoted_price == null ? null : String(row.quoted_price) }));
+  return { data, total: result.count || 0, hasMore: offset + data.length < (result.count || 0) };
+}
+
+async function addCreatorProfileFollowup(db, profileId, value) {
+  creatorId(profileId);
+  const followup = normalizeFollowup(value);
+  if (!followup) throw new CreatorError("Follow-up details are required");
+  const profile = checkDb(await db.from("creator_profiles").select("id").eq("id", profileId).maybeSingle(), "followup");
+  if (!profile.data) throw new CreatorError("Creator not found", 404);
+  const priceHistory = followup.quoted_price === null ? [] : [{
+    party: "Creator", amount: followup.quoted_price, at: followup.contacted_at || new Date().toISOString()
+  }];
+  const result = checkDb(await db.from("influencer_followups").insert({
+    creator_profile_id: profileId, ...followup, price_history: priceHistory
+  }).select("id, creator_profile_id, created_at").single(), "followup");
+  return { ...followup, ...result.data };
+}
+
+async function deleteCreatorProfileFollowup(db, profileId, followupIdValue) {
+  creatorId(profileId);
+  const followupId = creatorId(followupIdValue);
+  const result = checkDb(await db.from("influencer_followups").delete()
+    .eq("id", followupId).eq("creator_profile_id", profileId)
+    .select("id, creator_profile_id").maybeSingle(), "followup");
+  if (!result.data) throw new CreatorError("Follow-up not found", 404);
+  return result.data;
 }
 
 async function listCreators(db, query = {}) {
@@ -611,6 +1042,15 @@ function creatorHistoryVideoAmount(firstQuote) {
   return hasAmount ? total : null;
 }
 
+function creatorHistoryNegotiatedAmount(record) {
+  for (const value of [record.accepted_quotation_price, record.negotiated_rate, record.quotation]) {
+    if (value === null || value === undefined || String(value).trim() === "") continue;
+    const amount = Number(value);
+    if (Number.isFinite(amount) && amount >= 0) return amount;
+  }
+  return null;
+}
+
 async function getCreatorHistory(db, username) {
   const normalized = typeof username === "string" ? username.trim().replace(/^@/, "").toLowerCase() : "";
   if (!/^[a-z0-9._]{1,30}$/.test(normalized)) throw new CreatorError("Invalid Instagram username");
@@ -624,11 +1064,12 @@ async function getCreatorHistory(db, username) {
     const quotedVideoAmount = creatorHistoryVideoAmount(record.first_quote);
     const paidVideoAmount = paid ? (quotedVideoAmount ?? Number(record.accepted_quotation_price ?? record.quotation ?? 0)) : 0;
     const paidAdRightsAmount = paid ? paymentAdRightsTotal(record.payment_ad_rights) : 0;
+    const negotiatedAmount = creatorHistoryNegotiatedAmount(record);
     const recordedSpend = Number(record.total_amount_spent);
     const hasRecordedSpend = record.total_amount_spent !== null && record.total_amount_spent !== undefined && String(record.total_amount_spent).trim() !== "" && Number.isFinite(recordedSpend);
-    const paidTotalAmount = paid
-      ? (hasRecordedSpend ? recordedSpend : paidVideoAmount + paidAdRightsAmount)
-      : 0;
+    const paidTotalAmount = negotiatedAmount !== null
+      ? negotiatedAmount + (paid ? paidAdRightsAmount : 0)
+      : (paid ? (hasRecordedSpend ? recordedSpend : paidVideoAmount + paidAdRightsAmount) : 0);
     return {
       ...record,
       paid,
@@ -642,7 +1083,7 @@ async function getCreatorHistory(db, username) {
   const totalPaidVideoCount = paidRecords.reduce((total, record) => total + record.paid_video_count, 0);
   const totalPaidVideoAmount = paidRecords.reduce((total, record) => total + Number(record.paid_video_amount), 0);
   const totalPaidAdRightsAmount = paidRecords.reduce((total, record) => total + Number(record.paid_ad_rights_amount), 0);
-  const totalPaidAmount = paidRecords.reduce((total, record) => total + Number(record.paid_total_amount), 0);
+  const totalPaidAmount = records.reduce((total, record) => total + Number(record.paid_total_amount), 0);
   return {
     instagram_username: normalized,
     total_records: records.length,
@@ -664,10 +1105,13 @@ async function updateCreator(db, id, body) {
   }
   const profile = normalizeProfile(profileInput);
   const current = checkDb(await db.from("influencers")
-    .select("id, assigned_team_member_id")
+    .select("id, assigned_team_member_id, relationship_status")
     .eq("id", id)
     .maybeSingle(), "update");
   if (!current.data) throw new CreatorError("Creator not found", 404);
+  if (!Object.hasOwn(profileInput, "relationship_status")) {
+    profile.relationship_status = current.data.relationship_status || "previously_worked";
+  }
   const assignmentChanged = (current.data.assigned_team_member_id || null) !== (profile.assigned_team_member_id || null);
   if (assignmentChanged && profile.assigned_team_member_id) {
     const assignee = checkDb(await db.from("employee_users").select("id")
@@ -715,6 +1159,13 @@ async function updateCreatorWorkflowNegotiation(db, id, value) {
     .eq("id", creatorIdValue)
     .maybeSingle(), "workflowNegotiation");
   if (!current.data) throw new CreatorError("Creator not found", 404);
+  const linkedWork = checkDb(await db.from("creator_works")
+    .select("founder_decision, founder_decision_type, team_response_status")
+    .eq("legacy_influencer_id", creatorIdValue).maybeSingle(), "workflowNegotiation").data;
+  if (linkedWork && ["initial_quote", "team_counter"].includes(linkedWork.founder_decision_type) &&
+      (linkedWork.founder_decision === "pending" || linkedWork.team_response_status === "pending")) {
+    throw new CreatorError("Complete Founder review and record the creator response from Work List before using Negotiation", 409);
+  }
   const payload = normalizeCreatorWorkflowNegotiation(value, current.data.quotation);
   const result = checkDb(await db.from("influencers")
     .update(payload)
@@ -725,7 +1176,7 @@ async function updateCreatorWorkflowNegotiation(db, id, value) {
   return result.data;
 }
 
-async function confirmCreatorWorkflowNegotiation(db, id) {
+async function confirmCreatorWorkflowNegotiation(db, id, confirmedBy = null) {
   const creatorIdValue = creatorId(id);
   const current = checkDb(await db.from("influencers")
     .select("id, quotation, negotiated_rate, negotiation_decision, negotiation_next_action, negotiation_rounds, accepted_quotation_number, accepted_quotation_price")
@@ -750,19 +1201,21 @@ async function confirmCreatorWorkflowNegotiation(db, id) {
     throw new CreatorError("The pending quotation is invalid and cannot be confirmed");
   }
   const confirmedAt = new Date().toISOString();
+  const actorId = confirmedBy ? creatorId(confirmedBy) : null;
   const payload = {
     negotiation_decision: "founder_confirmed",
     negotiation_next_action: "execution",
     negotiation_completed: true,
     negotiation_saved_at: confirmedAt,
     founder_confirmed_at: confirmedAt,
+    founder_confirmed_by: actorId,
     payment_available: false,
     ...(isAnshulRequest ? { accepted_quotation_number: acceptedNumber, accepted_quotation_price: acceptedPrice } : {})
   };
   const result = checkDb(await db.from("influencers")
     .update(payload)
     .eq("id", creatorIdValue)
-    .select("id, negotiated_rate, negotiation_decision, negotiation_next_action, negotiation_rounds, accepted_quotation_number, accepted_quotation_price, negotiation_completed, negotiation_saved_at, founder_confirmed_at, payment_available")
+    .select("id, negotiated_rate, negotiation_decision, negotiation_next_action, negotiation_rounds, accepted_quotation_number, accepted_quotation_price, negotiation_completed, negotiation_saved_at, founder_confirmed_at, founder_confirmed_by, payment_available")
     .maybeSingle(), "workflowNegotiation");
   if (!result.data) throw new CreatorError("Creator not found", 404);
   return result.data;
@@ -1059,10 +1512,9 @@ async function getCreatorApproachCommunicationFilePath(db, id, fileId) {
 }
 
 async function getFounderApprovalCount(db) {
-  const result = checkDb(await db.from("influencers")
-    .select("id", { count: "exact", head: true })
-    .or("negotiation_decision.eq.awaiting_founder_confirmation,and(negotiation_decision.eq.above_closing_rate,negotiation_next_action.eq.send_request_to_anshul)"), "founder approval count");
-  return Number(result.count || 0);
+  const firstQuotes = checkDb(await db.from("creator_works")
+    .select("id", { count: "exact", head: true }).eq("founder_decision", "pending"), "founder approval count");
+  return Number(firstQuotes.count || 0);
 }
 
 async function deleteCreator(db, id) {
@@ -1322,4 +1774,4 @@ async function deleteFollowup(db, creatorIdValue, followupIdValue) {
   return result.data;
 }
 
-module.exports = { prepareAdRightsInvoices, getCreatorAdRightsInvoice, CreatorError, normalizeProfile, normalizeFollowup, normalizeApproach, normalizeApproachCommunicationFiles, normalizeCreatorWorkflowNegotiation, normalizeCreatorExecution, normalizeCreatorPayment, normalizePaymentAdRights, normalizeAcceptedDetails, createCreator, listCreators, listDispatchProducts, getCreator, findCreatorByInstagramUsername, getCreatorHistory, updateCreator, updateCreatorApproach, updateCreatorWorkflowNegotiation, confirmCreatorWorkflowNegotiation, rejectCreatorWorkflowNegotiation, updateCreatorExecution, updateCreatorPayment, getCreatorPaymentDocumentPath, getCreatorExecutionContractPath, getCreatorApproachCommunicationFilePath, getFounderApprovalCount, deleteCreator, getCreatorMetrics, updateCreatorMetrics, acceptedDetailsAvailable, updateAcceptedCreatorDetails, quotationStatusAvailable, updateCreatorQuotationStatus, founderPriceAvailable, teamNegotiationAvailable, updateFollowupFounderPrice, listTeamNegotiations, respondToFounderOffer, listFollowups, addFollowup, deleteFollowup };
+module.exports = { prepareAdRightsInvoices, getCreatorAdRightsInvoice, CreatorError, normalizeProfile, normalizeFollowup, normalizeApproach, normalizeApproachCommunicationFiles, normalizeCreatorWorkflowNegotiation, normalizeCreatorExecution, normalizeCreatorPayment, normalizePaymentAdRights, normalizeAcceptedDetails, createCreator, createCreatorProfile, updateCreatorProfile, listCreatorProfiles, getCreatorProfile, createCreatorWork, listCreatorWorks, listCreatorWorkDirectory, listCreatorFounderDecisionQueue, decideCreatorWork, respondToCreatorWorkOffer, getCreatorWork, listCreatorProfileFollowups, addCreatorProfileFollowup, deleteCreatorProfileFollowup, listCreators, listDispatchProducts, getCreator, findCreatorByInstagramUsername, getCreatorHistory, updateCreator, updateCreatorApproach, updateCreatorWorkflowNegotiation, confirmCreatorWorkflowNegotiation, rejectCreatorWorkflowNegotiation, updateCreatorExecution, updateCreatorPayment, getCreatorPaymentDocumentPath, getCreatorExecutionContractPath, getCreatorApproachCommunicationFilePath, getFounderApprovalCount, deleteCreator, getCreatorMetrics, updateCreatorMetrics, acceptedDetailsAvailable, updateAcceptedCreatorDetails, quotationStatusAvailable, updateCreatorQuotationStatus, founderPriceAvailable, teamNegotiationAvailable, updateFollowupFounderPrice, listTeamNegotiations, respondToFounderOffer, listFollowups, addFollowup, deleteFollowup };

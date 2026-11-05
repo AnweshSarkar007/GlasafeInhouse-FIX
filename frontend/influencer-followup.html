@@ -87,6 +87,7 @@
     .creator-notice { margin-top: 17px; padding: 13px 16px; border: 1px solid #e9d9e5; border-radius: 12px; color: #67445b; background: #fcf4f9; font-size: 13px; line-height: 1.5; }
     .creator-dialog { width: min(850px, calc(100vw - 24px)); max-height: min(92vh, 1000px); margin: auto; padding: 0; border: none; border-radius: 19px; background: #fff; color: #252238; box-shadow: 0 26px 80px rgba(22, 17, 39, .3); }
     .creator-dialog::backdrop { background: rgba(19, 17, 34, .66); }
+    .creator-profile-panel { width: 100%; max-height: none; margin: 0 0 18px; border: 1px solid var(--creator-border); border-radius: 14px; box-shadow: 0 8px 24px rgba(24, 24, 27, .06); overflow: visible; }
     .creator-dialog-head { position: sticky; top: 0; z-index: 2; display: flex; justify-content: space-between; align-items: flex-start; gap: 20px; padding: 24px 30px 18px; border-bottom: 1px solid #eeebf0; background: #fff; }
     .creator-dialog-head h2 { margin: 0 0 6px; font-size: 23px; }
     .creator-dialog-head p { margin: 0; font-size: 13px; color: #777486; }
@@ -99,6 +100,9 @@
     .creator-workflow-arrow:hover:not(:disabled) { color: #27272a; transform: scale(1.06); }
     .creator-workflow-arrow:focus-visible { outline: 3px solid #d8b4fe; outline-offset: 2px; }
     .creator-workflow-arrow:disabled { opacity: .2; cursor: not-allowed; }
+    #creatorDirectoryTab, #acceptedDealsBtn, #creatorListPanel, #acceptedDealsPanel { display: none !important; }
+    .creator-workflow-history-row { display: flex; flex-wrap: wrap; align-items: center; gap: 8px; padding: 10px 0; border-bottom: 1px solid var(--creator-border); }
+    .creator-workflow-history-row > strong { flex: 1 1 220px; }
     .creator-form { padding: 8px 30px 28px; }
     .creator-section { padding: 20px 0 24px; border-bottom: 1px solid #eeebf0; }
     .creator-section:last-of-type { border-bottom: none; }
@@ -270,6 +274,9 @@
     .creator-table-sub { display: block; margin-top: 3px; color: #737183; font-size: 12px; }
     .creator-table-actions { display: flex; align-items: center; flex-wrap: nowrap; gap: 6px; min-width: 128px; }
     .creator-table--list .creator-table-actions { min-width: 0; flex-wrap: wrap; }
+    #newCreatorDashboardPanel .creator-table-actions { min-width: 0; max-width: 100%; }
+    #newCreatorDashboardPanel .founder-decision-actions { display: flex; flex-wrap: nowrap; align-items: center; gap: 6px; width: max-content; }
+    #newCreatorDashboardPanel .founder-decision-actions .creator-button { flex: 0 0 auto; min-width: 0; min-height: 32px; padding: 6px 8px; font-size: 12px; white-space: nowrap; }
     .creator-table-instagram-link { color: #604770; font-weight: 800; text-decoration: underline; text-underline-offset: 2px; }
     .creator-table-instagram-link:hover { color: #7a2e91; }
     .creator-contact-wrap { position: relative; display: inline-flex; }
@@ -514,6 +521,35 @@
     .creator-list-summary-table th { font-size: 14px; }
     .creator-list-summary-table td { font-size: 14px; }
     .creator-table td { color: #27272a; font-size: 12px; }
+    .creator-table.creator-dashboard-table, .creator-table.creator-profiles-table { min-width: 1150px !important; }
+    .creator-table.creator-dashboard-table th:first-child, .creator-table.creator-dashboard-table td:first-child { width: 40% !important; min-width: 300px; text-align: left; }
+    .creator-table.creator-dashboard-table th:nth-child(2), .creator-table.creator-dashboard-table td:nth-child(2) { width: 20% !important; text-align: left; }
+    .creator-table.creator-dashboard-table th:nth-child(3), .creator-table.creator-dashboard-table td:nth-child(3) { width: 40% !important; text-align: left; }
+    .creator-table.creator-profiles-table th:first-child, .creator-table.creator-profiles-table td:first-child { width: 18% !important; min-width: 190px; text-align: left; }
+    .creator-table.creator-profiles-table th:nth-child(2), .creator-table.creator-profiles-table td:nth-child(2) { width: 18% !important; }
+    .creator-table.creator-profiles-table th:nth-child(3), .creator-table.creator-profiles-table td:nth-child(3) { width: 14% !important; }
+    .creator-table.creator-profiles-table th:nth-child(4), .creator-table.creator-profiles-table td:nth-child(4) { width: 12% !important; }
+    .creator-table.creator-profiles-table th:nth-child(5), .creator-table.creator-profiles-table td:nth-child(5) { width: 16% !important; }
+    .creator-table.creator-profiles-table th:nth-child(6), .creator-table.creator-profiles-table td:nth-child(6) { width: 7% !important; }
+    .creator-table.creator-profiles-table th:nth-child(7), .creator-table.creator-profiles-table td:nth-child(7) { width: 15% !important; }
+    .creator-table.creator-work-directory-table { min-width: 1200px !important; }
+    #newCreatorDashboardPanel .creator-table.creator-work-directory-table { min-width: 1600px !important; }
+    .creator-table.creator-work-directory-table th:first-child, .creator-table.creator-work-directory-table td:first-child { width: 12% !important; min-width: 130px; text-align: left; }
+    .creator-table.creator-work-directory-table th:nth-child(2), .creator-table.creator-work-directory-table td:nth-child(2) { width: 17% !important; }
+    .creator-table.creator-work-directory-table th:nth-child(3), .creator-table.creator-work-directory-table td:nth-child(3) { width: 23% !important; }
+    .creator-table.creator-work-directory-table th:nth-child(4), .creator-table.creator-work-directory-table td:nth-child(4) { width: 14% !important; }
+    .creator-table.creator-work-directory-table th:nth-child(5), .creator-table.creator-work-directory-table td:nth-child(5) { width: 17% !important; }
+    .creator-table.creator-work-directory-table th:nth-child(6), .creator-table.creator-work-directory-table td:nth-child(6) { width: 17% !important; }
+    #newCreatorDashboardPanel .creator-table.creator-work-directory-table th:nth-child(1), #newCreatorDashboardPanel .creator-table.creator-work-directory-table td:nth-child(1) { width: 12% !important; }
+    #newCreatorDashboardPanel .creator-table.creator-work-directory-table th:nth-child(2), #newCreatorDashboardPanel .creator-table.creator-work-directory-table td:nth-child(2) { width: 15% !important; }
+    #newCreatorDashboardPanel .creator-table.creator-work-directory-table th:nth-child(3), #newCreatorDashboardPanel .creator-table.creator-work-directory-table td:nth-child(3) { width: 20% !important; }
+    #newCreatorDashboardPanel .creator-table.creator-work-directory-table th:nth-child(4), #newCreatorDashboardPanel .creator-table.creator-work-directory-table td:nth-child(4) { width: 13% !important; }
+    #newCreatorDashboardPanel .creator-table.creator-work-directory-table th:nth-child(5), #newCreatorDashboardPanel .creator-table.creator-work-directory-table td:nth-child(5) { width: 15% !important; }
+    #newCreatorDashboardPanel .creator-table.creator-work-directory-table th:nth-child(6), #newCreatorDashboardPanel .creator-table.creator-work-directory-table td:nth-child(6) { width: 25% !important; }
+    .creator-dashboard-name { display: block; color: var(--creator-foreground); font-size: 13px; line-height: 1.4; overflow-wrap: normal; }
+    .creator-dashboard-current-status { display: block; color: var(--creator-foreground); font-size: 13px; font-weight: 750; line-height: 1.4; }
+    .creator-dashboard-substatus { display: block; margin-top: 3px; color: var(--creator-muted); font-size: 11px; line-height: 1.4; text-transform: capitalize; }
+    .creator-table.creator-dashboard-table .creator-profile-history-link, .creator-table.creator-profiles-table .creator-profile-history-link { max-width: 100%; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
     .creator-table.creator-list-summary-table th,
     .creator-table.creator-list-summary-table td { font-size: 14px; }
     .creator-table tbody tr:not(.creator-table-detail):hover { background: #fafafa; }
@@ -654,16 +690,22 @@
     .creator-page { max-width: none; width: 100%; }
     .creator-hero { display: block; min-height: 0; padding: 24px 42px 20px; }
     .creator-hero__copy { min-width: 0; }
-    .creator-hero__actions { display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: 10px; width: 100%; margin-top: 18px; }
+    .creator-hero__actions { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 10px; width: 100%; margin-top: 18px; }
     .creator-hero__actions--without-ongoing { grid-template-columns: repeat(2, minmax(0, 1fr)); }
     .creator-hero__directory-button, .creator-hero__action-button { position: static; width: 100%; min-height: 42px; padding: 9px 13px; border: 1px solid var(--creator-border-strong); border-radius: 8px; background: #fff; color: var(--creator-foreground); box-shadow: 0 1px 2px rgba(24, 24, 27, .06); cursor: pointer; font: inherit; font-size: 12px; font-weight: 750; text-align: center; }
     .creator-hero__directory-button { border-color: var(--creator-border-strong); background: #fff; color: var(--creator-foreground); }
     .creator-hero__directory-button:hover { border-color: #a1a1aa; background: var(--creator-accent-soft); color: var(--creator-foreground); }
     .creator-hero__directory-button[aria-expanded="true"], .creator-hero__directory-button[aria-expanded="true"]:hover { border-color: #27272a; background: #27272a; color: #fff; }
     .creator-hero__action-button:hover { border-color: #a1a1aa; background: var(--creator-accent-soft); }
-    #ongoingDealsBtn { position: relative; overflow: visible; }
-    #ongoingDealsBtn.creator-hero__action-button--founder-alert, #ongoingDealsBtn.creator-hero__action-button--founder-alert:hover, #ongoingDealsBtn.creator-hero__action-button--founder-alert[aria-expanded="true"], #ongoingDealsBtn.creator-hero__action-button--founder-alert[aria-expanded="true"]:hover { border-color: #dc2626; color: #991b1b; background: #fff5f5; box-shadow: 0 0 0 3px rgba(220, 38, 38, .16), 0 0 18px rgba(220, 38, 38, .42); animation: founder-approval-glow 1.6s ease-in-out infinite; }
+    .creator-hero__action-button--active { border-color: #27272a; background: #27272a; color: #fff; }
+    #ongoingDealsBtn { position: relative; overflow: visible; width: auto; min-width: 180px; }
+    .creator-hero__action-button.creator-hero__action-button--founder-alert, .creator-hero__action-button.creator-hero__action-button--founder-alert:hover { border-color: #dc2626; color: #991b1b; background: #fff5f5; box-shadow: 0 0 0 3px rgba(220, 38, 38, .16), 0 0 18px rgba(220, 38, 38, .42); animation: founder-approval-glow 1.6s ease-in-out infinite; }
     .founder-approval-count { position: absolute; z-index: 2; top: -9px; right: -9px; display: grid; min-width: 21px; height: 21px; place-items: center; padding: 0 5px; border: 2px solid #fff; border-radius: 999px; color: #fff; background: #dc2626; box-shadow: 0 2px 5px rgba(127, 29, 29, .32); font-size: 11px; font-weight: 800; line-height: 1; pointer-events: none; }
+    .founder-approval-dashboard-alert { display: flex; align-items: center; justify-content: space-between; gap: 16px; margin: 0 18px 16px; padding: 14px 16px; border: 1px solid #fecaca; border-radius: 12px; color: #7f1d1d; background: #fff5f5; }
+    .founder-approval-dashboard-alert[hidden] { display: none; }
+    .founder-approval-dashboard-alert p { margin: 0; font-weight: 700; }
+    .founder-approval-dashboard-alert button { flex: 0 0 auto; }
+    @media (max-width: 640px) { .founder-approval-dashboard-alert { align-items: stretch; flex-direction: column; } }
     @keyframes founder-approval-glow { 50% { box-shadow: 0 0 0 5px rgba(220, 38, 38, .10), 0 0 24px rgba(220, 38, 38, .58); } }
     @media (prefers-reduced-motion: reduce) { .creator-hero__action-button--founder-alert { animation: none; } }
     #ongoingDealsBtn[aria-expanded="true"] { border-color: #27272a; background: #27272a; color: #fff; box-shadow: 0 1px 2px rgba(24, 24, 27, .18); }
@@ -677,21 +719,18 @@
     .creator-list-panel-head p { margin: 0; color: var(--creator-muted); font-size: 12px; }
     .creator-list-panel-head-actions { display: flex; align-items: center; flex-wrap: wrap; justify-content: flex-end; gap: 10px; }
     .creator-list-panel-body { padding: 0 6px 12px; }
-    .creator-list-summary-table { min-width: 980px; }
-    .creator-list-summary-table th:nth-child(1), .creator-list-summary-table td:nth-child(1) { width: 15%; }
-    .creator-list-summary-table th:nth-child(2), .creator-list-summary-table td:nth-child(2) { width: 14%; }
-    .creator-list-summary-table th:nth-child(3), .creator-list-summary-table td:nth-child(3) { width: 13%; }
-    .creator-list-summary-table th:nth-child(4), .creator-list-summary-table td:nth-child(4) { width: 10%; }
-    .creator-list-summary-table th:nth-child(5), .creator-list-summary-table td:nth-child(5) { width: 10%; }
-    .creator-list-summary-table th:nth-child(6), .creator-list-summary-table td:nth-child(6) { width: 7%; }
-    .creator-list-summary-table th:nth-child(7), .creator-list-summary-table td:nth-child(7) { width: 8%; }
-    .creator-list-summary-table th:nth-child(8), .creator-list-summary-table td:nth-child(8) { width: 7%; }
-    .creator-list-summary-table th:nth-child(9), .creator-list-summary-table td:nth-child(9) { width: 7%; }
-    .creator-list-summary-table th:nth-child(10), .creator-list-summary-table td:nth-child(10) { width: 9%; white-space: nowrap; }
+    .creator-list-summary-table { min-width: 980px; table-layout: fixed; }
+    .creator-list-summary-table th:nth-child(1), .creator-list-summary-table td:nth-child(1) { width: 22%; }
+    .creator-list-summary-table th:nth-child(2), .creator-list-summary-table td:nth-child(2) { width: 20%; }
+    .creator-list-summary-table th:nth-child(3), .creator-list-summary-table td:nth-child(3) { width: 18%; }
+    .creator-list-summary-table th:nth-child(4), .creator-list-summary-table td:nth-child(4) { width: 17%; }
+    .creator-list-summary-table th:nth-child(5), .creator-list-summary-table td:nth-child(5) { width: 13%; }
+    .creator-list-summary-table th:nth-child(6), .creator-list-summary-table td:nth-child(6) { width: 10%; white-space: nowrap; }
     .creator-list-summary-table th, .creator-list-summary-table td { padding: 7px 5px; }
-    .creator-list-summary-table th:nth-child(9), .creator-list-summary-table td:nth-child(9),
-    .creator-list-summary-table th:nth-child(10), .creator-list-summary-table td:nth-child(10) { text-align: center; }
-    .creator-list-summary-table th:nth-child(10), .creator-list-summary-table td:nth-child(10) { border-left: 1px solid var(--creator-border); }
+    .creator-list-summary-table th:nth-child(4), .creator-list-summary-table td:nth-child(4),
+    .creator-list-summary-table th:nth-child(5), .creator-list-summary-table td:nth-child(5),
+    .creator-list-summary-table th:nth-child(6), .creator-list-summary-table td:nth-child(6) { text-align: center; }
+    .creator-list-summary-table th:nth-child(6), .creator-list-summary-table td:nth-child(6) { border-left: 1px solid var(--creator-border); }
     .creator-list-summary-name { color: var(--creator-foreground); font-weight: 800; text-decoration: none; }
     .creator-list-summary-name:hover { color: #6d28d9; text-decoration: underline; text-underline-offset: 2px; }
     .creator-list-summary-username { padding: 0; border: 0; background: none; color: #6d28d9; cursor: pointer; font: inherit; font-weight: 800; text-decoration: underline; text-underline-offset: 2px; }
@@ -704,6 +743,7 @@
     .creator-history-toggle:focus-visible { outline: 3px solid var(--creator-ring); outline-offset: 2px; border-radius: 3px; }
     .creator-history-dialog-body { display: grid; gap: 14px; padding: 20px 30px 30px; }
     .creator-history-summary { display: grid; grid-template-columns: repeat(5, minmax(0, 1fr)); gap: 8px; }
+    .creator-work-history-summary { grid-template-columns: repeat(4, minmax(0, 1fr)); }
     .creator-history-summary-card { min-width: 0; padding: 12px; border: 1px solid var(--creator-border); border-radius: 10px; background: #fafafa; }
     .creator-history-summary-card span { display: block; color: var(--creator-muted); font-size: 11px; line-height: 1.35; }
     .creator-history-summary-card strong { display: block; margin-top: 5px; color: var(--creator-foreground); font-size: 17px; overflow-wrap: anywhere; }
@@ -716,21 +756,43 @@
     .creator-history-table td { color: var(--creator-foreground); }
     .creator-history-table td.creator-history-muted { color: var(--creator-muted); }
     .creator-history-table td.creator-history-ad-rights { white-space: pre-line; }
-    .creator-workflow-status { position: relative; display: inline-flex; flex: 0 0 42px; align-items: center; justify-content: center; width: 42px; min-width: 42px; height: 42px; min-height: 42px; box-sizing: border-box; padding: 0; border: 3px solid #dc2626; border-radius: 50%; appearance: none; background: #fff; color: #dc2626; cursor: pointer; }
-    .creator-workflow-status::before, .creator-workflow-status::after { position: absolute; width: 23px; height: 5px; border-radius: 4px; background: currentColor; content: ""; }
-    .creator-workflow-status::before { transform: rotate(45deg); }
-    .creator-workflow-status::after { transform: rotate(-45deg); }
-    .creator-workflow-status[data-state="complete"] { border-color: #4cae16; color: #4cae16; }
-    .creator-workflow-status[data-state="complete"]::before { top: 9px; left: 11px; width: 10px; height: 20px; border-right: 5px solid currentColor; border-bottom: 5px solid currentColor; border-radius: 0; background: transparent; transform: rotate(45deg); }
-    .creator-workflow-status[data-state="complete"]::after { display: none; }
-    .creator-workflow-status:hover { background: #fff1f2; }
-    .creator-workflow-status:focus-visible { outline: 3px solid rgba(220, 38, 38, .22); outline-offset: 2px; }
-    .creator-workflow-status:disabled { opacity: 1; cursor: not-allowed; }
+    .creator-profile-history-link { display: inline-flex; margin-top: 3px; border: 0; padding: 0; background: transparent; color: #7b438c; font-size: 12px; font-weight: 650; text-decoration: underline; text-underline-offset: 3px; cursor: pointer; }
+    .creator-work-history-list { display: grid; gap: 12px; }
+    .creator-work-history-card { min-width: 0; padding: 16px; border: 1px solid var(--creator-border); border-radius: 13px; background: linear-gradient(145deg, #fff, #fbf9fc); box-shadow: 0 4px 14px rgba(24, 24, 27, .04); }
+    .creator-work-history-card__head { display: flex; justify-content: space-between; align-items: flex-start; gap: 12px; }
+    .creator-work-history-card__head h3 { margin: 0; color: var(--creator-foreground); font-size: 15px; line-height: 1.4; }
+    .creator-work-history-card__date { display: block; margin-top: 4px; color: var(--creator-muted); font-size: 11px; }
+    .creator-work-history-card__status { flex: 0 0 auto; padding: 5px 9px; border: 1px solid #ddd6e5; border-radius: 999px; background: #f7f4f9; color: #594767; font-size: 11px; font-weight: 750; text-transform: capitalize; }
+    .creator-work-history-card__meta { display: flex; flex-wrap: wrap; align-items: center; gap: 8px 16px; margin-top: 12px; color: var(--creator-muted); font-size: 12px; }
+    .creator-work-directory { margin-top: 24px; padding-top: 18px; border-top: 1px solid var(--creator-border); }
+    .creator-work-directory .creator-list-panel-head { padding: 0 0 12px; border: 0; background: transparent; }
+    .creator-work-negotiation-history { margin-top: 12px; padding: 10px 12px; border: 1px solid #ece8ef; border-radius: 10px; background: #fff; color: var(--creator-foreground); font-size: 12px; }
+    .creator-work-negotiation-history summary { cursor: pointer; font-weight: 750; }
+    .creator-work-negotiation-history ul { display: grid; gap: 6px; margin: 10px 0 0; padding-left: 20px; color: var(--creator-muted); }
+    .creator-work-history-card__brief { margin: 10px 0 0; color: var(--creator-foreground); font-size: 12px; line-height: 1.5; white-space: pre-wrap; }
+    .creator-work-history-stages-heading { display: flex; flex-wrap: wrap; align-items: baseline; gap: 4px 10px; margin-top: 14px; color: var(--creator-foreground); font-size: 12px; }
+    .creator-work-history-stages-heading span { color: var(--creator-muted); font-size: 11px; }
+    .creator-work-history-stages { display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: 8px; margin-top: 14px; }
+    .creator-work-history-stage { display: flex; justify-content: space-between; align-items: center; gap: 7px; min-width: 0; padding: 7px 9px; border: 1px solid #ece8ef; border-radius: 9px; background: #fff; }
+    .creator-work-history-stage span { overflow: hidden; color: var(--creator-muted); font-size: 11px; text-overflow: ellipsis; white-space: nowrap; }
+    .creator-work-history-stage .creator-workflow-status { width: 27px; min-width: 27px; height: 27px; min-height: 27px; flex-basis: 27px; }
+    .creator-work-history-stage .creator-workflow-status.creator-work-history-stage__action { display: inline-flex; width: auto; min-width: 0; height: auto; min-height: 30px; flex: 0 0 auto; gap: 5px; padding: 4px 8px; font-size: 10px; font-weight: 750; white-space: nowrap; }
+    .creator-work-history-stage__action svg { width: 13px; height: 13px; }
+    .creator-directory-filters { justify-content: flex-end; margin-bottom: 12px; }
+    .creator-directory-filters .creator-search { min-width: min(330px, 100%); }
+    .creator-work-filters { justify-content: flex-start; gap: 8px; }
+    .creator-work-filters .creator-search { flex: 1 1 210px; min-width: min(210px, 100%); }
+    .creator-work-date-filter { display: inline-flex; align-items: center; gap: 5px; color: var(--creator-muted); font-size: 12px; }
+    .creator-work-date-filter .creator-filter { min-width: 142px; }
+    .creator-workflow-status { display: inline-flex; flex: 0 0 30px; align-items: center; justify-content: center; width: 30px; min-width: 30px; height: 30px; min-height: 30px; box-sizing: border-box; padding: 0; border: 1px solid #fda4af; border-radius: 9px; appearance: none; background: #fff1f2; color: #be123c; cursor: pointer; transition: background-color .15s ease, border-color .15s ease, transform .15s ease; }
+    .creator-workflow-status svg { display: block; width: 16px; height: 16px; }
+    .creator-workflow-status[data-state="complete"] { border-color: #86efac; background: #f0fdf4; color: #15803d; }
+    .creator-workflow-status:hover:not(:disabled) { background: #ffe4e6; transform: translateY(-1px); }
+    .creator-workflow-status[data-state="complete"]:hover:not(:disabled) { background: #dcfce7; }
+    .creator-workflow-status:focus-visible { outline: 3px solid rgba(24, 24, 27, .2); outline-offset: 2px; }
+    .creator-workflow-status:disabled { opacity: .78; cursor: not-allowed; }
     .creator-workflow-arrow { width: 52.2px; height: 37.8px; }
     .creator-workflow-arrow svg { width: 48.6px; height: 17.2px; }
-    .creator-workflow-status { flex-basis: 30px; width: 30px; min-width: 30px; height: 30px; min-height: 30px; }
-    .creator-workflow-status::before, .creator-workflow-status::after { width: 16.5px; height: 2px; }
-    .creator-workflow-status[data-state="complete"]::before { top: 6px; left: 8px; width: 7px; height: 14px; border-right-width: 2.5px; border-bottom-width: 2.5px; }
     .creator-list-summary-empty { padding: 34px 16px; color: var(--creator-muted); text-align: center; }
     .creator-list-summary-pagination { display: flex; justify-content: center; gap: 10px; margin-top: 14px; }
     .creator-list-summary-more { display: block; margin: 0; }
@@ -779,6 +841,7 @@
       .creator-table-wrap { border-radius: 8px; }
       .creator-history-dialog-body { padding: 16px; }
       .creator-history-summary { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+      .creator-work-history-stages { grid-template-columns: repeat(2, minmax(0, 1fr)); }
     }
     @media (max-width: 900px) {
       .creator-table-wrap { overflow-x: auto; }
@@ -789,6 +852,7 @@
     }
     /* Keep the workflow forms contained within the dialog viewport. */
     .creator-dialog { max-width: calc(100vw - 24px); overflow-x: hidden; }
+    .creator-profile-panel { overflow: visible; }
     .creator-dialog-head, .creator-dialog-head > div, .creator-form, .creator-section, .creator-dialog-actions { min-width: 0; max-width: 100%; }
     .creator-quote-table-wrap, .quotation-rounds-table-wrap { overflow-x: hidden; }
     .creator-quote-table, .quotation-rounds-table { width: 100%; min-width: 0; table-layout: fixed; }
@@ -818,12 +882,41 @@
   <section class="creator-hero">
     <div class="creator-hero__copy"><span class="creator-eyebrow">Instagram partnerships</span><h1>Creator follow-ups</h1><p id="creatorHeroDescription">Keep the profile details and partnership conversations in one place.</p></div>
   </section>
-  <div class="creator-hero__actions" id="creatorHeroActions" aria-label="Creator partnership sections">
-    <button type="button" class="creator-hero__action-button" id="heroAddCreatorBtn">Add Creator</button>
-    <button type="button" class="creator-hero__directory-button" id="creatorDirectoryTab" data-creator-directory-toggle aria-expanded="false" aria-controls="creatorListPanel">Creator List</button>
-    <button type="button" class="creator-hero__action-button" id="ongoingDealsBtn" data-creator-nav="ongoing" aria-expanded="false" aria-controls="ongoingDealsPanel">Founder Approval<span class="founder-approval-count" id="founderApprovalCount" hidden></span></button>
-    <button type="button" class="creator-hero__action-button" id="acceptedDealsBtn" data-creator-nav="accepted-deals" aria-expanded="false" aria-controls="acceptedDealsPanel">Accepted Deals</button>
+  <div class="creator-hero__actions" id="creatorHeroActions" role="tablist" aria-label="Creator workspace">
+    <button type="button" role="tab" aria-selected="false" class="creator-hero__action-button" id="heroAddCreatorBtn" aria-expanded="false" aria-controls="creatorProfilesListPanel creatorDialog">Creator List</button>
+    <button type="button" role="tab" aria-selected="false" class="creator-hero__action-button" id="createWorkTabBtn" aria-controls="createWorkPanel">Work List</button>
+    <button type="button" role="tab" aria-selected="false" class="creator-hero__action-button" id="newCreatorDashboardBtn" aria-expanded="false" aria-controls="newCreatorDashboardPanel" hidden>Founder Decision Dashboard<span class="founder-approval-count" id="founderApprovalCount" hidden></span></button>
+    <button type="button" class="creator-hero__directory-button" id="creatorDirectoryTab" data-creator-directory-toggle aria-expanded="false" aria-controls="creatorListPanel" hidden>Creator List</button>
+    <button type="button" class="creator-hero__action-button" id="acceptedDealsBtn" data-creator-nav="accepted-deals" aria-expanded="false" aria-controls="acceptedDealsPanel" hidden>Accepted Deals</button>
   </div>
+  <section id="creatorProfilesListPanel" class="creator-list-panel" role="tabpanel" aria-label="Creator List" hidden>
+    <div class="creator-list-panel-head">
+      <div><h2>Creator List</h2><p>Saved creator profiles. Add a creator here, then create separate work when you are ready.</p></div>
+      <button type="button" class="creator-button creator-button--primary" id="addCreatorFromListBtn"><span class="creator-add-symbol" aria-hidden="true">+</span> Add Creator</button>
+    </div>
+    <div class="creator-list-panel-body">
+      <p class="creator-notice" id="creatorProfilesReadOnlyNotice" hidden>You can view creator profiles and work history. Ask a user-management admin for Creator edit access to add or edit profiles.</p>
+      <div class="creator-list-panel-head-actions creator-directory-filters">
+        <input class="creator-search" id="creatorProfilesSearch" type="search" placeholder="Search creator name or Instagram" aria-label="Search creator list">
+        <select class="creator-filter" id="creatorProfilesTeamFilter" aria-label="Filter creator list by team"><option value="all">All teams</option><option value="SOCIAL">Social</option><option value="MARKETING">Performance</option></select>
+        <select class="creator-filter" id="creatorProfilesCategoryFilter" aria-label="Filter creator list by content category"><option value="all">All content categories</option></select>
+        <input class="creator-filter creator-rate-filter" id="creatorProfilesRateFilter" type="number" min="0" step="0.01" placeholder="Negotiated rate ≤ ₹" title="Include creators with at least one work negotiated at or below this amount" aria-label="Show creators with any negotiated rate at or below this amount">
+        <button type="button" class="creator-button creator-button--muted" id="exportCreatorProfilesCsvBtn" disabled>Export CSV</button>
+      </div>
+      <p id="creatorProfilesListStatus" class="creator-status" role="status" aria-live="polite"></p>
+      <div class="creator-table-wrap"><table class="creator-table creator-profiles-table"><thead><tr><th>Creator</th><th>Instagram</th><th>City</th><th>Team</th><th>Relationship</th><th>Works</th><th>Actions</th></tr></thead><tbody id="creatorProfilesListBody"></tbody></table><div class="creator-list-summary-empty" id="creatorProfilesListEmpty" hidden>No creator profiles saved yet.</div></div>
+    </div>
+  </section>
+  <section id="newCreatorDashboardPanel" class="creator-list-panel" role="tabpanel" aria-label="Founder Decision Dashboard" hidden>
+    <div class="creator-list-panel-head"><div><h2>Founder Decision Dashboard</h2><p>Review the first quote or employee counter-offer, open the full work details, then decide whether to accept, renegotiate, or reject.</p></div><button type="button" class="creator-button creator-button--muted" id="refreshFounderDecisionQueueBtn">Refresh</button></div>
+    <div class="creator-list-panel-body"><p id="founderDecisionQueueStatus" class="creator-status" role="status" aria-live="polite"></p><div class="creator-table-wrap"><table class="creator-table creator-work-directory-table"><thead><tr><th>Creator / Team</th><th>Work</th><th>Assigned To</th><th>First Quote</th><th>Counter Offer</th><th>Decision</th></tr></thead><tbody id="founderDecisionQueueBody"></tbody></table><div class="creator-list-summary-empty" id="founderDecisionQueueEmpty" hidden>No work is waiting for a Founder decision.</div></div></div>
+    <div hidden aria-hidden="true"><div id="founderApprovalDashboardAlert"><p id="founderApprovalDashboardMessage"></p><button id="reviewFounderApprovalsBtn" type="button">Review</button></div><input id="splitCreatorSearch"><select id="splitCreatorTeamFilter"></select><select id="splitCreatorRelationshipFilter"></select><select id="splitCreatorWorkFilter"></select><button id="refreshCreatorDashboardBtn" type="button"></button><p id="newCreatorDashboardStatus"></p><table><tbody id="newCreatorDashboardBody"></tbody></table><div id="newCreatorDashboardEmpty"></div><button id="newCreatorDashboardMore" type="button"></button></div>
+  </section>
+  <section id="createWorkPanel" class="creator-list-panel" role="tabpanel" aria-label="Work List" hidden>
+    <div class="creator-list-panel-head"><div><h2>Work List</h2><p>Add a work or open a deal below to review its details.</p></div><div class="creator-list-panel-head-actions"><button type="button" class="creator-button creator-button--primary" id="openCreateWorkBtn" aria-expanded="false" aria-controls="createWorkFormPanel">Add Work</button><button type="button" class="creator-hero__action-button" id="ongoingDealsBtn" data-creator-nav="ongoing" aria-expanded="false" aria-controls="ongoingDealsPanel" hidden>Legacy Founder Queue</button></div></div>
+    <div id="createWorkFormPanel" hidden><div class="creator-list-panel-body"><form id="createWorkForm" class="creator-form"><section class="creator-section"><div class="creator-grid"><div class="creator-field creator-field--wide"><label for="createWorkCreator">Creator <span class="creator-required">*</span></label><select id="createWorkCreator" required><option value="">Loading creators…</option></select></div><div class="creator-field creator-field--wide"><label for="createWorkName">Work name <span class="creator-required">*</span></label><input id="createWorkName" maxlength="160" required placeholder="e.g. Diwali campaign video"></div><div class="creator-field creator-field--wide"><label for="createWorkBrief">Work brief</label><textarea id="createWorkBrief" maxlength="4000" placeholder="Deliverables, campaign context, or initial scope (optional)"></textarea></div></div></section><p id="createWorkError" class="creator-error" role="alert" hidden></p><p>While this work is active, the creator will be marked as currently working.</p><button type="submit" class="creator-button creator-button--primary" id="saveCreateWorkBtn">Save Work</button><button type="button" class="creator-button creator-button--muted" id="cancelCreateWorkBtn">Cancel</button></form></div></div>
+    <div class="creator-list-panel-body"><section class="creator-section creator-work-directory" aria-labelledby="creatorWorkDirectoryTitle"><div class="creator-list-panel-head"><div><h3 id="creatorWorkDirectoryTitle">All Work Records</h3><p>All creator deals, newest first. Assigned To follows the creator profile handler; current status shows the work stage and any pending approval.</p></div><button type="button" class="creator-button creator-button--muted" id="refreshCreatorWorkListBtn">Refresh</button></div><div class="creator-list-panel-head-actions creator-directory-filters creator-work-filters"><input class="creator-search" id="creatorWorkSearch" type="search" placeholder="Search creator name" aria-label="Search works by creator name"><select class="creator-filter" id="creatorWorkStatusFilter" aria-label="Filter works by current status"><option value="all">All current statuses</option><option value="founder_pending">Awaiting Founder</option><option value="founder_response">Waiting for creator response</option><option value="not_started">Not started</option><option value="approach_complete">Approach complete</option><option value="negotiation_complete">Negotiation complete</option><option value="execution_complete">Execution complete</option><option value="payment_complete">Payment complete</option><option value="rejected">Rejected</option><option value="cancelled">Cancelled</option></select><select class="creator-filter" id="creatorWorkAssigneeFilter" aria-label="Filter works by assigned team member"><option value="all">All assignees</option></select><label class="creator-work-date-filter">From <input class="creator-filter" id="creatorWorkDateFrom" type="date" aria-label="Works added from date"></label><label class="creator-work-date-filter">To <input class="creator-filter" id="creatorWorkDateTo" type="date" aria-label="Works added through date"></label><button type="button" class="creator-button creator-button--muted" id="exportCreatorWorksCsvBtn" disabled>Export CSV</button></div><p id="creatorWorkListStatus" class="creator-status" role="status" aria-live="polite"></p><div class="creator-table-wrap"><table class="creator-table creator-work-directory-table"><thead><tr><th>Date Added</th><th>Creator</th><th>Work</th><th>Assigned To</th><th>Current Status</th><th>Open</th></tr></thead><tbody id="creatorWorkListBody"></tbody></table><div class="creator-list-summary-empty" id="creatorWorkListEmpty" hidden>No work matches these filters.</div></div><div class="creator-list-summary-pagination"><button type="button" class="creator-button creator-button--muted" id="creatorWorkListMore" hidden>Load more works</button></div></section></div>
+  </section>
   <section id="creatorListPanel" class="creator-list-panel" aria-label="Creator List" hidden>
     <div class="creator-list-panel-head">
       <div><h2>Creator List</h2><p>All creators across Social and Performance teams.</p></div>
@@ -849,8 +942,10 @@
         <select class="creator-filter" id="creatorCategoryFilter" aria-label="Filter creators by content category">
           <option value="all">All content categories</option>
         </select>
-        <select class="creator-filter" id="creatorStatusFilter" aria-label="Filter creators by workflow status">
-          <option value="all">All creators</option>
+        <select class="creator-filter" id="creatorStatusFilter" aria-label="Filter creators by relationship status">
+          <option value="all">All current statuses</option>
+          <option value="currently_working">Currently working</option>
+          <option value="previously_worked">Previously worked</option>
           <option value="needs_action">Needs action (hide paid, ongoing, rejected)</option>
           <option value="ongoing_deal">Ongoing deal (Negotiation / Execution pending)</option>
           <option value="rejected">Rejected</option>
@@ -862,7 +957,7 @@
     <div class="creator-list-panel-body">
       <div class="creator-table-wrap">
         <table class="creator-table creator-list-summary-table">
-          <thead><tr><th>Name</th><th>Instagram Username</th><th>Handled By</th><th>Saved At</th><th>Decision Status</th><th>Approach</th><th>Negotiation</th><th>Execution</th><th>Payment</th><th>Actions</th></tr></thead>
+          <thead><tr><th>Name</th><th>Instagram Username</th><th>Handled By</th><th>Relationship</th><th>Latest work status</th><th>Actions</th></tr></thead>
           <tbody id="creatorListSummaryBody"></tbody>
         </table>
         <div class="creator-list-summary-empty" id="creatorListSummaryEmpty" hidden>No creators saved yet.</div>
@@ -902,7 +997,7 @@
       </div>
     </div>
   </section>
-  <div class="creator-legacy-workspace" id="creatorLegacyWorkspace">
+  <div class="creator-legacy-workspace" id="creatorLegacyWorkspace" hidden>
   <div class="creator-workspace-tabs" id="creatorWorkspaceTabs" role="tablist" aria-label="Creator workspace">
     <button type="button" class="creator-workspace-tab" id="partnershipDashboardTab" data-workspace-tab="partnership" role="tab" aria-selected="false" hidden>Founders Dashboard</button>
     <button type="button" class="creator-workspace-tab" data-workspace-tab="information" role="tab" aria-selected="true">Team Dashboard</button>
@@ -988,9 +1083,8 @@
     </section>
   </section>
   </div>
-</main>
-<dialog class="creator-dialog" id="creatorDialog" aria-labelledby="creatorDialogTitle">
-  <div class="creator-dialog-head"><div><h2 id="creatorDialogTitle">Add Creator</h2><p id="creatorDialogDescription">Fill in a profile and optionally prepare the first follow-up.</p></div><button type="button" class="creator-dialog-close" id="closeCreatorBtn" aria-label="Close creator form">×</button></div>
+<section class="creator-dialog creator-profile-panel" id="creatorDialog" role="tabpanel" aria-labelledby="creatorDialogTitle" hidden>
+  <div class="creator-dialog-head"><div><h2 id="creatorDialogTitle">Add Creator</h2><p id="creatorDialogDescription">Save this creator as a reusable profile. Create campaign work separately.</p></div><button type="button" class="creator-dialog-close" id="closeCreatorBtn" aria-label="Close creator form">×</button></div>
   <div id="creatorPreview" class="creator-preview" hidden aria-live="polite"></div>
   <form id="creatorForm" class="creator-form">
     <section class="creator-section"><h3>Creator details</h3><p>Every marked field is required before the creator can be saved.</p><div class="creator-grid">
@@ -1007,7 +1101,7 @@
       <div class="creator-field"><label for="city">City</label><input id="city" name="city" autocomplete="address-level2" placeholder="e.g. Mumbai"></div>
       <div class="creator-field"><label for="contentCategories">Content Categories <span class="creator-required">*</span></label><select id="contentCategories" name="content_categories" required><option value="">Select a category</option><option value="Lifestyle">Lifestyle</option><option value="Fashion & Beauty">Fashion &amp; Beauty</option><option value="Travel">Travel</option><option value="Fitness & Wellness">Fitness &amp; Wellness</option><option value="Food">Food</option><option value="Family & Parenting">Family &amp; Parenting</option><option value="custom">Custom</option></select><input id="customContentCategory" type="text" maxlength="120" placeholder="Enter category" hidden><small id="customContentCategoryHint" hidden>Enter the creator's content category.</small></div>
       <div class="creator-field"><label for="contentLanguage">Content Language <span class="creator-required">*</span></label><select id="contentLanguage" name="content_language" required><option value="">Select a language</option><option value="English">English</option><option value="Hindi">Hindi</option><option value="Bengali">Bengali</option><option value="custom">Custom</option></select><input id="customContentLanguage" type="text" maxlength="120" placeholder="Enter language" hidden><small id="customContentLanguageHint" hidden>Enter the creator's preferred language.</small></div>
-      <div class="creator-field"><label for="previouslyWorked">Previously worked with us? <span class="creator-required">*</span></label><select id="previouslyWorked" name="previously_worked" required><option value="">Select an option</option><option value="true">Yes</option><option value="false">No</option></select></div>
+      <div class="creator-field"><label for="previouslyWorked">Previously worked with us? <span class="creator-required">*</span></label><select id="previouslyWorked" name="previously_worked" required><option value="">Select an option</option><option value="true">Yes</option><option value="false">No</option></select><small>This is background information; the dashboard relationship is based on work records.</small></div>
     </div></section>
     <section class="creator-section"><h3>Instagram Metrics</h3><p>Record the most recent figures you have for this creator.</p><div class="creator-grid">
       <div class="creator-field"><label for="followersCount">Followers count <span class="creator-required">*</span></label><input id="followersCount" name="followers_count" type="number" min="0" step="1" required placeholder="e.g. 25000"></div>
@@ -1025,7 +1119,8 @@
   </form>
   <p id="creatorError" class="creator-error" role="alert" style="margin: 0 30px;" hidden></p>
   <div class="creator-dialog-actions"><p id="creatorDialogActionHint">Review or save the creator and first follow-up.</p><div><button type="button" class="creator-button creator-button--danger" id="deleteCreatorBtn" hidden>Delete Creator</button><button type="button" class="creator-button creator-button--muted" id="cancelCreatorBtn">Cancel</button><button type="button" class="creator-button creator-button--muted" id="reviewCreatorBtn">Review draft</button><button type="button" class="creator-button creator-button--primary" id="saveCreatorBtn">Save Creator</button></div></div>
-</dialog>
+</section>
+</main>
 <dialog class="creator-dialog" id="creatorHistoryDialog" aria-labelledby="creatorHistoryDialogTitle">
   <div class="creator-dialog-head"><div><h2 id="creatorHistoryDialogTitle">Influencer history</h2><p id="creatorHistoryDialogDescription"></p></div><button type="button" class="creator-dialog-close" id="closeCreatorHistoryBtn" aria-label="Close influencer history">×</button></div>
   <div class="creator-history-dialog-body" id="creatorHistoryDialogBody"></div>
@@ -1176,7 +1271,6 @@
 <script>
   (function () {
     const doc = document;
-    const dialog = doc.getElementById("creatorDialog");
     const creatorHistoryDialog = doc.getElementById("creatorHistoryDialog");
     const creatorHistoryDialogBody = doc.getElementById("creatorHistoryDialogBody");
     const form = doc.getElementById("creatorForm");
@@ -1240,10 +1334,30 @@
     let shownCreators = 0;
     let currentUser = null;
     let creatorProfiles = [];
+    let splitCreatorProfiles = [];
+    let splitCreatorProfilesLoaded = false;
+    let splitCreatorProfilesRequest = null;
+    let splitCreatorDashboardVisible = 50;
+    let creatorWorkDirectoryRows = [];
+    let creatorWorkDirectoryFallbackRows = null;
+    let creatorWorkDirectoryOffset = 0;
+    let creatorWorkDirectoryLoaded = false;
+    let creatorWorkDirectoryHasMore = false;
+    let creatorWorkDirectoryTotal = 0;
+    let creatorWorkDirectoryAllRowsLoaded = false;
+    let creatorWorkDirectoryAllRowsRequest = null;
+    let creatorWorkDirectoryLoading = false;
+    let creatorWorkDirectoryLoadWaiters = [];
+    let creatorWorkDirectoryReloadPending = false;
+    let creatorWorkDirectoryRequest = 0;
+    let founderDecisionQueue = [];
+    let splitCreatorFilters = { search: "", team: "all", relationship: "all", work: "all" };
     let creatorTotal = 0;
     let creatorHasMore = false;
     let creatorListPageOffset = 0;
+    let creatorListSummaryPage = 0;
     const CREATOR_LIST_PAGE_SIZE = 10;
+    const CREATOR_LIST_SUMMARY_PAGE_SIZE = 10;
     let creatorListScope = "social";
     let creatorListRequest = 0;
     let creatorSearchRequest = 0;
@@ -1368,7 +1482,10 @@
     }
 
     async function lookupExistingCreator() {
-      if (editingCreator) return null;
+      // New creator intake writes a reusable profile only. Campaign creation
+      // is an explicit action in Create Work, so do not hydrate a legacy work
+      // row into this profile form while a username is being entered.
+      if (!editingCreator) return null;
       syncInstagramUsernameFromProfileUrl();
       const username = field("instagramUsername").value.trim().replace(/^@/, "").toLowerCase();
       if (!/^[a-z0-9._]{1,30}$/.test(username)) {
@@ -1488,6 +1605,7 @@
           manager_contact_number: optional("managerContactNumber"), manager_email: optional("managerEmail"), city: optional("city"),
           content_categories: contentCategoryValue() ? [contentCategoryValue()] : [],
           content_language: contentLanguageValue(), previously_worked: field("previouslyWorked").value === "true",
+          relationship_status: editingCreator?.relationship_status || "not_worked_yet",
           assigned_team_member_id: field("assignedTeamMemberId").disabled ? null : optional("assignedTeamMemberId"),
           followers_count: field("followersCount").value,
           highest_reel_views: optional("highestReelViews"),
@@ -1509,15 +1627,15 @@
     function setCreatorDialogMode(creator = null) {
       editingCreator = creator;
       const editing = Boolean(creator);
-      field("creatorDialogTitle").textContent = editing ? "View Creator" : "Add Creator";
+      field("creatorDialogTitle").textContent = editing ? "Edit Creator Profile" : "Add Creator";
       field("creatorDialogDescription").textContent = editing
-        ? "Review the saved profile above and edit the details below. Follow-up history remains unchanged."
-        : "Fill in a profile and optionally prepare the first follow-up.";
+        ? "Edit the saved creator profile below. Follow-up history remains unchanged."
+        : "Save this reusable profile first. Campaign work is created separately.";
       field("creatorDialogActionHint").textContent = editing
         ? "Save changes to this creator's profile."
-        : "Review or save the creator and first follow-up.";
+        : "Review and save the creator profile. No campaign is started here.";
       field("saveCreatorBtn").textContent = editing ? "Save changes" : "Save Creator";
-      field("deleteCreatorBtn").hidden = !editing || !canEditCreators;
+      field("deleteCreatorBtn").hidden = !editing || !canEditCreators || creator?._splitProfile === true;
       field("creatorFollowupSection").hidden = true;
       field("instagramProfileUrl").required = !editing || !creator?.instagram_username;
       field("instagramUsername").required = true;
@@ -1556,7 +1674,8 @@
       field("followersCount").value = creator.followers_count ?? "";
       field("highestReelViews").value = creator.highest_reel_views ?? "";
       field("audienceLocation").value = creator.audience_location || "";
-      renderCreatorPreview(previewTitle);
+      if (editingCreator) preview.hidden = true;
+      else renderCreatorPreview(previewTitle);
       setError("creatorError", "");
     }
 
@@ -1565,23 +1684,31 @@
         field("creatorStatus").textContent = "Instagram Creator Access is required to edit creators.";
         return;
       }
-      setCreatorDirectoryOpen(true);
+      showCreatorMainTab("creatorList");
       field("creatorStatus").textContent = "Loading creator for editing…";
       try {
-        const result = await window.PremiumUX.apiJson(`/api/influencers/${encodeURIComponent(creatorId)}`);
-        setCreatorDialogMode(result.data);
-        fillCreatorForm(result.data);
+        let creator;
+        try {
+          const result = await window.PremiumUX.apiJson(`/api/creator-profiles/${encodeURIComponent(creatorId)}`);
+          creator = { ...result.data, _splitProfile: true };
+        } catch {
+          const legacy = await window.PremiumUX.apiJson(`/api/influencers/${encodeURIComponent(creatorId)}`);
+          creator = legacy.data;
+        }
+        setCreatorDialogMode(creator);
+        fillCreatorForm(creator);
         field("creatorStatus").textContent = "";
-        dialog.showModal();
+        showCreatorMainTab("addCreator", false);
       } catch (error) {
         field("creatorStatus").textContent = "";
-        setError("creatorLoadError", error.message || "Could not load this creator for editing.");
+        showCreatorMainTab("addCreator", false);
+        setError("creatorError", error.message || "Could not load this creator for editing.");
       }
     }
 
     function closeCreatorDialog() {
       if (savingCreator) return;
-      dialog.close();
+      showCreatorMainTab("creatorList", false);
       form.reset();
       preview.hidden = true;
       clearExistingCreatorMatch();
@@ -1600,14 +1727,7 @@
       updateInstagramProfileValidity();
       syncInstagramUsernameFromProfileUrl();
       if (!form.reportValidity()) return;
-      if (!editingCreator) {
-        await lookupExistingCreator();
-        // A duplicate match is informational only; the normal POST below creates a new campaign row.
-        if (existingCreatorMatch && false) {
-          setError("creatorError", "This creator is already saved. Click Load saved details to update the existing record, or use the Creator List to add a follow-up.");
-          return;
-        }
-      }
+      if (!editingCreator) await lookupExistingCreator();
       let payload;
       try { payload = creatorData(); } catch { setError("creatorError", "Please check the date and time fields."); return; }
       const editing = Boolean(editingCreator);
@@ -1619,17 +1739,22 @@
       field("closeCreatorBtn").disabled = true;
       field("saveCreatorBtn").textContent = "Saving…";
       try {
-        await window.PremiumUX.apiJson(editing ? `/api/influencers/${encodeURIComponent(editingCreatorId)}` : "/api/influencers", {
+        const splitProfile = editingCreator?._splitProfile === true || !editing;
+        const url = splitProfile
+          ? editing ? `/api/creator-profiles/${encodeURIComponent(editingCreatorId)}` : "/api/creator-profiles"
+          : `/api/influencers/${encodeURIComponent(editingCreatorId)}`;
+        await window.PremiumUX.apiJson(url, {
           method: editing ? "PATCH" : "POST",
-          body: JSON.stringify(editing ? { profile: payload.profile } : payload)
+          body: JSON.stringify(splitProfile ? payload.profile : editing ? { profile: payload.profile } : payload)
         });
-        dialog.close();
+        showCreatorMainTab("creatorList", false);
         form.reset();
         preview.hidden = true;
         setCreatorDialogMode();
         removeEditQuery();
         field("creatorStatus").textContent = editing ? "Creator updated." : "Creator saved.";
-        await loadCreators(false, teamDashboardTab);
+        if (splitProfile) { splitCreatorProfilesLoaded = false; await fetchSplitCreatorProfiles(); renderCreatorProfilesList(); renderSplitCreatorDashboard(); }
+        else await loadCreators(false, teamDashboardTab);
         invalidatePartnershipDashboard();
       } catch (error) {
         setError("creatorError", error.message || "Could not save this creator. Please try again.");
@@ -2012,6 +2137,8 @@
 
     function creatorMatchesStatusFilter(creator) {
       const filter = creatorListFilterValue();
+      const relationship = creator.relationship_status || "previously_worked";
+      if (filter === "currently_working" || filter === "previously_worked") return relationship === filter;
       if (filter === "ongoing_deal") return creatorHasOngoingDeal(creator);
       if (filter === "rejected") return creatorIsRejected(creator);
       if (filter === "needs_action") return !creatorHasMadePayment(creator) && !creatorHasOngoingDeal(creator) && !creatorIsRejected(creator);
@@ -2023,11 +2150,26 @@
       const stage = field("creatorWorkflowFilter").value;
       return creatorMatchesStatusFilter(creator) && creatorMatchesCategoryFilter(creator) &&
         (team === "all" || creatorTeamValue(creator).toLowerCase() === team) &&
-        (stage === "all" || creatorCurrentWorkflowStage(creator) === stage);
+        (stage === "all" || (stage === "approach"
+          ? creatorStageComplete(creator, "approach")
+          : stage === "negotiation"
+            ? creatorStageComplete(creator, "negotiation")
+            : stage === "execution"
+              ? creatorStageComplete(creator, "execution")
+              : creatorStageComplete(creator, "payment")));
     }
 
     function creatorListSummaryCreators() {
-      return creatorProfiles
+      const groups = new Map();
+      for (const creator of creatorProfiles) {
+        const username = String(creator.instagram_username || "").trim().replace(/^@/, "").toLowerCase();
+        const key = username ? `instagram:${username}` : `profile:${creator.id}`;
+        const current = groups.get(key);
+        const creatorTime = Date.parse(creator.created_at || "") || 0;
+        const currentTime = Date.parse(current?.created_at || "") || 0;
+        if (!current || creatorTime > currentTime) groups.set(key, creator);
+      }
+      return [...groups.values()]
         .filter(creatorMatchesListFilters)
         .filter(creator => !creatorSearchQuery() || creatorMatchesSearch(creator, creatorSearchQuery()))
         .sort((left, right) => Number(creatorIsRejected(left)) - Number(creatorIsRejected(right)));
@@ -2073,11 +2215,8 @@
         ["Audience Location", creator => creator.audience_location],
         ["Total Amount Spent", creator => creator.total_amount_spent],
         ["Ads Running Currently", creator => creator.ads_running_currently],
-        ["Decision Status", creator => creatorCsvDecisionStatus(creator)],
-        ["Approach", creator => creatorCsvBoolean(creatorStageComplete(creator, "approach"))],
-        ["Negotiation", creator => creatorCsvBoolean(creatorStageComplete(creator, "negotiation"))],
-        ["Execution", creator => creatorCsvBoolean(creatorStageComplete(creator, "execution"))],
-        ["Payment", creator => creatorCsvBoolean(creatorStageComplete(creator, "payment"))],
+        ["Relationship", creator => creator.relationship_status === "currently_working" ? "Currently working" : "Previously worked"],
+        ["Latest work status", creator => creatorLatestWorkStatus(creator)],
         ["Saved At", creator => creatorCsvDate(creator.created_at)]
       ];
       return [columns.map(([label]) => label), ...creators.map(creator => columns.map(([, value]) => creatorCsvValue(value(creator))))];
@@ -2154,16 +2293,15 @@
 
     async function searchCreators(request) {
       if (request !== creatorSearchRequest) return;
+      creatorListSummaryPage = 0;
       creatorSearchBusy = true;
       creatorSearchIncomplete = false;
-      updateCreatorListPresentation();
-      renderCreatorListSummary();
 
       const busyControl = field("creatorSearchForm");
       busyControl.setAttribute("aria-busy", "true");
       try {
         await loadCreatorListPage(0);
-        while (creatorListHasActiveFilters() && creatorHasMore && request === creatorSearchRequest) {
+        while (creatorHasMore && request === creatorSearchRequest) {
           const profiles = await loadCreators(true, creatorListScope);
           if (!profiles.length) break;
         }
@@ -2203,11 +2341,22 @@
         tab.textContent = "Creator List";
       });
       if (creatorDirectoryOpen) {
-        loadCreatorListPage(0).then(profiles => {
+        creatorListSummaryPage = 0;
+        creatorSearchBusy = true;
+        renderCreatorListSummary();
+        loadCreatorListPage(0).then(async profiles => {
           if (!pageAlive()) return;
+          while (creatorHasMore) {
+            const nextProfiles = await loadCreators(true, "all", 50);
+            if (!nextProfiles.length) break;
+          }
+          creatorSearchBusy = false;
           renderCreatorListSummary();
           return primePartnershipFollowups(profiles);
         }).then(() => {
+          if (pageAlive()) renderCreatorListSummary();
+        }).catch(() => {
+          creatorSearchBusy = false;
           if (pageAlive()) renderCreatorListSummary();
         });
       }
@@ -2273,6 +2422,12 @@
         if (creatorStageComplete(creator, stage)) return stage;
       }
       return "";
+    }
+
+    function creatorLatestWorkStatus(creator) {
+      if (creatorIsRejected(creator)) return "Rejected";
+      const stage = creatorCurrentWorkflowStage(creator);
+      return stage ? `${CREATOR_WORKFLOW_LABELS[stage]} complete` : "Not started";
     }
 
     const WORKFLOW_DIALOG_STAGES = ["approach", "negotiation", "execution", "payment"];
@@ -2362,10 +2517,24 @@
         .every(previousStage => creatorStageComplete(creator, previousStage));
       const paymentAvailable = stage === "payment" && workflow.payment_available === true;
       const decisionPending = stage === "approach" && !creatorDecisionAccepted(creator);
+      const founderQuotePending = stage === "negotiation" && ["initial_quote", "team_counter"].includes(creator?.founder_decision_type) &&
+        (creator.founder_decision === "pending" || creator.team_response_status === "pending");
       const stageCanEdit = creatorStageAccess(stage);
       button.type = "button";
       button.className = "creator-workflow-status";
       button.dataset.state = complete ? "complete" : "incomplete";
+      const icon = doc.createElementNS("http://www.w3.org/2000/svg", "svg");
+      icon.setAttribute("viewBox", "0 0 20 20");
+      icon.setAttribute("fill", "none");
+      icon.setAttribute("aria-hidden", "true");
+      const iconPath = doc.createElementNS("http://www.w3.org/2000/svg", "path");
+      iconPath.setAttribute("d", complete ? "m4.5 10.2 3.6 3.5 7.4-7.5" : "M5.5 10h9");
+      iconPath.setAttribute("stroke", "currentColor");
+      iconPath.setAttribute("stroke-width", complete ? "2.2" : "1.8");
+      iconPath.setAttribute("stroke-linecap", "round");
+      iconPath.setAttribute("stroke-linejoin", "round");
+      icon.append(iconPath);
+      button.append(icon);
       button.setAttribute("aria-label", `${CREATOR_WORKFLOW_LABELS[stage]} ${complete ? "completed" : "not completed"}`);
       button.title = complete && !stageCanEdit
         ? `${CREATOR_WORKFLOW_LABELS[stage]} completed (read-only)`
@@ -2374,10 +2543,14 @@
         : priorStagesComplete
           ? `Start ${CREATOR_WORKFLOW_LABELS[stage]}`
           : `Complete ${CREATOR_WORKFLOW_LABELS[CREATOR_WORKFLOW_STAGES[stageIndex - 1]]} first`;
-      button.disabled = decisionPending || (!complete && (!stageCanEdit || (!priorStagesComplete && !paymentAvailable)));
+      button.disabled = decisionPending || founderQuotePending || (!complete && (!stageCanEdit || (!priorStagesComplete && !paymentAvailable)));
       if (!stageCanEdit && !complete) button.title = `${creatorStageAccessLabel(stage)} is required to edit this stage`;
       if (stage === "approach" && decisionPending) {
         button.title = "Accept this creator in Decision Status before opening Approach";
+      } else if (stage === "negotiation" && founderQuotePending) {
+        button.title = creator.founder_decision === "pending"
+          ? "Wait for the Founder to review the first quote or counter-offer"
+          : "Record the creator response to the Founder-approved price in Work List first";
       } else if (stage === "approach" && priorStagesComplete) {
         button.addEventListener("click", () => openApproachDialog(creator));
         const savedAt = formatWorkflowSavedAt(creatorWorkflowFor(creator).approach_saved_at);
@@ -2814,6 +2987,7 @@
             quote: savedQuote
           }
         });
+        refreshCreatorWorkDetail(target);
         renderCreatorListSummary();
         closeApproachDialog(true);
         field("creatorStatus").textContent = `Approach saved for ${target.name || "creator"}.`;
@@ -3010,6 +3184,7 @@
       });
       Object.assign(creator, result.data || {});
       creatorWorkflowState.delete(String(creator.id));
+      refreshCreatorWorkDetail(creator);
       return result.data || {};
     }
 
@@ -3564,6 +3739,7 @@
           ...creatorWorkflowFor(selectedPaymentCreator),
           execution: true
         });
+        refreshCreatorWorkDetail(selectedPaymentCreator);
         setWorkflowNavigation("execution", selectedPaymentCreator);
         renderCreatorListSummary();
         const savedCreator = selectedPaymentCreator;
@@ -3983,6 +4159,7 @@
           ...creatorWorkflowFor(creator),
           payment: true
         });
+        refreshCreatorWorkDetail(creator);
         setCreatorPaymentFormReadOnly(true);
         setWorkflowNavigation("payment", creator);
         field("creatorPaymentDialog").close();
@@ -4224,7 +4401,7 @@
 
       const note = doc.createElement("p");
       note.className = "creator-history-dialog-note";
-      note.textContent = "Each row is a separate campaign record. Paid video counts and amounts are calculated for records with a saved payment invoice; AD Rights shows both the quoted total and the payment entries recorded for that campaign.";
+      note.textContent = "Each row is a separate campaign record. Negotiated rates are included in Total paid even before a payment invoice is saved; paid video counts, video amounts, and payment AD Rights require a saved payment invoice.";
       target.append(note);
 
       const wrap = doc.createElement("div");
@@ -4311,27 +4488,29 @@
       const table = body.closest("table");
       const empty = field("creatorListSummaryEmpty");
       refreshCreatorCategoryFilterOptions();
-      const visibleCreators = creatorListSummaryCreators();
+      const matchingCreators = creatorListSummaryCreators();
+      const summaryPageCount = Math.max(1, Math.ceil(matchingCreators.length / CREATOR_LIST_SUMMARY_PAGE_SIZE));
+      creatorListSummaryPage = Math.min(creatorListSummaryPage, summaryPageCount - 1);
+      const visibleCreators = matchingCreators.slice(
+        creatorListSummaryPage * CREATOR_LIST_SUMMARY_PAGE_SIZE,
+        (creatorListSummaryPage + 1) * CREATOR_LIST_SUMMARY_PAGE_SIZE
+      );
       body.replaceChildren();
-      field("exportCreatorsCsvBtn").disabled = visibleCreators.length === 0;
-      field("creatorListSummaryCount").textContent = !creatorListHasActiveFilters()
-        ? `${creatorTotal.toLocaleString("en-IN")} creator${creatorTotal === 1 ? "" : "s"}`
-        : `${visibleCreators.length.toLocaleString("en-IN")} matching creator${visibleCreators.length === 1 ? "" : "s"}`;
-      if (creatorSearchQuery()) {
-        const unique = new Set(visibleCreators.map(creator => String(creator.instagram_username || creator.id).trim().toLowerCase())).size;
-        field("creatorListSummaryCount").textContent = `${unique} matching creator${unique === 1 ? "" : "s"} · ${visibleCreators.length} campaign record${visibleCreators.length === 1 ? "" : "s"}`;
-      }
+      field("exportCreatorsCsvBtn").disabled = matchingCreators.length === 0;
+      field("creatorListSummaryCount").textContent = creatorListHasActiveFilters()
+        ? `${matchingCreators.length.toLocaleString("en-IN")} matching creator${matchingCreators.length === 1 ? "" : "s"}`
+        : `${matchingCreators.length.toLocaleString("en-IN")} creator${matchingCreators.length === 1 ? "" : "s"}`;
       if (creatorSearchBusy) field("creatorListSummaryCount").textContent = "Searching all creators…";
       else if (creatorSearchIncomplete) field("creatorListSummaryCount").textContent = "Could not complete search. Please try again.";
-      field("exportCreatorsCsvBtn").disabled = creatorSearchBusy || creatorSearchIncomplete || visibleCreators.length === 0;
+      field("exportCreatorsCsvBtn").disabled = creatorSearchBusy || creatorSearchIncomplete || matchingCreators.length === 0;
       table.hidden = visibleCreators.length === 0;
       empty.hidden = visibleCreators.length > 0;
       empty.textContent = !creatorListHasActiveFilters()
         ? "No creators saved yet."
         : "No creators match your search and filters.";
       if (creatorSearchBusy || creatorSearchIncomplete) empty.hidden = true;
-      field("creatorListSummaryPrevious").hidden = creatorListHasActiveFilters() || creatorListPageOffset <= 0;
-      field("creatorListSummaryMore").hidden = creatorListHasActiveFilters() || !creatorHasMore;
+      field("creatorListSummaryPrevious").hidden = creatorListSummaryPage <= 0;
+      field("creatorListSummaryMore").hidden = creatorListSummaryPage >= summaryPageCount - 1;
       for (const creator of visibleCreators) {
         const row = doc.createElement("tr");
         const nameCell = doc.createElement("td");
@@ -4361,12 +4540,26 @@
         handledByCell.textContent = creator.assigned_team_member_name || "—";
         const savedAtCell = doc.createElement("td");
         savedAtCell.textContent = creatorSavedAt(creator);
-        const decisionCell = creatorDecisionCell(creator);
-        const workflowCells = CREATOR_WORKFLOW_STAGES.map(stage => {
-          const cell = doc.createElement("td");
-          cell.append(createCreatorWorkflowStatusButton(creator, stage));
-          return cell;
-        });
+        const relationshipCell = doc.createElement("td");
+        const relationshipSelect = doc.createElement("select");
+        relationshipSelect.className = "creator-filter creator-relationship-select";
+        relationshipSelect.setAttribute("aria-label", `Relationship status for ${creator.name || "creator"}`);
+        relationshipSelect.append(new Option("Currently working", "currently_working"), new Option("Previously worked", "previously_worked"));
+        relationshipSelect.value = creator.relationship_status || "previously_worked";
+        relationshipSelect.disabled = !canEditCreators;
+        relationshipSelect.addEventListener("change", () => updateCreatorRelationshipStatus(creator, relationshipSelect));
+        relationshipCell.append(relationshipSelect);
+        const latestStatusCell = doc.createElement("td");
+        latestStatusCell.classList.add("creator-decision-status-cell");
+        latestStatusCell.textContent = creatorLatestWorkStatus(creator);
+        const decision = creatorDecisionCell(creator);
+        const decisionContent = [...decision.childNodes];
+        if (!creatorIsRejected(creator)) latestStatusCell.append(...decisionContent);
+        const workflowActions = doc.createElement("div");
+        workflowActions.className = "creator-list-workflow-actions";
+        workflowActions.setAttribute("aria-label", "Workflow stage actions");
+        for (const stage of CREATOR_WORKFLOW_STAGES) workflowActions.append(createCreatorWorkflowStatusButton(creator, stage));
+        latestStatusCell.append(workflowActions);
         const actionsCell = doc.createElement("td");
         const actions = doc.createElement("div");
         actions.className = "creator-table-actions";
@@ -4398,9 +4591,29 @@
         printButton.addEventListener("click", () => openCreatorFormsPrintPreview(creator));
         actions.append(printButton);
         actionsCell.append(actions);
-        row.append(nameCell, usernameCell, handledByCell, savedAtCell, decisionCell, ...workflowCells, actionsCell);
+        row.append(nameCell, usernameCell, handledByCell, relationshipCell, latestStatusCell, actionsCell);
         if (creatorIsRejected(creator)) row.classList.add("creator-list-row--rejected");
         body.append(row);
+      }
+    }
+
+    async function updateCreatorRelationshipStatus(creator, select) {
+      const previous = creator.relationship_status || "previously_worked";
+      const next = select.value;
+      select.disabled = true;
+      try {
+        const updated = await window.PremiumUX.apiJson(`/api/influencers/${encodeURIComponent(creator.id)}`, {
+          method: "PATCH",
+          headers: { "Content-Type": "application/json" },
+          body: JSON.stringify({ profile: { ...creator, relationship_status: next } })
+        });
+        creator.relationship_status = updated?.data?.relationship_status || next;
+        renderCreatorListSummary();
+      } catch (error) {
+        select.value = previous;
+        setError("creatorLoadError", error.message || "Could not update relationship status.");
+      } finally {
+        select.disabled = !canEditCreators;
       }
     }
 
@@ -4597,16 +4810,28 @@
 
     function setFounderApprovalNotification(count) {
       const requestCount = Math.max(0, Number(count) || 0);
-      const button = field("ongoingDealsBtn");
+      const button = field("newCreatorDashboardBtn");
       const badge = field("founderApprovalCount");
+      const dashboardAlert = field("founderApprovalDashboardAlert");
+      const dashboardMessage = field("founderApprovalDashboardMessage");
       if (!button || !badge) return;
+      const isAdmin = currentUser?.userRole === "ADMIN";
+      button.hidden = !isAdmin;
       const hasRequests = requestCount > 0;
-      badge.hidden = !hasRequests;
+      badge.hidden = !isAdmin || !hasRequests;
       badge.textContent = requestCount > 99 ? "99+" : String(requestCount);
       button.classList.toggle("creator-hero__action-button--founder-alert", hasRequests);
       button.setAttribute("aria-label", hasRequests
-        ? `Founder Approval, ${requestCount} pending request${requestCount === 1 ? "" : "s"}`
-        : "Founder Approval");
+        ? `Founder Decision Dashboard, ${requestCount} pending work${requestCount === 1 ? "" : "s"}`
+        : "Founder Decision Dashboard");
+      if (dashboardAlert && dashboardMessage) {
+        const showAlert = currentUser?.userRole === "ADMIN" && hasRequests;
+        dashboardAlert.hidden = !showAlert;
+        dashboardMessage.textContent = showAlert
+          ? `${requestCount} creator ${requestCount === 1 ? "work is" : "works are"} waiting for your price approval.`
+          : "";
+        if (showAlert) dashboardAlert.setAttribute("aria-label", `${requestCount} founder approval${requestCount === 1 ? "" : "s"} pending`);
+      }
     }
 
     async function hydrateFounderApprovalQuoteDetails() {
@@ -5696,8 +5921,10 @@
           body: JSON.stringify({ quotation_status: decisionStatus, ...(rejectionReason ? { rejection_reason: rejectionReason } : {}) })
         });
         Object.assign(creator, result.data || {}, { quotation_status: decisionStatus });
+        refreshCreatorWorkDetail(creator);
         renderCreatorListSummary();
         updateCreatorListPresentation();
+        void loadSplitCreatorDashboard();
         window.PremiumUX.toast(decisionStatus === "accepted"
           ? "Creator accepted. Approach is now available."
           : "Creator rejected and removed from the Creator List.", "success");
@@ -5721,6 +5948,7 @@
         });
         Object.assign(creator, result.data || {});
         creatorWorkflowState.delete(String(creator.id));
+        refreshCreatorWorkDetail(creator);
         renderCreatorListSummary();
         renderOngoingDeals();
         renderAcceptedDeals();
@@ -5753,6 +5981,7 @@
         });
         Object.assign(creator, result.data || {});
         creatorWorkflowState.delete(String(creator.id));
+        refreshCreatorWorkDetail(creator);
         renderCreatorListSummary();
         renderOngoingDeals();
         renderAcceptedDeals();
@@ -5812,7 +6041,7 @@
         renderPartnershipDashboard();
         renderCreatorListSummary();
         if (deletingFromDialog) {
-          dialog.close();
+          showCreatorMainTab("creatorList", false);
           form.reset();
           preview.hidden = true;
           setCreatorDialogMode();
@@ -5878,14 +6107,23 @@
       field("closeFollowupBtn").disabled = true;
       const target = selectedCreator;
       try {
-        await window.PremiumUX.apiJson(`/api/influencers/${target.creator.id}/followups`, { method: "POST", body: JSON.stringify(payload) });
+        const splitProfile = target.creator._splitProfile === true;
+        const followupUrl = splitProfile
+          ? `/api/creator-profiles/${encodeURIComponent(target.creator.id)}/followups`
+          : `/api/influencers/${encodeURIComponent(target.creator.id)}/followups`;
+        await window.PremiumUX.apiJson(followupUrl, { method: "POST", body: JSON.stringify(payload) });
         field("followupDialog").close();
         followupForm.reset();
-        field("creatorStatus").textContent = `Follow-up saved for ${target.creator.name}.`;
-        await showFollowups(target.card, target.creator);
-        invalidatePartnershipDashboard();
-        partnershipTab = "negotiating";
-        setWorkspaceTab("partnership");
+        if (splitProfile) {
+          field("newCreatorDashboardStatus").textContent = `Follow-up saved for ${target.creator.name}.`;
+          await loadSplitCreatorDashboard();
+        } else {
+          field("creatorStatus").textContent = `Follow-up saved for ${target.creator.name}.`;
+          await showFollowups(target.card, target.creator);
+          invalidatePartnershipDashboard();
+          partnershipTab = "negotiating";
+          setWorkspaceTab("partnership");
+        }
       } catch (error) {
         setError("followupError", error.message || "Could not save this follow-up. Please try again.");
       } finally {
@@ -5935,13 +6173,1070 @@
       field("assignedTeamMemberId").append(option);
     }
 
+    async function fetchSplitCreatorProfiles() {
+      if (splitCreatorProfilesLoaded) return splitCreatorProfiles;
+      if (splitCreatorProfilesRequest) return splitCreatorProfilesRequest;
+      splitCreatorProfilesRequest = (async () => {
+      const pageSize = 50;
+      const firstPage = await window.PremiumUX.apiJson(`/api/creator-profiles?summary=1&offset=0&limit=${pageSize}`);
+      const all = [...(firstPage.data || [])];
+      const total = Math.max(0, Number(firstPage.total) || all.length);
+      const offsets = [];
+      for (let offset = pageSize; offset < total; offset += pageSize) offsets.push(offset);
+      const laterPages = await Promise.all(offsets.map(offset =>
+        window.PremiumUX.apiJson(`/api/creator-profiles?summary=1&offset=${offset}&limit=${pageSize}`)));
+      for (const page of laterPages) all.push(...(page.data || []));
+      const uniqueProfiles = new Map();
+      for (const profile of all) {
+        const username = String(profile.instagram_username || "").trim().replace(/^@/, "").toLowerCase();
+        const key = username || profile.id;
+        if (!uniqueProfiles.has(key)) uniqueProfiles.set(key, profile);
+      }
+      splitCreatorProfiles = [...uniqueProfiles.values()];
+      splitCreatorProfilesLoaded = true;
+      return splitCreatorProfiles;
+      })();
+      try { return await splitCreatorProfilesRequest; }
+      finally { splitCreatorProfilesRequest = null; }
+    }
+
+    function creatorRelationshipLabel(status) {
+      if (status === "currently_working") return "Currently working";
+      if (status === "previously_worked") return "Previously worked";
+      return "Not worked yet";
+    }
+
+    function creatorWorkStatusLabel(status) {
+      return String(status || "not_started").replaceAll("_", " ");
+    }
+
+    function creatorFounderDecisionLabel(work) {
+      if (work.founder_decision === "pending") return "Awaiting Founder decision";
+      if (work.founder_decision === "rejected") return "Rejected by Founder";
+      if (work.founder_decision === "approved" && work.team_response_status === "pending") {
+        return "Founder approved · awaiting creator response";
+      }
+      if (work.founder_decision === "approved" && work.team_response_status === "accepted") return "Price accepted";
+      if (work.founder_decision === "approved") return "Founder approved";
+      return "Not decided";
+    }
+
+    function creatorDashboardStatusSummary(creator) {
+      const activeWorkCount = Number(creator.active_work_count) || 0;
+      const hasWork = Number(creator.work_count) > 0 || Boolean(creator.latest_work);
+      const currentStatus = activeWorkCount > 0
+        ? { key: "currently_working", label: "Currently working" }
+        : hasWork || creator.relationship_status === "previously_worked" || creator.relationship_status === "currently_working"
+          ? { key: "previously_worked", label: "Previously worked" }
+          : { key: "not_worked_yet", label: "Not worked yet" };
+      const currentWork = activeWorkCount > 0
+        ? creator.latest_active_work || creator.latest_work
+        : creator.latest_work;
+      const substatus = currentWork
+        ? creatorWorkStatusLabel(currentWork.work_status)
+        : currentStatus.key === "currently_working" ? "Work in progress" : "No work yet";
+      return {
+        ...currentStatus,
+        substatus,
+        substatusKey: currentWork?.work_status || "not_started"
+      };
+    }
+
+    function refreshCreatorWorkDetail(creator) {
+      if (typeof creator?._refreshWorkDetail === "function") creator._refreshWorkDetail();
+    }
+
+    function renderCreatorProfilesList() {
+      const body = field("creatorProfilesListBody");
+      body.replaceChildren();
+      const search = field("creatorProfilesSearch").value.trim().toLowerCase();
+      const team = field("creatorProfilesTeamFilter").value;
+      const categoryFilter = field("creatorProfilesCategoryFilter");
+      const selectedCategory = categoryFilter.value || "all";
+      const categories = [...new Set(splitCreatorProfiles.flatMap(creatorContentCategories))]
+        .sort((left, right) => left.localeCompare(right, "en", { sensitivity: "base" }));
+      categoryFilter.replaceChildren(new Option("All content categories", "all"), ...categories.map(category => new Option(category, category)));
+      categoryFilter.value = categories.some(category => category.toLowerCase() === selectedCategory.toLowerCase()) ? selectedCategory : "all";
+      const rateText = field("creatorProfilesRateFilter").value.trim();
+      const maxRate = rateText === "" ? null : Number(rateText);
+      const profiles = splitCreatorProfiles.filter(profile => {
+        const matchesSearch = !search || [profile.name, profile.instagram_username, profile.instagram_profile_url].some(value => String(value || "").toLowerCase().includes(search));
+        const matchesCategory = categoryFilter.value === "all" || creatorContentCategories(profile).some(category => category.toLowerCase() === categoryFilter.value.toLowerCase());
+        const matchesRate = maxRate === null || (Number.isFinite(maxRate) && (profile.works || []).some(work => {
+          const rate = Number(work.negotiated_rate);
+          return work.negotiated_rate !== null && work.negotiated_rate !== "" && Number.isFinite(rate) && rate <= maxRate;
+        }));
+        return matchesSearch && (team === "all" || profile.creator_team === team) && matchesCategory && matchesRate;
+      });
+      field("creatorProfilesListStatus").textContent = `${profiles.length.toLocaleString("en-IN")} creators${maxRate !== null && Number.isFinite(maxRate) ? ` · any negotiated rate ≤ ${historyMoney(maxRate)}` : ""}`;
+      field("exportCreatorProfilesCsvBtn").disabled = profiles.length === 0;
+      field("creatorProfilesListEmpty").hidden = profiles.length > 0;
+      for (const profile of profiles) {
+        const row = doc.createElement("tr");
+        const nameCell = doc.createElement("td");
+        if (canEditCreators) {
+          const name = doc.createElement("button");
+          name.type = "button";
+          name.className = "creator-table-action";
+          name.textContent = profile.name || "Creator";
+          name.title = "Edit creator profile";
+          name.addEventListener("click", () => openCreatorForEdit(profile.id));
+          nameCell.append(name);
+        } else nameCell.textContent = profile.name || "Creator";
+        const instagramCell = doc.createElement("td");
+        instagramCell.textContent = profile.instagram_username ? `@${profile.instagram_username}` : "—";
+        const values = [profile.city || "—", profile.creator_team === "MARKETING" ? "Performance" : "Social", creatorRelationshipLabel(profile.relationship_status), String(profile.work_count ?? profile.works?.length ?? 0)];
+        row.append(nameCell, instagramCell);
+        for (const value of values) { const cell = doc.createElement("td"); cell.textContent = value; row.append(cell); }
+        const actions = doc.createElement("td");
+        const details = doc.createElement("button");
+        details.type = "button";
+        details.className = "creator-button creator-button--muted";
+        details.textContent = "View details";
+        details.setAttribute("aria-label", `View work history for ${profile.name || "creator"}`);
+        details.addEventListener("click", () => openSplitCreatorWorkHistory(profile));
+        actions.append(details);
+        row.append(actions);
+        body.append(row);
+      }
+      return profiles;
+    }
+
+    function downloadCreatorProfilesCsv() {
+      const profiles = renderCreatorProfilesList();
+      if (!profiles.length) return;
+      const columns = [
+        ["Creator ID", profile => profile.id], ["Creator Name", profile => profile.name],
+        ["Instagram Username", profile => profile.instagram_username ? `@${profile.instagram_username}` : ""],
+        ["Instagram Profile URL", profile => profile.instagram_profile_url], ["Contact Number", profile => profile.contact_number],
+        ["Email", profile => profile.email], ["Manager Contact Number", profile => profile.manager_contact_number],
+        ["Manager Email", profile => profile.manager_email], ["City", profile => profile.city],
+        ["Content Categories", profile => creatorContentCategories(profile).join(", ")], ["Content Language", profile => profile.content_language],
+        ["Team", profile => profile.creator_team === "MARKETING" ? "Performance" : "Social"],
+        ["Assigned Team Member", profile => profile.assigned_team_member_name || profile.assigned_team_member_id],
+        ["Followers", profile => profile.followers_count], ["Highest Reel Views", profile => profile.highest_reel_views],
+        ["Audience Location", profile => profile.audience_location], ["Previously Worked", profile => profile.previously_worked ? "Yes" : "No"],
+        ["Relationship Status", profile => creatorRelationshipLabel(profile.relationship_status)],
+        ["Total Amount Spent", profile => profile.total_amount_spent], ["Ads Running Currently", profile => profile.ads_running_currently],
+        ["Work Count", profile => profile.work_count], ["Work ID", (_profile, work) => work?.id],
+        ["Work Name", (_profile, work) => work?.title], ["Work Status", (_profile, work) => work?.work_status],
+        ["Founder Decision", (_profile, work) => work?.founder_decision], ["Founder Decision Type", (_profile, work) => work?.founder_decision_type],
+        ["Founder Offer Price", (_profile, work) => work?.founder_offer_price], ["Team Response Status", (_profile, work) => work?.team_response_status],
+        ["Team Counter Price", (_profile, work) => work?.team_counter_price],
+        ["Work Created At", (_profile, work) => work?.created_at], ["Original Quote", (_profile, work) => work?.original_quote],
+        ["Negotiated Rate", (_profile, work) => work?.negotiated_rate], ["Execution Date", (_profile, work) => work?.execution_date],
+        ["Payment Recorded", (_profile, work) => work ? (work.payment_recorded ? "Yes" : "No") : ""]
+      ];
+      const rows = [columns.map(([label]) => creatorCsvValue(label))];
+      for (const profile of profiles) {
+        const works = profile.works?.length ? profile.works : [null];
+        for (const work of works) rows.push(columns.map(([, value]) => creatorCsvValue(value(profile, work))));
+      }
+      const csv = "\ufeff" + rows.map(row => row.join(",")).join("\r\n") + "\r\n";
+      const blob = new Blob([csv], { type: "text/csv;charset=utf-8" });
+      const url = window.URL.createObjectURL(blob);
+      const link = doc.createElement("a");
+      link.href = url;
+      link.download = `creator-list-${new Date().toISOString().slice(0, 10)}.csv`;
+      link.hidden = true;
+      doc.body.append(link);
+      link.click();
+      link.remove();
+      window.URL.revokeObjectURL(url);
+    }
+
+    function renderSplitCreatorDashboard() {
+      const body = field("newCreatorDashboardBody");
+      body.replaceChildren();
+      const filteredProfiles = splitCreatorProfiles.filter(creator => {
+        const search = splitCreatorFilters.search.toLowerCase();
+        const matchesSearch = !search || [creator.name, creator.instagram_username, creator.instagram_profile_url].some(value => String(value || "").toLowerCase().includes(search));
+        const matchesTeam = splitCreatorFilters.team === "all" || creator.creator_team === splitCreatorFilters.team;
+        const status = creatorDashboardStatusSummary(creator);
+        const matchesRelationship = splitCreatorFilters.relationship === "all" || status.key === splitCreatorFilters.relationship;
+        const matchesWork = splitCreatorFilters.work === "all" || status.substatusKey === splitCreatorFilters.work;
+        return matchesSearch && matchesTeam && matchesRelationship && matchesWork;
+      });
+      field("newCreatorDashboardEmpty").hidden = filteredProfiles.length > 0;
+      field("newCreatorDashboardStatus").textContent = `${filteredProfiles.length.toLocaleString("en-IN")} of ${splitCreatorProfiles.length.toLocaleString("en-IN")} creators`;
+      const select = field("createWorkCreator");
+      const selectedCreator = select.value;
+      const options = [new Option("Select a creator", "")];
+      for (const creator of splitCreatorProfiles) options.push(new Option(`${creator.name} (@${creator.instagram_username})`, creator.id));
+      select.replaceChildren(...options);
+      if (splitCreatorProfiles.some(creator => creator.id === selectedCreator)) select.value = selectedCreator;
+      const visibleProfiles = filteredProfiles.slice(0, splitCreatorDashboardVisible);
+      field("newCreatorDashboardMore").hidden = visibleProfiles.length >= filteredProfiles.length;
+      field("newCreatorDashboardMore").textContent = `Load more (${(filteredProfiles.length - visibleProfiles.length).toLocaleString("en-IN")} remaining)`;
+      for (const creator of visibleProfiles) {
+        const row = doc.createElement("tr");
+        const creatorCell = doc.createElement("td");
+        const name = doc.createElement("strong");
+        name.className = "creator-dashboard-name";
+        name.textContent = creator.name || "Creator";
+        creatorCell.append(name);
+        if (creator.instagram_username) {
+          const handle = doc.createElement("button");
+          handle.type = "button";
+          handle.className = "creator-profile-history-link";
+          handle.textContent = `@${creator.instagram_username}`;
+          handle.setAttribute("aria-label", `Show work history for @${creator.instagram_username}`);
+          handle.addEventListener("click", () => openSplitCreatorWorkHistory(creator));
+          creatorCell.append(doc.createElement("br"), handle);
+        }
+        const teamCell = doc.createElement("td");
+        teamCell.textContent = creator.creator_team === "MARKETING" ? "Performance" : "Social";
+        const statusCell = doc.createElement("td");
+        const currentStatus = creatorDashboardStatusSummary(creator);
+        const primaryStatus = doc.createElement("strong");
+        primaryStatus.className = "creator-dashboard-current-status";
+        primaryStatus.textContent = currentStatus.label;
+        const substatus = doc.createElement("span");
+        substatus.className = "creator-dashboard-substatus";
+        substatus.textContent = currentStatus.substatus;
+        statusCell.append(primaryStatus, substatus);
+        row.append(creatorCell);
+        row.append(teamCell, statusCell);
+        body.append(row);
+      }
+    }
+
+    function renderSplitCreatorWorkHistory(creator) {
+      const target = creatorHistoryDialogBody;
+      target.replaceChildren();
+      const works = creator.works || [];
+      const activeWorks = works.filter(work => !["payment_complete", "cancelled", "rejected"].includes(work.work_status)).length;
+      const summary = doc.createElement("div");
+      summary.className = "creator-history-summary creator-work-history-summary";
+      appendHistorySummaryCard(summary, "Work records", String(works.length));
+      appendHistorySummaryCard(summary, "Active work", String(activeWorks));
+      appendHistorySummaryCard(summary, "Payment complete", String(works.filter(work => work.work_status === "payment_complete").length));
+      appendHistorySummaryCard(summary, "Relationship", creatorRelationshipLabel(creator.relationship_status));
+      target.append(summary);
+      const note = doc.createElement("p");
+      note.className = "creator-history-dialog-note";
+      note.textContent = "Each card is a separate campaign or work record. Open a stage from its card to review or update that work.";
+      target.append(note);
+      const list = doc.createElement("div");
+      list.className = "creator-work-history-list";
+      if (!works.length) {
+        const empty = doc.createElement("p");
+        empty.className = "creator-history-dialog-note";
+        empty.textContent = "No work has been created for this creator yet.";
+        list.append(empty);
+      }
+      for (const work of works) {
+        const card = doc.createElement("article");
+        card.className = "creator-work-history-card";
+        const header = doc.createElement("div");
+        header.className = "creator-work-history-card__head";
+        const titleGroup = doc.createElement("div");
+        const title = doc.createElement("h3");
+        title.textContent = work.title || "Creator work";
+        const date = doc.createElement("span");
+        date.className = "creator-work-history-card__date";
+        date.textContent = `Created ${historyDate(work.created_at)}`;
+        titleGroup.append(title, date);
+        const status = doc.createElement("span");
+        status.className = "creator-work-history-card__status";
+        status.textContent = creatorWorkStatusLabel(work.work_status);
+        header.append(titleGroup, status);
+        card.append(header);
+        const data = { ...(work.work_data || {}) };
+        // Creator stage forms and negotiation endpoints are keyed by the linked
+        // legacy influencer row, while the surrounding card is keyed by the
+        // creator_works row. Always pass the legacy ID to those stage controls.
+        if (work.legacy_influencer_id) data.id = work.legacy_influencer_id;
+        Object.assign(data, {
+          founder_decision: work.founder_decision,
+          founder_decision_type: work.founder_decision_type,
+          founder_offer_price: work.founder_offer_price,
+          team_response_status: work.team_response_status,
+          team_counter_price: work.team_counter_price
+        });
+        if (creator._workDetail) data._refreshWorkDetail = () => renderSplitCreatorWorkHistory(creator);
+        if (work.work_brief) {
+          const brief = doc.createElement("p");
+          brief.className = "creator-work-history-card__brief";
+          brief.textContent = work.work_brief;
+          card.append(brief);
+        }
+        const meta = doc.createElement("div");
+        meta.className = "creator-work-history-card__meta";
+        const workflow = creatorWorkflowFor(data);
+        const negotiatedRate = data.accepted_quotation_price ?? workflow.negotiation_details?.accepted_quotation_price ?? workflow.negotiation_details?.negotiated_rate ?? data.negotiated_rate;
+        const details = [
+          ["Negotiated rate", negotiatedRate === null || negotiatedRate === undefined || negotiatedRate === "" ? "Not recorded" : historyMoney(negotiatedRate)],
+          ["Execution", data.execution_date || data.execution_saved_at ? historyDate(data.execution_date || data.execution_saved_at) : "Not completed"],
+          ["Payment", data.payment_invoice_path ? "Invoice saved" : "Not recorded"]
+        ];
+        for (const [labelText, value] of details) {
+          const detail = doc.createElement("span");
+          const label = doc.createElement("strong");
+          label.textContent = `${labelText}: `;
+          detail.append(label, doc.createTextNode(value));
+          meta.append(detail);
+        }
+        const decisionLabel = doc.createElement("strong");
+        decisionLabel.textContent = "Founder decision: ";
+        const decisionValue = doc.createElement("span");
+        decisionValue.className = "creator-decision pending";
+        decisionValue.textContent = creatorFounderDecisionLabel(work);
+        meta.append(decisionLabel, decisionValue);
+        card.append(meta);
+        const negotiation = workflow.negotiation_details || {};
+        const quotationRounds = Array.isArray(negotiation.quotation_rounds) ? negotiation.quotation_rounds : [];
+        const negotiationHistory = doc.createElement("details");
+        negotiationHistory.className = "creator-work-negotiation-history";
+        const negotiationSummary = doc.createElement("summary");
+        negotiationSummary.textContent = `Negotiation history (${quotationRounds.length} quotation${quotationRounds.length === 1 ? "" : "s"})`;
+        negotiationHistory.append(negotiationSummary);
+        const negotiationList = doc.createElement("ul");
+        const firstQuote = negotiation.first_quote ?? data.quotation;
+        if (firstQuote !== null && firstQuote !== undefined && firstQuote !== "") {
+          const item = doc.createElement("li");
+          item.textContent = `Original quote: ${historyMoney(firstQuote)}`;
+          negotiationList.append(item);
+        }
+        for (const [index, round] of quotationRounds.entries()) {
+          const item = doc.createElement("li");
+          const roundNo = Number(round.quotation_number) || index + 2;
+          const price = round.price ?? round.quotation_price ?? round.quoted_price;
+          const roundStatus = round.status === "accepted" ? "Accepted" : round.status === "renegotiate" ? "Re-negotiated" : "Pending";
+          item.textContent = `${quotationRoundLabel(roundNo)}: ${price === null || price === undefined || price === "" ? "Price not recorded" : historyMoney(price)} · ${roundStatus}`;
+          negotiationList.append(item);
+        }
+        if (negotiation.accepted_quotation_price !== null && negotiation.accepted_quotation_price !== undefined && negotiation.accepted_quotation_price !== "") {
+          const item = doc.createElement("li");
+          item.textContent = `Final accepted rate: ${historyMoney(negotiation.accepted_quotation_price)}`;
+          negotiationList.append(item);
+        }
+        if (!negotiationList.childElementCount) {
+          const item = doc.createElement("li");
+          item.textContent = "No negotiation rounds recorded.";
+          negotiationList.append(item);
+        }
+        negotiationHistory.append(negotiationList);
+        negotiationHistory.open = creator._workDetail === true;
+        card.append(negotiationHistory);
+        if (data.id) {
+          const stagesHeading = doc.createElement("div");
+          stagesHeading.className = "creator-work-history-stages-heading";
+          const stagesTitle = doc.createElement("strong");
+          stagesTitle.textContent = "Workflow stages";
+          const stagesNote = doc.createElement("span");
+          stagesNote.textContent = "Open an available form to continue; completed stages can be reviewed.";
+          stagesHeading.append(stagesTitle, stagesNote);
+          card.append(stagesHeading);
+          const stages = doc.createElement("div");
+          stages.className = "creator-work-history-stages";
+          for (const stage of CREATOR_WORKFLOW_STAGES) {
+            const item = doc.createElement("div");
+            item.className = "creator-work-history-stage";
+            const label = doc.createElement("span");
+            label.textContent = CREATOR_WORKFLOW_LABELS[stage] || stage;
+            const button = createCreatorWorkflowStatusButton(data, stage);
+            const actionText = button.disabled ? "Locked" : creatorStageComplete(data, stage) ? "Review" : "Open form";
+            button.classList.add("creator-work-history-stage__action");
+            button.append(doc.createTextNode(actionText));
+            button.setAttribute("aria-label", `${CREATOR_WORKFLOW_LABELS[stage] || stage}: ${actionText.toLowerCase()}`);
+            item.append(label, button);
+            stages.append(item);
+          }
+          card.append(stages);
+        }
+        list.append(card);
+      }
+      target.append(list);
+      if (creator._workDetail) return;
+      const followupActions = doc.createElement("div");
+      followupActions.className = "creator-table-actions";
+      const historyButton = doc.createElement("button");
+      historyButton.type = "button";
+      historyButton.className = "creator-table-action";
+      historyButton.textContent = "Follow-up History";
+      const followupPanel = doc.createElement("div");
+      followupPanel.className = "creator-history";
+      followupPanel.hidden = true;
+      historyButton.addEventListener("click", () => {
+        followupPanel.hidden = !followupPanel.hidden;
+        if (!followupPanel.dataset.loaded && !followupPanel.hidden) void loadSplitCreatorFollowups(creator, followupPanel);
+      });
+      followupActions.append(historyButton);
+      if (canEditCreators) {
+        const addFollowupButton = doc.createElement("button");
+        addFollowupButton.type = "button";
+        addFollowupButton.className = "creator-table-action";
+        addFollowupButton.textContent = "Add Follow-up";
+        addFollowupButton.addEventListener("click", () => {
+          selectedCreator = { creator: { ...creator, _splitProfile: true }, card: null };
+          field("followupForm").reset();
+          field("followupCreatorName").textContent = creator.name;
+          setError("followupError", "");
+          field("followupDialog").showModal();
+        });
+        followupActions.append(addFollowupButton);
+      }
+      target.append(followupActions, followupPanel);
+    }
+
+    async function openSplitCreatorWorkHistory(creator) {
+      const username = String(creator.instagram_username || "").replace(/^@/, "").trim();
+      field("creatorHistoryDialogTitle").textContent = username ? `@${username} · Work History` : `${creator.name} · Work History`;
+      field("creatorHistoryDialogDescription").textContent = "Each campaign is listed separately with its current stage and founder decision.";
+      if (!creatorHistoryDialog.open) creatorHistoryDialog.showModal();
+      if (!creator._worksLoaded) {
+        creatorHistoryDialogBody.replaceChildren();
+        const loading = doc.createElement("p");
+        loading.className = "creator-history-dialog-note";
+        loading.textContent = "Loading work history…";
+        creatorHistoryDialogBody.append(loading);
+        try {
+          const result = await window.PremiumUX.apiJson(`/api/creator-profiles/${encodeURIComponent(creator.id)}/works`);
+          creator.works = result.data || [];
+          creator._worksLoaded = true;
+        } catch (error) {
+          creatorHistoryDialogBody.replaceChildren();
+          const message = doc.createElement("p");
+          message.className = "creator-history-dialog-note";
+          message.textContent = error.message || "Could not load work history.";
+          creatorHistoryDialogBody.append(message);
+          return;
+        }
+      }
+      renderSplitCreatorWorkHistory(creator);
+    }
+
+    function renderFounderDecisionQueue() {
+      const body = field("founderDecisionQueueBody");
+      body.replaceChildren();
+      field("founderDecisionQueueEmpty").hidden = founderDecisionQueue.length > 0;
+      field("founderDecisionQueueStatus").textContent = founderDecisionQueue.length
+        ? founderDecisionQueue.length.toLocaleString("en-IN") + " work(s) awaiting a Founder decision"
+        : "No first quotes or employee counters need a decision.";
+      for (const work of founderDecisionQueue) {
+        const row = doc.createElement("tr");
+        const identity = doc.createElement("td");
+        const name = doc.createElement("strong");
+        name.textContent = work.creator?.name || "Creator";
+        const team = doc.createElement("span");
+        team.className = "creator-dashboard-substatus";
+        team.textContent = work.creator?.creator_team === "MARKETING" ? "Performance" : "Social";
+        identity.append(name, team);
+        const title = doc.createElement("td");
+        const workName = doc.createElement("strong");
+        workName.textContent = work.title || "Creator work";
+        title.append(workName);
+        const assigned = doc.createElement("td");
+        assigned.textContent = work.creator?.assigned_team_member_name || "Unassigned";
+        const firstQuote = doc.createElement("td");
+        firstQuote.textContent = work.quote?.quotation == null ? "Not recorded" : negotiationMoney(work.quote.quotation);
+        const counter = doc.createElement("td");
+        counter.textContent = work.team_counter_price == null ? "—" : negotiationMoney(work.team_counter_price);
+        const decision = doc.createElement("td");
+        const hint = doc.createElement("span");
+        hint.className = "creator-dashboard-substatus";
+        hint.textContent = work.founder_decision_type === "team_counter" ? "Employee counter-offer" : "First quote";
+        const actions = doc.createElement("div");
+        actions.className = "creator-table-actions founder-decision-actions";
+        const details = doc.createElement("button");
+        details.type = "button";
+        details.className = "creator-button creator-button--muted";
+        details.textContent = "View details";
+        details.addEventListener("click", () => openCreatorWorkDetails(work));
+        actions.append(details);
+        const makeAction = (label, action) => {
+          const button = doc.createElement("button");
+          button.type = "button";
+          button.className = "creator-button creator-button--muted";
+          button.textContent = label;
+          button.addEventListener("click", () => submitFounderWorkDecision(work, action, button));
+          return button;
+        };
+        actions.append(makeAction(work.founder_decision_type === "team_counter" ? "Accept counter" : "Accept quote", "accept"));
+        actions.append(makeAction("Renegotiate", "renegotiate"));
+        actions.append(makeAction("Reject", "reject"));
+        decision.append(hint, actions);
+        row.append(identity, title, assigned, firstQuote, counter, decision);
+        body.append(row);
+      }
+    }
+
+    async function loadFounderDecisionQueue() {
+      if (currentUser?.userRole !== "ADMIN") return;
+      field("founderDecisionQueueStatus").textContent = "Loading Founder decisions…";
+      try {
+        const result = await window.PremiumUX.apiJson("/api/creator-works/founder-decisions");
+        founderDecisionQueue = result.data || [];
+        renderFounderDecisionQueue();
+        setFounderApprovalNotification(founderDecisionQueue.length);
+      } catch (error) {
+        field("founderDecisionQueueStatus").textContent = error.message || "Could not load Founder decisions.";
+      }
+    }
+
+    async function submitFounderWorkDecision(work, action, button) {
+      if (currentUser?.userRole !== "ADMIN" || button.disabled) return;
+      const isCounter = work.founder_decision_type === "team_counter";
+      let price;
+      let reason;
+      if (action === "renegotiate") {
+        price = window.prompt("Enter the price to offer for " + (work.title || work.creator?.name || "this work") + ":");
+        if (price === null) return;
+        if (!/^\d+(?:\.\d{1,2})?$/.test(price.trim())) {
+          window.PremiumUX.toast("Enter a valid non-negative price.", "error");
+          return;
+        }
+      }
+      if (action === "reject") {
+        reason = window.prompt("Enter the reason for rejecting " + (work.title || "this work") + ":");
+        if (reason === null) return;
+        if (!reason.trim()) {
+          window.PremiumUX.toast("A rejection reason is required.", "error");
+          return;
+        }
+      }
+      button.disabled = true;
+      try {
+        await window.PremiumUX.apiJson("/api/creator-works/" + encodeURIComponent(work.id) + "/founder-decision", {
+          method: "PATCH", body: JSON.stringify({ action, price, reason })
+        });
+        const message = action === "accept" && isCounter ? "Counter-offer accepted; work moved to Execution." :
+          action === "accept" ? "First quote approved and sent to the assigned employee." :
+            action === "renegotiate" ? "Founder offer sent to the assigned employee." : "Work rejected.";
+        window.PremiumUX.toast(message, "success");
+        await loadFounderDecisionQueue();
+        if (creatorWorkDirectoryLoaded) void loadCreatorWorkDirectory(true);
+      } catch (error) {
+        button.disabled = false;
+        window.PremiumUX.toast(error.message || "Could not save the Founder decision.", "error");
+      }
+    }
+
+    async function submitCreatorWorkTeamResponse(work, action, button) {
+      if (!canNegotiateCreators || button.disabled) return;
+      let price;
+      if (action === "renegotiate") {
+        price = window.prompt("Enter the creator's counter-offer:");
+        if (price === null) return;
+        if (!/^\d+(?:\.\d{1,2})?$/.test(price.trim())) {
+          window.PremiumUX.toast("Enter a valid non-negative price.", "error");
+          return;
+        }
+      }
+      button.disabled = true;
+      try {
+        await window.PremiumUX.apiJson("/api/creator-works/" + encodeURIComponent(work.id) + "/team-response", {
+          method: "PATCH", body: JSON.stringify({ action, price })
+        });
+        window.PremiumUX.toast(action === "accept" ? "Creator accepted the price; Execution is now available." : "Creator counter-offer sent to the Founder.", "success");
+        await loadCreatorWorkDirectory(true);
+        if (currentUser?.userRole === "ADMIN") void loadFounderDecisionQueue();
+      } catch (error) {
+        button.disabled = false;
+        window.PremiumUX.toast(error.message || "Could not save the team response.", "error");
+      }
+    }
+
+    async function loadSplitCreatorDashboard(forceRefresh = false) {
+      field("newCreatorDashboardStatus").textContent = "Loading creator dashboard…";
+      if (forceRefresh) splitCreatorProfilesLoaded = false;
+      try { await fetchSplitCreatorProfiles(); splitCreatorDashboardVisible = 50; renderSplitCreatorDashboard(); }
+      catch (error) { field("newCreatorDashboardStatus").textContent = error.message || "Could not load creators."; }
+    }
+
+    async function fetchCreatorWorkDirectoryFallback() {
+      if (creatorWorkDirectoryFallbackRows) return creatorWorkDirectoryFallbackRows;
+      const profiles = [];
+      let offset = 0;
+      while (offset < 10000) {
+        const page = await window.PremiumUX.apiJson(`/api/creator-profiles?offset=${offset}&limit=50`);
+        const rows = page.data || [];
+        profiles.push(...rows);
+        if (!page.hasMore || !rows.length) break;
+        offset += rows.length;
+      }
+      const works = [];
+      for (const profile of profiles) {
+        const creator = { id: profile.id, name: profile.name, instagram_username: profile.instagram_username, creator_team: profile.creator_team, assigned_team_member_name: profile.assigned_team_member_name };
+        for (const work of profile.works || []) works.push({ ...work, creator });
+      }
+      works.sort((left, right) => new Date(right.created_at || 0) - new Date(left.created_at || 0));
+      creatorWorkDirectoryFallbackRows = works;
+      creatorWorkDirectoryTotal = works.length;
+      return works;
+    }
+
+    async function renderCreatorWorkDirectoryFallback(reset = false, loadMore = false) {
+      const allWorks = await fetchCreatorWorkDirectoryFallback();
+      if (reset) { creatorWorkDirectoryRows = []; creatorWorkDirectoryOffset = 0; creatorWorkDirectoryAllRowsLoaded = false; }
+      const page = allWorks.slice(creatorWorkDirectoryOffset, creatorWorkDirectoryOffset + 50);
+      creatorWorkDirectoryRows = reset ? page : [...creatorWorkDirectoryRows, ...page];
+      creatorWorkDirectoryOffset += page.length;
+      creatorWorkDirectoryLoaded = true;
+      creatorWorkDirectoryHasMore = creatorWorkDirectoryOffset < allWorks.length;
+      if (!creatorWorkDirectoryHasMore) creatorWorkDirectoryAllRowsLoaded = true;
+      renderCreatorWorkDirectory();
+      field("creatorWorkListMore").hidden = !creatorWorkDirectoryHasMore;
+      field("creatorWorkListStatus").textContent = `${creatorWorkDirectoryRows.length.toLocaleString("en-IN")} of ${allWorks.length.toLocaleString("en-IN")} works, newest first`;
+      return true;
+    }
+
+    async function loadCreatorWorkDirectory(reset = false, loadMore = false) {
+      if (!canViewCreators) return false;
+      if (reset) creatorWorkDirectoryFallbackRows = null;
+      if (!reset && creatorWorkDirectoryLoaded && (!loadMore || !creatorWorkDirectoryHasMore)) return false;
+      if (creatorWorkDirectoryLoading) {
+        if (reset) creatorWorkDirectoryReloadPending = true;
+        return false;
+      }
+      const request = ++creatorWorkDirectoryRequest;
+      creatorWorkDirectoryLoading = true;
+      if (reset) {
+        creatorWorkDirectoryRows = [];
+        creatorWorkDirectoryOffset = 0;
+        creatorWorkDirectoryLoaded = false;
+        creatorWorkDirectoryAllRowsLoaded = false;
+        creatorWorkDirectoryAllRowsRequest = null;
+        creatorWorkDirectoryTotal = 0;
+      }
+      field("creatorWorkListStatus").textContent = "Loading work list…";
+      field("creatorWorkListMore").hidden = true;
+      try {
+        if (creatorWorkDirectoryFallbackRows) return await renderCreatorWorkDirectoryFallback(reset, loadMore);
+        const page = await window.PremiumUX.apiJson(`/api/creator-works?offset=${creatorWorkDirectoryOffset}&limit=50`);
+        if (request !== creatorWorkDirectoryRequest) return;
+        const rows = page.data || [];
+        creatorWorkDirectoryRows = reset ? rows : [...creatorWorkDirectoryRows, ...rows];
+        creatorWorkDirectoryOffset += rows.length;
+        creatorWorkDirectoryLoaded = true;
+        creatorWorkDirectoryHasMore = page.hasMore === true;
+        creatorWorkDirectoryTotal = Number(page.total) || creatorWorkDirectoryOffset;
+        creatorWorkDirectoryAllRowsLoaded = !creatorWorkDirectoryHasMore;
+        renderCreatorWorkDirectory();
+        field("creatorWorkListMore").hidden = !creatorWorkDirectoryHasMore;
+        return true;
+      } catch (error) {
+        if (request !== creatorWorkDirectoryRequest) return;
+        const message = String(error.message || "");
+        try { return await renderCreatorWorkDirectoryFallback(reset, loadMore); }
+        catch { field("creatorWorkListStatus").textContent = message.trim().startsWith("<") || message.includes("Cannot GET /api/creator-works")
+          ? "Could not load saved works. Restart the backend and refresh this page."
+          : message || "Could not load the work list."; return false; }
+      } finally {
+        creatorWorkDirectoryLoading = false;
+        const loadWaiters = creatorWorkDirectoryLoadWaiters;
+        creatorWorkDirectoryLoadWaiters = [];
+        for (const resolve of loadWaiters) resolve();
+        if (creatorWorkDirectoryReloadPending) {
+          creatorWorkDirectoryReloadPending = false;
+          void loadCreatorWorkDirectory(true);
+        }
+      }
+    }
+
+    function creatorWorkCurrentStatusKey(work) {
+      if (work.founder_decision === "pending") return "founder_pending";
+      if (work.founder_decision === "approved" && work.team_response_status === "pending") return "founder_response";
+      return work.work_status || "not_started";
+    }
+
+    function creatorWorkCurrentStatusLabel(work) {
+      const labels = {
+        founder_pending: "Awaiting Founder",
+        founder_response: "Waiting for creator response",
+        not_started: "Not started",
+        approach_complete: "Approach complete",
+        negotiation_complete: "Negotiation complete",
+        execution_complete: "Execution complete",
+        payment_complete: "Payment complete",
+        rejected: "Rejected",
+        cancelled: "Cancelled"
+      };
+      const key = creatorWorkCurrentStatusKey(work);
+      return labels[key] || creatorWorkStatusLabel(key);
+    }
+
+    function creatorWorkMatchesFilters(work) {
+      const search = field("creatorWorkSearch").value.trim().toLowerCase();
+      const status = field("creatorWorkStatusFilter").value;
+      const assignee = field("creatorWorkAssigneeFilter").value;
+      const from = field("creatorWorkDateFrom").value;
+      const to = field("creatorWorkDateTo").value;
+      const creatorText = [work.creator?.name, work.creator?.instagram_username, work.title]
+        .map(value => String(value || "").toLowerCase());
+      const assignedKey = work.creator?.assigned_team_member_id || work.creator?.assigned_team_member_name || "unassigned";
+      const date = work.created_at ? new Date(work.created_at) : null;
+      const dateParts = date && !Number.isNaN(date.getTime())
+        ? Object.fromEntries(new Intl.DateTimeFormat("en", { timeZone: "Asia/Kolkata", year: "numeric", month: "2-digit", day: "2-digit" }).formatToParts(date).map(part => [part.type, part.value]))
+        : null;
+      const createdDate = dateParts ? `${dateParts.year}-${dateParts.month}-${dateParts.day}` : "";
+      return (!search || creatorText.some(value => value.includes(search))) &&
+        (status === "all" || creatorWorkCurrentStatusKey(work) === status) &&
+        (assignee === "all" || String(assignedKey) === assignee) &&
+        (!from || (createdDate && createdDate >= from)) && (!to || (createdDate && createdDate <= to));
+    }
+
+    async function ensureAllCreatorWorkDirectoryRows() {
+      if (creatorWorkDirectoryAllRowsLoaded) return creatorWorkDirectoryRows;
+      if (creatorWorkDirectoryAllRowsRequest) return creatorWorkDirectoryAllRowsRequest;
+      creatorWorkDirectoryAllRowsRequest = (async () => {
+        if (creatorWorkDirectoryLoading) await new Promise(resolve => creatorWorkDirectoryLoadWaiters.push(resolve));
+        if (!creatorWorkDirectoryLoaded) await loadCreatorWorkDirectory(true);
+        if (creatorWorkDirectoryLoading) await new Promise(resolve => creatorWorkDirectoryLoadWaiters.push(resolve));
+        if (creatorWorkDirectoryFallbackRows) {
+          creatorWorkDirectoryRows = [...creatorWorkDirectoryFallbackRows];
+          creatorWorkDirectoryOffset = creatorWorkDirectoryRows.length;
+          creatorWorkDirectoryTotal = creatorWorkDirectoryRows.length;
+          creatorWorkDirectoryHasMore = false;
+          creatorWorkDirectoryAllRowsLoaded = true;
+          renderCreatorWorkDirectory();
+          field("creatorWorkListMore").hidden = true;
+          return creatorWorkDirectoryRows;
+        }
+        while (creatorWorkDirectoryHasMore) {
+          const page = await window.PremiumUX.apiJson(`/api/creator-works?offset=${creatorWorkDirectoryOffset}&limit=50`);
+          const rows = page.data || [];
+          creatorWorkDirectoryRows.push(...rows);
+          creatorWorkDirectoryOffset += rows.length;
+          creatorWorkDirectoryTotal = Number(page.total) || creatorWorkDirectoryOffset;
+          creatorWorkDirectoryHasMore = page.hasMore === true && rows.length > 0;
+          if (!rows.length) break;
+        }
+        creatorWorkDirectoryAllRowsLoaded = !creatorWorkDirectoryHasMore;
+        renderCreatorWorkDirectory();
+        field("creatorWorkListMore").hidden = !creatorWorkDirectoryHasMore;
+        return creatorWorkDirectoryRows;
+      })();
+      try { return await creatorWorkDirectoryAllRowsRequest; }
+      finally { creatorWorkDirectoryAllRowsRequest = null; }
+    }
+
+    async function handleCreatorWorkFilterChange() {
+      field("creatorWorkListStatus").textContent = "Loading all works to apply filters…";
+      try {
+        await ensureAllCreatorWorkDirectoryRows();
+        renderCreatorWorkDirectory();
+      } catch (error) {
+        field("creatorWorkListStatus").textContent = error.message || "Could not apply Work List filters.";
+      }
+    }
+
+    function renderCreatorWorkDirectory() {
+      const body = field("creatorWorkListBody");
+      body.replaceChildren();
+      const assigneeFilter = field("creatorWorkAssigneeFilter");
+      const selectedAssignee = assigneeFilter.value || "all";
+      const assignees = new Map();
+      for (const profile of splitCreatorProfiles) {
+        const id = profile.assigned_team_member_id || profile.assigned_team_member_name || "unassigned";
+        assignees.set(String(id), profile.assigned_team_member_name || "Unassigned");
+      }
+      for (const work of creatorWorkDirectoryRows) {
+        const id = work.creator?.assigned_team_member_id || work.creator?.assigned_team_member_name || "unassigned";
+        assignees.set(String(id), work.creator?.assigned_team_member_name || "Unassigned");
+      }
+      assigneeFilter.replaceChildren(new Option("All assignees", "all"), ...[...assignees.entries()]
+        .sort((left, right) => left[1].localeCompare(right[1], "en", { sensitivity: "base" }))
+        .map(([id, name]) => new Option(name, id)));
+      assigneeFilter.value = assignees.has(selectedAssignee) ? selectedAssignee : "all";
+      const visibleWorks = creatorWorkDirectoryRows.filter(creatorWorkMatchesFilters);
+      field("creatorWorkListEmpty").hidden = visibleWorks.length > 0;
+      field("exportCreatorWorksCsvBtn").disabled = visibleWorks.length === 0;
+      const loadedCount = creatorWorkDirectoryRows.length.toLocaleString("en-IN");
+      const totalCount = creatorWorkDirectoryTotal.toLocaleString("en-IN");
+      field("creatorWorkListStatus").textContent = creatorWorkDirectoryAllRowsLoaded
+        ? `${visibleWorks.length.toLocaleString("en-IN")} matching works of ${totalCount}`
+        : `${visibleWorks.length.toLocaleString("en-IN")} matching · ${loadedCount} of ${totalCount} works loaded`;
+      field("creatorWorkListMore").hidden = !creatorWorkDirectoryHasMore;
+      for (const work of visibleWorks) {
+        const row = doc.createElement("tr");
+        const date = doc.createElement("td");
+        date.textContent = historyDate(work.created_at);
+        const creator = doc.createElement("td");
+        creator.textContent = work.creator?.name || "Creator";
+        if (work.creator?.instagram_username) creator.append(doc.createElement("br"), doc.createTextNode(`@${work.creator.instagram_username}`));
+        const title = doc.createElement("td");
+        title.textContent = work.title || "Creator work";
+        const assigned = doc.createElement("td");
+        assigned.textContent = work.creator?.assigned_team_member_name || "Unassigned";
+        const status = doc.createElement("td");
+        const stage = doc.createElement("span");
+        stage.className = "creator-dashboard-current-status";
+        const stageLabels = {
+          not_started: "Not started",
+          approach_complete: "Approach complete",
+          negotiation_complete: "Negotiation complete",
+          execution_complete: "Execution complete",
+          payment_complete: "Payment complete",
+          rejected: "Rejected"
+        };
+        stage.textContent = stageLabels[work.work_status] || creatorWorkStatusLabel(work.work_status);
+        status.append(stage);
+        const progress = doc.createElement("span");
+        progress.className = "creator-dashboard-substatus";
+        if (work.founder_decision === "pending") progress.textContent = work.founder_decision_type === "team_counter" ? "Counter-offer waiting for Founder" : "First quote waiting for Founder";
+        else if (work.founder_decision === "approved" && work.team_response_status === "pending") progress.textContent = "Waiting for assigned employee to confirm price";
+        else if (work.founder_decision === "approved") progress.textContent = "Founder approved";
+        else if (work.work_status === "not_started") progress.textContent = "Approach not started";
+        else if (work.work_status === "approach_complete") progress.textContent = "Ready for negotiation";
+        else if (work.work_status === "negotiation_complete") progress.textContent = "Ready for execution";
+        else if (work.work_status === "execution_complete") progress.textContent = "Ready for payment";
+        else if (work.work_status === "payment_complete") progress.textContent = "Work complete";
+        if (progress.textContent) status.append(progress);
+        const action = doc.createElement("td");
+        const view = doc.createElement("button");
+        view.type = "button";
+        view.className = "creator-button creator-button--muted";
+        view.textContent = "View details";
+        view.addEventListener("click", () => openCreatorWorkDetails(work));
+        action.append(view);
+        if (work.founder_decision === "approved" && work.team_response_status === "pending" && canNegotiateCreators) {
+          const accepted = doc.createElement("button");
+          accepted.type = "button";
+          accepted.className = "creator-button creator-button--primary";
+          accepted.textContent = "Creator accepted";
+          accepted.addEventListener("click", () => submitCreatorWorkTeamResponse(work, "accept", accepted));
+          const counter = doc.createElement("button");
+          counter.type = "button";
+          counter.className = "creator-button creator-button--muted";
+          counter.textContent = "Enter counter-offer";
+          counter.addEventListener("click", () => submitCreatorWorkTeamResponse(work, "renegotiate", counter));
+          action.append(accepted, counter);
+        }
+        row.append(date, creator, title, assigned, status, action);
+        body.append(row);
+      }
+    }
+
+    async function fetchDetailedCreatorWorksForExport() {
+      if (creatorWorkDirectoryFallbackRows) return ensureAllCreatorWorkDirectoryRows();
+      const works = [];
+      let offset = 0;
+      let hasMore = true;
+      while (hasMore) {
+        const page = await window.PremiumUX.apiJson(`/api/creator-works?includeDetails=1&offset=${offset}&limit=50`);
+        const rows = page.data || [];
+        works.push(...rows);
+        offset += rows.length;
+        hasMore = page.hasMore === true && rows.length > 0;
+      }
+      const missingDetails = works.filter(work => !work.work_data || !Object.keys(work.work_data).length);
+      for (let index = 0; index < missingDetails.length; index += 8) {
+        const batch = missingDetails.slice(index, index + 8);
+        const details = await Promise.all(batch.map(work => window.PremiumUX.apiJson(`/api/creator-works/${encodeURIComponent(work.id)}`)));
+        for (const [batchIndex, result] of details.entries()) batch[batchIndex].work_data = result.data?.work_data || {};
+      }
+      return works;
+    }
+
+    function creatorWorkCsvCell(value) {
+      if (value === null || value === undefined) return "";
+      let text = typeof value === "object" ? JSON.stringify(value) : String(value);
+      if (/^[\t\r ]*[=+@-]/.test(text)) text = `'${text}`;
+      return /[",\r\n]/.test(text) ? `"${text.replaceAll('"', '""')}"` : text;
+    }
+
+    async function downloadCreatorWorksCsv() {
+      const button = field("exportCreatorWorksCsvBtn");
+      button.disabled = true;
+      const originalText = button.textContent;
+      button.textContent = "Preparing CSV…";
+      try {
+        await ensureAllCreatorWorkDirectoryRows();
+        const detailedWorks = await fetchDetailedCreatorWorksForExport();
+        const works = detailedWorks.filter(creatorWorkMatchesFilters);
+        if (!works.length) return;
+        const profileBaseKeys = new Set(["id", "name", "instagram_username", "creator_team", "assigned_team_member_id", "assigned_team_member_name"]);
+        const creatorFields = [...new Set(works.flatMap(work => Object.keys(work.creator || {}).filter(key => !profileBaseKeys.has(key))))].sort((a, b) => a.localeCompare(b));
+        const legacyFields = [...new Set(works.flatMap(work => Object.keys(work.work_data || {})))].sort((a, b) => a.localeCompare(b));
+        const headers = ["Work ID", "Creator Profile ID", "Creator Name", "Instagram Username", "Team", "Assigned To", "Work Name", "Current Status", "Date Added", "Founder Decision", "Founder Decision Type", "Founder Offer Price", "Founder Decision Note", "Team Response Status", "Team Counter Price", "Team Response Note", ...creatorFields.map(key => `Creator Detail: ${key}`), ...legacyFields.map(key => `Work Detail: ${key}`)];
+        const rows = [headers.map(creatorWorkCsvCell)];
+        for (const work of works) {
+          const creator = work.creator || {};
+          const values = [work.id, work.creator_profile_id, creator.name, creator.instagram_username ? `@${creator.instagram_username}` : "", creator.creator_team === "MARKETING" ? "Performance" : "Social", creator.assigned_team_member_name, work.title, creatorWorkCurrentStatusLabel(work), work.created_at, work.founder_decision, work.founder_decision_type, work.founder_offer_price, work.founder_decision_note, work.team_response_status, work.team_counter_price, work.team_response_note, ...creatorFields.map(key => creator[key]), ...legacyFields.map(key => work.work_data?.[key])];
+          rows.push(values.map(creatorWorkCsvCell));
+        }
+        const csv = "\ufeff" + rows.map(row => row.join(",")).join("\r\n") + "\r\n";
+        const blob = new Blob([csv], { type: "text/csv;charset=utf-8" });
+        const url = window.URL.createObjectURL(blob);
+        const link = doc.createElement("a");
+        link.href = url;
+        link.download = `creator-work-list-${new Date().toISOString().slice(0, 10)}.csv`;
+        link.hidden = true;
+        doc.body.append(link);
+        link.click();
+        link.remove();
+        window.URL.revokeObjectURL(url);
+      } catch (error) {
+        window.PremiumUX.toast(error.message || "Could not export the filtered Work List.", "error");
+      } finally {
+        button.textContent = originalText;
+        button.disabled = !creatorWorkDirectoryRows.some(creatorWorkMatchesFilters);
+      }
+    }
+
+    async function openCreatorWorkDetails(work) {
+      field("creatorHistoryDialogTitle").textContent = `${work.title || "Creator work"} · Deal Details`;
+      field("creatorHistoryDialogDescription").textContent = `${work.creator?.name || "Creator"}${work.creator?.instagram_username ? ` · @${work.creator.instagram_username}` : ""} · Created ${historyDate(work.created_at)}`;
+      if (!creatorHistoryDialog.open) creatorHistoryDialog.showModal();
+      creatorHistoryDialogBody.replaceChildren();
+      const loading = doc.createElement("p");
+      loading.className = "creator-history-dialog-note";
+      loading.textContent = "Loading deal details…";
+      creatorHistoryDialogBody.append(loading);
+      try {
+        let detail;
+        try {
+          const result = await window.PremiumUX.apiJson(`/api/creator-works/${encodeURIComponent(work.id)}`);
+          detail = result.data;
+        } catch (detailError) {
+          if (!work.creator_profile_id) throw detailError;
+          const legacyWorks = await window.PremiumUX.apiJson(`/api/creator-profiles/${encodeURIComponent(work.creator_profile_id)}/works`);
+          detail = (legacyWorks.data || []).find(item => String(item.id) === String(work.id));
+          if (!detail) throw detailError;
+          detail.creator = work.creator || splitCreatorProfiles.find(profile => String(profile.id) === String(work.creator_profile_id)) || null;
+        }
+        if (!detail) throw new Error("Work details were not returned by the server.");
+        renderSplitCreatorWorkHistory({ ...detail.creator, works: [detail], _workDetail: true });
+      } catch (error) {
+        creatorHistoryDialogBody.replaceChildren();
+        const message = doc.createElement("p");
+        message.className = "creator-history-dialog-note";
+        message.textContent = error.message || "Could not load deal details.";
+        creatorHistoryDialogBody.append(message);
+      }
+    }
+
+    async function loadCreatorProfilesList() {
+      field("creatorProfilesListStatus").textContent = "Loading creators…";
+      try {
+        if (!splitCreatorProfilesLoaded) await fetchSplitCreatorProfiles();
+        renderCreatorProfilesList();
+      } catch (error) {
+        field("creatorProfilesListStatus").textContent = error.message || "Could not load creators.";
+      }
+    }
+
+    async function loadSplitCreatorFollowups(creator, panel, offset = 0) {
+      panel.replaceChildren();
+      panel.hidden = false;
+      panel.dataset.loaded = "true";
+      const loading = doc.createElement("p"); loading.textContent = "Loading follow-ups…"; panel.append(loading);
+      try {
+        const entries = []; let pageOffset = offset; let more = true;
+        while (more) {
+          const page = await window.PremiumUX.apiJson(`/api/creator-profiles/${encodeURIComponent(creator.id)}/followups?offset=${pageOffset}&limit=50`);
+          entries.push(...(page.data || [])); more = page.hasMore === true; pageOffset += (page.data || []).length;
+          if (!page.data?.length) break;
+        }
+        panel.replaceChildren();
+        const heading = doc.createElement("h4"); heading.textContent = `Follow-ups for ${creator.name}`; panel.append(heading);
+        if (!entries.length) { const empty = doc.createElement("p"); empty.textContent = "No follow-ups yet."; panel.append(empty); }
+        for (const entry of entries) {
+          const item = doc.createElement("div"); item.className = `creator-history-item creator-history-item--${entry.status === "completed" ? "completed" : "pending"}`;
+          const content = doc.createElement("div"); content.className = "creator-history-content";
+          for (const [label, value] of [["Topic", entry.topic_discussed], ["Status", entry.status], ["Quoted price", entry.quoted_price == null ? "" : quotedPriceText(entry.quoted_price)], ["Contacted", entry.contacted_at ? new Date(entry.contacted_at).toLocaleString("en-IN", { timeZone: "Asia/Kolkata" }) : ""], ["Next follow-up", entry.next_followup_at ? new Date(entry.next_followup_at).toLocaleDateString("en-IN", { timeZone: "Asia/Kolkata" }) : ""], ["Notes", entry.discussion_notes]]) {
+            if (!value) continue; const line = doc.createElement("p"); const labelNode = doc.createElement("strong"); labelNode.textContent = `${label}: `; line.append(labelNode, doc.createTextNode(String(value))); content.append(line);
+          }
+          item.append(content);
+          if (canEditCreators) { const remove = doc.createElement("button"); remove.type = "button"; remove.className = "creator-button creator-button--muted creator-history-delete"; remove.textContent = "Delete follow-up"; remove.addEventListener("click", async () => { if (!window.confirm("Delete this follow-up?")) return; try { await window.PremiumUX.apiJson(`/api/creator-profiles/${encodeURIComponent(creator.id)}/followups/${encodeURIComponent(entry.id)}`, { method: "DELETE" }); panel.dataset.loaded = "false"; await loadSplitCreatorFollowups(creator, panel); } catch (error) { window.PremiumUX.toast(error.message || "Could not delete follow-up.", "error"); } }); item.append(remove); }
+          panel.append(item);
+        }
+      } catch (error) { panel.dataset.loaded = "false"; panel.replaceChildren(); const message = doc.createElement("p"); message.textContent = error.message || "Could not load follow-ups."; panel.append(message); }
+    }
+
+    function showCreatorMainTab(tab, refresh = true) {
+      const dashboard = tab === "dashboard";
+      if (dashboard && currentUser?.userRole !== "ADMIN") {
+        field("newCreatorDashboardBtn").hidden = true;
+        field("newCreatorDashboardPanel").hidden = true;
+        return;
+      }
+      const creatorList = tab === "creatorList";
+      const addCreator = tab === "addCreator";
+      field("creatorProfilesListPanel").hidden = !creatorList;
+      field("creatorDialog").hidden = !addCreator;
+      field("newCreatorDashboardPanel").hidden = !dashboard;
+      field("createWorkPanel").hidden = tab !== "createWork";
+      field("heroAddCreatorBtn").setAttribute("aria-expanded", String(creatorList || addCreator));
+      field("newCreatorDashboardBtn").setAttribute("aria-expanded", String(dashboard));
+      field("heroAddCreatorBtn").setAttribute("aria-selected", String(creatorList || addCreator));
+      field("createWorkTabBtn").setAttribute("aria-selected", String(tab === "createWork"));
+      field("newCreatorDashboardBtn").setAttribute("aria-selected", String(dashboard));
+      field("heroAddCreatorBtn").classList.toggle("creator-hero__action-button--active", creatorList || addCreator);
+      field("newCreatorDashboardBtn").classList.toggle("creator-hero__action-button--active", dashboard);
+      field("createWorkTabBtn").classList.toggle("creator-hero__action-button--active", tab === "createWork");
+      if (tab !== "createWork") setCreateWorkFormOpen(false);
+      if (dashboard && refresh) void loadFounderDecisionQueue();
+      if (creatorList && refresh) void loadCreatorProfilesList();
+      if (tab === "createWork") {
+        const hydrate = splitCreatorProfilesLoaded ? Promise.resolve(splitCreatorProfiles) : fetchSplitCreatorProfiles();
+        void hydrate.then(renderSplitCreatorDashboard).catch(error => setError("createWorkError", error.message || "Could not load creators."));
+        void loadCreatorWorkDirectory();
+      }
+    }
+
+    function setCreateWorkFormOpen(open) {
+      const panel = field("createWorkFormPanel");
+      const button = field("openCreateWorkBtn");
+      panel.hidden = !open;
+      button.hidden = open;
+      button.setAttribute("aria-expanded", String(open));
+      if (open) field("createWorkCreator").focus();
+    }
+
+    async function submitCreateWork(event) {
+      event.preventDefault();
+      const creatorId = field("createWorkCreator").value;
+      const title = field("createWorkName").value.trim();
+      const brief = field("createWorkBrief").value.trim();
+      if (!creatorId || !title || !canEditCreators) return;
+      const creatorProfile = splitCreatorProfiles.find(creator => creator.id === creatorId) || null;
+      const button = field("saveCreateWorkBtn"); button.disabled = true; setError("createWorkError", "");
+      try {
+        const result = await window.PremiumUX.apiJson(`/api/creator-profiles/${encodeURIComponent(creatorId)}/works`, { method: "POST", body: JSON.stringify({ title, brief }) });
+        const work = result.data;
+        field("createWorkForm").reset();
+        setCreateWorkFormOpen(false);
+        splitCreatorProfilesLoaded = false;
+        try { await fetchSplitCreatorProfiles(); } catch { /* Keep the saved work visible even if the profile refresh fails. */ }
+        renderSplitCreatorDashboard();
+        const directoryRefreshed = await loadCreatorWorkDirectory(true);
+        const workListed = work?.id && creatorWorkDirectoryRows.some(row => String(row.id) === String(work.id));
+        if (work?.id && !workListed) {
+          creatorWorkDirectoryRows.unshift({
+            ...work,
+            created_at: work.created_at || new Date().toISOString(),
+            work_status: work.work_status || "not_started",
+            creator: creatorProfile ? { id: creatorProfile.id, name: creatorProfile.name, instagram_username: creatorProfile.instagram_username, creator_team: creatorProfile.creator_team, assigned_team_member_name: creatorProfile.assigned_team_member_name } : null
+          });
+          renderCreatorWorkDirectory();
+        }
+        if (!directoryRefreshed) {
+          field("creatorWorkListStatus").textContent = "Work added and shown here. Restart the backend to load and refresh the complete work list.";
+        } else if (work?.id && !workListed) {
+          field("creatorWorkListStatus").textContent = "Work added and shown here. Refresh to confirm the saved work list.";
+        }
+        if (work.legacy_influencer_id) {
+          try {
+            const legacy = await window.PremiumUX.apiJson(`/api/influencers/${encodeURIComponent(work.legacy_influencer_id)}`);
+            if (creatorDecisionAccepted(legacy.data)) openApproachDialog(legacy.data);
+            else field("creatorWorkListStatus").textContent = `Work added for ${legacy.data.name}. Open it from Work List to review the deal details.`;
+          } catch { /* The work has already been saved and added to the Work List. */ }
+        }
+      } catch (error) { setError("createWorkError", error.message || "Could not create work."); }
+      finally { button.disabled = false; }
+    }
+
     async function loadTeam() {
       const user = await window.PremiumUX.requireAuth();
       if (!user) return;
       currentUser = user;
       const isFounder = user.userRole === "ADMIN";
+      field("newCreatorDashboardBtn").hidden = !isFounder;
       field("partnershipDashboardTab").hidden = !isFounder;
-      field("ongoingDealsBtn").hidden = false;
+      field("ongoingDealsBtn").hidden = true;
       field("ongoingDealsBtn").disabled = !isFounder;
       field("ongoingDealsBtn").setAttribute("aria-disabled", String(!isFounder));
       field("ongoingDealsBtn").title = isFounder
@@ -5967,8 +7262,11 @@
       canExecuteCreators = stageAccess("instagramCreatorExecutionAccess");
       canPayCreators = stageAccess("instagramCreatorPaymentAccess");
       field("addCreatorBtn").hidden = !canEditCreators;
-      field("heroAddCreatorBtn").disabled = !canEditCreators;
+      field("heroAddCreatorBtn").disabled = false;
+      field("addCreatorFromListBtn").hidden = !canEditCreators;
+      field("createWorkTabBtn").disabled = !canEditCreators;
       field("creatorReadOnlyNotice").hidden = canEditCreators;
+      field("creatorProfilesReadOnlyNotice").hidden = canEditCreators;
       field("creatorEmptyHint").textContent = defaultCreatorEmptyHint();
 
       // Keep the creator list on the critical path. Metrics, negotiation data,
@@ -5989,7 +7287,7 @@
         }
       } else {
         setWorkspaceTab("information", false);
-        setCreatorDirectoryOpen(true);
+        showCreatorMainTab(isFounder ? "dashboard" : "creatorList");
       }
 
       // The list/count is now usable. These requests are intentionally
@@ -6025,11 +7323,62 @@
       setCreatorDialogMode();
       setError("creatorError", "");
       preview.hidden = true;
-      dialog.showModal();
+      showCreatorMainTab("addCreator", false);
     }
     field("addCreatorBtn").addEventListener("click", openAddCreatorDialog);
-    field("heroAddCreatorBtn").addEventListener("click", openAddCreatorDialog);
+    field("addCreatorFromListBtn").addEventListener("click", openAddCreatorDialog);
+    field("heroAddCreatorBtn").addEventListener("click", () => showCreatorMainTab("creatorList"));
+    field("newCreatorDashboardBtn").addEventListener("click", () => {
+      if (currentUser?.userRole === "ADMIN") showCreatorMainTab("dashboard");
+    });
+    field("createWorkTabBtn").addEventListener("click", () => showCreatorMainTab("createWork"));
+    field("creatorHeroActions").addEventListener("keydown", event => {
+      if (!new Set(["ArrowLeft", "ArrowRight", "Home", "End"]).has(event.key)) return;
+      const tabs = [...field("creatorHeroActions").querySelectorAll('[role="tab"]:not([disabled])')];
+      const current = tabs.indexOf(doc.activeElement);
+      if (current < 0 || !tabs.length) return;
+      event.preventDefault();
+      const next = event.key === "Home" ? 0 : event.key === "End" ? tabs.length - 1
+        : (current + (event.key === "ArrowRight" ? 1 : -1) + tabs.length) % tabs.length;
+      tabs[next].focus();
+      tabs[next].click();
+    });
+    field("refreshCreatorDashboardBtn").addEventListener("click", () => loadFounderDecisionQueue());
+    field("refreshFounderDecisionQueueBtn").addEventListener("click", () => loadFounderDecisionQueue());
+    field("newCreatorDashboardMore").addEventListener("click", () => {
+      splitCreatorDashboardVisible += 50;
+      renderSplitCreatorDashboard();
+    });
+    field("creatorProfilesSearch").addEventListener("input", renderCreatorProfilesList);
+    field("creatorProfilesTeamFilter").addEventListener("change", renderCreatorProfilesList);
+    field("creatorProfilesCategoryFilter").addEventListener("change", renderCreatorProfilesList);
+    field("creatorProfilesRateFilter").addEventListener("input", renderCreatorProfilesList);
+    field("exportCreatorProfilesCsvBtn").addEventListener("click", downloadCreatorProfilesCsv);
+    field("createWorkForm").addEventListener("submit", submitCreateWork);
+    field("openCreateWorkBtn").addEventListener("click", () => setCreateWorkFormOpen(true));
+    field("cancelCreateWorkBtn").addEventListener("click", () => {
+      field("createWorkForm").reset();
+      setError("createWorkError", "");
+      setCreateWorkFormOpen(false);
+      field("openCreateWorkBtn").focus();
+    });
+    field("refreshCreatorWorkListBtn").addEventListener("click", () => loadCreatorWorkDirectory(true));
+    field("creatorWorkListMore").addEventListener("click", () => loadCreatorWorkDirectory(false, true));
+    field("creatorWorkSearch").addEventListener("input", handleCreatorWorkFilterChange);
+    field("creatorWorkStatusFilter").addEventListener("change", handleCreatorWorkFilterChange);
+    field("creatorWorkAssigneeFilter").addEventListener("focus", () => { void ensureAllCreatorWorkDirectoryRows().then(renderCreatorWorkDirectory).catch(() => {}); });
+    field("creatorWorkAssigneeFilter").addEventListener("change", handleCreatorWorkFilterChange);
+    field("creatorWorkDateFrom").addEventListener("change", handleCreatorWorkFilterChange);
+    field("creatorWorkDateTo").addEventListener("change", handleCreatorWorkFilterChange);
+    field("exportCreatorWorksCsvBtn").addEventListener("click", downloadCreatorWorksCsv);
+    for (const [id, key] of [["splitCreatorSearch", "search"], ["splitCreatorTeamFilter", "team"], ["splitCreatorRelationshipFilter", "relationship"], ["splitCreatorWorkFilter", "work"]]) {
+      field(id).addEventListener("input", () => { splitCreatorFilters[key] = field(id).value.trim(); splitCreatorDashboardVisible = 50; renderSplitCreatorDashboard(); });
+      field(id).addEventListener("change", () => { splitCreatorFilters[key] = field(id).value.trim(); splitCreatorDashboardVisible = 50; renderSplitCreatorDashboard(); });
+    }
     field("ongoingDealsBtn").addEventListener("click", () => setOngoingDealsOpen(!ongoingDealsOpen));
+    field("reviewFounderApprovalsBtn").addEventListener("click", () => {
+      if (currentUser?.userRole === "ADMIN") showCreatorMainTab("dashboard");
+    });
     field("closeOngoingDealsBtn").addEventListener("click", () => setOngoingDealsOpen(false));
     field("acceptedDealsBtn").addEventListener("click", () => setAcceptedDealsOpen(!acceptedDealsOpen));
     field("closeAcceptedDealsBtn").addEventListener("click", () => setAcceptedDealsOpen(false));
@@ -6095,13 +7444,11 @@
     field("saveMetricsBtn").addEventListener("click", saveMetrics);
     field("loadMoreCreatorsBtn").addEventListener("click", () => loadCreators(true, creatorListScope));
     field("creatorListSummaryMore").addEventListener("click", async () => {
-      const profiles = await loadCreatorListPage(creatorListPageOffset + CREATOR_LIST_PAGE_SIZE);
-      await primePartnershipFollowups(profiles);
+      creatorListSummaryPage += 1;
       renderCreatorListSummary();
     });
     field("creatorListSummaryPrevious").addEventListener("click", async () => {
-      const profiles = await loadCreatorListPage(creatorListPageOffset - CREATOR_LIST_PAGE_SIZE);
-      await primePartnershipFollowups(profiles);
+      creatorListSummaryPage = Math.max(0, creatorListSummaryPage - 1);
       renderCreatorListSummary();
     });
     field("creatorSearchForm").addEventListener("submit", event => {
@@ -6114,8 +7461,10 @@
       if (!field("creatorSearch").value && appliedCreatorSearch) field("creatorSearchForm").requestSubmit();
     });
     const handleCreatorListFilterChange = () => {
+      creatorListSummaryPage = 0;
+      // Creator list pages are loaded together when the directory opens. Filters
+      // operate on this in-memory set, so changing one should never refetch it.
       renderCreatorListSummary();
-      scheduleCreatorSearch();
     };
     field("creatorStatusFilter").addEventListener("change", handleCreatorListFilterChange);
     field("creatorTeamFilter").addEventListener("change", handleCreatorListFilterChange);
@@ -6181,15 +7530,6 @@
       updatePaymentAdRightsTotal();
     });
     field("addCreatorAdRightsBtn").addEventListener("click", addPaymentAdRightsRow);
-    dialog.addEventListener("cancel", event => {
-      if (savingCreator) event.preventDefault();
-      else {
-        form.reset();
-        preview.hidden = true;
-        setCreatorDialogMode();
-        removeEditQuery();
-      }
-    });
     field("approachDialog").addEventListener("cancel", event => {
       event.preventDefault();
       closeApproachDialog();
@@ -6211,13 +7551,11 @@
     field("metricsDialog").addEventListener("cancel", event => { if (savingMetrics) event.preventDefault(); });
     form.addEventListener("input", () => {
       updateTopicRequirement();
-      if (editingCreator) renderCreatorPreview("Creator preview · Unsaved changes");
-      else preview.hidden = true;
+      preview.hidden = true;
     });
     form.addEventListener("change", () => {
       updateTopicRequirement();
-      if (editingCreator) renderCreatorPreview("Creator preview · Unsaved changes");
-      else preview.hidden = true;
+      preview.hidden = true;
     });
     doc.addEventListener("click", () => closeCreatorContactMenus());
     doc.addEventListener("keydown", event => {
