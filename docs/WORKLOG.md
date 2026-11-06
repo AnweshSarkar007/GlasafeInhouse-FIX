@@ -1,5 +1,17 @@
 # Glasafe Ops Worklog
 
+## 2026-11-06 - Add reasoned rejection to Negotiation and restrict work assignees
+- What: Replaced the duplicate Cancel action with a Negotiation Reject flow that requires a reason, records the rejection through the existing legacy-to-work status trigger, and shows the reason in work details. Work List assignee choices now match the active Social/Performance filter, with backend enforcement on reassignment.
+- Files: `frontend/influencer-followup.html`, `backend/server.js`, `backend/services/influencerCore.js`, `CLAUDE.md`, `docs/WORKLOG.md`
+- Verification: `node --check backend/services/influencerCore.js` and `git diff --check` passed; no app server, database, or workflow tests were run.
+- Commit(s): pending
+
+## 2026-11-06 - Limit Work List assignee filter to Social and Performance
+- What: The Work List assignee filter now offers only active employees whose User Management designation is Social or Performance. It no longer adds assignees inferred from work rows; the All assignees option continues to include every work.
+- Files: `frontend/influencer-followup.html`, `docs/WORKLOG.md`
+- Verification: `git diff --check` passed; no application tests or server were run.
+- Commit(s): pending
+
 ## 2026-11-06 - Show original and negotiated rates together in work details
 - What: Creator List and Work List detail cards now show Original Quote and Negotiated Rate side by side with the same value size and aligned labels. The original amount is read from the work summary or linked legacy creator record, while quotation rounds remain in the expandable negotiation history.
 - Files: `frontend/influencer-followup.html`, `docs/WORKLOG.md`

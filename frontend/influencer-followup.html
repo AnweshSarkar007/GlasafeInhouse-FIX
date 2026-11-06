@@ -161,16 +161,21 @@
     .negotiation-dialog-actions, .negotiation-decision-actions, .negotiation-escalation-actions { display: flex; align-items: center; justify-content: flex-end; flex-wrap: wrap; gap: 9px; }
     .negotiation-dialog-actions { flex-direction: column; align-items: stretch; }
     .negotiation-decision-actions { width: 100%; align-items: stretch; gap: 12px; }
+    .negotiation-reject-actions { display: flex; justify-content: flex-end; flex-wrap: wrap; gap: 9px; margin-top: 12px; }
     .negotiation-decision-actions .creator-button { min-height: 52px; padding: 12px 18px; border-radius: 14px; font-size: 13px; font-weight: 800; letter-spacing: -.01em; transition: transform .16s ease, box-shadow .16s ease, background .16s ease, border-color .16s ease, opacity .16s ease; }
     #negotiationProceedBtn { flex: 1 1 190px; border: 1px solid #a7dfbd; background: linear-gradient(135deg, #f0fdf4, #dcfce7); color: #166534; box-shadow: 0 5px 14px rgba(22, 101, 52, .1); }
     #negotiationProceedBtn:not(:disabled):hover { border-color: #4ade80; background: linear-gradient(135deg, #dcfce7, #bbf7d0); box-shadow: 0 8px 18px rgba(22, 101, 52, .18); transform: translateY(-1px); }
     #negotiationHigherBtn { flex: 1.35 1 260px; border: 1px solid #fdc98b; background: linear-gradient(135deg, #fff7ed, #ffedd5); color: #9a3412; box-shadow: 0 5px 14px rgba(154, 52, 18, .08); }
     #negotiationHigherBtn:not(:disabled):hover { border-color: #fb923c; background: linear-gradient(135deg, #ffedd5, #fed7aa); box-shadow: 0 8px 18px rgba(154, 52, 18, .16); transform: translateY(-1px); }
     #negotiationProceedBtn:disabled, #negotiationHigherBtn:disabled { opacity: .45; filter: saturate(.45); box-shadow: none; cursor: not-allowed; }
-    #cancelNegotiationBtn { align-self: center; margin-right: auto; }
     #negotiationForm { padding-bottom: 0; }
     #negotiationForm .negotiation-primary-actions { position: static; margin: 0 -30px; }
     #negotiationForm #quotationRoundsPanel { padding-bottom: 28px; }
+    #negotiationRejectPanel { padding: 16px 30px 18px; border-top: 1px solid #f0d5dc; background: #fff8f8; }
+    #negotiationRejectPanel .creator-field textarea { min-height: 68px; }
+    .negotiation-rejection-footer { margin: 0 -30px; }
+    .negotiation-rejection-footer > div { align-items: center; }
+    #confirmNegotiationRejectBtn:disabled { opacity: .5; cursor: not-allowed; }
     .negotiation-quote-summary { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 12px; margin-bottom: 16px; }
     .negotiation-quote-card { min-width: 0; padding: 13px 15px; border: 1px solid var(--creator-border); border-radius: 10px; background: #fafafa; }
     .negotiation-quote-card label { display: block; min-height: 16px; margin: 0 0 7px; color: var(--creator-muted); font-size: 10px; font-weight: 800; letter-spacing: .045em; text-transform: uppercase; }
@@ -447,7 +452,8 @@
       #negotiationForm .negotiation-primary-actions { margin: 0 -18px; }
       .negotiation-decision-actions { align-items: stretch; }
       .negotiation-decision-actions .creator-button { width: 100%; flex: 1 1 100% !important; }
-      #cancelNegotiationBtn { margin-right: 0; }
+      #negotiationRejectPanel { padding-right: 18px; padding-left: 18px; }
+      .negotiation-rejection-footer { margin: 0 -18px; }
       .creator-preview { margin: 0 18px 18px; }
       .creator-card-details { grid-template-columns: 1fr; }
       .creator-card-actions { width: 100%; }
@@ -1214,7 +1220,7 @@
       <div class="creator-grid"><div class="creator-field negotiation-rate-field"><label for="negotiationNegotiatedRate">Our Quotation / Final Deal <span class="creator-required">*</span></label><input id="negotiationNegotiatedRate" type="number" min="0" step="0.01" required placeholder="Enter the creator's current quotation or agreed deal"><small>Record the amount Glasafe is offering or has agreed to pay.</small></div></div>
     </section>
     <p id="negotiationError" class="creator-error" role="alert" hidden></p>
-    <div class="creator-dialog-actions negotiation-primary-actions"><div class="negotiation-dialog-actions"><div class="negotiation-decision-actions"><button type="button" class="creator-button creator-button--muted" id="cancelNegotiationBtn">Cancel</button><button type="button" class="creator-button creator-button--primary" id="negotiationProceedBtn" disabled>OK to Proceed</button><button type="button" class="creator-button creator-button--danger" id="negotiationHigherBtn" disabled>Our Quotation Above Limit</button></div><div id="negotiationEscalationActions" class="negotiation-escalation-actions" hidden><button type="button" class="creator-button creator-button--primary" id="sendRequestToAnshulBtn">Send for Founder Approval</button><button type="button" class="creator-button creator-button--muted" id="renegotiateBtn">Renegotiate</button></div></div></div>
+    <div class="creator-dialog-actions negotiation-primary-actions"><div class="negotiation-dialog-actions"><div class="negotiation-decision-actions"><button type="button" class="creator-button creator-button--primary" id="negotiationProceedBtn" disabled>OK to Proceed</button><button type="button" class="creator-button creator-button--danger" id="negotiationHigherBtn" disabled>Our Quotation Above Limit</button></div><div id="negotiationEscalationActions" class="negotiation-escalation-actions" hidden><button type="button" class="creator-button creator-button--primary" id="sendRequestToAnshulBtn">Send for Founder Approval</button><button type="button" class="creator-button creator-button--muted" id="renegotiateBtn">Renegotiate</button></div></div></div>
     <section id="quotationRoundsPanel" class="creator-section" hidden>
       <h3>Negotiation history</h3>
       <input id="quotationRoundsFirstQuote" type="hidden">
@@ -1227,6 +1233,12 @@
       </div>
       <p id="quotationRoundsError" class="creator-error" role="alert" hidden></p>
     </section>
+    <section id="negotiationRejectPanel" hidden>
+      <div class="creator-field"><label for="negotiationRejectionReason">Reason for rejection <span class="creator-required">*</span></label><textarea id="negotiationRejectionReason" maxlength="1000" placeholder="Explain why this creator or deal is being rejected" required></textarea><small>This reason will be saved in the work history.</small></div>
+      <p id="negotiationRejectError" class="creator-error" role="alert" hidden></p>
+      <div class="negotiation-reject-actions"><button type="button" class="creator-button creator-button--muted" id="cancelNegotiationRejectBtn">Keep negotiating</button><button type="button" class="creator-button creator-button--danger" id="confirmNegotiationRejectBtn" disabled>Confirm rejection</button></div>
+    </section>
+    <div class="creator-dialog-actions negotiation-rejection-footer"><button type="button" class="creator-button creator-button--danger" id="rejectNegotiationBtn">Reject</button></div>
   </form>
 </dialog>
 <dialog class="creator-dialog" id="paymentDialog" aria-labelledby="paymentDialogTitle">
@@ -3136,6 +3148,10 @@
       quotationRoundsDraft = [];
       setError("quotationRoundsError", "");
       setError("negotiationError", "");
+      setError("negotiationRejectError", "");
+      field("negotiationRejectPanel").hidden = true;
+      field("rejectNegotiationBtn").hidden = false;
+      field("negotiationRejectionReason").value = "";
       updateNegotiationDecisionButtons();
       field("negotiationDialog").showModal();
       if (Array.isArray(details.quotation_rounds) && details.quotation_rounds.length) {
@@ -3155,6 +3171,10 @@
       quotationRoundsDraft = [];
       selectedQuotationCreator = null;
       setError("negotiationError", "");
+      setError("negotiationRejectError", "");
+      field("negotiationRejectPanel").hidden = true;
+      field("rejectNegotiationBtn").hidden = false;
+      field("negotiationRejectionReason").value = "";
       selectedNegotiationCreator = null;
     }
 
@@ -3379,10 +3399,63 @@
         "negotiationProceedBtn",
         "negotiationHigherBtn",
         "sendRequestToAnshulBtn",
-        "renegotiateBtn"
+        "renegotiateBtn",
+        "rejectNegotiationBtn",
+        "cancelNegotiationRejectBtn",
+        "confirmNegotiationRejectBtn"
       ].forEach(id => { field(id).disabled = negotiationDialogReadOnly; });
+      field("negotiationRejectionReason").disabled = negotiationDialogReadOnly;
+      updateNegotiationRejectButton();
       updateNegotiationDecisionButtons();
       updateQuotationRoundActions();
+    }
+
+    function updateNegotiationRejectButton() {
+      const reason = field("negotiationRejectionReason").value.trim();
+      field("confirmNegotiationRejectBtn").disabled = negotiationDialogReadOnly || savingNegotiation || !reason;
+    }
+
+    async function rejectNegotiation() {
+      const creator = selectedNegotiationCreator;
+      if (!creator || !canNegotiateCreators || negotiationDialogReadOnly || savingNegotiation) return;
+      const reason = field("negotiationRejectionReason").value.trim();
+      if (!reason) {
+        field("negotiationRejectionReason").focus();
+        setError("negotiationRejectError", "A rejection reason is required.");
+        updateNegotiationRejectButton();
+        return;
+      }
+      savingNegotiation = true;
+      field("confirmNegotiationRejectBtn").disabled = true;
+      field("confirmNegotiationRejectBtn").textContent = "Rejecting…";
+      field("cancelNegotiationRejectBtn").disabled = true;
+      field("rejectNegotiationBtn").disabled = true;
+      try {
+        const result = await window.PremiumUX.apiJson(`/api/influencers/${encodeURIComponent(creator.id)}/negotiation/rejection`, {
+          method: "PATCH",
+          body: JSON.stringify({ rejection_reason: reason })
+        });
+        Object.assign(creator, result.data || {});
+        creatorWorkflowState.delete(String(creator.id));
+        refreshCreatorWorkDetail(creator);
+        renderCreatorListSummary();
+        renderOngoingDeals();
+        renderAcceptedDeals();
+        renderPartnershipDashboard();
+        renderMarketingDashboard();
+        field("negotiationDialog").close();
+        selectedNegotiationCreator = null;
+        field("creatorStatus").textContent = `${creator.name || "Creator"} was rejected. The reason is saved in work details.`;
+        window.PremiumUX.toast("Creator rejected. The reason is saved in work details.", "success");
+      } catch (error) {
+        setError("negotiationRejectError", error.message || "Could not reject this creator.");
+      } finally {
+        savingNegotiation = false;
+        field("confirmNegotiationRejectBtn").textContent = "Confirm rejection";
+        field("cancelNegotiationRejectBtn").disabled = negotiationDialogReadOnly;
+        field("rejectNegotiationBtn").disabled = negotiationDialogReadOnly;
+        updateNegotiationRejectButton();
+      }
     }
 
     function closeQuotationRoundsDialog() {
@@ -6558,6 +6631,7 @@
           ["Execution", data.execution_date || data.execution_saved_at ? historyDate(data.execution_date || data.execution_saved_at) : "Not completed"],
           ["Payment", data.payment_invoice_path ? "Invoice saved" : "Not recorded"]
         ];
+        if (data.rejection_reason) details.push(["Rejection reason", data.rejection_reason]);
         for (const [labelText, value] of details) {
           const detail = doc.createElement("span");
           const label = doc.createElement("strong");
@@ -6987,6 +7061,11 @@
         (!from || (createdDate && createdDate >= from)) && (!to || (createdDate && createdDate <= to));
     }
 
+    function isCreatorWorkAssignee(employee) {
+      const designation = String(employee?.designation || "").trim().toLocaleLowerCase();
+      return designation === "social" || designation === "performance";
+    }
+
     async function ensureAllCreatorWorkDirectoryRows() {
       if (creatorWorkDirectoryAllRowsLoaded) return creatorWorkDirectoryRows;
       if (creatorWorkDirectoryAllRowsRequest) return creatorWorkDirectoryAllRowsRequest;
@@ -7038,10 +7117,8 @@
       const assigneeFilter = field("creatorWorkAssigneeFilter");
       const selectedAssignee = assigneeFilter.value || "all";
       const assignees = new Map();
-      for (const employee of creatorTeamMembers) assignees.set(String(employee.id), employee.employee_name || "Team member");
-      for (const work of creatorWorkDirectoryRows) {
-        const id = work.assigned_team_member_id || work.assigned_team_member_name || "unassigned";
-        assignees.set(String(id), work.assigned_team_member_name || "Unassigned");
+      for (const employee of creatorTeamMembers.filter(isCreatorWorkAssignee)) {
+        assignees.set(String(employee.id), employee.employee_name || "Team member");
       }
       assigneeFilter.replaceChildren(new Option("All assignees", "all"), ...[...assignees.entries()]
         .sort((left, right) => left[1].localeCompare(right[1], "en", { sensitivity: "base" }))
@@ -7071,11 +7148,16 @@
         assignmentSelect.setAttribute("aria-label", `Assigned to for ${work.title || "creator work"}`);
         assignmentSelect.disabled = !canEditCreators;
         assignmentSelect.append(new Option("Unassigned", ""));
-        for (const employee of creatorTeamMembers) assignmentSelect.append(new Option(employee.employee_name || "Team member", employee.id));
-        if (work.assigned_team_member_id && !creatorTeamMembers.some(employee => String(employee.id) === String(work.assigned_team_member_id))) {
-          assignmentSelect.append(new Option(work.assigned_team_member_name || "Former team member", work.assigned_team_member_id));
+        const eligibleAssignees = creatorTeamMembers.filter(isCreatorWorkAssignee);
+        for (const employee of eligibleAssignees) assignmentSelect.append(new Option(employee.employee_name || "Team member", employee.id));
+        const currentAssigneeIsEligible = eligibleAssignees.some(employee => String(employee.id) === String(work.assigned_team_member_id || ""));
+        if (work.assigned_team_member_id && !currentAssigneeIsEligible) {
+          const unavailable = new Option("Current assignment unavailable", "__unavailable_current_assignee__", true, true);
+          unavailable.disabled = true;
+          assignmentSelect.append(unavailable);
+        } else {
+          assignmentSelect.value = work.assigned_team_member_id || "";
         }
-        assignmentSelect.value = work.assigned_team_member_id || "";
         assignmentSelect.addEventListener("change", () => saveCreatorWorkAssignment(work, assignmentSelect));
         assigned.append(assignmentSelect);
         const status = doc.createElement("td");
@@ -7129,7 +7211,9 @@
 
     async function saveCreatorWorkAssignment(work, select) {
       const priorId = work.assigned_team_member_id || "";
+      const priorSelectValue = select.value;
       const requestedId = select.value;
+      if (requestedId === "__unavailable_current_assignee__") return;
       if (requestedId === priorId) return;
       select.disabled = true;
       try {
@@ -7143,7 +7227,7 @@
         renderCreatorWorkDirectory();
         window.PremiumUX.toast("Work assignment updated. Assignment history is available in View details.", "success");
       } catch (error) {
-        select.value = priorId;
+        select.value = priorSelectValue;
         select.disabled = !canEditCreators;
         window.PremiumUX.toast(error.message || "Could not update the work assignment.", "error");
       }
@@ -7460,14 +7544,18 @@
       void window.PremiumUX.apiJson("/api/chat/directory")
         .then(result => {
           creatorTeamMembers = [...new Map([
-            { id: user.id, employee_name: user.employeeName || "You" },
-            ...(result.data || []).map(employee => ({ id: employee.id, employee_name: employee.employee_name }))
+            { id: user.id, employee_name: user.employeeName || "You", designation: user.designation || "" },
+            ...(result.data || []).map(employee => ({
+              id: employee.id,
+              employee_name: employee.employee_name,
+              designation: employee.designation || ""
+            }))
           ].filter(employee => employee.id).map(employee => [String(employee.id), employee])).values()];
           for (const employee of creatorTeamMembers) addTeamOption(employee.id, employee.employee_name);
           if (creatorWorkDirectoryLoaded) renderCreatorWorkDirectory();
         })
         .catch(() => {
-          creatorTeamMembers = [{ id: user.id, employee_name: user.employeeName || "You" }];
+          creatorTeamMembers = [{ id: user.id, employee_name: user.employeeName || "You", designation: user.designation || "" }];
           field("teamMemberHint").textContent = "Team list unavailable; select yourself if your name is available.";
           if (creatorWorkDirectoryLoaded) renderCreatorWorkDirectory();
         });
@@ -7567,7 +7655,28 @@
     field("contentCategories").addEventListener("change", updateContentCategoryField);
     doc.querySelectorAll("[data-creator-team]").forEach(button => button.addEventListener("click", () => setCreatorTeam(button.dataset.creatorTeam)));
     for (const id of ["closeApproachBtn", "cancelApproachBtn"]) field(id).addEventListener("click", closeApproachDialog);
-    for (const id of ["closeNegotiationBtn", "cancelNegotiationBtn"]) field(id).addEventListener("click", closeNegotiationDialog);
+    field("closeNegotiationBtn").addEventListener("click", closeNegotiationDialog);
+    field("rejectNegotiationBtn").addEventListener("click", () => {
+      if (negotiationDialogReadOnly || !canNegotiateCreators) return;
+      field("negotiationRejectPanel").hidden = false;
+      field("rejectNegotiationBtn").hidden = true;
+      setError("negotiationRejectError", "");
+      updateNegotiationRejectButton();
+      field("negotiationRejectionReason").focus();
+    });
+    field("cancelNegotiationRejectBtn").addEventListener("click", () => {
+      field("negotiationRejectPanel").hidden = true;
+      field("rejectNegotiationBtn").hidden = false;
+      field("negotiationRejectionReason").value = "";
+      setError("negotiationRejectError", "");
+      updateNegotiationRejectButton();
+      field("rejectNegotiationBtn").focus();
+    });
+    field("negotiationRejectionReason").addEventListener("input", () => {
+      setError("negotiationRejectError", "");
+      updateNegotiationRejectButton();
+    });
+    field("confirmNegotiationRejectBtn").addEventListener("click", rejectNegotiation);
     for (const id of ["closePaymentBtn", "cancelPaymentBtn"]) field(id).addEventListener("click", closePaymentDialog);
     for (const id of ["closeCreatorPaymentBtn", "cancelCreatorPaymentBtn"]) field(id).addEventListener("click", () => { if (!savingCreatorPayment) field("creatorPaymentDialog").close(); });
     field("approachPrevBtn").addEventListener("click", () => navigateCreatorWorkflow("approach", -1));

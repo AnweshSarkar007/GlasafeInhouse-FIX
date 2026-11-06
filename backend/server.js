@@ -606,6 +606,13 @@ app.patch("/api/influencers/:id/negotiation", requireAuth, requireInstagramCreat
   } catch (error) { creatorApiError(res, error); }
 });
 
+app.patch("/api/influencers/:id/negotiation/rejection", requireAuth, requireInstagramCreatorNegotiationAccess, requireCreatorWriteOrigin, async (req, res) => {
+  try {
+    const updated = await influencerCore.rejectCreatorNegotiation(supabase, req.params.id, req.body?.rejection_reason, req.user?.id);
+    res.json({ success: true, data: updated });
+  } catch (error) { creatorApiError(res, error); }
+});
+
 app.patch("/api/influencers/:id/negotiation/founder-confirmation", requireAuth, requireAdminFounderDashboardAccess, requireCreatorWriteOrigin, async (req, res) => {
   try {
     const updated = await influencerCore.confirmCreatorWorkflowNegotiation(supabase, req.params.id, req.user?.id);

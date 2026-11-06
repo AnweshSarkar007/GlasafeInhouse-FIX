@@ -745,9 +745,11 @@ async function reassignCreatorWork(db, id, value, actorId) {
     ? null : creatorId(input.assigned_team_member_id);
   const actor = actorId ? creatorId(actorId) : null;
   if (assigneeId) {
-    const assignee = checkDb(await db.from("employee_users").select("id")
+    const assignee = checkDb(await db.from("employee_users").select("id, designation")
       .eq("id", assigneeId).eq("is_active", true).maybeSingle(), "assignee");
-    if (!assignee.data) throw new CreatorError("Select an active team member");
+    if (!isEligibleCreatorWorkAssignee(assignee.data)) {
+      throw new CreatorError("Choose an active team member with a Social or Performance designation");
+    }
   }
   const result = await db.rpc("reassign_creator_work", {
     p_creator_work_id: id,
@@ -757,6 +759,11 @@ async function reassignCreatorWork(db, id, value, actorId) {
   if (result.error?.code === "23514" && /active team member/i.test(result.error.message || "")) throw new CreatorError("Select an active team member");
   checkDb(result, "workAssignment");
   return result.data;
+}
+
+function isEligibleCreatorWorkAssignee(employee) {
+  const designation = String(employee?.designation || "").trim().toLocaleLowerCase();
+  return designation === "social" || designation === "performance";
 }
 
 async function listCreatorWorks(db, profileId) {
@@ -1338,6 +1345,46 @@ async function rejectCreatorWorkflowNegotiation(db, id, rejectionReason, rejecte
   return result.data;
 }
 
+async function rejectCreatorNegotiation(db, id, rejectionReason, rejectedBy = null) {
+  const reason = text(rejectionReason, "Rejection reason", 1000, true);
+  const actorId = rejectedBy ? creatorId(rejectedBy) : null;
+  const creatorIdValue = creatorId(id);
+  const current = checkDb(await db.from("influencers")
+    .select("id, quotation_status, negotiation_completed, negotiation_decision, execution_saved_at, payment_invoice_path")
+    .eq("id", creatorIdValue)
+    .maybeSingle(), "workflowNegotiation");
+  if (!current.data) throw new CreatorError("Creator not found", 404);
+  if (current.data.quotation_status === "declined" || current.data.negotiation_decision === "rejected") {
+    throw new CreatorError("This creator has already been rejected", 409);
+  }
+  if (current.data.negotiation_completed || current.data.execution_saved_at || current.data.payment_invoice_path) {
+    throw new CreatorError("Negotiation is already complete and cannot be rejected", 409);
+  }
+
+  const rejectedAt = new Date().toISOString();
+  const result = checkDb(await db.from("influencers")
+    .update({
+      quotation_status: "declined",
+      quotation_status_updated_at: rejectedAt,
+      rejection_reason: reason,
+      rejected_at: rejectedAt,
+      rejected_by: actorId,
+      negotiation_decision: "rejected",
+      negotiation_next_action: null,
+      accepted_quotation_number: null,
+      accepted_quotation_price: null,
+      negotiation_completed: false,
+      negotiation_saved_at: rejectedAt,
+      founder_confirmed_at: null,
+      payment_available: false
+    })
+    .eq("id", creatorIdValue)
+    .select("id, quotation_status, quotation_status_updated_at, rejection_reason, rejected_at, rejected_by, rejection_source, negotiated_rate, negotiation_decision, negotiation_next_action, accepted_quotation_number, accepted_quotation_price, negotiation_completed, negotiation_saved_at, founder_confirmed_at, payment_available")
+    .maybeSingle(), "workflowNegotiation");
+  if (!result.data) throw new CreatorError("Creator not found", 404);
+  return result.data;
+}
+
 function normalizeCreatorExecution(value, acceptedCreatorCost) {
   const input = objectInput(value, "Execution");
   if (!Array.isArray(input.products) || input.products.length < 1 || input.products.length > 50) {
@@ -1854,4 +1901,4 @@ async function deleteFollowup(db, creatorIdValue, followupIdValue) {
   return result.data;
 }
 
-module.exports = { prepareAdRightsInvoices, getCreatorAdRightsInvoice, CreatorError, normalizeProfile, normalizeFollowup, normalizeApproach, normalizeApproachCommunicationFiles, normalizeCreatorWorkflowNegotiation, normalizeCreatorExecution, normalizeCreatorPayment, normalizePaymentAdRights, normalizeAcceptedDetails, createCreator, createCreatorProfile, updateCreatorProfile, listCreatorProfiles, getCreatorProfile, createCreatorWork, reassignCreatorWork, listCreatorWorks, listCreatorWorkDirectory, listCreatorFounderDecisionQueue, decideCreatorWork, respondToCreatorWorkOffer, getCreatorWork, listCreatorProfileFollowups, addCreatorProfileFollowup, deleteCreatorProfileFollowup, listCreators, listDispatchProducts, getCreator, findCreatorByInstagramUsername, getCreatorHistory, updateCreator, updateCreatorApproach, updateCreatorWorkflowNegotiation, confirmCreatorWorkflowNegotiation, rejectCreatorWorkflowNegotiation, updateCreatorExecution, updateCreatorPayment, getCreatorPaymentDocumentPath, getCreatorExecutionContractPath, getCreatorApproachCommunicationFilePath, getFounderApprovalCount, deleteCreator, getCreatorMetrics, updateCreatorMetrics, acceptedDetailsAvailable, updateAcceptedCreatorDetails, quotationStatusAvailable, updateCreatorQuotationStatus, founderPriceAvailable, teamNegotiationAvailable, updateFollowupFounderPrice, listTeamNegotiations, respondToFounderOffer, listFollowups, addFollowup, deleteFollowup };
+module.exports = { prepareAdRightsInvoices, getCreatorAdRightsInvoice, CreatorError, normalizeProfile, normalizeFollowup, normalizeApproach, normalizeApproachCommunicationFiles, normalizeCreatorWorkflowNegotiation, normalizeCreatorExecution, normalizeCreatorPayment, normalizePaymentAdRights, normalizeAcceptedDetails, createCreator, createCreatorProfile, updateCreatorProfile, listCreatorProfiles, getCreatorProfile, createCreatorWork, reassignCreatorWork, listCreatorWorks, listCreatorWorkDirectory, listCreatorFounderDecisionQueue, decideCreatorWork, respondToCreatorWorkOffer, getCreatorWork, listCreatorProfileFollowups, addCreatorProfileFollowup, deleteCreatorProfileFollowup, listCreators, listDispatchProducts, getCreator, findCreatorByInstagramUsername, getCreatorHistory, updateCreator, updateCreatorApproach, updateCreatorWorkflowNegotiation, confirmCreatorWorkflowNegotiation, rejectCreatorWorkflowNegotiation, rejectCreatorNegotiation, updateCreatorExecution, updateCreatorPayment, getCreatorPaymentDocumentPath, getCreatorExecutionContractPath, getCreatorApproachCommunicationFilePath, getFounderApprovalCount, deleteCreator, getCreatorMetrics, updateCreatorMetrics, acceptedDetailsAvailable, updateAcceptedCreatorDetails, quotationStatusAvailable, updateCreatorQuotationStatus, founderPriceAvailable, teamNegotiationAvailable, updateFollowupFounderPrice, listTeamNegotiations, respondToFounderOffer, listFollowups, addFollowup, deleteFollowup };
