@@ -1,5 +1,11 @@
 # Glasafe Ops Worklog
 
+## 2026-11-06 - Fix creator work assignees and quotation-round acceptance
+- What: Founder Approval now displays the assignee saved on that work, independent of the creator profile handler. Quotation-round acceptance now derives the 30% limit from the Creator Quotation and synchronizes the live price input before enabling or processing Accept, so subsequent rounds follow the same threshold as the first.
+- Files: `backend/services/influencerCore.js`, `frontend/influencer-followup.html`, `docs/WORKLOG.md`
+- Verification: `node --check backend/services/influencerCore.js`, inline page-script syntax check, and `git diff --check` passed. No server or workflow tests were run.
+- Commit(s): pending
+
 ## 2026-11-05 - Correct creator quotation approval flow
 - What: Approach now records the Creator Quotation without queuing Founder review. Negotiation labels identify the Creator Quotation, 30% Our Quotation Limit, and Our Quotation / Final Deal; the team may accept at or below the limit only below ₹15,000, while prices at/above ₹15,000 or above the limit require explicit Founder approval. Updated the compatibility trigger so only explicit negotiation requests enter Founder review and cleared stale initial-quote requests.
 - Schema: Applied `creator_negotiation_founder_request_only.sql` to the configured GLASAFE Supabase project; pre-apply inspection found two stale pending initial quotes. Post-apply verification confirmed zero pending initial quotes and zero pending Founder requests.

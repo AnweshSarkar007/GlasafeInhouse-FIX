@@ -830,9 +830,10 @@ async function listCreatorWorkDirectory(db, query = {}) {
 
 async function listCreatorFounderDecisionQueue(db) {
   const result = checkDb(await db.from("creator_works")
-    .select("id, creator_profile_id, legacy_influencer_id, title, work_status, founder_decision, founder_decision_type, founder_offer_price, founder_decision_note, team_response_status, team_counter_price, created_at, updated_at")
+    .select("id, creator_profile_id, legacy_influencer_id, assigned_team_member_id, title, work_status, founder_decision, founder_decision_type, founder_offer_price, founder_decision_note, team_response_status, team_counter_price, created_at, updated_at")
     .eq("founder_decision", "pending").order("updated_at", { ascending: false }), "listWorks");
   const works = result.data || [];
+  const assignedWorks = await addCreatorAssigneeNames(db, works);
   const profileIds = [...new Set(works.map(work => work.creator_profile_id))];
   const profilesResult = profileIds.length
     ? checkDb(await db.from("creator_profiles").select("id, name, instagram_username, creator_team, assigned_team_member_id")
@@ -846,7 +847,7 @@ async function listCreatorFounderDecisionQueue(db) {
       .in("id", legacyIds), "listWorks")
     : { data: [] };
   const legacyById = new Map((legacyResult.data || []).map(row => [row.id, row]));
-  return works.map(work => ({
+  return assignedWorks.map(work => ({
     ...work,
     creator: creatorsById.get(work.creator_profile_id) || null,
     quote: legacyById.get(work.legacy_influencer_id) || null,

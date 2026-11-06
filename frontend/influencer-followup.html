@@ -3187,7 +3187,10 @@
     }
 
     function updateQuotationRoundActions() {
-      const highestClosingRate = Number(field("quotationRoundsHighestClosingRate").value);
+      const firstQuote = Number(field("quotationRoundsFirstQuote").value);
+      const highestClosingRate = Number.isFinite(firstQuote) && firstQuote > 0
+        ? firstQuote * 0.3
+        : Number(field("quotationRoundsHighestClosingRate").value);
       field("quotationRoundsRows").querySelectorAll("[data-quotation-round-row]").forEach(row => {
         const index = Number(row.dataset.roundIndex);
         const round = quotationRoundsDraft[index];
@@ -3197,7 +3200,8 @@
         const sendToAnshulButton = row.querySelector("[data-quotation-action='send-to-anshul']");
         const priceText = input?.value.trim() || "";
         const price = Number(priceText);
-        const validPrice = priceText !== "" && Number.isFinite(price) && price >= 0;
+        if (round && input) round.price = priceText;
+        const validPrice = priceText !== "" && Number.isFinite(price) && price >= 0 && Number.isFinite(highestClosingRate);
         const pending = round?.status === "pending";
         if (negotiationDialogReadOnly) {
           input.disabled = true;
@@ -3250,6 +3254,10 @@
         input.addEventListener("input", () => {
           round.price = input.value;
           setError("quotationRoundsError", "");
+          updateQuotationRoundActions();
+        });
+        input.addEventListener("change", () => {
+          round.price = input.value;
           updateQuotationRoundActions();
         });
         priceCell.append(input);
@@ -3359,9 +3367,18 @@
 
     async function acceptQuotationRound(index) {
       const round = quotationRoundsDraft[index];
-      const highestClosingRate = Number(field("quotationRoundsHighestClosingRate").value);
-      const price = Number(round?.price);
+      const input = field("quotationRoundsRows").querySelector(`[data-round-index="${index}"] [data-quotation-price]`);
+      const firstQuote = Number(field("quotationRoundsFirstQuote").value);
+      const highestClosingRate = Number.isFinite(firstQuote) && firstQuote > 0
+        ? firstQuote * 0.3
+        : Number(field("quotationRoundsHighestClosingRate").value);
+      const priceText = input?.value.trim() ?? String(round?.price ?? "").trim();
+      const price = Number(priceText);
       if (!round || round.status !== "pending" || !Number.isFinite(price) || savingNegotiation || !canNegotiateCreators) return;
+      if (priceText === "" || !Number.isFinite(highestClosingRate)) {
+        setError("quotationRoundsError", "Enter a quotation price and confirm the Creator Quotation limit.");
+        return;
+      }
       if (price > highestClosingRate) {
         setError("quotationRoundsError", "The quotation must be at or below Our Quotation Limit.");
         return;
@@ -6656,7 +6673,7 @@
         workName.textContent = work.title || "Creator work";
         title.append(workName);
         const assigned = doc.createElement("td");
-        assigned.textContent = work.creator?.assigned_team_member_name || "Unassigned";
+        assigned.textContent = work.assigned_team_member_name || "Unassigned";
         const firstQuote = doc.createElement("td");
         firstQuote.textContent = work.quote?.quotation == null ? "Not recorded" : negotiationMoney(work.quote.quotation);
         const counter = doc.createElement("td");
