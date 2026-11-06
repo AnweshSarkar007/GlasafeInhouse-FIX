@@ -1,5 +1,12 @@
 # Glasafe Ops Worklog
 
+## 2026-11-05 - Correct creator quotation approval flow
+- What: Approach now records the Creator Quotation without queuing Founder review. Negotiation labels identify the Creator Quotation, 30% Our Quotation Limit, and Our Quotation / Final Deal; the team may accept at or below the limit only below ₹15,000, while prices at/above ₹15,000 or above the limit require explicit Founder approval. Updated the compatibility trigger so only explicit negotiation requests enter Founder review and cleared stale initial-quote requests.
+- Schema: Applied `creator_negotiation_founder_request_only.sql` to the configured GLASAFE Supabase project; pre-apply inspection found two stale pending initial quotes. Post-apply verification confirmed zero pending initial quotes and zero pending Founder requests.
+- Files: `backend/services/influencerCore.js`, `backend/sql/creator_founder_decision_workflow.sql`, `backend/sql/creator_negotiation_founder_request_only.sql`, `frontend/influencer-followup.html`, `CLAUDE.md`, `PROJECT_BRAIN.md`, `docs/WORKLOG.md`
+- Verification: `node --check backend/services/influencerCore.js`, `git diff --check`, Supabase schema inspection, and post-apply read-only verification passed. No workflow tests were run.
+- Commit(s): pending in working tree
+
 
 ## 2026-11-05 - Make creator work assignments independent and auditable
 - What: New works copy the Creator Handled By value into a work-level assignee. Work List now supports changing that assignee without changing the creator profile, and work details plus CSV exports show assignment periods and who made each change.

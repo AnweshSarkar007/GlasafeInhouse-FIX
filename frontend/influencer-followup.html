@@ -911,8 +911,8 @@
     </div>
   </section>
   <section id="newCreatorDashboardPanel" class="creator-list-panel" role="tabpanel" aria-label="Founder Decision Dashboard" hidden>
-    <div class="creator-list-panel-head"><div><h2>Founder Decision Dashboard</h2><p>Review the first quote or employee counter-offer, open the full work details, then decide whether to accept, renegotiate, or reject.</p></div><button type="button" class="creator-button creator-button--muted" id="refreshFounderDecisionQueueBtn">Refresh</button></div>
-    <div class="creator-list-panel-body"><p id="founderDecisionQueueStatus" class="creator-status" role="status" aria-live="polite"></p><div class="creator-table-wrap"><table class="creator-table creator-work-directory-table"><thead><tr><th>Creator / Team</th><th>Work</th><th>Assigned To</th><th>First Quote</th><th>Counter Offer</th><th>Decision</th></tr></thead><tbody id="founderDecisionQueueBody"></tbody></table><div class="creator-list-summary-empty" id="founderDecisionQueueEmpty" hidden>No work is waiting for a Founder decision.</div></div></div>
+    <div class="creator-list-panel-head"><div><h2>Founder Decision Dashboard</h2><p>Review quotation rounds explicitly sent for approval, open the full work details, then decide whether to approve, counter, or reject.</p></div><button type="button" class="creator-button creator-button--muted" id="refreshFounderDecisionQueueBtn">Refresh</button></div>
+    <div class="creator-list-panel-body"><p id="founderDecisionQueueStatus" class="creator-status" role="status" aria-live="polite"></p><div class="creator-table-wrap"><table class="creator-table creator-work-directory-table"><thead><tr><th>Creator / Team</th><th>Work</th><th>Assigned To</th><th>Creator Quotation</th><th>Our Quotation</th><th>Decision</th></tr></thead><tbody id="founderDecisionQueueBody"></tbody></table><div class="creator-list-summary-empty" id="founderDecisionQueueEmpty" hidden>No work is waiting for a Founder decision.</div></div></div>
     <div hidden aria-hidden="true"><div id="founderApprovalDashboardAlert"><p id="founderApprovalDashboardMessage"></p><button id="reviewFounderApprovalsBtn" type="button">Review</button></div><input id="splitCreatorSearch"><select id="splitCreatorTeamFilter"></select><select id="splitCreatorRelationshipFilter"></select><select id="splitCreatorWorkFilter"></select><button id="refreshCreatorDashboardBtn" type="button"></button><p id="newCreatorDashboardStatus"></p><table><tbody id="newCreatorDashboardBody"></tbody></table><div id="newCreatorDashboardEmpty"></div><button id="newCreatorDashboardMore" type="button"></button></div>
   </section>
   <section id="createWorkPanel" class="creator-list-panel" role="tabpanel" aria-label="Work List" hidden>
@@ -977,7 +977,7 @@
       <p class="ongoing-deals-status" id="ongoingDealsStatus" role="status" aria-live="polite"></p>
       <div class="creator-table-wrap">
         <table class="creator-table ongoing-deals-table" id="ongoingDealsTable">
-          <thead><tr><th>Creator</th><th>Instagram</th><th>Team</th><th>Handled By</th><th>First Quote</th><th>Ad Rights</th><th>30% Limit</th><th>Accepted Rate</th><th>Accepted Stage</th><th>Requested At</th><th>Status</th><th>Founder Action</th></tr></thead>
+          <thead><tr><th>Creator</th><th>Instagram</th><th>Team</th><th>Handled By</th><th>Creator Quotation</th><th>Ad Rights</th><th>Our Quotation Limit (30%)</th><th>Our Quotation / Final Deal</th><th>Accepted Stage</th><th>Requested At</th><th>Status</th><th>Founder Action</th></tr></thead>
           <tbody id="ongoingDealsBody"></tbody>
         </table>
         <div class="creator-list-summary-empty" id="ongoingDealsEmpty" hidden>No requests are awaiting Founder approval.</div>
@@ -993,7 +993,7 @@
       <p class="ongoing-deals-status" id="acceptedDealsStatus" role="status" aria-live="polite"></p>
       <div class="creator-table-wrap">
         <table class="creator-table ongoing-deals-table" id="acceptedDealsTable">
-          <thead><tr><th>Creator</th><th>Instagram</th><th>Team</th><th>Handled By</th><th>First Quote</th><th>Ad Rights</th><th>30% Limit</th><th>Accepted Rate</th><th>Accepted Stage</th><th>Requested At</th><th>Status</th><th>Founder Action</th></tr></thead>
+          <thead><tr><th>Creator</th><th>Instagram</th><th>Team</th><th>Handled By</th><th>Creator Quotation</th><th>Ad Rights</th><th>Our Quotation Limit (30%)</th><th>Our Quotation / Final Deal</th><th>Accepted Stage</th><th>Requested At</th><th>Status</th><th>Founder Action</th></tr></thead>
           <tbody id="acceptedDealsBody"></tbody>
         </table>
         <div class="creator-list-summary-empty" id="acceptedDealsEmpty" hidden>No accepted deals yet.</div>
@@ -1140,7 +1140,7 @@
       <div class="creator-field"><label for="approachVia">Approached Via <span class="creator-required">*</span></label><select id="approachVia" required><option value="">Select a method</option><option value="whatsapp">Whatsapp</option><option value="call">Call</option><option value="email">Email</option></select></div>
     </div></section>
     <section class="creator-section">
-      <h3>Upload First Quote Screenshot <span class="creator-required">*</span></h3>
+      <h3>Upload Creator Quotation Screenshot <span class="creator-required">*</span></h3>
       <p>Upload at least one screenshot or supporting communication file. You can select or drag and drop multiple files.</p>
       <label class="communication-upload-dropzone" id="approachCommunicationDropzone" for="approachCommunicationFiles">
         <strong>Drop files here or click to browse</strong>
@@ -1150,9 +1150,9 @@
       <ul class="communication-file-list" id="approachCommunicationFileList" aria-live="polite"></ul>
     </section>
     <section class="creator-section">
-      <h3>First Quote</h3>
+      <h3>Creator Quotation</h3>
       <div class="creator-quote-table-wrap">
-        <table class="creator-quote-table" aria-label="First Quote">
+        <table class="creator-quote-table" aria-label="Creator Quotation">
           <thead>
             <tr><th rowspan="2" scope="col">Video</th><th rowspan="2" scope="col">Video Cost</th><th colspan="3" scope="colgroup">AD Rights</th></tr>
             <tr><th scope="col">Months</th><th scope="col" aria-label="Multiply">×</th><th scope="col">Amount</th></tr>
@@ -1171,12 +1171,12 @@
   <div class="creator-dialog-head creator-dialog-head--workflow"><div><h2 id="negotiationDialogTitle">Negotiation</h2><p id="negotiationCreatorName"></p></div><div class="creator-workflow-nav" aria-label="Creator workflow navigation"><button type="button" class="creator-workflow-arrow" id="negotiationPrevBtn" aria-label="Previous workflow stage" title="Previous workflow stage"><svg viewBox="0 0 64 40" aria-hidden="true"><path d="M64 13H25L36 2 27 0 0 20l27 20 9-2-11-11h39z"></path></svg></button><button type="button" class="creator-workflow-arrow" id="negotiationNextBtn" aria-label="Next workflow stage" title="Next workflow stage"><svg viewBox="0 0 64 40" aria-hidden="true"><path d="M0 13h39L28 2l9-2 27 20-27 20-9-2 11-11H0z"></path></svg></button></div><button type="button" class="creator-dialog-close" id="closeNegotiationBtn" aria-label="Close Negotiation form">×</button></div>
   <form id="negotiationForm" class="creator-form">
     <section class="creator-section"><h3>Negotiation details</h3><div class="creator-grid creator-grid--three">
-      <div class="creator-field"><label for="negotiationFirstQuote">First Quote</label><input id="negotiationFirstQuote" type="number" min="0" step="0.01" readonly></div>
-      <div class="creator-field"><label for="negotiationHighestClosingRate">Highest Closing Rate <span style="font-size:12px; color:#777486; font-weight:normal">(30% of First Quote)</span></label><input id="negotiationHighestClosingRate" type="number" min="0" step="0.01" readonly></div>
-      <div class="creator-field negotiation-rate-field"><label for="negotiationNegotiatedRate">Negotiated Rate <span class="creator-required">*</span></label><input id="negotiationNegotiatedRate" type="number" min="0" step="0.01" required placeholder="Enter negotiated rate"></div>
+      <div class="creator-field"><label for="negotiationFirstQuote">Creator Quotation</label><input id="negotiationFirstQuote" type="number" min="0" step="0.01" readonly></div>
+      <div class="creator-field"><label for="negotiationHighestClosingRate">Our Quotation Limit <span style="font-size:12px; color:#777486; font-weight:normal">(30% of Creator Quotation)</span></label><input id="negotiationHighestClosingRate" type="number" min="0" step="0.01" readonly></div>
+      <div class="creator-field negotiation-rate-field"><label for="negotiationNegotiatedRate">Our Quotation / Final Deal <span class="creator-required">*</span></label><input id="negotiationNegotiatedRate" type="number" min="0" step="0.01" required placeholder="Enter the creator's current quotation or agreed deal"></div>
     </div></section>
     <p id="negotiationError" class="creator-error" role="alert" hidden></p>
-    <div class="creator-dialog-actions negotiation-primary-actions"><div class="negotiation-dialog-actions"><div class="negotiation-decision-actions"><button type="button" class="creator-button creator-button--muted" id="cancelNegotiationBtn">Cancel</button><button type="button" class="creator-button creator-button--primary" id="negotiationProceedBtn" disabled>OK to Proceed</button><button type="button" class="creator-button creator-button--danger" id="negotiationHigherBtn" disabled>Negotiated rate higher than closing Rate</button></div><div id="negotiationEscalationActions" class="negotiation-escalation-actions" hidden><button type="button" class="creator-button creator-button--primary" id="sendRequestToAnshulBtn">Send Request to Anshul Sir</button><button type="button" class="creator-button creator-button--muted" id="renegotiateBtn">Renegotiate</button></div></div></div>
+    <div class="creator-dialog-actions negotiation-primary-actions"><div class="negotiation-dialog-actions"><div class="negotiation-decision-actions"><button type="button" class="creator-button creator-button--muted" id="cancelNegotiationBtn">Cancel</button><button type="button" class="creator-button creator-button--primary" id="negotiationProceedBtn" disabled>OK to Proceed</button><button type="button" class="creator-button creator-button--danger" id="negotiationHigherBtn" disabled>Our Quotation Above Limit</button></div><div id="negotiationEscalationActions" class="negotiation-escalation-actions" hidden><button type="button" class="creator-button creator-button--primary" id="sendRequestToAnshulBtn">Send for Founder Approval</button><button type="button" class="creator-button creator-button--muted" id="renegotiateBtn">Renegotiate</button></div></div></div>
     <section id="quotationRoundsPanel" class="creator-section" hidden>
       <h3>Negotiation history</h3>
       <input id="quotationRoundsFirstQuote" type="hidden">
@@ -2521,8 +2521,6 @@
         .every(previousStage => creatorStageComplete(creator, previousStage));
       const paymentAvailable = stage === "payment" && workflow.payment_available === true;
       const approachRejected = stage === "approach" && creatorIsRejected(creator);
-      const founderQuotePending = stage === "negotiation" && ["initial_quote", "team_counter"].includes(creator?.founder_decision_type) &&
-        (creator.founder_decision === "pending" || creator.team_response_status === "pending");
       const stageCanEdit = creatorStageAccess(stage);
       button.type = "button";
       button.className = "creator-workflow-status";
@@ -2547,14 +2545,10 @@
         : priorStagesComplete
           ? `Start ${CREATOR_WORKFLOW_LABELS[stage]}`
           : `Complete ${CREATOR_WORKFLOW_LABELS[CREATOR_WORKFLOW_STAGES[stageIndex - 1]]} first`;
-      button.disabled = approachRejected || founderQuotePending || (!complete && (!stageCanEdit || (!priorStagesComplete && !paymentAvailable)));
+      button.disabled = approachRejected || (!complete && (!stageCanEdit || (!priorStagesComplete && !paymentAvailable)));
       if (!stageCanEdit && !complete) button.title = `${creatorStageAccessLabel(stage)} is required to edit this stage`;
       if (stage === "approach" && approachRejected) {
         button.title = "This creator was rejected in Decision Status";
-      } else if (stage === "negotiation" && founderQuotePending) {
-        button.title = creator.founder_decision === "pending"
-          ? "Wait for the Founder to review the first quote or counter-offer"
-          : "Record the creator response to the Founder-approved price in Work List first";
       } else if (stage === "approach" && priorStagesComplete) {
         button.addEventListener("click", () => openApproachDialog(creator));
         const savedAt = formatWorkflowSavedAt(creatorWorkflowFor(creator).approach_saved_at);
@@ -3057,9 +3051,9 @@
       }
       if (negotiatedRate <= highestClosingRate) {
         proceedButton.disabled = false;
-        proceedButton.textContent = negotiatedRate < highestClosingRate && negotiatedRate < 15000
+        proceedButton.textContent = negotiatedRate <= highestClosingRate && negotiatedRate < 15000
           ? "Accept"
-          : "Send to Founder";
+          : "Send for Founder Approval";
         return;
       }
       if (negotiatedRate > highestClosingRate) {
@@ -3124,7 +3118,7 @@
       const negotiatedRate = Number(field("negotiationNegotiatedRate").value);
       const highestClosingRate = Number(field("negotiationHighestClosingRate").value);
       if (!Number.isFinite(negotiatedRate) || negotiatedRate <= highestClosingRate) {
-        setError("negotiationError", "Re-Negotiate is available only when the Negotiated Rate is above the Highest Closing Rate.");
+        setError("negotiationError", "Re-Negotiate is available only when our quotation is above Our Quotation Limit.");
         return;
       }
       savingNegotiation = true;
@@ -3224,11 +3218,11 @@
           : !validPrice
             ? "Enter a quotation price first"
             : price > highestClosingRate
-              ? "Accepted is available only at or below the Highest Closing Rate"
+              ? "Accept is available only at or below Our Quotation Limit"
               : "Accept this quotation";
         sendToAnshulButton.title = price <= highestClosingRate
-          ? "Send to Anshul Sir is available only above the Highest Closing Rate"
-          : "Send this quotation to Anshul Sir";
+          ? "Founder approval is available only above Our Quotation Limit"
+          : "Send this quotation for Founder approval";
       });
     }
 
@@ -3280,7 +3274,7 @@
         sendToAnshulButton.type = "button";
         sendToAnshulButton.className = "creator-button creator-button--danger";
         sendToAnshulButton.dataset.quotationAction = "send-to-anshul";
-        sendToAnshulButton.textContent = "Send to Anshul Sir";
+        sendToAnshulButton.textContent = "Send for Founder Approval";
         sendToAnshulButton.addEventListener("click", () => sendQuotationToAnshul(index));
         actions.append(accepted, renegotiateButton, sendToAnshulButton);
         actionCell.append(actions);
@@ -3369,7 +3363,7 @@
       const price = Number(round?.price);
       if (!round || round.status !== "pending" || !Number.isFinite(price) || savingNegotiation || !canNegotiateCreators) return;
       if (price > highestClosingRate) {
-        setError("quotationRoundsError", "The creator's quotation must be less than or equal to the Highest Closing Rate.");
+        setError("quotationRoundsError", "The quotation must be at or below Our Quotation Limit.");
         return;
       }
       const creator = selectedQuotationCreator;
@@ -3416,7 +3410,7 @@
       const price = Number(round?.price);
       if (!round || round.status !== "pending" || !Number.isFinite(price) || savingNegotiation || !canNegotiateCreators) return;
       if (price <= highestClosingRate) {
-        setError("quotationRoundsError", "Send to Anshul Sir is available only when the quotation is above the Highest Closing Rate.");
+        setError("quotationRoundsError", "Send for Founder approval is available only when the quotation is above Our Quotation Limit.");
         return;
       }
       const creator = selectedQuotationCreator;
@@ -3427,7 +3421,9 @@
       try {
         await persistNegotiation(creator, negotiationSavePayload({
           decision: "above_closing_rate",
-          nextAction: "send_request_to_anshul"
+          nextAction: "send_request_to_anshul",
+          acceptedNumber: round.quotation_number,
+          acceptedPrice: price
         }));
         const creatorName = creator?.name || "creator";
         field("negotiationDialog").close();
@@ -4201,18 +4197,19 @@
       setError("negotiationError", "");
       try {
         const teamCanAccept = okToProceed && negotiatedRate < 15000;
+        const founderApprovalRequested = decision === "request_to_anshul";
         await persistNegotiation(creator, negotiationSavePayload({
           decision: teamCanAccept ? "team_accepted" : okToProceed ? "awaiting_founder_confirmation" : "above_closing_rate",
           nextAction: teamCanAccept ? "execution" : okToProceed ? "founder_confirmation" : "send_request_to_anshul",
-          acceptedNumber: okToProceed ? 1 : null,
-          acceptedPrice: okToProceed ? negotiatedRate : null,
+          acceptedNumber: okToProceed || founderApprovalRequested ? 1 : null,
+          acceptedPrice: okToProceed || founderApprovalRequested ? negotiatedRate : null,
           completed: teamCanAccept,
           paymentAvailable: false
         }));
         renderCreatorListSummary();
         renderOngoingDeals();
         const creatorName = creator.name || "creator";
-        const message = teamCanAccept ? "Negotiated Rate accepted by the team." : okToProceed ? "Negotiated Rate sent to the Founder for confirmation." : "Request sent to Anshul Sir.";
+        const message = teamCanAccept ? "Negotiated Rate accepted by the team." : okToProceed ? "Negotiated Rate sent to the Founder for confirmation." : "Quotation sent for Founder approval.";
         closeNegotiationDialog();
         field("creatorStatus").textContent = `${message} (${creatorName}).`;
       } catch (error) {
@@ -4325,8 +4322,8 @@
       </style></head><body><main class="creator-forms-print-preview"><div class="creator-forms-print-preview__toolbar"><button type="button" data-print-action="print">Print / Save as PDF</button><button type="button" data-print-action="close">Close</button></div><article class="creator-forms-report">
         <header class="creator-forms-report__header"><h1>Creator Forms</h1><p><strong>${creatorFormsPrintDisplay(creator.name)}</strong> · ${creatorFormsPrintDisplay(creator.instagram_username ? `@${creator.instagram_username}` : "—")}</p><p>Generated: ${creatorFormsPrintDate(new Date().toISOString())}</p></header>
         <section class="creator-forms-report__section"><h2>Creator Information</h2><div class="creator-forms-report__grid">${creatorFormsPrintField("Name", creator.name)}${creatorFormsPrintField("Instagram username", creator.instagram_username ? `@${creator.instagram_username}` : "—")}${creatorFormsPrintField("Profile URL", creatorInstagramUrl(creator))}${creatorFormsPrintField("Contact number", creator.contact_number)}${creatorFormsPrintField("Email", creator.email)}${creatorFormsPrintField("Manager contact", creator.manager_contact_number)}${creatorFormsPrintField("Manager email", creator.manager_email)}${creatorFormsPrintField("City", creator.city)}${creatorFormsPrintField("Categories", creator.content_categories)}${creatorFormsPrintField("Language", creator.content_language)}${creatorFormsPrintField("Previously worked", creator.previously_worked ? "Yes" : "No")}${creatorFormsPrintField("Assigned team member", creator.assigned_team_member_name || creator.assigned_team_member_id)}${creatorFormsPrintField("Followers", creator.followers_count)}${creatorFormsPrintField("Highest reel views", creator.highest_reel_views)}${creatorFormsPrintField("Audience location", creator.audience_location)}${creatorFormsPrintField("Team", creator.creator_team)}${creatorFormsPrintField("Saved at", creatorFormsPrintDate(creator.created_at))}</div></section>
-        ${creatorFormsPrintWorkflowSection("Approach", creatorStageComplete(creator, "approach"), `<div class="creator-forms-report__grid">${creatorFormsPrintField("Concept idea", approach.concept_idea)}${creatorFormsPrintField("Concept link", approach.concept_link)}${creatorFormsPrintField("Script link", approach.script_link)}${creatorFormsPrintField("Approach date", approach.approach_date)}${creatorFormsPrintField("Approached via", approach.approached_via)}${creatorFormsPrintField("Remarks", approach.remarks)}</div><h3>Quote</h3>${creatorFormsPrintQuote(creator)}<h3>Communication screenshots/files</h3><ul class="creator-forms-report__files">${communicationFiles.length ? communicationFiles.map(file => `<li>${creatorFormsPrintDisplay(file.file_name || file.name || file.path)}</li>`).join("") : "<li>Not recorded</li>"}</ul>`)}
-        ${creatorFormsPrintWorkflowSection("Negotiation", creatorStageComplete(creator, "negotiation"), `<div class="creator-forms-report__grid">${creatorFormsPrintField("First quote", creatorFormsPrintMoney(negotiation.first_quote))}${creatorFormsPrintField("Highest closing rate", creatorFormsPrintMoney(negotiation.highest_closing_rate))}${creatorFormsPrintField("Negotiated rate", creatorFormsPrintMoney(negotiation.negotiated_rate))}${creatorFormsPrintField("Decision", negotiation.decision)}${creatorFormsPrintField("Next action", negotiation.next_action)}${creatorFormsPrintField("Accepted quotation", negotiation.accepted_quotation)}${creatorFormsPrintField("Accepted price", creatorFormsPrintMoney(negotiation.accepted_quotation_price))}${creatorFormsPrintField("Saved at", creatorFormsPrintDate(negotiation.saved_at))}</div><h3>Quotation rounds</h3>${creatorFormsPrintTable(["Quotation", "Price", "Decision", "Next action", "Saved at"], negotiationRows)}`)}
+        ${creatorFormsPrintWorkflowSection("Approach", creatorStageComplete(creator, "approach"), `<div class="creator-forms-report__grid">${creatorFormsPrintField("Concept idea", approach.concept_idea)}${creatorFormsPrintField("Concept link", approach.concept_link)}${creatorFormsPrintField("Script link", approach.script_link)}${creatorFormsPrintField("Approach date", approach.approach_date)}${creatorFormsPrintField("Approached via", approach.approached_via)}${creatorFormsPrintField("Remarks", approach.remarks)}</div><h3>Creator Quotation</h3>${creatorFormsPrintQuote(creator)}<h3>Communication screenshots/files</h3><ul class="creator-forms-report__files">${communicationFiles.length ? communicationFiles.map(file => `<li>${creatorFormsPrintDisplay(file.file_name || file.name || file.path)}</li>`).join("") : "<li>Not recorded</li>"}</ul>`)}
+        ${creatorFormsPrintWorkflowSection("Negotiation", creatorStageComplete(creator, "negotiation"), `<div class="creator-forms-report__grid">${creatorFormsPrintField("Creator Quotation", creatorFormsPrintMoney(negotiation.first_quote))}${creatorFormsPrintField("Our Quotation Limit (30%)", creatorFormsPrintMoney(negotiation.highest_closing_rate))}${creatorFormsPrintField("Our Quotation / Final Deal", creatorFormsPrintMoney(negotiation.negotiated_rate))}${creatorFormsPrintField("Decision", negotiation.decision)}${creatorFormsPrintField("Next action", negotiation.next_action)}${creatorFormsPrintField("Accepted quotation", negotiation.accepted_quotation)}${creatorFormsPrintField("Accepted price", creatorFormsPrintMoney(negotiation.accepted_quotation_price))}${creatorFormsPrintField("Saved at", creatorFormsPrintDate(negotiation.saved_at))}</div><h3>Quotation rounds</h3>${creatorFormsPrintTable(["Quotation", "Price", "Decision", "Next action", "Saved at"], negotiationRows)}`)}
         ${creatorFormsPrintWorkflowSection("Execution", executionComplete, `<div class="creator-forms-report__grid">${creatorFormsPrintField("Date of negotiation close", creator.founder_confirmed_at)}${creatorFormsPrintField("Product reached date", creator.execution_product_reached_date)}${creatorFormsPrintField("Execution link", creator.execution_link)}${creatorFormsPrintField("Delivery cost", creator.execution_delivery_cost)}${creatorFormsPrintField("Creator payment terms", creator.execution_creator_payment_terms)}${creatorFormsPrintField("Product cost", creator.execution_product_cost)}${creatorFormsPrintField("Creator cost", creator.execution_creator_cost ?? creator.accepted_quotation_price)}${creatorFormsPrintField("Company total cost", creator.execution_company_total_cost)}${creatorFormsPrintField("Advance", creator.execution_advance)}${creatorFormsPrintField("Remaining", creator.execution_remaining)}${creatorFormsPrintField("Saved at", creatorFormsPrintDate(creator.execution_saved_at))}</div><h3>Products to dispatch</h3>${creatorFormsPrintTable(["Product", "Quantity"], (Array.isArray(creator.execution_products) ? creator.execution_products : []).map(product => [product.component_name || product.name, product.quantity]))}<h3>Signed contract</h3><p>${creatorFormsPrintDisplay(executionFiles)}</p>`)}
         ${creatorFormsPrintWorkflowSection("Payment", paymentComplete, `<div class="creator-forms-report__grid">${creatorFormsPrintField("Contract date", creator.payment_contract_date)}${creatorFormsPrintField("Payment terms", creator.payment_terms)}${creatorFormsPrintField("Unpaid payment date", creator.payment_unpaid_date)}${creatorFormsPrintField("Quotation", creatorFormsPrintMoney(creator.accepted_quotation_price ?? creator.quotation))}${creatorFormsPrintField("Invoice", paymentInvoice)}${creatorFormsPrintField("Payment AD Rights rate", paymentAdRights.rate ? creatorFormsPrintMoney(paymentAdRights.rate) : "—")}${creatorFormsPrintField("Payment AD Rights months", paymentAdRights.months)}${creatorFormsPrintField("Payment AD Rights total", paymentAdRights.total ? creatorFormsPrintMoney(paymentAdRights.total) : "—")}</div><h3>Signed contract</h3><p>${creatorFormsPrintDisplay(creator.execution_contract_file_name || creator.execution_contract_path)}</p>`)}
         <section class="creator-forms-report__section"><h2>Follow-up History</h2>${creatorFormsPrintTable(["Created", "Topic", "Contacted", "Next follow-up", "Status", "Quoted", "Founder", "Final", "Notes"], followupRows)}</section>
@@ -4695,8 +4692,8 @@
       button.type = "button";
       button.className = "creator-table-info";
       button.textContent = "i";
-      button.title = "Show original First Quote costs";
-      button.setAttribute("aria-label", `Show original First Quote costs for ${creator.name || "this creator"}`);
+      button.title = "Show original Creator Quotation costs";
+      button.setAttribute("aria-label", `Show original Creator Quotation costs for ${creator.name || "this creator"}`);
       const tooltip = doc.createElement("span");
       tooltip.className = "creator-contact-hover negotiation-history-hover";
       tooltip.id = `first-quote-breakdown-${creator.id}`;
@@ -6644,7 +6641,7 @@
       field("founderDecisionQueueEmpty").hidden = founderDecisionQueue.length > 0;
       field("founderDecisionQueueStatus").textContent = founderDecisionQueue.length
         ? founderDecisionQueue.length.toLocaleString("en-IN") + " work(s) awaiting a Founder decision"
-        : "No first quotes or employee counters need a decision.";
+        : "No quotations have been sent for Founder approval.";
       for (const work of founderDecisionQueue) {
         const row = doc.createElement("tr");
         const identity = doc.createElement("td");
@@ -6667,7 +6664,7 @@
         const decision = doc.createElement("td");
         const hint = doc.createElement("span");
         hint.className = "creator-dashboard-substatus";
-        hint.textContent = work.founder_decision_type === "team_counter" ? "Employee counter-offer" : "First quote";
+        hint.textContent = work.founder_request_reason || "Quotation approval request";
         const actions = doc.createElement("div");
         actions.className = "creator-table-actions founder-decision-actions";
         const details = doc.createElement("button");
@@ -6684,7 +6681,7 @@
           button.addEventListener("click", () => submitFounderWorkDecision(work, action, button));
           return button;
         };
-        actions.append(makeAction(work.founder_decision_type === "team_counter" ? "Accept counter" : "Accept quote", "accept"));
+        actions.append(makeAction("Approve quotation", "accept"));
         actions.append(makeAction("Renegotiate", "renegotiate"));
         actions.append(makeAction("Reject", "reject"));
         decision.append(hint, actions);
@@ -6708,7 +6705,7 @@
 
     async function submitFounderWorkDecision(work, action, button) {
       if (currentUser?.userRole !== "ADMIN" || button.disabled) return;
-      const isCounter = work.founder_decision_type === "team_counter";
+      const isCounter = work.founder_decision_type === "team_counter" && !work.founder_request_reason;
       let price;
       let reason;
       if (action === "renegotiate") {
@@ -6732,8 +6729,9 @@
         await window.PremiumUX.apiJson("/api/creator-works/" + encodeURIComponent(work.id) + "/founder-decision", {
           method: "PATCH", body: JSON.stringify({ action, price, reason })
         });
-        const message = action === "accept" && isCounter ? "Counter-offer accepted; work moved to Execution." :
-          action === "accept" ? "First quote approved and sent to the assigned employee." :
+        const message = action === "accept" && work.founder_request_reason ? "Quotation approved; Negotiation is complete and Execution is available." :
+          action === "accept" && isCounter ? "Counter-offer accepted; work moved to Execution." :
+          action === "accept" ? "Quotation approved and sent to the assigned employee." :
             action === "renegotiate" ? "Founder offer sent to the assigned employee." : "Work rejected.";
         window.PremiumUX.toast(message, "success");
         await loadFounderDecisionQueue();
@@ -7014,7 +7012,7 @@
         status.append(stage);
         const progress = doc.createElement("span");
         progress.className = "creator-dashboard-substatus";
-        if (work.founder_decision === "pending") progress.textContent = work.founder_decision_type === "team_counter" ? "Counter-offer waiting for Founder" : "First quote waiting for Founder";
+        if (work.founder_decision === "pending") progress.textContent = work.founder_request_reason ? `${work.founder_request_reason} · waiting for Founder` : "Quotation waiting for Founder";
         else if (work.founder_decision === "approved" && work.team_response_status === "pending") progress.textContent = "Waiting for assigned employee to confirm price";
         else if (work.founder_decision === "approved") progress.textContent = "Founder approved";
         else if (work.work_status === "not_started") progress.textContent = "Approach not started";

@@ -1,4 +1,4 @@
--- Founder-first quote review and employee response cycle for creator works.
+-- Founder-requested quotation review and employee response cycle for creator works.
 -- Apply manually after reviewing the target Supabase database.
 begin;
 
@@ -23,16 +23,6 @@ create index if not exists creator_works_founder_decision_type_idx
   where founder_decision = 'pending';
 
 update public.creator_works w
-set founder_decision = 'pending', founder_decision_type = 'initial_quote'
-from public.influencers i
-where w.legacy_influencer_id = i.id
-  and w.founder_decision is null
-  and coalesce(i.approach_completed, false)
-  and i.quotation is not null
-  and coalesce(i.quotation_status, 'pending') not in ('accepted', 'declined')
-  and coalesce(i.negotiation_decision, '') not in ('awaiting_founder_confirmation', 'founder_confirmed', 'rejected');
-
-update public.creator_works w
 set founder_decision_type = 'team_counter'
 from public.influencers i
 where w.legacy_influencer_id = i.id
@@ -40,8 +30,8 @@ where w.legacy_influencer_id = i.id
   and (i.negotiation_decision = 'awaiting_founder_confirmation'
     or (i.negotiation_decision = 'above_closing_rate' and i.negotiation_next_action = 'send_request_to_anshul'));
 
--- Keep Approach saves in the founder queue. Do not overwrite a later decision
--- when a legacy workflow row is updated by another stage.
+-- Founder review is requested only from Negotiation. Approach saves do not
+-- create a Founder decision request.
 create or replace function public.sync_creator_work_from_legacy_influencer()
 returns trigger
 language plpgsql
@@ -63,18 +53,13 @@ begin
         when new.quotation_status = 'declined' then 'rejected'
         when new.negotiation_decision = 'awaiting_founder_confirmation'
           or (new.negotiation_decision = 'above_closing_rate' and new.negotiation_next_action = 'send_request_to_anshul') then 'pending'
-        when new.negotiation_decision = 'founder_confirmed' then 'approved'
-        when coalesce(new.approach_completed, false) and w.founder_decision is null
-          and coalesce(new.quotation_status, 'pending') not in ('accepted', 'declined') then 'pending'
+        when new.negotiation_decision in ('founder_confirmed', 'team_accepted') then 'approved'
         else w.founder_decision
       end,
       founder_decision_type = case
         when new.quotation_status = 'declined' then w.founder_decision_type
         when new.negotiation_decision = 'awaiting_founder_confirmation'
           or (new.negotiation_decision = 'above_closing_rate' and new.negotiation_next_action = 'send_request_to_anshul') then 'team_counter'
-        when new.negotiation_decision = 'founder_confirmed' then w.founder_decision_type
-        when coalesce(new.approach_completed, false) and w.founder_decision is null
-          and coalesce(new.quotation_status, 'pending') not in ('accepted', 'declined') then 'initial_quote'
         else w.founder_decision_type
       end,
       founder_decision_by = case when new.quotation_status = 'declined' then new.rejected_by

@@ -330,9 +330,9 @@ function normalizeApproachCommunicationFiles(value) {
 
 function normalizeCreatorWorkflowNegotiation(value, firstQuoteValue) {
   const input = objectInput(value, "Negotiation");
-  const firstQuote = quoteMoney(firstQuoteValue, "First Quote");
+  const firstQuote = quoteMoney(firstQuoteValue, "Creator Quotation");
   if (firstQuote === null || Number(firstQuote) <= 0) {
-    throw new CreatorError("Save a valid First Quote in Approach before starting Negotiation");
+    throw new CreatorError("Save a valid Creator Quotation in Approach before starting Negotiation");
   }
   const negotiatedRate = quoteMoney(input.negotiated_rate, "Negotiated Rate");
   if (negotiatedRate === null) throw new CreatorError("Negotiated Rate is required");
@@ -375,26 +375,36 @@ function normalizeCreatorWorkflowNegotiation(value, firstQuoteValue) {
   const highestClosingRate = Number(firstQuote) * 0.3;
   if (decision === "above_closing_rate") {
     if (Number(negotiatedRate) <= highestClosingRate || !["send_request_to_anshul", "renegotiate"].includes(nextAction) || completed || paymentAvailable) {
-      throw new CreatorError("A higher Negotiated Rate must be sent to Anshul Sir or renegotiated");
+      throw new CreatorError("A quotation above Our Quotation Limit must be sent for Founder approval or renegotiated");
+    }
+    if (acceptedRounds.length) throw new CreatorError("A quotation awaiting Founder approval cannot already be marked accepted");
+    if (nextAction === "send_request_to_anshul" && acceptedNumber !== null) {
+      const initialRateRequested = acceptedNumber === 1 && acceptedRounds.length === 0 && acceptedPrice === negotiatedRate;
+      const requestedRound = rounds.find(round => round.quotation_number === acceptedNumber && round.status === "pending");
+      const laterRoundRequested = requestedRound && requestedRound.price === acceptedPrice && acceptedPrice === negotiatedRate;
+      if (!initialRateRequested && !laterRoundRequested) {
+        throw new CreatorError("Founder approval must reference the quotation currently being requested");
+      }
     }
   } else if (decision === "team_accepted") {
     const acceptedRound = acceptedRounds[0];
     const initialRateAccepted = acceptedNumber === 1 && acceptedRounds.length === 0 && acceptedPrice === negotiatedRate;
     const laterRoundAccepted = acceptedRound && acceptedNumber === acceptedRound.quotation_number && acceptedPrice === acceptedRound.price;
-    if ((!initialRateAccepted && !laterRoundAccepted) || Number(acceptedPrice) >= highestClosingRate || Number(acceptedPrice) >= 15000 ||
+    if ((!initialRateAccepted && !laterRoundAccepted) || Number(acceptedPrice) > highestClosingRate || Number(acceptedPrice) >= 15000 ||
         nextAction !== "execution" || completed !== true || paymentAvailable) {
-      throw new CreatorError("Team acceptance requires a price below 30% of First Quote and below ₹15,000");
+      throw new CreatorError("The team can accept at or below 30% of the Creator Quotation only when the deal is below INR 15,000");
     }
   } else {
     const acceptedRound = acceptedRounds[0];
     const initialRateAccepted = acceptedNumber === 1 && acceptedRounds.length === 0 && acceptedPrice === negotiatedRate;
     const laterRoundAccepted = acceptedRound && acceptedNumber === acceptedRound.quotation_number && acceptedPrice === acceptedRound.price;
-    if ((!initialRateAccepted && !laterRoundAccepted) || Number(acceptedPrice) > highestClosingRate ||
+    if ((!initialRateAccepted && !laterRoundAccepted) || Number(acceptedPrice) > highestClosingRate || Number(acceptedPrice) < 15000 ||
         nextAction !== "founder_confirmation" || completed || paymentAvailable) {
-      throw new CreatorError("Accepted quotation details must match a round at or below the Highest Closing Rate");
+      throw new CreatorError("A price at or below Our Quotation Limit requires Founder confirmation only when it is INR 15,000 or more");
     }
   }
-  if (!["awaiting_founder_confirmation", "team_accepted"].includes(decision) && (acceptedRounds.length || acceptedNumber !== null || acceptedPrice !== null)) {
+  const founderRequestWithPrice = decision === "above_closing_rate" && nextAction === "send_request_to_anshul";
+  if (!["awaiting_founder_confirmation", "team_accepted"].includes(decision) && !founderRequestWithPrice && (acceptedRounds.length || acceptedNumber !== null || acceptedPrice !== null)) {
     throw new CreatorError("Accepted quotation details require an accepted quotation decision");
   }
   return {
@@ -832,7 +842,7 @@ async function listCreatorFounderDecisionQueue(db) {
   const creatorsById = new Map(creators.map(creator => [creator.id, creator]));
   const legacyIds = works.map(work => work.legacy_influencer_id).filter(Boolean);
   const legacyResult = legacyIds.length
-    ? checkDb(await db.from("influencers").select("id, first_quote, video_total, ad_rights_total, quotation, negotiated_rate, approach_remarks, approach_concept_idea, approach_concept_link, approach_script_link, approach_date, approached_via")
+    ? checkDb(await db.from("influencers").select("id, first_quote, video_total, ad_rights_total, quotation, negotiated_rate, negotiation_decision, negotiation_next_action, accepted_quotation_price, approach_remarks, approach_concept_idea, approach_concept_link, approach_script_link, approach_date, approached_via")
       .in("id", legacyIds), "listWorks")
     : { data: [] };
   const legacyById = new Map((legacyResult.data || []).map(row => [row.id, row]));
@@ -840,7 +850,12 @@ async function listCreatorFounderDecisionQueue(db) {
     ...work,
     creator: creatorsById.get(work.creator_profile_id) || null,
     quote: legacyById.get(work.legacy_influencer_id) || null,
-    team_counter_price: work.team_counter_price ?? legacyById.get(work.legacy_influencer_id)?.negotiated_rate ?? null
+    team_counter_price: work.team_counter_price ?? legacyById.get(work.legacy_influencer_id)?.accepted_quotation_price ?? legacyById.get(work.legacy_influencer_id)?.negotiated_rate ?? null,
+    founder_request_reason: legacyById.get(work.legacy_influencer_id)?.negotiation_decision === "awaiting_founder_confirmation"
+      ? "₹15,000+ deal"
+      : legacyById.get(work.legacy_influencer_id)?.negotiation_decision === "above_closing_rate"
+        ? "Above 30% limit"
+        : null
   }));
 }
 
@@ -855,7 +870,7 @@ async function decideCreatorWork(db, id, value, actorId) {
   if (!work) throw new CreatorError("Creator work not found", 404);
   if (work.founder_decision !== "pending") throw new CreatorError("This work is no longer awaiting a Founder decision", 409);
   const creator = work.legacy_influencer_id
-    ? checkDb(await db.from("influencers").select("id, quotation, negotiated_rate, negotiation_decision, quotation_status").eq("id", work.legacy_influencer_id).maybeSingle(), "workflowNegotiation").data
+    ? checkDb(await db.from("influencers").select("id, quotation, negotiated_rate, negotiation_decision, negotiation_rounds, accepted_quotation_number, accepted_quotation_price, quotation_status").eq("id", work.legacy_influencer_id).maybeSingle(), "workflowNegotiation").data
     : null;
   if (!creator) throw new CreatorError("Creator work details are not ready for Founder review", 409);
   if (action === "reject") {
@@ -871,7 +886,7 @@ async function decideCreatorWork(db, id, value, actorId) {
     return { id, action, founder_decision: "rejected", reason };
   }
   const isCounter = work.founder_decision_type === "team_counter";
-  const amountInput = action === "accept" ? (isCounter ? work.team_counter_price ?? creator.negotiated_rate : creator.quotation) : input.price;
+  const amountInput = action === "accept" ? (isCounter ? creator.accepted_quotation_price ?? work.team_counter_price ?? creator.negotiated_rate : creator.quotation) : input.price;
   const price = quoteMoney(amountInput, "Founder-approved price");
   if (price === null) throw new CreatorError("Enter a price before sending a counter-offer");
   const now = new Date().toISOString();
@@ -884,7 +899,12 @@ async function decideCreatorWork(db, id, value, actorId) {
     if (!savedWork.data) throw new CreatorError("This work was already handled by another user", 409);
     checkDb(await db.from("influencers").update({
       quotation_status: "accepted", quotation_status_updated_at: now,
-      accepted_quotation_price: price, accepted_quotation_number: 1,
+      accepted_quotation_price: price,
+      accepted_quotation_number: creator.accepted_quotation_number ?? 1,
+      negotiation_rounds: (Array.isArray(creator.negotiation_rounds) ? creator.negotiation_rounds : []).map(round =>
+        Number(round?.quotation_number) === Number(creator.accepted_quotation_number) && Number(round?.price) === Number(price)
+          ? { ...round, status: "accepted" }
+          : round),
       negotiation_decision: "founder_confirmed", negotiation_next_action: "execution",
       negotiation_completed: true, negotiation_saved_at: now, founder_confirmed_at: now,
       founder_confirmed_by: actor, payment_available: false
@@ -1216,13 +1236,6 @@ async function updateCreatorWorkflowNegotiation(db, id, value) {
     .eq("id", creatorIdValue)
     .maybeSingle(), "workflowNegotiation");
   if (!current.data) throw new CreatorError("Creator not found", 404);
-  const linkedWork = checkDb(await db.from("creator_works")
-    .select("founder_decision, founder_decision_type, team_response_status")
-    .eq("legacy_influencer_id", creatorIdValue).maybeSingle(), "workflowNegotiation").data;
-  if (linkedWork && ["initial_quote", "team_counter"].includes(linkedWork.founder_decision_type) &&
-      (linkedWork.founder_decision === "pending" || linkedWork.team_response_status === "pending")) {
-    throw new CreatorError("Complete Founder review and record the creator response from Work List before using Negotiation", 409);
-  }
   const payload = normalizeCreatorWorkflowNegotiation(value, current.data.quotation);
   const result = checkDb(await db.from("influencers")
     .update(payload)
@@ -1240,21 +1253,24 @@ async function confirmCreatorWorkflowNegotiation(db, id, confirmedBy = null) {
     .eq("id", creatorIdValue)
     .maybeSingle(), "workflowNegotiation");
   if (!current.data) throw new CreatorError("Creator not found", 404);
-  const firstQuote = quoteMoney(current.data.quotation, "First Quote");
+  const firstQuote = quoteMoney(current.data.quotation, "Creator Quotation");
   const isFounderConfirmation = current.data.negotiation_decision === "awaiting_founder_confirmation";
   const isAnshulRequest = current.data.negotiation_decision === "above_closing_rate" && current.data.negotiation_next_action === "send_request_to_anshul";
   if (!isFounderConfirmation && !isAnshulRequest) {
     throw new CreatorError("This quotation is not awaiting Founder review", 409);
   }
-  const acceptedPrice = quoteMoney(isAnshulRequest ? current.data.negotiated_rate : current.data.accepted_quotation_price, "Accepted quotation price");
-  const acceptedNumberRaw = exactInteger(current.data.accepted_quotation_number, "Accepted quotation number");
+  const acceptedPrice = quoteMoney(isAnshulRequest ? current.data.accepted_quotation_price ?? current.data.negotiated_rate : current.data.accepted_quotation_price, "Accepted quotation price");
   const rounds = Array.isArray(current.data.negotiation_rounds) ? current.data.negotiation_rounds : [];
+  const matchedPendingRound = rounds.find(round => round?.status === "pending" && Number(round?.price) === Number(acceptedPrice));
+  const acceptedNumberRaw = exactInteger(current.data.accepted_quotation_number ?? (isAnshulRequest ? matchedPendingRound?.quotation_number ?? 1 : null), "Accepted quotation number");
   const acceptedRound = rounds.find(round => round?.status === "accepted");
-  const acceptedNumber = isAnshulRequest ? 1 : (acceptedNumberRaw === null ? null : Number(acceptedNumberRaw));
+  const acceptedNumber = acceptedNumberRaw === null ? null : Number(acceptedNumberRaw);
   const initialRateAccepted = acceptedNumber === 1 && Number(current.data.negotiated_rate) === Number(acceptedPrice);
+  const matchingRound = rounds.find(round => Number(round?.quotation_number) === acceptedNumber && Number(round?.price) === Number(acceptedPrice));
   const laterRoundAccepted = acceptedRound && Number(acceptedRound.quotation_number) === acceptedNumber && Number(acceptedRound.price) === Number(acceptedPrice);
-  if (firstQuote === null || acceptedPrice === null || (isFounderConfirmation && (acceptedNumber === null || (!initialRateAccepted && !laterRoundAccepted) || Number(acceptedPrice) > Number(firstQuote) * 0.3)) ||
-      (isAnshulRequest && Number(acceptedPrice) <= Number(firstQuote) * 0.3)) {
+  const laterRoundRequested = matchingRound && matchingRound.status === "pending";
+  if (firstQuote === null || acceptedPrice === null || (isFounderConfirmation && (acceptedNumber === null || (!initialRateAccepted && !laterRoundAccepted) || Number(acceptedPrice) > Number(firstQuote) * 0.3 || Number(acceptedPrice) < 15000)) ||
+      (isAnshulRequest && ((!initialRateAccepted && !laterRoundRequested) || Number(acceptedPrice) <= Number(firstQuote) * 0.3))) {
     throw new CreatorError("The pending quotation is invalid and cannot be confirmed");
   }
   const confirmedAt = new Date().toISOString();
@@ -1267,7 +1283,13 @@ async function confirmCreatorWorkflowNegotiation(db, id, confirmedBy = null) {
     founder_confirmed_at: confirmedAt,
     founder_confirmed_by: actorId,
     payment_available: false,
-    ...(isAnshulRequest ? { accepted_quotation_number: acceptedNumber, accepted_quotation_price: acceptedPrice } : {})
+    ...(isAnshulRequest ? {
+      accepted_quotation_number: acceptedNumber,
+      accepted_quotation_price: acceptedPrice,
+      negotiation_rounds: rounds.map(round => Number(round?.quotation_number) === acceptedNumber && Number(round?.price) === Number(acceptedPrice)
+        ? { ...round, status: "accepted" }
+        : round)
+    } : {})
   };
   const result = checkDb(await db.from("influencers")
     .update(payload)
