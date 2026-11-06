@@ -100,3 +100,7 @@ Keep this file as an index. When a meaningful change makes a workflow, boundary,
 
 ### Creator work history detail parity
 - Creator List and Work List work-history details both load the complete creator profile work collection, whose statuses are derived from linked legacy campaign records. Work List overlays the selected work assignment history and full deal details onto that collection, so record/active/payment-complete totals describe the creator consistently from either entry point.
+
+## Negotiation approval attribution (2026-11-06)
+
+The legacy workflow trigger maps both `founder_confirmed` and `team_accepted` to `creator_works.founder_decision = approved`. Work List must distinguish them using the linked influencer `negotiation_decision`; team acceptance attribution is saved in the existing `team_response_by` and `team_response_at` work fields, with assignee fallback for older rows.

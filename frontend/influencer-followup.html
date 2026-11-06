@@ -1234,7 +1234,7 @@
       <p id="quotationRoundsError" class="creator-error" role="alert" hidden></p>
     </section>
     <section id="negotiationRejectPanel" hidden>
-      <div class="creator-field"><label for="negotiationRejectionReason">Reason for rejection <span class="creator-required">*</span></label><textarea id="negotiationRejectionReason" maxlength="1000" placeholder="Explain why this creator or deal is being rejected" required></textarea><small>This reason will be saved in the work history.</small></div>
+      <div class="creator-field"><label for="negotiationRejectionReason">Reason for rejection <span class="creator-required">*</span></label><textarea id="negotiationRejectionReason" maxlength="1000" aria-required="true" placeholder="Explain why this creator or deal is being rejected"></textarea><small>This reason will be saved in the work history.</small></div>
       <p id="negotiationRejectError" class="creator-error" role="alert" hidden></p>
       <div class="negotiation-reject-actions"><button type="button" class="creator-button creator-button--muted" id="cancelNegotiationRejectBtn">Keep negotiating</button><button type="button" class="creator-button creator-button--danger" id="confirmNegotiationRejectBtn" disabled>Confirm rejection</button></div>
     </section>
@@ -3157,7 +3157,11 @@
       if (Array.isArray(details.quotation_rounds) && details.quotation_rounds.length) {
         openQuotationRoundsDialog(creator);
       }
-      setNegotiationDialogReadOnly(!canNegotiateCreators || workflow.negotiation === true);
+      const rejected = creatorIsRejected(creator);
+      setNegotiationDialogReadOnly(!canNegotiateCreators || workflow.negotiation === true || rejected);
+      if (rejected) {
+        setError("negotiationError", "This work was already rejected and cannot be sent for Founder approval. Create a new work record to restart negotiations.");
+      }
       setWorkflowNavigation("negotiation", creator);
     }
 
@@ -3188,7 +3192,7 @@
     async function renegotiate() {
       const creator = selectedNegotiationCreator;
       if (!creator || savingNegotiation || !canNegotiateCreators) return;
-      if (!field("negotiationForm").reportValidity()) return;
+      if (!field("negotiationNegotiatedRate").reportValidity()) return;
       const negotiatedRate = Number(field("negotiationNegotiatedRate").value);
       const highestClosingRate = Number(field("negotiationHighestClosingRate").value);
       if (!Number.isFinite(negotiatedRate) || negotiatedRate <= highestClosingRate) {
@@ -3440,6 +3444,7 @@
         refreshCreatorWorkDetail(creator);
         renderCreatorListSummary();
         renderOngoingDeals();
+        if (creatorWorkDirectoryLoaded) void loadCreatorWorkDirectory(true);
         renderAcceptedDeals();
         renderPartnershipDashboard();
         renderMarketingDashboard();
@@ -4321,8 +4326,7 @@
 
     async function saveNegotiation(decision) {
       if (!selectedNegotiationCreator || savingNegotiation || !canNegotiateCreators) return;
-      const negotiationForm = field("negotiationForm");
-      if (!negotiationForm.reportValidity()) return;
+      if (!field("negotiationNegotiatedRate").reportValidity()) return;
       const highestClosingRate = Number(field("negotiationHighestClosingRate").value);
       const negotiatedRate = Number(field("negotiationNegotiatedRate").value);
       const validDecision = decision === "ok_to_proceed"
@@ -4352,6 +4356,7 @@
         }));
         renderCreatorListSummary();
         renderOngoingDeals();
+        if (creatorWorkDirectoryLoaded) void loadCreatorWorkDirectory(true);
         const creatorName = creator.name || "creator";
         const message = teamCanAccept ? "Negotiated Rate accepted by the team." : okToProceed ? "Negotiated Rate sent to the Founder for confirmation." : "Quotation sent for Founder approval.";
         closeNegotiationDialog();
@@ -7177,6 +7182,11 @@
         progress.className = "creator-dashboard-substatus";
         if (work.founder_decision === "pending") progress.textContent = work.founder_request_reason ? `${work.founder_request_reason} · waiting for Founder` : "Quotation waiting for Founder";
         else if (work.founder_decision === "approved" && work.team_response_status === "pending") progress.textContent = "Waiting for assigned employee to confirm price";
+        else if (work.work_status === "negotiation_complete" && work.negotiation_decision === "team_accepted") {
+          const approver = work.team_response_by_name || work.assigned_team_member_name;
+          progress.textContent = approver ? `${approver} approved` : "Team approved";
+        }
+        else if (work.work_status === "negotiation_complete" && work.founder_decision === "approved") progress.textContent = "Founder approved";
         else if (work.founder_decision === "approved") progress.textContent = "Founder approved";
         else if (work.work_status === "not_started") progress.textContent = "Approach not started";
         else if (work.work_status === "approach_complete") progress.textContent = "Ready for negotiation";

@@ -601,7 +601,7 @@ app.patch("/api/influencers/:id/approach", requireAuth, requireInstagramCreatorA
 
 app.patch("/api/influencers/:id/negotiation", requireAuth, requireInstagramCreatorNegotiationAccess, requireCreatorWriteOrigin, async (req, res) => {
   try {
-    const updated = await influencerCore.updateCreatorWorkflowNegotiation(supabase, req.params.id, req.body);
+    const updated = await influencerCore.updateCreatorWorkflowNegotiation(supabase, req.params.id, req.body, req.user?.id);
     res.json({ success: true, data: updated });
   } catch (error) { creatorApiError(res, error); }
 });

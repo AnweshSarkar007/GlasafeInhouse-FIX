@@ -791,7 +791,7 @@ async function listCreatorWorkDirectory(db, query = {}) {
   const { offset, limit } = pageOptions(query);
   const includeDetails = ["1", "true"].includes(String(query.includeDetails || "").toLowerCase());
   const result = checkDb(await db.from("creator_works")
-    .select("id, creator_profile_id, title, work_status, assigned_team_member_id, founder_decision, founder_decision_type, founder_offer_price, founder_decision_note, team_response_status, team_counter_price, team_response_note, legacy_influencer_id, created_at, updated_at", { count: "exact" })
+    .select("id, creator_profile_id, title, work_status, assigned_team_member_id, founder_decision, founder_decision_type, founder_offer_price, founder_decision_note, team_response_status, team_response_by, team_response_at, team_counter_price, team_response_note, legacy_influencer_id, created_at, updated_at", { count: "exact" })
     .order("created_at", { ascending: false }).range(offset, offset + limit - 1), "listWorks");
   const works = result.data || [];
   const profileIds = [...new Set(works.map(work => work.creator_profile_id))];
@@ -800,11 +800,16 @@ async function listCreatorWorkDirectory(db, query = {}) {
     : { data: [] };
   const assignedProfiles = await addCreatorAssigneeNames(db, profilesResult.data || []);
   const profilesById = new Map(assignedProfiles.map(profile => [profile.id, profile]));
-  const legacyIds = includeDetails ? works.map(work => work.legacy_influencer_id).filter(Boolean) : [];
+  const legacyIds = works.map(work => work.legacy_influencer_id).filter(Boolean);
   const legacyResult = legacyIds.length
-    ? checkDb(await db.from("influencers").select("*").in("id", legacyIds), "listWorks")
+    ? checkDb(await db.from("influencers").select(includeDetails ? "*" : "id, negotiation_decision").in("id", legacyIds), "listWorks")
     : { data: [] };
   const legacyById = new Map((legacyResult.data || []).map(row => [row.id, row]));
+  const responseEmployeeIds = [...new Set(works.map(work => work.team_response_by).filter(Boolean))];
+  const responseEmployees = responseEmployeeIds.length
+    ? checkDb(await db.from("employee_users").select("id, employee_name").in("id", responseEmployeeIds), "assignee")
+    : { data: [] };
+  const responseNames = new Map((responseEmployees.data || []).map(row => [row.id, row.employee_name]));
   const assignmentRows = includeDetails && works.length
     ? checkDb(await db.from("creator_work_assignment_history").select("id, creator_work_id, assigned_team_member_id, assigned_by, assigned_at, ended_at")
       .in("creator_work_id", works.map(work => work.id)).order("assigned_at", { ascending: true }), "workAssignment").data || []
@@ -827,6 +832,8 @@ async function listCreatorWorkDirectory(db, query = {}) {
     data: (await addCreatorAssigneeNames(db, works)).map(work => ({
       ...work,
       creator: profilesById.get(work.creator_profile_id) || null,
+      negotiation_decision: legacyById.get(work.legacy_influencer_id)?.negotiation_decision || null,
+      team_response_by_name: work.team_response_by ? responseNames.get(work.team_response_by) || "Former team member" : null,
       ...(includeDetails ? { assignment_history: assignmentsByWork.get(work.id) || [] } : {}),
       ...(includeDetails ? { work_data: legacyById.get(work.legacy_influencer_id) || work.work_data || {} } : {})
     })),
@@ -1237,20 +1244,30 @@ async function updateCreatorApproach(db, id, value) {
   return result.data;
 }
 
-async function updateCreatorWorkflowNegotiation(db, id, value) {
+async function updateCreatorWorkflowNegotiation(db, id, value, actorId = null) {
   const creatorIdValue = creatorId(id);
   const current = checkDb(await db.from("influencers")
-    .select("id, quotation")
+    .select("id, quotation, quotation_status, negotiation_decision")
     .eq("id", creatorIdValue)
     .maybeSingle(), "workflowNegotiation");
   if (!current.data) throw new CreatorError("Creator not found", 404);
+  if (current.data.quotation_status === "declined" || current.data.negotiation_decision === "rejected") {
+    throw new CreatorError("This work was already rejected. Create a new work record to restart negotiations.", 409);
+  }
   const payload = normalizeCreatorWorkflowNegotiation(value, current.data.quotation);
+  const actor = actorId ? creatorId(actorId) : null;
   const result = checkDb(await db.from("influencers")
     .update(payload)
     .eq("id", creatorIdValue)
     .select("id, negotiated_rate, negotiation_decision, negotiation_next_action, negotiation_rounds, accepted_quotation_number, accepted_quotation_price, negotiation_completed, negotiation_saved_at, payment_available")
     .maybeSingle(), "workflowNegotiation");
   if (!result.data) throw new CreatorError("Creator not found", 404);
+  if (payload.negotiation_decision === "team_accepted") {
+    const workUpdate = checkDb(await db.from("creator_works")
+      .update({ team_response_status: "accepted", team_response_by: actor, team_response_at: payload.negotiation_saved_at })
+      .eq("legacy_influencer_id", creatorIdValue).select("id"), "workflowNegotiation");
+    if (!(workUpdate.data || []).length) throw new CreatorError("Could not find the linked work to record the team acceptance", 404);
+  }
   return result.data;
 }
 

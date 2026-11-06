@@ -1,5 +1,23 @@
 # Glasafe Ops Worklog
 
+## 2026-11-06 - Attribute below-limit Negotiation acceptance to the team member
+- What: Work List substatus now identifies the employee who accepted a deal within the team limit instead of displaying the shared database `approved` flag as Founder approval. The negotiation API saves the accepting employee and timestamp to the existing work response attribution fields, with the assigned employee name as a fallback for older team-accepted records.
+- Files: `backend/server.js`, `backend/services/influencerCore.js`, `frontend/influencer-followup.html`, `docs/WORKLOG.md`
+- Verification: `node --check` passed for `backend/server.js` and `backend/services/influencerCore.js`; the inline page script passed `node --check`; `git diff --check` passed. No live database changes or server were run.
+- Commit(s): pending
+
+## 2026-11-06 - Prevent Founder requests from rejected work
+- What: Traced the latest live approval attempt to a work already rejected earlier. Its legacy `quotation_status` remained `declined`, so the database trigger correctly kept the linked work rejected even though the negotiation API had accepted another request. Negotiation now opens read-only for rejected work, and the API returns a conflict instead of reporting a misleading save.
+- Files: `backend/services/influencerCore.js`, `frontend/influencer-followup.html`, `docs/WORKLOG.md`
+- Verification: Live read-only Supabase inspection confirmed the rejected state and enabled trigger. Targeted checks passed for a ₹2,000 acceptance under a ₹2,700 limit, an above-limit Founder request, and the rejected-work 409 guard; backend and inline page-script syntax checks plus `git diff --check` passed. No database changes or server were run.
+- Commit(s): pending
+
+## 2026-11-06 - Restore Negotiation decision actions
+- What: Negotiation actions now validate only the active Our Quotation / Final Deal field instead of the entire form. Unused or hidden rejection and quotation-round fields can no longer prevent Accept, Renegotiate, or Founder approval actions from running; the rejection reason remains enforced by its own submit handler.
+- Files: `frontend/influencer-followup.html`, `docs/WORKLOG.md`
+- Verification: Backend and inline page-script syntax checks plus `git diff --check` passed; no server or workflow tests were run.
+- Commit(s): pending
+
 ## 2026-11-06 - Add reasoned rejection to Negotiation and restrict work assignees
 - What: Replaced the duplicate Cancel action with a Negotiation Reject flow that requires a reason, records the rejection through the existing legacy-to-work status trigger, and shows the reason in work details. Work List assignee choices now match the active Social/Performance filter, with backend enforcement on reassignment.
 - Files: `frontend/influencer-followup.html`, `backend/server.js`, `backend/services/influencerCore.js`, `CLAUDE.md`, `docs/WORKLOG.md`
