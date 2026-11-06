@@ -171,15 +171,30 @@
     #negotiationForm { padding-bottom: 0; }
     #negotiationForm .negotiation-primary-actions { position: static; margin: 0 -30px; }
     #negotiationForm #quotationRoundsPanel { padding-bottom: 28px; }
-    .quotation-rounds-table-wrap { overflow-x: auto; margin: 0 30px 22px; border: 1px solid #eeebf0; border-radius: 12px; }
-    .quotation-rounds-table { width: 100%; min-width: 720px; border-collapse: collapse; }
-    .quotation-rounds-table th, .quotation-rounds-table td { padding: 13px 14px; border-bottom: 1px solid #eeebf0; text-align: left; vertical-align: middle; }
+    .negotiation-quote-summary { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 12px; margin-bottom: 16px; }
+    .negotiation-quote-card { min-width: 0; padding: 13px 15px; border: 1px solid var(--creator-border); border-radius: 10px; background: #fafafa; }
+    .negotiation-quote-card label { display: block; min-height: 16px; margin: 0 0 7px; color: var(--creator-muted); font-size: 10px; font-weight: 800; letter-spacing: .045em; text-transform: uppercase; }
+    .negotiation-quote-card input { width: 100%; min-height: 0; padding: 0; border: 0; color: var(--creator-foreground); background: transparent; font-size: 21px; font-weight: 800; font-variant-numeric: tabular-nums; }
+    .negotiation-quote-card small { display: block; margin-top: 4px; color: var(--creator-muted); font-size: 10px; }
+    .negotiation-quote-card--limit { border-color: #d9c8e5; background: #faf6fc; }
+    .negotiation-quote-card--limit input { color: #513c5e; }
+    .negotiation-rate-field { grid-column: 1 / -1; padding: 14px 15px; border: 1px solid #e2d4e9; border-radius: 10px; background: #fcf9fd; }
+    .negotiation-rate-field label { color: var(--creator-foreground); font-size: 11px; }
+    .negotiation-rate-field input { min-height: 44px; font-size: 16px; font-weight: 750; }
+    .negotiation-rate-field small { display: block; margin-top: 6px; color: var(--creator-muted); font-size: 11px; }
+    .quotation-rounds-table-wrap { overflow-x: auto; margin: 12px 0 0; border: 1px solid var(--creator-border); border-radius: 10px; }
+    .quotation-rounds-table { width: 100%; min-width: 0; table-layout: fixed; border-collapse: collapse; }
+    .quotation-rounds-table th, .quotation-rounds-table td { padding: 11px 12px; border-bottom: 1px solid var(--creator-border); text-align: left; vertical-align: middle; }
     .quotation-rounds-table tr:last-child th, .quotation-rounds-table tr:last-child td { border-bottom: 0; }
-    .quotation-rounds-table th { width: 28%; color: #43394a; background: #faf8fb; font-size: 13px; }
+    .quotation-rounds-table thead th { color: var(--creator-muted); background: #fafafa; font-size: 10px; font-weight: 800; letter-spacing: .04em; text-transform: uppercase; }
+    .quotation-rounds-table thead th:first-child { width: 18%; }
+    .quotation-rounds-table thead th:nth-child(2) { width: 20%; }
+    .quotation-rounds-table thead th:nth-child(3) { width: 62%; }
+    .quotation-rounds-table tbody th { width: 18%; color: var(--creator-foreground); background: #fff; font-size: 12px; }
     .quotation-rounds-table td { color: #5f5868; font-size: 13px; }
-    .quotation-rounds-table input { width: min(180px, 100%); min-height: 36px; padding: 8px 9px; border: 1px solid #d8d2df; border-radius: 8px; font: inherit; }
+    .quotation-rounds-table input { width: 100%; min-width: 0; min-height: 38px; box-sizing: border-box; padding: 8px 9px; border: 1px solid var(--creator-border-strong); border-radius: 8px; font: inherit; font-size: 12px; }
     .quotation-round-actions { display: flex; align-items: center; flex-wrap: wrap; gap: 7px; }
-    .quotation-round-actions .creator-button { min-height: 34px; padding: 7px 11px; font-size: 12px; }
+    .quotation-round-actions .creator-button { min-width: 0; min-height: 36px; flex: 1 1 120px; padding: 7px 9px; font-size: 11px; line-height: 1.25; }
     .quotation-round-actions .creator-button:disabled { opacity: .48; cursor: not-allowed; }
     .quotation-round-status { display: inline-flex; margin-top: 5px; padding: 3px 8px; border-radius: 999px; color: #625c6c; background: #f0edf3; font-size: 11px; font-weight: 750; }
     .quotation-round-status.accepted { color: #166534; background: #dcfce7; }
@@ -660,30 +675,35 @@
     .communication-upload-dropzone { border-color: var(--creator-border-strong); background: #fafafa; }
     .communication-upload-dropzone:hover, .communication-upload-dropzone.is-dragover { border-color: #a1a1aa; background: var(--creator-accent-soft); }
     .communication-file-item { border-color: var(--creator-border); background: #fff; }
-    .creator-quote-table-wrap { overflow-x: auto; padding-bottom: 2px; }
-    .creator-quote-table { width: 100%; min-width: 620px; border-collapse: collapse; table-layout: fixed; }
-    .creator-quote-table th, .creator-quote-table td { padding: 10px; border: 1px solid var(--creator-border-strong); text-align: left; vertical-align: middle; }
-    .creator-quote-table thead th { color: var(--creator-muted); background: #fafafa; font-size: 11px; font-weight: 800; letter-spacing: .04em; text-transform: uppercase; }
-    .creator-quote-table thead tr:first-child th:first-child { width: 20%; }
-    .creator-quote-table thead tr:first-child th:nth-child(2) { width: 22%; }
-    .creator-quote-table thead tr:nth-child(2) th:nth-child(1) { width: 17%; }
-    .creator-quote-table thead tr:nth-child(2) th:nth-child(2) { width: 8%; text-align: center; }
-    .creator-quote-table thead tr:nth-child(2) th:nth-child(3) { width: 23%; }
-    .creator-quote-table tbody th { color: var(--creator-foreground); background: #fff; font-size: 12px; font-weight: 750; }
-    .creator-quote-table tbody td { background: #fff; }
-    .creator-quote-input { width: 100%; min-height: 36px; box-sizing: border-box; padding: 8px 9px; border: 1px solid var(--creator-border-strong); border-radius: 7px; color: var(--creator-foreground); background: #fff; font: inherit; font-size: 12px; }
-    .creator-quote-input:focus-visible { outline: 3px solid var(--creator-ring); outline-offset: 1px; border-color: #a1a1aa; }
-    .creator-quote-multiply { color: var(--creator-muted); font-size: 16px; font-weight: 800; text-align: center !important; }
-    .creator-quote-add-row td { border-top: 0; background: #fafafa; text-align: center; }
-    .creator-quote-add { display: inline-flex; align-items: center; justify-content: center; width: 32px; height: 32px; padding: 0; border: 1px solid var(--creator-border-strong); border-radius: 7px; color: var(--creator-foreground); background: #fff; cursor: pointer; font: inherit; font-size: 24px; font-weight: 400; line-height: 1; }
+    .creator-quote-toolbar { display: flex; align-items: center; justify-content: space-between; gap: 16px; margin: 15px 0 10px; }
+    .creator-quote-toolbar__copy strong, .creator-quote-toolbar__copy span { display: block; }
+    .creator-quote-toolbar__copy strong { color: var(--creator-foreground); font-size: 12px; }
+    .creator-quote-toolbar__copy span { margin-top: 3px; color: var(--creator-muted); font-size: 11px; }
+    .creator-quote-toolbar__actions { display: flex; flex-wrap: wrap; justify-content: flex-end; gap: 8px; }
+    .creator-quote-add { display: inline-flex; align-items: center; justify-content: center; gap: 7px; min-height: 34px; padding: 7px 11px; border: 1px solid var(--creator-border-strong); border-radius: 8px; color: var(--creator-foreground); background: #fff; cursor: pointer; font: inherit; font-size: 11px; font-weight: 750; }
     .creator-quote-add:hover { border-color: var(--creator-accent); color: var(--creator-accent); background: var(--creator-accent-soft); }
     .creator-quote-add:focus-visible { outline: 3px solid var(--creator-ring); outline-offset: 2px; }
-    .creator-quote-table tfoot .creator-quote-total-overall th, .creator-quote-table tfoot .creator-quote-total-overall td { border-top: 2px solid var(--creator-border-strong); border-bottom: 0; color: var(--creator-foreground); background: #fafafa; font-size: 13px; font-weight: 850; }
-    .creator-quote-table tfoot .creator-quote-total-overall th { width: 20%; }
-    .creator-quote-table tfoot .creator-quote-total-overall td { width: 22%; font-variant-numeric: tabular-nums; text-align: right; }
-    .creator-quote-table tfoot .creator-quote-quotation-row th, .creator-quote-table tfoot .creator-quote-quotation-row td { border-top: 1px solid var(--creator-border-strong); border-bottom: 0; color: var(--creator-foreground); background: #fff; font-size: 14px; font-weight: 850; }
-    .creator-quote-table tfoot .creator-quote-quotation-row td { text-align: right; }
-    .creator-quote-quotation-input { width: 100%; box-sizing: border-box; min-height: 36px; padding: 8px 9px; border: 1px solid var(--creator-border-strong); border-radius: 7px; color: var(--creator-foreground); background: #f4f4f5; font: inherit; font-size: 13px; font-weight: 850; text-align: right; }
+    .creator-quote-rows { display: grid; gap: 9px; }
+    .creator-quote-row { padding: 13px 14px; border: 1px solid var(--creator-border); border-radius: 10px; background: #fff; }
+    .creator-quote-row__heading { display: flex; align-items: center; gap: 8px; margin-bottom: 11px; }
+    .creator-quote-row__heading strong { color: var(--creator-foreground); font-size: 12px; }
+    .creator-quote-row__heading span { padding: 3px 7px; border-radius: 999px; color: #5b5365; background: #f4f1f6; font-size: 10px; font-weight: 700; }
+    .creator-quote-row__fields { display: grid; grid-template-columns: minmax(150px, .85fr) minmax(0, 1.5fr); align-items: end; gap: 14px; }
+    .creator-quote-row__fields--rights-only { grid-template-columns: minmax(0, 1fr); }
+    .creator-quote-row__fields--rights-only .creator-quote-rights-group { max-width: 520px; }
+    .creator-quote-field label, .creator-quote-rights-label { display: block; margin: 0 0 6px; color: var(--creator-muted); font-size: 10px; font-weight: 750; letter-spacing: .035em; text-transform: uppercase; }
+    .creator-quote-input { width: 100%; min-width: 0; min-height: 38px; box-sizing: border-box; padding: 8px 10px; border: 1px solid var(--creator-border-strong); border-radius: 8px; color: var(--creator-foreground); background: #fff; font: inherit; font-size: 12px; }
+    .creator-quote-input:focus-visible { outline: 3px solid var(--creator-ring); outline-offset: 1px; border-color: #a1a1aa; }
+    .creator-quote-rights-fields { display: grid; grid-template-columns: minmax(0, 1fr) 22px minmax(0, 1fr); align-items: center; gap: 8px; }
+    .creator-quote-multiply { color: var(--creator-muted); font-size: 16px; font-weight: 800; text-align: center; }
+    .creator-quote-summary { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 10px; margin-top: 12px; }
+    .creator-quote-total { min-width: 0; padding: 11px 13px; border: 1px solid var(--creator-border); border-radius: 9px; background: #fafafa; }
+    .creator-quote-total span { display: block; color: var(--creator-muted); font-size: 10px; font-weight: 750; letter-spacing: .035em; text-transform: uppercase; }
+    .creator-quote-total strong { display: block; margin-top: 5px; color: var(--creator-foreground); font-size: 15px; font-variant-numeric: tabular-nums; }
+    .creator-quote-total--grand { border-color: #d9c8e5; background: #faf6fc; }
+    .creator-quote-total--grand strong { color: #513c5e; font-size: 18px; }
+    .creator-quote-quotation-input { width: 100%; min-height: 0; padding: 0; border: 0; outline: 0; color: inherit; background: transparent; font: inherit; font-weight: 850; }
+    .creator-quote-quotation-input:focus-visible { outline: 2px solid var(--creator-ring); outline-offset: 2px; }
     .creator-preview { border-color: #e9d5ff; border-radius: 10px; background: #faf5ff; }
     .creator-table-detail-content { padding: 8px 10px 10px; }
     .creator-table-followup, .creator-table-price-history-item { border-color: var(--creator-border); }
@@ -766,6 +786,12 @@
     .creator-work-history-card__head h3 { margin: 0; color: var(--creator-foreground); font-size: 15px; line-height: 1.4; }
     .creator-work-history-card__date { display: block; margin-top: 4px; color: var(--creator-muted); font-size: 11px; }
     .creator-work-history-card__status { flex: 0 0 auto; padding: 5px 9px; border: 1px solid #ddd6e5; border-radius: 999px; background: #f7f4f9; color: #594767; font-size: 11px; font-weight: 750; text-transform: capitalize; }
+    .creator-work-history-card__quotes { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 10px; margin-top: 12px; }
+    .creator-work-history-card__quote { min-width: 0; padding: 11px 13px; border: 1px solid var(--creator-border); border-radius: 9px; background: #fafafa; }
+    .creator-work-history-card__quote--negotiated { border-color: #d9c8e5; background: #faf6fc; }
+    .creator-work-history-card__quote span { display: block; color: var(--creator-muted); font-size: 10px; font-weight: 800; letter-spacing: .04em; text-transform: uppercase; }
+    .creator-work-history-card__quote strong { display: block; margin-top: 5px; color: var(--creator-foreground); font-size: 15px; font-variant-numeric: tabular-nums; overflow-wrap: anywhere; }
+    .creator-work-history-card__quote--negotiated strong { color: #513c5e; }
     .creator-work-history-card__meta { display: flex; flex-wrap: wrap; align-items: center; gap: 8px 16px; margin-top: 12px; color: var(--creator-muted); font-size: 12px; }
     .creator-work-directory { margin-top: 24px; padding-top: 18px; border-top: 1px solid var(--creator-border); }
     .creator-work-directory .creator-list-panel-head { padding: 0 0 12px; border: 0; background: transparent; }
@@ -845,6 +871,15 @@
       .creator-history-dialog-body { padding: 16px; }
       .creator-history-summary { grid-template-columns: repeat(2, minmax(0, 1fr)); }
       .creator-work-history-stages { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+      .creator-work-history-card__quotes { grid-template-columns: 1fr; }
+      .creator-quote-toolbar { align-items: stretch; flex-direction: column; gap: 10px; }
+      .creator-quote-toolbar__actions { justify-content: stretch; }
+      .creator-quote-toolbar__actions .creator-quote-add { flex: 1 1 140px; }
+      .creator-quote-row__fields { grid-template-columns: 1fr; gap: 12px; }
+      .creator-quote-summary { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+      .creator-quote-total--grand { grid-column: 1 / -1; }
+      .negotiation-quote-summary { grid-template-columns: 1fr; }
+      .negotiation-rate-field { grid-column: auto; }
     }
     @media (max-width: 900px) {
       .creator-table-wrap { overflow-x: auto; }
@@ -857,9 +892,9 @@
     .creator-dialog { max-width: calc(100vw - 24px); overflow-x: hidden; }
     .creator-profile-panel { overflow: visible; }
     .creator-dialog-head, .creator-dialog-head > div, .creator-form, .creator-section, .creator-dialog-actions { min-width: 0; max-width: 100%; }
-    .creator-quote-table-wrap, .quotation-rounds-table-wrap { overflow-x: hidden; }
-    .creator-quote-table, .quotation-rounds-table { width: 100%; min-width: 0; table-layout: fixed; }
-    .creator-quote-table th, .creator-quote-table td, .quotation-rounds-table th, .quotation-rounds-table td { min-width: 0; overflow-wrap: anywhere; }
+    .quotation-rounds-table-wrap { overflow-x: hidden; }
+    .quotation-rounds-table { width: 100%; min-width: 0; table-layout: fixed; }
+    .quotation-rounds-table th, .quotation-rounds-table td { min-width: 0; overflow-wrap: anywhere; }
     .quotation-round-actions .creator-button { white-space: normal; }
     .creator-dialog-actions > div { min-width: 0; max-width: 100%; flex-wrap: wrap; }
   </style>
@@ -1137,7 +1172,7 @@
       <div class="creator-field"><label for="approachScriptLink">Script Link <span class="creator-required">*</span></label><input id="approachScriptLink" type="url" required placeholder="https://example.com/script"></div>
       <div class="creator-field creator-field--wide"><label for="approachRemarks">Remarks if Any</label><textarea id="approachRemarks" placeholder="Add any additional remarks"></textarea></div>
       <div class="creator-field"><label for="approachDate">Approach date <span class="creator-required">*</span></label><input id="approachDate" type="date" required></div>
-      <div class="creator-field"><label for="approachVia">Approached Via <span class="creator-required">*</span></label><select id="approachVia" required><option value="">Select a method</option><option value="whatsapp">Whatsapp</option><option value="call">Call</option><option value="email">Email</option></select></div>
+      <div class="creator-field"><label for="approachVia">Approached Via <span class="creator-required">*</span></label><select id="approachVia" required><option value="">Select a method</option><option value="whatsapp">Whatsapp</option><option value="call">Call</option><option value="email">Email</option><option value="instagram">Instagram</option></select></div>
     </div></section>
     <section class="creator-section">
       <h3>Upload Creator Quotation Screenshot <span class="creator-required">*</span></h3>
@@ -1149,18 +1184,18 @@
       </label>
       <ul class="communication-file-list" id="approachCommunicationFileList" aria-live="polite"></ul>
     </section>
-    <section class="creator-section">
+    <section class="creator-section creator-quotation-section">
       <h3>Creator Quotation</h3>
-      <div class="creator-quote-table-wrap">
-        <table class="creator-quote-table" aria-label="Creator Quotation">
-          <thead>
-            <tr><th rowspan="2" scope="col">Video</th><th rowspan="2" scope="col">Video Cost</th><th colspan="3" scope="colgroup">AD Rights</th></tr>
-            <tr><th scope="col">Months</th><th scope="col" aria-label="Multiply">×</th><th scope="col">Amount</th></tr>
-          </thead>
-          <tbody id="approachQuoteRows"></tbody>
-          <tfoot><tr class="creator-quote-add-row"><td></td><td><button type="button" class="creator-quote-add" id="addApproachVideoBtn" aria-label="Add another video" title="Add another video">+</button></td><td colspan="3"><button type="button" class="creator-quote-add" id="addApproachAdRightsBtn" aria-label="Add another Ad Rights record" title="Add another Ad Rights record">+</button></td></tr><tr id="approachQuoteTotals" class="creator-quote-total-overall"></tr><tr class="creator-quote-quotation-row"><th colspan="4" scope="row">Quotation</th><td><input id="approachQuotation" class="creator-quote-quotation-input" type="number" min="0" step="0.01" value="0" readonly aria-label="Quotation"></td></tr></tfoot>
-        </table>
+      <p>Build the quote from video fees and any usage rights requested by the creator.</p>
+      <div class="creator-quote-toolbar">
+        <div class="creator-quote-toolbar__copy"><strong>Quotation breakdown</strong><span>Add a video or a separate AD Rights charge.</span></div>
+        <div class="creator-quote-toolbar__actions">
+          <button type="button" class="creator-quote-add" id="addApproachVideoBtn" aria-label="Add another video">+ Add video</button>
+          <button type="button" class="creator-quote-add" id="addApproachAdRightsBtn" aria-label="Add another AD Rights record">+ Add AD Rights</button>
+        </div>
       </div>
+      <div id="approachQuoteRows" class="creator-quote-rows" aria-label="Quotation line items"></div>
+      <div id="approachQuoteTotals" class="creator-quote-summary" aria-live="polite"></div>
     </section>
   </form>
   <p id="approachSaveDate" class="creator-status" role="status" aria-live="polite">Save date will be recorded automatically.</p>
@@ -1170,11 +1205,14 @@
 <dialog class="creator-dialog" id="negotiationDialog" aria-labelledby="negotiationDialogTitle">
   <div class="creator-dialog-head creator-dialog-head--workflow"><div><h2 id="negotiationDialogTitle">Negotiation</h2><p id="negotiationCreatorName"></p></div><div class="creator-workflow-nav" aria-label="Creator workflow navigation"><button type="button" class="creator-workflow-arrow" id="negotiationPrevBtn" aria-label="Previous workflow stage" title="Previous workflow stage"><svg viewBox="0 0 64 40" aria-hidden="true"><path d="M64 13H25L36 2 27 0 0 20l27 20 9-2-11-11h39z"></path></svg></button><button type="button" class="creator-workflow-arrow" id="negotiationNextBtn" aria-label="Next workflow stage" title="Next workflow stage"><svg viewBox="0 0 64 40" aria-hidden="true"><path d="M0 13h39L28 2l9-2 27 20-27 20-9-2 11-11H0z"></path></svg></button></div><button type="button" class="creator-dialog-close" id="closeNegotiationBtn" aria-label="Close Negotiation form">×</button></div>
   <form id="negotiationForm" class="creator-form">
-    <section class="creator-section"><h3>Negotiation details</h3><div class="creator-grid creator-grid--three">
-      <div class="creator-field"><label for="negotiationFirstQuote">Creator Quotation</label><input id="negotiationFirstQuote" type="number" min="0" step="0.01" readonly></div>
-      <div class="creator-field"><label for="negotiationHighestClosingRate">Our Quotation Limit <span style="font-size:12px; color:#777486; font-weight:normal">(30% of Creator Quotation)</span></label><input id="negotiationHighestClosingRate" type="number" min="0" step="0.01" readonly></div>
-      <div class="creator-field negotiation-rate-field"><label for="negotiationNegotiatedRate">Our Quotation / Final Deal <span class="creator-required">*</span></label><input id="negotiationNegotiatedRate" type="number" min="0" step="0.01" required placeholder="Enter the creator's current quotation or agreed deal"></div>
-    </div></section>
+    <section class="creator-section">
+      <h3>Negotiation details</h3>
+      <div class="negotiation-quote-summary">
+        <div class="negotiation-quote-card"><label for="negotiationFirstQuote">Creator Quotation</label><input id="negotiationFirstQuote" type="number" min="0" step="0.01" readonly><small>Original amount quoted by the creator</small></div>
+        <div class="negotiation-quote-card negotiation-quote-card--limit"><label for="negotiationHighestClosingRate">Our Quotation Limit</label><input id="negotiationHighestClosingRate" type="number" min="0" step="0.01" readonly><small>30% of Creator Quotation</small></div>
+      </div>
+      <div class="creator-grid"><div class="creator-field negotiation-rate-field"><label for="negotiationNegotiatedRate">Our Quotation / Final Deal <span class="creator-required">*</span></label><input id="negotiationNegotiatedRate" type="number" min="0" step="0.01" required placeholder="Enter the creator's current quotation or agreed deal"><small>Record the amount Glasafe is offering or has agreed to pay.</small></div></div>
+    </section>
     <p id="negotiationError" class="creator-error" role="alert" hidden></p>
     <div class="creator-dialog-actions negotiation-primary-actions"><div class="negotiation-dialog-actions"><div class="negotiation-decision-actions"><button type="button" class="creator-button creator-button--muted" id="cancelNegotiationBtn">Cancel</button><button type="button" class="creator-button creator-button--primary" id="negotiationProceedBtn" disabled>OK to Proceed</button><button type="button" class="creator-button creator-button--danger" id="negotiationHigherBtn" disabled>Our Quotation Above Limit</button></div><div id="negotiationEscalationActions" class="negotiation-escalation-actions" hidden><button type="button" class="creator-button creator-button--primary" id="sendRequestToAnshulBtn">Send for Founder Approval</button><button type="button" class="creator-button creator-button--muted" id="renegotiateBtn">Renegotiate</button></div></div></div>
     <section id="quotationRoundsPanel" class="creator-section" hidden>
@@ -2621,20 +2659,27 @@
       return monthCount > 0 && monthlyAmount > 0 ? monthCount * monthlyAmount : 0;
     }
 
-    function appendApproachQuoteOverall(videoTotal, adRightsTotal) {
-      const row = field("approachQuoteTotals");
-      row.className = "creator-quote-total-overall";
-      const videoLabel = doc.createElement("th");
-      videoLabel.scope = "row";
-      videoLabel.textContent = "Video Total";
-      const videoAmount = doc.createElement("td");
-      videoAmount.textContent = approachQuoteMoney(videoTotal);
-      const adRightsLabel = doc.createElement("th");
-      adRightsLabel.scope = "row";
-      adRightsLabel.textContent = "AD Rights Total";
-      const adRightsAmount = doc.createElement("td");
-      adRightsAmount.textContent = approachQuoteMoney(adRightsTotal);
-      row.append(videoLabel, videoAmount, adRightsLabel, adRightsAmount);
+    function appendApproachQuoteTotal(container, label, amount, grandTotal = false) {
+      const card = doc.createElement("div");
+      card.className = `creator-quote-total${grandTotal ? " creator-quote-total--grand" : ""}`;
+      const heading = doc.createElement("span");
+      heading.textContent = label;
+      const value = doc.createElement("strong");
+      if (grandTotal) {
+        const input = doc.createElement("input");
+        input.id = "approachQuotation";
+        input.className = "creator-quote-quotation-input";
+        input.type = "number";
+        input.min = "0";
+        input.step = "0.01";
+        input.readOnly = true;
+        input.setAttribute("aria-label", "Creator Quotation total");
+        value.append(input);
+      } else {
+        value.textContent = approachQuoteMoney(amount);
+      }
+      card.append(heading, value);
+      container.append(card);
     }
 
     function renderApproachQuoteTotals(quote) {
@@ -2651,7 +2696,9 @@
       normalized.ad_rights.forEach(adRight => {
         adRightsTotal += approachAdRightsLineTotal(adRight.months, adRight.amount);
       });
-      appendApproachQuoteOverall(videoTotal, adRightsTotal);
+      appendApproachQuoteTotal(totals, "Video Total", videoTotal);
+      appendApproachQuoteTotal(totals, "AD Rights Total", adRightsTotal);
+      appendApproachQuoteTotal(totals, "Creator Quotation", videoTotal + adRightsTotal, true);
       field("approachQuotation").value = String(videoTotal + adRightsTotal);
     }
 
@@ -2673,70 +2720,77 @@
       const normalized = normalizeApproachQuote(quote);
       const body = field("approachQuoteRows");
       body.replaceChildren();
+      const appendInputField = (parent, labelText, input) => {
+        const wrapper = doc.createElement("div");
+        wrapper.className = "creator-quote-field";
+        const label = doc.createElement("label");
+        label.htmlFor = input.id;
+        label.textContent = labelText;
+        wrapper.append(label, input);
+        parent.append(wrapper);
+      };
+      const appendRightsFields = (parent, monthsValue, amountValue, idPrefix) => {
+        const group = doc.createElement("div");
+        group.className = "creator-quote-rights-group";
+        const groupLabel = doc.createElement("span");
+        groupLabel.className = "creator-quote-rights-label";
+        groupLabel.textContent = "AD Rights";
+        const fields = doc.createElement("div");
+        fields.className = "creator-quote-rights-fields";
+        const months = createApproachQuoteInput({
+          id: `${idPrefix}Months`, value: monthsValue, dataAttribute: "quoteAdMonths",
+          min: "1", step: "1", placeholder: "Months"
+        });
+        months.setAttribute("aria-label", "AD Rights duration in months");
+        const multiply = doc.createElement("span");
+        multiply.className = "creator-quote-multiply";
+        multiply.setAttribute("aria-hidden", "true");
+        multiply.textContent = "×";
+        const amount = createApproachQuoteInput({
+          id: `${idPrefix}Amount`, value: amountValue, dataAttribute: "quoteAdAmount",
+          placeholder: "Amount per month"
+        });
+        amount.setAttribute("aria-label", "AD Rights amount per month");
+        fields.append(months, multiply, amount);
+        group.append(groupLabel, fields);
+        parent.append(group);
+      };
+      const appendHeading = (row, title, badge) => {
+        const heading = doc.createElement("div");
+        heading.className = "creator-quote-row__heading";
+        const name = doc.createElement("strong");
+        name.textContent = title;
+        const tag = doc.createElement("span");
+        tag.textContent = badge;
+        heading.append(name, tag);
+        row.append(heading);
+      };
+
       normalized.videos.forEach((video, index) => {
-        const row = doc.createElement("tr");
+        const row = doc.createElement("article");
+        row.className = "creator-quote-row";
         row.dataset.approachVideoRow = "true";
-        const label = doc.createElement("th");
-        label.scope = "row";
-        label.textContent = `Video ${index + 1}`;
-        const videoCostCell = doc.createElement("td");
-        videoCostCell.append(createApproachQuoteInput({
-          id: `approachVideoCost${index + 1}`,
-          value: video.video_cost,
-          dataAttribute: "quoteVideoCost",
-          required: index === 0,
-          placeholder: "e.g. 12000"
-        }));
-        const adMonthsCell = doc.createElement("td");
-        adMonthsCell.append(createApproachQuoteInput({
-          id: `approachAdRightsMonths${index + 1}`,
-          value: video.ad_rights_months,
-          dataAttribute: "quoteAdMonths",
-          min: "1",
-          step: "1",
-          placeholder: "Months"
-        }));
-        const multiplyCell = doc.createElement("td");
-        multiplyCell.className = "creator-quote-multiply";
-        multiplyCell.textContent = "×";
-        const adAmountCell = doc.createElement("td");
-        adAmountCell.append(createApproachQuoteInput({
-          id: `approachAdRightsAmount${index + 1}`,
-          value: video.ad_rights_amount,
-          dataAttribute: "quoteAdAmount",
-          placeholder: "Amount"
-        }));
-        row.append(label, videoCostCell, adMonthsCell, multiplyCell, adAmountCell);
+        appendHeading(row, `Video ${index + 1}`, "Video fee");
+        const fields = doc.createElement("div");
+        fields.className = "creator-quote-row__fields";
+        const cost = createApproachQuoteInput({
+          id: `approachVideoCost${index + 1}`, value: video.video_cost,
+          dataAttribute: "quoteVideoCost", required: index === 0, placeholder: "e.g. 12000"
+        });
+        appendInputField(fields, "Video Cost", cost);
+        appendRightsFields(fields, video.ad_rights_months, video.ad_rights_amount, `approachAdRights${index + 1}`);
+        row.append(fields);
         body.append(row);
       });
       normalized.ad_rights.forEach((adRight, index) => {
-        const row = doc.createElement("tr");
+        const row = doc.createElement("article");
+        row.className = "creator-quote-row creator-quote-row--rights-only";
         row.dataset.approachAdRightsRow = "true";
-        const label = doc.createElement("th");
-        label.scope = "row";
-        label.textContent = `AD Rights ${index + 1}`;
-        const emptyCell = doc.createElement("td");
-        emptyCell.textContent = "—";
-        const adMonthsCell = doc.createElement("td");
-        adMonthsCell.append(createApproachQuoteInput({
-          id: `additionalApproachAdRightsMonths${index + 1}`,
-          value: adRight.months,
-          dataAttribute: "quoteAdMonths",
-          min: "1",
-          step: "1",
-          placeholder: "Months"
-        }));
-        const multiplyCell = doc.createElement("td");
-        multiplyCell.className = "creator-quote-multiply";
-        multiplyCell.textContent = "×";
-        const adAmountCell = doc.createElement("td");
-        adAmountCell.append(createApproachQuoteInput({
-          id: `additionalApproachAdRightsAmount${index + 1}`,
-          value: adRight.amount,
-          dataAttribute: "quoteAdAmount",
-          placeholder: "Amount"
-        }));
-        row.append(label, emptyCell, adMonthsCell, multiplyCell, adAmountCell);
+        appendHeading(row, `AD Rights ${index + 1}`, "Additional usage rights");
+        const fields = doc.createElement("div");
+        fields.className = "creator-quote-row__fields creator-quote-row__fields--rights-only";
+        appendRightsFields(fields, adRight.months, adRight.amount, `additionalApproachAdRights${index + 1}`);
+        row.append(fields);
         body.append(row);
       });
       renderApproachQuoteTotals(normalized);
@@ -6482,9 +6536,25 @@
         const meta = doc.createElement("div");
         meta.className = "creator-work-history-card__meta";
         const workflow = creatorWorkflowFor(data);
-        const negotiatedRate = data.accepted_quotation_price ?? workflow.negotiation_details?.accepted_quotation_price ?? workflow.negotiation_details?.negotiated_rate ?? data.negotiated_rate;
+        const originalQuote = work.original_quote ?? data.quotation ?? data.first_quote?.quotation ?? workflow.negotiation_details?.first_quote;
+        const negotiatedRate = data.accepted_quotation_price ?? workflow.negotiation_details?.accepted_quotation_price ?? work.negotiated_rate ?? workflow.negotiation_details?.negotiated_rate ?? data.negotiated_rate;
+        const quotes = doc.createElement("div");
+        quotes.className = "creator-work-history-card__quotes";
+        for (const [labelText, amount, className] of [
+          ["Original Quote", originalQuote, ""],
+          ["Negotiated Rate", negotiatedRate, "creator-work-history-card__quote--negotiated"]
+        ]) {
+          const quote = doc.createElement("div");
+          quote.className = `creator-work-history-card__quote ${className}`.trim();
+          const label = doc.createElement("span");
+          label.textContent = labelText;
+          const value = doc.createElement("strong");
+          value.textContent = amount === null || amount === undefined || amount === "" ? "Not recorded" : historyMoney(amount);
+          quote.append(label, value);
+          quotes.append(quote);
+        }
+        card.append(quotes);
         const details = [
-          ["Negotiated rate", negotiatedRate === null || negotiatedRate === undefined || negotiatedRate === "" ? "Not recorded" : historyMoney(negotiatedRate)],
           ["Execution", data.execution_date || data.execution_saved_at ? historyDate(data.execution_date || data.execution_saved_at) : "Not completed"],
           ["Payment", data.payment_invoice_path ? "Invoice saved" : "Not recorded"]
         ];
@@ -6537,12 +6607,6 @@
         negotiationSummary.textContent = `Negotiation history (${quotationRounds.length} quotation${quotationRounds.length === 1 ? "" : "s"})`;
         negotiationHistory.append(negotiationSummary);
         const negotiationList = doc.createElement("ul");
-        const firstQuote = negotiation.first_quote ?? data.quotation;
-        if (firstQuote !== null && firstQuote !== undefined && firstQuote !== "") {
-          const item = doc.createElement("li");
-          item.textContent = `Original quote: ${historyMoney(firstQuote)}`;
-          negotiationList.append(item);
-        }
         for (const [index, round] of quotationRounds.entries()) {
           const item = doc.createElement("li");
           const roundNo = Number(round.quotation_number) || index + 2;
@@ -7159,8 +7223,10 @@
     }
 
     async function openCreatorWorkDetails(work) {
-      field("creatorHistoryDialogTitle").textContent = `${work.title || "Creator work"} · Deal Details`;
-      field("creatorHistoryDialogDescription").textContent = `${work.creator?.name || "Creator"}${work.creator?.instagram_username ? ` · @${work.creator.instagram_username}` : ""} · Created ${historyDate(work.created_at)}`;
+      const creatorName = work.creator?.name || "Creator";
+      const username = String(work.creator?.instagram_username || "").replace(/^@/, "").trim();
+      field("creatorHistoryDialogTitle").textContent = username ? `@${username} · Work History` : `${creatorName} · Work History`;
+      field("creatorHistoryDialogDescription").textContent = "Each campaign is listed separately with its current stage and founder decision.";
       if (!creatorHistoryDialog.open) creatorHistoryDialog.showModal();
       creatorHistoryDialogBody.replaceChildren();
       const loading = doc.createElement("p");
@@ -7180,7 +7246,14 @@
           detail.creator = work.creator || splitCreatorProfiles.find(profile => String(profile.id) === String(work.creator_profile_id)) || null;
         }
         if (!detail) throw new Error("Work details were not returned by the server.");
-        renderSplitCreatorWorkHistory({ ...detail.creator, works: [detail], _workDetail: true });
+        const profile = detail.creator || work.creator || splitCreatorProfiles.find(creator => String(creator.id) === String(detail.creator_profile_id));
+        if (!profile) throw new Error("Creator details were not returned for this work.");
+        const historyResult = await window.PremiumUX.apiJson(`/api/creator-profiles/${encodeURIComponent(detail.creator_profile_id)}/works`);
+        const history = historyResult.data || [];
+        const selectedIndex = history.findIndex(item => String(item.id) === String(detail.id));
+        if (selectedIndex >= 0) history[selectedIndex] = { ...history[selectedIndex], ...detail };
+        else history.push(detail);
+        renderSplitCreatorWorkHistory({ ...profile, works: history, _workDetail: true });
       } catch (error) {
         creatorHistoryDialogBody.replaceChildren();
         const message = doc.createElement("p");

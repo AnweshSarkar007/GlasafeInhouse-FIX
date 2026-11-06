@@ -6,7 +6,7 @@ const UUID = /^[0-9a-f]{8}-[0-9a-f]{4}-[1-8][0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-
 const QUOTATION_STATUSES = new Set(["accepted", "negotiating", "declined"]);
 const NEGOTIATION_PARTIES = new Set(["Creator", "Founder"]);
 const CREATOR_TEAMS = new Set(["SOCIAL", "MARKETING"]);
-const APPROACH_CHANNELS = new Map([["whatsapp", "Whatsapp"], ["call", "Call"], ["email", "Email"]]);
+const APPROACH_CHANNELS = new Map([["whatsapp", "Whatsapp"], ["call", "Call"], ["email", "Email"], ["instagram", "Instagram"]]);
 const CREATOR_WORKFLOW_NEGOTIATION_DECISIONS = new Set(["above_closing_rate", "awaiting_founder_confirmation", "team_accepted"]);
 const CREATOR_WORKFLOW_NEGOTIATION_ACTIONS = new Set(["execution", "send_request_to_anshul", "renegotiate", "founder_confirmation"]);
 const CREATOR_WORKFLOW_ROUND_STATUSES = new Set(["pending", "renegotiate", "accepted"]);
@@ -190,7 +190,7 @@ function limitedWords(value, name, maxWords, maxCharacters) {
 function approachChannel(value) {
   const normalized = text(value, "Approached via", 20, true)?.toLowerCase();
   const channel = APPROACH_CHANNELS.get(normalized);
-  if (!channel) throw new CreatorError("Approached via must be Whatsapp, Call, or Email");
+  if (!channel) throw new CreatorError("Approached via must be Whatsapp, Call, Email, or Instagram");
   return channel;
 }
 

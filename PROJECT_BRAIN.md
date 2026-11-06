@@ -97,3 +97,6 @@ Keep this file as an index. When a meaningful change makes a workflow, boundary,
 - Founder approval of an initial quote must remain `negotiating` until the team/creator responds; only final acceptance marks negotiation complete in the legacy follow-up record.
 - The isolated PostgreSQL creator test requires `INFLUENCER_PGLITE_PATH`; do not treat the skip as database integration verification. Current broad frontend tests include stale expectations for retired creator screens, so use the focused current Work List test until those fixtures are updated.
 - New work starts at Approach; it must not require the retired Creator List “Accept” decision before the first quote can be captured. A rejected creator remains blocked from Approach.
+
+### Creator work history detail parity
+- Creator List and Work List work-history details both load the complete creator profile work collection, whose statuses are derived from linked legacy campaign records. Work List overlays the selected work assignment history and full deal details onto that collection, so record/active/payment-complete totals describe the creator consistently from either entry point.

@@ -1,5 +1,23 @@
 # Glasafe Ops Worklog
 
+## 2026-11-06 - Show original and negotiated rates together in work details
+- What: Creator List and Work List detail cards now show Original Quote and Negotiated Rate side by side with the same value size and aligned labels. The original amount is read from the work summary or linked legacy creator record, while quotation rounds remain in the expandable negotiation history.
+- Files: `frontend/influencer-followup.html`, `docs/WORKLOG.md`
+- Verification: Inline page-script syntax check and `git diff --check` passed. No server or workflow tests were run.
+- Commit(s): pending
+
+## 2026-11-06 - Align creator work history details
+- What: Work List details now show the selected creator's full work history and consistent work/active/payment totals, while retaining the selected work's richer details. Added Instagram as an Approach contact channel in the form and server validation.
+- Files: `frontend/influencer-followup.html`, `backend/services/influencerCore.js`, `docs/WORKLOG.md`
+- Verification: Not run (not requested).
+- Commit(s): pending
+
+## 2026-11-06 - Improve creator quotation and negotiation layouts
+- What: Replaced the dense Creator Quotation table with labeled video and AD Rights line cards, add-item controls, and aligned total cards. Negotiation now presents the creator quote and 30% limit in equal summary cards, with the offered/final amount below; quotation history uses a wider, aligned action area and responsive sizing.
+- Files: `frontend/influencer-followup.html`, `docs/WORKLOG.md`
+- Verification: Inline page-script syntax check and `git diff --check` passed. Portal screenshot inspection was unavailable because the computer-use browser host was unavailable; no server was started.
+- Commit(s): pending
+
 ## 2026-11-06 - Fix creator work assignees and quotation-round acceptance
 - What: Founder Approval now displays the assignee saved on that work, independent of the creator profile handler. Quotation-round acceptance now derives the 30% limit from the Creator Quotation and synchronizes the live price input before enabling or processing Accept, so subsequent rounds follow the same threshold as the first.
 - Files: `backend/services/influencerCore.js`, `frontend/influencer-followup.html`, `docs/WORKLOG.md`
