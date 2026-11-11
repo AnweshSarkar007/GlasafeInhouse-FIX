@@ -244,6 +244,48 @@ test("Creator List opens by default on the direct creator workspace URL and rema
   } finally { close(); }
 });
 
+test("work history cards use each work's execution date", async () => {
+  const profile = {
+    id: "profile-anubhav",
+    name: "Anubhav",
+    instagram_username: "anubhavnandaofficial",
+    relationship_status: "previously_worked",
+    _worksLoaded: true,
+    works: [
+      {
+        id: "work-july",
+        title: "Anubhav - 04 Nov 2026",
+        created_at: "2026-11-04T12:00:00.000Z",
+        work_status: "not_started",
+        work_data: { execution_date: "2026-07-12" }
+      },
+      {
+        id: "work-may",
+        title: "Anubhav - 04 Nov 2026",
+        created_at: "2026-11-04T12:00:00.000Z",
+        work_status: "not_started",
+        work_data: { execution_date: "2026-05-20" }
+      }
+    ]
+  };
+  const { window, close } = await openPage({ splitProfiles: [profile] });
+  try {
+    const doc = window.document;
+    doc.getElementById("createWorkTabBtn").click();
+    for (let attempt = 0; attempt < 30 && !doc.querySelector(".creator-profile-history-link"); attempt++) {
+      await new Promise(resolve => setTimeout(resolve, 10));
+    }
+    doc.querySelector(".creator-profile-history-link").click();
+    await new Promise(resolve => setImmediate(resolve));
+    const cards = [...doc.querySelectorAll(".creator-work-history-card")];
+    assert.equal(cards.length, 2);
+    assert.match(cards[0].querySelector("h3").textContent, /Anubhav - 12 Jul 2026/);
+    assert.match(cards[0].querySelector(".creator-work-history-card__date").textContent, /Execution 12 Jul 2026/);
+    assert.match(cards[1].querySelector("h3").textContent, /Anubhav - 20 May 2026/);
+    assert.match(cards[1].querySelector(".creator-work-history-card__date").textContent, /Execution 20 May 2026/);
+  } finally { close(); }
+});
+
 test("Creator List workflow filters include creators who completed a later stage", async () => {
   const { window, close } = await openPage({ initialCreators: [
     { id: "approach-only", name: "Approach only", instagram_username: "approach_only", approach_completed: true },

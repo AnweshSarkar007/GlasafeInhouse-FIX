@@ -4522,6 +4522,16 @@
       });
     }
 
+    function creatorWorkHistoryTitle(creator, work, executionDate) {
+      const title = work.title || "Creator work";
+      if (!executionDate || !creator?.name || !work.created_at) return title;
+      // Legacy work records were titled from the creator name and created date.
+      // Keep user-entered work names unchanged, but correct that generated title
+      // to show the campaign's actual execution date.
+      const legacyCreatedTitle = `${creator.name} - ${historyDate(work.created_at)}`;
+      return title === legacyCreatedTitle ? `${creator.name} - ${historyDate(executionDate)}` : title;
+    }
+
     function historyAdRightsText(value) {
       return String(value || "").split(";").map(entry => entry.trim()).filter(Boolean).join(";\n");
     }
@@ -6576,23 +6586,24 @@
         list.append(empty);
       }
       for (const work of works) {
+        const data = { ...(work.work_data || {}) };
+        const executionDate = data.execution_date || data.execution_saved_at || null;
         const card = doc.createElement("article");
         card.className = "creator-work-history-card";
         const header = doc.createElement("div");
         header.className = "creator-work-history-card__head";
         const titleGroup = doc.createElement("div");
         const title = doc.createElement("h3");
-        title.textContent = work.title || "Creator work";
+        title.textContent = creatorWorkHistoryTitle(creator, work, executionDate);
         const date = doc.createElement("span");
         date.className = "creator-work-history-card__date";
-        date.textContent = `Created ${historyDate(work.created_at)}`;
+        date.textContent = executionDate ? `Execution ${historyDate(executionDate)}` : `Created ${historyDate(work.created_at)}`;
         titleGroup.append(title, date);
         const status = doc.createElement("span");
         status.className = "creator-work-history-card__status";
         status.textContent = creatorWorkStatusLabel(work.work_status);
         header.append(titleGroup, status);
         card.append(header);
-        const data = { ...(work.work_data || {}) };
         // Creator stage forms and negotiation endpoints are keyed by the linked
         // legacy influencer row, while the surrounding card is keyed by the
         // creator_works row. Always pass the legacy ID to those stage controls.
@@ -6633,7 +6644,7 @@
         }
         card.append(quotes);
         const details = [
-          ["Execution", data.execution_date || data.execution_saved_at ? historyDate(data.execution_date || data.execution_saved_at) : "Not completed"],
+          ["Execution", executionDate ? historyDate(executionDate) : "Not completed"],
           ["Payment", data.payment_invoice_path ? "Invoice saved" : "Not recorded"]
         ];
         if (data.rejection_reason) details.push(["Rejection reason", data.rejection_reason]);
