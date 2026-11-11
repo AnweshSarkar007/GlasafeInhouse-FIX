@@ -1,5 +1,11 @@
 # Glasafe Ops Worklog
 
+## 2026-11-11 - Document every current page and application architecture
+- What: Replaced the creator-focused README with a source-reviewed guide to all 11 pages, frontend/backend workflows, permissions, claims, report and incentive formulas, creator stages/concurrency, chat/tasks, ingestion, database contracts, configuration and deployment. Added a complete 164-declaration HTTP route inventory, editable architecture SVG, rendered PNG and local Windows renderer. Recorded current metric-label semantics and existing Incentive Engine issues without changing application behavior.
+- Files: `README.md`, `docs/API_ROUTES.md`, `docs/architecture.svg`, `docs/architecture.png`, `docs/render-architecture.ps1`, `docs/WORKLOG.md`
+- Verification: Local page/route inventory and documentation-link checks, SVG/XML/image rendering and visual inspection, renderer syntax check, and `git diff --check`. No app server, full suite, live integration or database changes. Reviewed project-brain maintenance needs; this task's current app-wide reference is the README, while historical notes remain dated context.
+- Commit(s): pending
+
 ## 2026-11-06 - Attribute below-limit Negotiation acceptance to the team member
 - What: Work List substatus now identifies the employee who accepted a deal within the team limit instead of displaying the shared database `approved` flag as Founder approval. The negotiation API saves the accepting employee and timestamp to the existing work response attribution fields, with the assigned employee name as a fallback for older team-accepted records.
 - Files: `backend/server.js`, `backend/services/influencerCore.js`, `frontend/influencer-followup.html`, `docs/WORKLOG.md`
