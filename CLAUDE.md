@@ -19,11 +19,18 @@ Internal order-operations dashboard for Glasafe, a D2C e-commerce brand (India; 
   - `shared/` - helpers reused by multiple Shopify flows, currently `syncConfig.js` and `money.js`.
 - `backend/uniware/` - read-only Uniware OMS integration: `client/` handles OAuth/REST, `shared/` contains normalization and event-diff helpers, and `orders/` owns sync orchestration/run tracking.
 - `backend/sql/` - the `.sql` files defining the live Postgres schema: one file per RPC/table/view plus shared helper functions. One-off migrations are generally not kept here; `creator_profiles_and_works.sql` is an explicit reviewed rollout artifact because it performs a data-preserving multi-table backfill. SQL is always applied manually. **Repository SQL does not change live state** - see the hazard callout in [Database](#database-supabase).
-- `frontend/*.html` - 11 pages, each with shared `<link>`/`<script>` tags plus one large inline `<style>` and one large inline `<script>` (inline-per-page is the accepted status quo - do not extract).
+- `frontend/*.html` - the legacy multi-page UI. The Founder Dashboard is the authorized exception: its legacy page remains for rollback while the React source/build lives under `backend/founder-ui/`.
 - `frontend/js/premium-ux.js` -> `window.PremiumUX` / `window.apiFetch` - transport (fetch wrapper with credentials, JSON helper) + UX chrome (toasts, button/section loading states, dialog handling, nav-link highlighting).
 - `frontend/js/session-guard.js` - compatibility no-op loaded in `<head>` on the 10 protected pages; refresh keeps an authenticated session (see [Auth model](#auth-model)).
 - `frontend/js/helpers.js` -> `window.WorkspaceUtils` - shared formatting/parsing utilities (`escapeHtml`, `formatMoney`, `formatDate`, `parseDbTimestamp`, `debounce`, sort-direction persistence).
 - `frontend/css/premium-ux.css`, `frontend/css/workspace-theme.css` - shared design tokens/components.
+
+#### Founder Dashboard React migration
+
+- `backend/founder-ui/` is the TypeScript/Vite React application for the seven Founder Dashboard sections. Its generated output is `backend/dist/founder/` and is ignored as build output.
+- From `backend/`, use `npm run founder:typecheck`, `npm run founder:build`, `npm run founder:watch`, and `npm run founder:test`. The Render build command should run `npm ci --include=dev && npm run founder:typecheck && npm run founder:build`; the start command remains `node server.js`.
+- `FOUNDER_DASHBOARD_UI` controls rollout: `legacy` (or unset) serves the existing HTML, `preview` serves React only with `?ui=react`, and `react` serves React by default. `?ui=legacy` always serves the legacy page. Authentication and founder permissions run before selection, including case-variant and encoded page paths.
+- React reuses the existing same-origin API contracts and `PremiumUX.apiJson()` transport. Shared navigation, logout, session guard, and chat remain outside the React root; no Supabase access is moved to the browser.
 
 ### Backend file meaning
 

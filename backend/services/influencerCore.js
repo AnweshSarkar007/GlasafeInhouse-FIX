@@ -694,11 +694,11 @@ async function listCreatorProfiles(db, query = {}) {
     const work = legacy ? {
       ...storedWork,
       work_data: legacy,
-      work_status: legacy.quotation_status === "declined" ? "rejected"
+      work_status: storedWork.work_status || (legacy.quotation_status === "declined" ? "rejected"
         : legacy.payment_invoice_path ? "payment_complete"
           : legacy.execution_saved_at ? "execution_complete"
           : legacy.negotiation_completed ? "negotiation_complete"
-            : legacy.approach_completed ? "approach_complete" : "not_started"
+              : legacy.approach_completed ? "approach_complete" : "not_started")
     } : storedWork;
     if (!worksByProfile.has(work.creator_profile_id)) worksByProfile.set(work.creator_profile_id, []);
     worksByProfile.get(work.creator_profile_id).push(work);
@@ -778,12 +778,19 @@ async function listCreatorWorks(db, profileId) {
   return works.map(work => {
     const legacy = legacyById.get(work.legacy_influencer_id);
     if (!legacy) return work;
-    const status = legacy.quotation_status === "declined" ? "rejected"
+    const status = work.work_status || (legacy.quotation_status === "declined" ? "rejected"
       : legacy.payment_invoice_path ? "payment_complete"
         : legacy.execution_saved_at ? "execution_complete"
           : legacy.negotiation_completed ? "negotiation_complete"
-            : legacy.approach_completed ? "approach_complete" : "not_started";
-    return { ...work, work_data: legacy, work_status: status };
+            : legacy.approach_completed ? "approach_complete" : "not_started");
+    return {
+      ...work,
+      work_data: legacy,
+      work_status: status,
+      rejection_reason: legacy.rejection_reason || work.rejection_reason || null,
+      rejected_at: legacy.rejected_at || work.rejected_at || null,
+      rejection_source: legacy.rejection_source || work.rejection_source || null
+    };
   });
 }
 
@@ -802,7 +809,7 @@ async function listCreatorWorkDirectory(db, query = {}) {
   const profilesById = new Map(assignedProfiles.map(profile => [profile.id, profile]));
   const legacyIds = works.map(work => work.legacy_influencer_id).filter(Boolean);
   const legacyResult = legacyIds.length
-    ? checkDb(await db.from("influencers").select(includeDetails ? "*" : "id, negotiation_decision").in("id", legacyIds), "listWorks")
+    ? checkDb(await db.from("influencers").select(includeDetails ? "*" : "id, negotiation_decision, rejection_reason, rejected_at, rejection_source").in("id", legacyIds), "listWorks")
     : { data: [] };
   const legacyById = new Map((legacyResult.data || []).map(row => [row.id, row]));
   const responseEmployeeIds = [...new Set(works.map(work => work.team_response_by).filter(Boolean))];
@@ -833,6 +840,9 @@ async function listCreatorWorkDirectory(db, query = {}) {
       ...work,
       creator: profilesById.get(work.creator_profile_id) || null,
       negotiation_decision: legacyById.get(work.legacy_influencer_id)?.negotiation_decision || null,
+      rejection_reason: legacyById.get(work.legacy_influencer_id)?.rejection_reason || null,
+      rejected_at: legacyById.get(work.legacy_influencer_id)?.rejected_at || null,
+      rejection_source: legacyById.get(work.legacy_influencer_id)?.rejection_source || null,
       team_response_by_name: work.team_response_by ? responseNames.get(work.team_response_by) || "Former team member" : null,
       ...(includeDetails ? { assignment_history: assignmentsByWork.get(work.id) || [] } : {}),
       ...(includeDetails ? { work_data: legacyById.get(work.legacy_influencer_id) || work.work_data || {} } : {})
@@ -1011,14 +1021,123 @@ async function getCreatorWork(db, id) {
   return { ...assignedWork, creator, assignment_history: assignmentHistory, work_data: legacy, work_status: status };
 }
 
+async function getCreatorWorkHistory(db, id) {
+  creatorId(id);
+  const selectedResult = checkDb(await db.from("creator_works").select("*").eq("id", id).maybeSingle(), "listWorks");
+  if (!selectedResult.data) throw new CreatorError("Creator work not found", 404);
+  const selected = selectedResult.data;
+  const profileId = selected.creator_profile_id;
+
+  const [worksResult, profileResult] = await Promise.all([
+    db.from("creator_works").select("*").eq("creator_profile_id", profileId).order("created_at", { ascending: false }),
+    db.from("creator_profiles").select(CREATOR_PROFILE_COLUMNS).eq("id", profileId).maybeSingle()
+  ]);
+  const works = checkDb(worksResult, "listWorks").data || [];
+  const profile = checkDb(profileResult, "listProfiles").data;
+  if (!profile) throw new CreatorError("Creator not found", 404);
+
+  const legacyIds = works.map(work => work.legacy_influencer_id).filter(Boolean);
+  const workIds = works.map(work => work.id);
+  const [legacyResult, assignmentResult] = await Promise.all([
+    legacyIds.length
+      ? db.from("influencers").select("*").in("id", legacyIds)
+      : Promise.resolve({ data: [], error: null }),
+    workIds.length
+      ? db.from("creator_work_assignment_history")
+        .select("id, creator_work_id, assigned_team_member_id, assigned_by, assigned_at, ended_at")
+        .in("creator_work_id", workIds).order("assigned_at", { ascending: true })
+      : Promise.resolve({ data: [], error: null })
+  ]);
+  const legacyById = new Map((checkDb(legacyResult, "listWorks").data || []).map(row => [row.id, row]));
+  const assignmentRows = checkDb(assignmentResult, "workAssignment").data || [];
+  const assignmentsByWork = new Map();
+  for (const row of assignmentRows) {
+    if (!assignmentsByWork.has(row.creator_work_id)) assignmentsByWork.set(row.creator_work_id, []);
+    assignmentsByWork.get(row.creator_work_id).push(row);
+  }
+
+  const employeeIds = [...new Set([
+    profile.assigned_team_member_id,
+    ...works.map(work => work.assigned_team_member_id),
+    ...assignmentRows.flatMap(row => [row.assigned_team_member_id, row.assigned_by])
+  ].filter(Boolean))];
+  const employeesResult = employeeIds.length
+    ? checkDb(await db.from("employee_users").select("id, employee_name").in("id", employeeIds), "assignee")
+    : { data: [] };
+  const employeeNames = new Map((employeesResult.data || []).map(employee => [employee.id, employee.employee_name]));
+  const assignmentHistory = rows => rows.map(row => ({
+    ...row,
+    assigned_team_member_name: row.assigned_team_member_id ? employeeNames.get(row.assigned_team_member_id) || "Former team member" : null,
+    assigned_by_name: row.assigned_by ? employeeNames.get(row.assigned_by) || "Former team member" : null
+  }));
+  const creator = {
+    ...profile,
+    assigned_team_member_name: profile.assigned_team_member_id
+      ? employeeNames.get(profile.assigned_team_member_id) || null
+      : null
+  };
+  const history = works.map(work => {
+    const legacy = legacyById.get(work.legacy_influencer_id);
+    const status = work.work_status || (legacy?.quotation_status === "declined" ? "rejected"
+      : legacy?.payment_invoice_path ? "payment_complete"
+        : legacy?.execution_saved_at ? "execution_complete"
+          : legacy?.negotiation_completed ? "negotiation_complete"
+            : legacy?.approach_completed ? "approach_complete" : "not_started");
+    return {
+      ...work,
+      work_status: status,
+      assigned_team_member_name: work.assigned_team_member_id
+        ? employeeNames.get(work.assigned_team_member_id) || null
+        : null,
+      negotiation_decision: legacy?.negotiation_decision || null,
+      rejection_reason: legacy?.rejection_reason || work.rejection_reason || null,
+      rejected_at: legacy?.rejected_at || work.rejected_at || null,
+      rejection_source: legacy?.rejection_source || work.rejection_source || null,
+      assignment_history: assignmentHistory(assignmentsByWork.get(work.id) || []),
+      work_data: legacy || work.work_data || {}
+    };
+  });
+  return { selected_work_id: id, creator, works: history };
+}
+
 async function listCreatorProfileFollowups(db, profileId, query = {}) {
   creatorId(profileId);
   const { offset, limit } = pageOptions(query);
-  const result = checkDb(await db.from("influencer_followups").select("*", { count: "exact" })
-    .eq("creator_profile_id", profileId).order("created_at", { ascending: false })
-    .range(offset, offset + limit - 1), "listWorks");
-  const data = (result.data || []).map(row => ({ ...row, quoted_price: row.quoted_price == null ? null : String(row.quoted_price) }));
-  return { data, total: result.count || 0, hasMore: offset + data.length < (result.count || 0) };
+
+  // During the profile/work rollout, the same creator's history can be stored
+  // either against creator_profile_id (new profile-level rows) or against the
+  // linked legacy influencer_id (old campaign-level rows). Read both owners
+  // here so the Creator List does not appear to lose history when a creator
+  // has both old and new campaigns. Rows backfilled by the migration contain
+  // both IDs, so deduplicate by follow-up ID before paging.
+  const profileResult = checkDb(await db.from("influencer_followups").select("*")
+    .eq("creator_profile_id", profileId), "listWorks");
+  const worksResult = checkDb(await db.from("creator_works").select("legacy_influencer_id")
+    .eq("creator_profile_id", profileId), "listWorks");
+  const legacyIds = [...new Set((worksResult.data || [])
+    .map(work => work.legacy_influencer_id)
+    .filter(Boolean))];
+  let legacyRows = [];
+  if (legacyIds.length) {
+    const legacyResult = checkDb(await db.from("influencer_followups").select("*")
+      .in("influencer_id", legacyIds), "listWorks");
+    legacyRows = legacyResult.data || [];
+  }
+  const byId = new Map();
+  for (const row of [...(profileResult.data || []), ...legacyRows]) {
+    if (row?.id && !byId.has(row.id)) byId.set(row.id, row);
+  }
+  const all = [...byId.values()].sort((left, right) => {
+    const created = String(right.created_at || "").localeCompare(String(left.created_at || ""));
+    return created || String(right.id || "").localeCompare(String(left.id || ""));
+  });
+  const page = all.slice(offset, offset + limit).map(row => ({
+    ...row,
+    quoted_price: row.quoted_price == null ? null : String(row.quoted_price),
+    founder_price: row.founder_price == null ? null : String(row.founder_price),
+    final_price: row.final_price == null ? null : String(row.final_price)
+  }));
+  return { data: page, total: all.length, hasMore: offset + page.length < all.length };
 }
 
 async function addCreatorProfileFollowup(db, profileId, value) {
@@ -1918,4 +2037,4 @@ async function deleteFollowup(db, creatorIdValue, followupIdValue) {
   return result.data;
 }
 
-module.exports = { prepareAdRightsInvoices, getCreatorAdRightsInvoice, CreatorError, normalizeProfile, normalizeFollowup, normalizeApproach, normalizeApproachCommunicationFiles, normalizeCreatorWorkflowNegotiation, normalizeCreatorExecution, normalizeCreatorPayment, normalizePaymentAdRights, normalizeAcceptedDetails, createCreator, createCreatorProfile, updateCreatorProfile, listCreatorProfiles, getCreatorProfile, createCreatorWork, reassignCreatorWork, listCreatorWorks, listCreatorWorkDirectory, listCreatorFounderDecisionQueue, decideCreatorWork, respondToCreatorWorkOffer, getCreatorWork, listCreatorProfileFollowups, addCreatorProfileFollowup, deleteCreatorProfileFollowup, listCreators, listDispatchProducts, getCreator, findCreatorByInstagramUsername, getCreatorHistory, updateCreator, updateCreatorApproach, updateCreatorWorkflowNegotiation, confirmCreatorWorkflowNegotiation, rejectCreatorWorkflowNegotiation, rejectCreatorNegotiation, updateCreatorExecution, updateCreatorPayment, getCreatorPaymentDocumentPath, getCreatorExecutionContractPath, getCreatorApproachCommunicationFilePath, getFounderApprovalCount, deleteCreator, getCreatorMetrics, updateCreatorMetrics, acceptedDetailsAvailable, updateAcceptedCreatorDetails, quotationStatusAvailable, updateCreatorQuotationStatus, founderPriceAvailable, teamNegotiationAvailable, updateFollowupFounderPrice, listTeamNegotiations, respondToFounderOffer, listFollowups, addFollowup, deleteFollowup };
+module.exports = { prepareAdRightsInvoices, getCreatorAdRightsInvoice, CreatorError, normalizeProfile, normalizeFollowup, normalizeApproach, normalizeApproachCommunicationFiles, normalizeCreatorWorkflowNegotiation, normalizeCreatorExecution, normalizeCreatorPayment, normalizePaymentAdRights, normalizeAcceptedDetails, createCreator, createCreatorProfile, updateCreatorProfile, listCreatorProfiles, getCreatorProfile, createCreatorWork, reassignCreatorWork, listCreatorWorks, listCreatorWorkDirectory, listCreatorFounderDecisionQueue, decideCreatorWork, respondToCreatorWorkOffer, getCreatorWork, getCreatorWorkHistory, listCreatorProfileFollowups, addCreatorProfileFollowup, deleteCreatorProfileFollowup, listCreators, listDispatchProducts, getCreator, findCreatorByInstagramUsername, getCreatorHistory, updateCreator, updateCreatorApproach, updateCreatorWorkflowNegotiation, confirmCreatorWorkflowNegotiation, rejectCreatorWorkflowNegotiation, rejectCreatorNegotiation, updateCreatorExecution, updateCreatorPayment, getCreatorPaymentDocumentPath, getCreatorExecutionContractPath, getCreatorApproachCommunicationFilePath, getFounderApprovalCount, deleteCreator, getCreatorMetrics, updateCreatorMetrics, acceptedDetailsAvailable, updateAcceptedCreatorDetails, quotationStatusAvailable, updateCreatorQuotationStatus, founderPriceAvailable, teamNegotiationAvailable, updateFollowupFounderPrice, listTeamNegotiations, respondToFounderOffer, listFollowups, addFollowup, deleteFollowup };

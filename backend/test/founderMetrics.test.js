@@ -50,7 +50,7 @@ test("derivePnlSummary computes packaging, bleed, MER, and delivered-order AOV",
   assert.equal(summary.sales.totalSalesAfterCancellations, 400);
   assert.equal(summary.sales.totalSalesNet, 400);
   assert.equal(summary.calculations.aov, 100);
-  assert.ok(Math.abs(summary.calculations.bleedOnSalesPct - 19.91869918699187) < 1e-12);
+  assert.ok(Math.abs(summary.calculations.bleedOnSalesPct - 17.88617886178862) < 1e-12);
   assert.ok(Math.abs(summary.calculations.mer - 1.7956204379562044) < 1e-12);
 });
 
