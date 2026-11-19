@@ -1,5 +1,31 @@
 # Glasafe Ops Worklog
 
+## 2026-11-17 - Add React Founder Dashboard migration and protected rollout
+- What: Added the TypeScript/Vite React Founder Dashboard under `backend/founder-ui/` with TanStack Query, shared dashboard controls/charts/tables, all seven sections, controlled Monthly Inputs, Incentive Engine assignments/settings, hash navigation, explicit refresh behavior, and server-derived reporting values. The generated build is served from `/founder-ui/assets/` while the entry remains behind founder authentication.
+- Rollout: `FOUNDER_DASHBOARD_UI=legacy` keeps the current HTML page, `preview` enables React with `?ui=react`, and `react` makes React the default; `?ui=legacy` is always the rollback path. The legacy `frontend/founder-dashboard.html` remains intact.
+- Incentive fix: Removed unrelated order-log variables from the settings-save handler so a successful upsert returns success; React actions use one mutation handler each and invalidate dashboard queries after successful writes.
+- Files: `backend/founder-ui/`, `backend/package.json`, `backend/package-lock.json`, `backend/server.js`, `backend/test/founderReact.test.js`, `docs/WORKLOG.md`
+- Verification: `npm run founder:typecheck`, `npm run founder:build`, `npm run founder:test`, `node --test test/founderReact.test.js`, full `npm test` (202 pass, 7 optional skips), and `npm run test:browser -- --workers=1` (3 pass). No database changes, deployment, or push.
+- Commit(s): pending
+
+## 2026-11-13 - Restore Users table horizontal scrolling
+- What: Restored `#usersPanel` as the actual horizontally scrollable table container after the Users-page visual redesign introduced an inner wrapper. The existing scrollbar, left/right controls, scroll position preservation, and loading behavior now target the same element again.
+- Files: `frontend/users.html`, `docs/WORKLOG.md`
+- Verification: Users-page contract test passed; backend syntax check and `git diff --check` passed.
+- Commit(s): pending
+
+## 2026-11-13 - Modernize Users administration page
+- What: Redesigned `users.html` as a modern administration screen with a dashboard hero, employee summary cards, grouped permission sections, responsive table presentation, and improved dialogs. Preserved the existing employee CRUD, password reset, activation, pagination, horizontal scrolling, permission dependencies, IDs, API routes, and payload behavior.
+- Files: `frontend/users.html`, `backend/test/usersFrontend.test.js`, `docs/WORKLOG.md`
+- Verification: Users-page contract test passed; inline Users script parsed; backend syntax checks and `git diff --check` passed. No API, database, or shared-page changes.
+- Commit(s): pending
+
+## 2026-11-13 - Unify Instagram creator follow-up history
+- What: Updated the Instagram creator profile history API to merge profile-level follow-ups with follow-ups attached to linked legacy campaign records, deduplicating migrated rows before pagination. Hardened Creator List pagination against concurrent partial/full loads and exposed a visible error state when background profile loading fails.
+- Files: `backend/services/influencerCore.js`, `backend/test/influencerCore.test.js`, `frontend/influencer-followup.html`, `docs/WORKLOG.md`
+- Verification: Profile follow-up merge regression passed; focused follow-up frontend tests passed; inline portal script parsed with `vm.Script`; backend syntax checks and `git diff --check` passed. No live database changes, server start, deployment, or push.
+- Commit(s): pending
+
 ## 2026-11-11 - Document every current page and application architecture
 - What: Replaced the creator-focused README with a source-reviewed guide to all 11 pages, frontend/backend workflows, permissions, claims, report and incentive formulas, creator stages/concurrency, chat/tasks, ingestion, database contracts, configuration and deployment. Added a complete 164-declaration HTTP route inventory, editable architecture SVG, rendered PNG and local Windows renderer. Recorded current metric-label semantics and existing Incentive Engine issues without changing application behavior.
 - Files: `README.md`, `docs/API_ROUTES.md`, `docs/architecture.svg`, `docs/architecture.png`, `docs/render-architecture.ps1`, `docs/WORKLOG.md`

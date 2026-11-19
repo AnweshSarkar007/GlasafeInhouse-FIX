@@ -429,6 +429,7 @@
     .creator-followup-status--pending { color: #9f1239; background: #ffe1e6; }
     .creator-followup-status--completed { color: #17603d; background: #d3f5df; }
     .creator-status { margin: 12px 0; font-size: 13px; color: #654571; }
+    .creator-status--error { padding: 10px 12px; border: 1px solid #f0c4ca; border-radius: 10px; color: #9f1239; background: #fff1f2; }
     .creator-error { margin: 8px 0; color: #a82850; font-size: 13px; font-weight: 700; }
     .creator-load-more { display: block; margin: 20px auto 0; }
     .creator-page [hidden], .creator-dialog [hidden] { display: none !important; }
@@ -788,6 +789,8 @@
     .creator-profile-history-link { display: inline-flex; margin-top: 3px; border: 0; padding: 0; background: transparent; color: #7b438c; font-size: 12px; font-weight: 650; text-decoration: underline; text-underline-offset: 3px; cursor: pointer; }
     .creator-work-history-list { display: grid; gap: 12px; }
     .creator-work-history-card { min-width: 0; padding: 16px; border: 1px solid var(--creator-border); border-radius: 13px; background: linear-gradient(145deg, #fff, #fbf9fc); box-shadow: 0 4px 14px rgba(24, 24, 27, .04); }
+    .creator-work-history-card--selected { border-color: #8b5cf6; box-shadow: 0 0 0 3px rgba(139, 92, 246, .12), 0 4px 14px rgba(24, 24, 27, .04); }
+    .creator-work-history-card__selected { display: inline-block; margin-bottom: 6px; padding: 3px 7px; border-radius: 999px; background: #f0e8ff; color: #6d28d9; font-size: 10px; font-weight: 800; letter-spacing: .04em; text-transform: uppercase; }
     .creator-work-history-card__head { display: flex; justify-content: space-between; align-items: flex-start; gap: 12px; }
     .creator-work-history-card__head h3 { margin: 0; color: var(--creator-foreground); font-size: 15px; line-height: 1.4; }
     .creator-work-history-card__date { display: block; margin-top: 4px; color: var(--creator-muted); font-size: 11px; }
@@ -949,6 +952,7 @@
       </div>
       <p id="creatorProfilesListStatus" class="creator-status" role="status" aria-live="polite"></p>
       <div class="creator-table-wrap"><table class="creator-table creator-profiles-table"><thead><tr><th>Creator</th><th>Instagram</th><th>City</th><th>Team</th><th>Relationship</th><th>Works</th><th>Actions</th></tr></thead><tbody id="creatorProfilesListBody"></tbody></table><div class="creator-list-summary-empty" id="creatorProfilesListEmpty" hidden>No creator profiles saved yet.</div></div>
+      <div class="creator-list-summary-pagination"><button type="button" class="creator-button creator-button--muted" id="creatorProfilesPrevious" hidden>Previous page</button><button type="button" class="creator-button creator-button--muted" id="creatorProfilesNext" hidden>Next page</button></div>
     </div>
   </section>
   <section id="newCreatorDashboardPanel" class="creator-list-panel" role="tabpanel" aria-label="Founder Decision Dashboard" hidden>
@@ -1217,7 +1221,7 @@
         <div class="negotiation-quote-card"><label for="negotiationFirstQuote">Creator Quotation</label><input id="negotiationFirstQuote" type="number" min="0" step="0.01" readonly><small>Original amount quoted by the creator</small></div>
         <div class="negotiation-quote-card negotiation-quote-card--limit"><label for="negotiationHighestClosingRate">Our Quotation Limit</label><input id="negotiationHighestClosingRate" type="number" min="0" step="0.01" readonly><small>30% of Creator Quotation</small></div>
       </div>
-      <div class="creator-grid"><div class="creator-field negotiation-rate-field"><label for="negotiationNegotiatedRate">Our Quotation / Final Deal <span class="creator-required">*</span></label><input id="negotiationNegotiatedRate" type="number" min="0" step="0.01" required placeholder="Enter the creator's current quotation or agreed deal"><small>Record the amount Glasafe is offering or has agreed to pay.</small></div></div>
+      <div class="creator-grid creator-grid--three"><div class="creator-field negotiation-rate-field"><label for="negotiationNegotiatedRate">Our Quotation / Final Deal <span class="creator-required">*</span></label><input id="negotiationNegotiatedRate" type="number" min="0" step="0.01" required placeholder="Enter the creator's current quotation or agreed deal"><small>Record the amount Glasafe is offering or has agreed to pay.</small></div></div>
     </section>
     <p id="negotiationError" class="creator-error" role="alert" hidden></p>
     <div class="creator-dialog-actions negotiation-primary-actions"><div class="negotiation-dialog-actions"><div class="negotiation-decision-actions"><button type="button" class="creator-button creator-button--primary" id="negotiationProceedBtn" disabled>OK to Proceed</button><button type="button" class="creator-button creator-button--danger" id="negotiationHigherBtn" disabled>Our Quotation Above Limit</button></div><div id="negotiationEscalationActions" class="negotiation-escalation-actions" hidden><button type="button" class="creator-button creator-button--primary" id="sendRequestToAnshulBtn">Send for Founder Approval</button><button type="button" class="creator-button creator-button--muted" id="renegotiateBtn">Renegotiate</button></div></div></div>
@@ -1390,6 +1394,9 @@
     let creatorProfiles = [];
     let splitCreatorProfiles = [];
     let splitCreatorProfilesLoaded = false;
+    let splitCreatorProfilesAllLoaded = false;
+    let creatorProfilesPage = 0;
+    const CREATOR_PROFILES_PAGE_SIZE = 15;
     let splitCreatorProfilesRequest = null;
     let splitCreatorDashboardVisible = 50;
     let creatorWorkDirectoryRows = [];
@@ -1404,6 +1411,7 @@
     let creatorWorkDirectoryLoadWaiters = [];
     let creatorWorkDirectoryReloadPending = false;
     let creatorWorkDirectoryRequest = 0;
+    const creatorWorkHistoryCache = new Map();
     let founderDecisionQueue = [];
     let splitCreatorFilters = { search: "", team: "all", relationship: "all", work: "all" };
     let creatorTotal = 0;
@@ -1983,35 +1991,11 @@
       head.append(identity);
       const actions = doc.createElement("div");
       actions.className = "creator-card-actions";
-      const historyBtn = doc.createElement("button");
-      historyBtn.type = "button";
-      historyBtn.dataset.action = "toggle-followups";
-      historyBtn.className = "creator-button creator-button--muted";
-      historyBtn.textContent = "View history";
-      historyBtn.setAttribute("aria-expanded", "false");
-      historyBtn.addEventListener("click", () => {
-        const history = card.querySelector(".creator-history");
-        if (history?.hidden) showFollowups(card, creator);
-        else setFollowupHistoryVisibility(card, false);
-      });
       const deleteBtn = doc.createElement("button");
       deleteBtn.type = "button";
       deleteBtn.className = "creator-button creator-button--muted creator-delete-button";
       deleteBtn.textContent = "Delete";
       deleteBtn.addEventListener("click", () => deleteCreator(creator));
-      const addBtn = doc.createElement("button");
-      addBtn.type = "button";
-      addBtn.dataset.action = "add-followup";
-      addBtn.className = "creator-button creator-button--primary";
-      addBtn.textContent = "+ Follow-up";
-      addBtn.addEventListener("click", () => {
-        selectedCreator = { creator, card };
-        field("followupForm").reset();
-        field("followupCreatorName").textContent = creator.name;
-        setError("followupError", "");
-        field("followupDialog").showModal();
-      });
-      actions.append(historyBtn);
       if (canEditCreators) {
         const editBtn = doc.createElement("button");
         editBtn.type = "button";
@@ -2035,7 +2019,6 @@
           field("metricsDialog").showModal();
         });
         if (metricsReady) actions.append(metricsBtn);
-        actions.append(addBtn);
       }
       head.append(actions);
       card.append(head);
@@ -2073,7 +2056,6 @@
       history.className = "creator-history";
       history.id = `creator-followups-${creator.id}`;
       history.hidden = true;
-      historyBtn.setAttribute("aria-controls", history.id);
       card.append(history);
       return card;
     }
@@ -2479,6 +2461,10 @@
     }
 
     function creatorLatestWorkStatus(creator) {
+      const works = Array.isArray(creator?.works) ? creator.works : [];
+      const currentWork = works.find(work => !["payment_complete", "cancelled", "rejected"].includes(work.work_status)) ||
+        works[0] || creator?.latest_active_work || creator?.latest_work;
+      if (currentWork) return creatorWorkCurrentStatusLabel(currentWork);
       if (creatorIsRejected(creator)) return "Rejected";
       const stage = creatorCurrentWorkflowStage(creator);
       return stage ? `${CREATOR_WORKFLOW_LABELS[stage]} complete` : "Not started";
@@ -3032,6 +3018,7 @@
         let result = {};
         try { result = raw ? JSON.parse(raw) : {}; } catch { result = { error: raw || "The server returned an invalid response" }; }
         if (!response.ok || result.success === false) throw new Error(result.error || `Request failed (${response.status})`);
+        invalidateCreatorWorkHistoryCache();
         const saved = result.data || {};
         const savedQuote = { ...(saved.first_quote || quote), quotation: saved.quotation ?? quote.quotation };
         creatorWorkflowState.set(creatorId, {
@@ -3259,6 +3246,7 @@
         body: JSON.stringify(payload)
       });
       Object.assign(creator, result.data || {});
+      invalidateCreatorWorkHistoryCache();
       creatorWorkflowState.delete(String(creator.id));
       refreshCreatorWorkDetail(creator);
       return result.data || {};
@@ -3440,6 +3428,7 @@
           body: JSON.stringify({ rejection_reason: reason })
         });
         Object.assign(creator, result.data || {});
+        invalidateCreatorWorkHistoryCache();
         creatorWorkflowState.delete(String(creator.id));
         refreshCreatorWorkDetail(creator);
         renderCreatorListSummary();
@@ -3882,6 +3871,7 @@
         let result = {};
         try { result = raw ? JSON.parse(raw) : {}; } catch { result = { success: false, error: raw || "Invalid server response" }; }
         if (!response.ok || result.success === false) throw new Error(result.error || `Execution save failed (${response.status})`);
+        invalidateCreatorWorkHistoryCache();
         paymentDrafts.set(String(selectedPaymentCreator.id), draft);
         mergeSavedCreatorFinancials(selectedPaymentCreator, result.data || {});
         creatorWorkflowState.set(String(selectedPaymentCreator.id), {
@@ -4284,6 +4274,7 @@
         let result = {};
         try { result = raw ? JSON.parse(raw) : {}; } catch { result = { success: false, error: raw || "Invalid server response" }; }
         if (!response.ok || result.success === false) throw new Error(result.error || `Payment save failed (${response.status})`);
+        invalidateCreatorWorkHistoryCache();
         const savedPayment = result.data || {};
         if (savedPayment.id && String(savedPayment.id) !== String(creator.id)) throw new Error("Payment response did not match this creator.");
         if ((savedPayment.payment_ad_rights ?? null) !== expectedAdRights) {
@@ -5261,7 +5252,7 @@
     }
 
     function sortCreatorsByActivity() {
-      creatorProfiles.sort((left, right) => {
+      return [...creatorProfiles].sort((left, right) => {
         const difference = creatorActivityTime(right) - creatorActivityTime(left);
         return difference || String(right.id || "").localeCompare(String(left.id || ""));
       });
@@ -5817,9 +5808,10 @@
       const body = field("partnershipTableBody");
       body.replaceChildren();
       field("partnershipMore").replaceChildren();
+      const orderedCreators = sortCreatorsByActivity();
       const rows = partnershipTab === "list"
-        ? creatorProfiles
-        : creatorProfiles.filter(creator => creatorQuotationStatus(creator) === partnershipTab);
+        ? orderedCreators
+        : orderedCreators.filter(creator => creatorQuotationStatus(creator) === partnershipTab);
       field("partnershipEmpty").hidden = rows.length > 0;
       if (!rows.length) {
         field("partnershipEmpty").replaceChildren();
@@ -5835,7 +5827,7 @@
       }
       for (const [index, creator] of rows.entries()) {
         const row = doc.createElement("tr");
-        const serial = creatorProfiles.indexOf(creator) + 1;
+        const serial = orderedCreators.indexOf(creator) + 1;
         appendPartnershipCell(row, serial > 0 ? serial : index + 1, "creator-table-number");
         const identity = doc.createElement("div");
         const name = doc.createElement("span");
@@ -6051,6 +6043,7 @@
         });
         const creator = creatorProfiles.find(item => item.id === creatorId);
         if (creator) Object.assign(creator, result.data || {});
+        invalidateCreatorWorkHistoryCache();
         sortCreatorsByActivity();
         renderPartnershipDashboard();
         renderMarketingDashboard();
@@ -6081,6 +6074,7 @@
           body: JSON.stringify({ quotation_status: decisionStatus, ...(rejectionReason ? { rejection_reason: rejectionReason } : {}) })
         });
         Object.assign(creator, result.data || {}, { quotation_status: decisionStatus });
+        invalidateCreatorWorkHistoryCache();
         refreshCreatorWorkDetail(creator);
         renderCreatorListSummary();
         updateCreatorListPresentation();
@@ -6107,6 +6101,7 @@
           body: JSON.stringify({})
         });
         Object.assign(creator, result.data || {});
+        invalidateCreatorWorkHistoryCache();
         creatorWorkflowState.delete(String(creator.id));
         refreshCreatorWorkDetail(creator);
         renderCreatorListSummary();
@@ -6333,19 +6328,32 @@
       field("assignedTeamMemberId").append(option);
     }
 
-    async function fetchSplitCreatorProfiles() {
-      if (splitCreatorProfilesLoaded) return splitCreatorProfiles;
-      if (splitCreatorProfilesRequest) return splitCreatorProfilesRequest;
+    async function fetchSplitCreatorProfiles(loadAll = true) {
+      if (splitCreatorProfilesLoaded && (!loadAll || splitCreatorProfilesAllLoaded)) return splitCreatorProfiles;
+      if (splitCreatorProfilesRequest) {
+        const inFlight = splitCreatorProfilesRequest;
+        const result = await inFlight;
+        // A fast tab switch can request the full directory while the initial
+        // first-page request is still running. Continue with the full request
+        // instead of returning a silently partial directory.
+        if (loadAll && !splitCreatorProfilesAllLoaded) {
+          if (splitCreatorProfilesRequest === inFlight) splitCreatorProfilesRequest = null;
+          return fetchSplitCreatorProfiles(true);
+        }
+        return result;
+      }
       splitCreatorProfilesRequest = (async () => {
-      const pageSize = 50;
+      const pageSize = loadAll ? 50 : CREATOR_LIST_PAGE_SIZE;
       const firstPage = await window.PremiumUX.apiJson(`/api/creator-profiles?summary=1&offset=0&limit=${pageSize}`);
       const all = [...(firstPage.data || [])];
       const total = Math.max(0, Number(firstPage.total) || all.length);
       const offsets = [];
-      for (let offset = pageSize; offset < total; offset += pageSize) offsets.push(offset);
-      const laterPages = await Promise.all(offsets.map(offset =>
-        window.PremiumUX.apiJson(`/api/creator-profiles?summary=1&offset=${offset}&limit=${pageSize}`)));
-      for (const page of laterPages) all.push(...(page.data || []));
+      if (loadAll) {
+        for (let offset = pageSize; offset < total; offset += pageSize) offsets.push(offset);
+        const laterPages = await Promise.all(offsets.map(offset =>
+          window.PremiumUX.apiJson(`/api/creator-profiles?summary=1&offset=${offset}&limit=${pageSize}`)));
+        for (const page of laterPages) all.push(...(page.data || []));
+      }
       const uniqueProfiles = new Map();
       for (const profile of all) {
         const username = String(profile.instagram_username || "").trim().replace(/^@/, "").toLowerCase();
@@ -6354,6 +6362,7 @@
       }
       splitCreatorProfiles = [...uniqueProfiles.values()];
       splitCreatorProfilesLoaded = true;
+      splitCreatorProfilesAllLoaded = loadAll || total <= pageSize;
       return splitCreatorProfiles;
       })();
       try { return await splitCreatorProfilesRequest; }
@@ -6406,7 +6415,11 @@
       if (typeof creator?._refreshWorkDetail === "function") creator._refreshWorkDetail();
     }
 
-    function renderCreatorProfilesList() {
+    function invalidateCreatorWorkHistoryCache() {
+      creatorWorkHistoryCache.clear();
+    }
+
+    function renderCreatorProfilesList({ pageOnly = true } = {}) {
       const body = field("creatorProfilesListBody");
       body.replaceChildren();
       const search = field("creatorProfilesSearch").value.trim().toLowerCase();
@@ -6428,10 +6441,18 @@
         }));
         return matchesSearch && (team === "all" || profile.creator_team === team) && matchesCategory && matchesRate;
       });
-      field("creatorProfilesListStatus").textContent = `${profiles.length.toLocaleString("en-IN")} creators${maxRate !== null && Number.isFinite(maxRate) ? ` · any negotiated rate ≤ ${historyMoney(maxRate)}` : ""}`;
+      const pageCount = Math.max(1, Math.ceil(profiles.length / CREATOR_PROFILES_PAGE_SIZE));
+      creatorProfilesPage = Math.min(Math.max(0, creatorProfilesPage), pageCount - 1);
+      const pageStart = creatorProfilesPage * CREATOR_PROFILES_PAGE_SIZE;
+      const visibleProfiles = pageOnly ? profiles.slice(pageStart, pageStart + CREATOR_PROFILES_PAGE_SIZE) : profiles;
+      const visibleStart = profiles.length ? pageStart + 1 : 0;
+      const visibleEnd = profiles.length ? Math.min(pageStart + CREATOR_PROFILES_PAGE_SIZE, profiles.length) : 0;
+      field("creatorProfilesListStatus").textContent = `${visibleStart}-${visibleEnd} of ${profiles.length.toLocaleString("en-IN")} creators${maxRate !== null && Number.isFinite(maxRate) ? ` · any negotiated rate ≤ ${historyMoney(maxRate)}` : ""}`;
       field("exportCreatorProfilesCsvBtn").disabled = profiles.length === 0;
       field("creatorProfilesListEmpty").hidden = profiles.length > 0;
-      for (const profile of profiles) {
+      field("creatorProfilesPrevious").hidden = !pageOnly || creatorProfilesPage <= 0;
+      field("creatorProfilesNext").hidden = !pageOnly || creatorProfilesPage >= pageCount - 1;
+      for (const profile of visibleProfiles) {
         const row = doc.createElement("tr");
         const nameCell = doc.createElement("td");
         if (canEditCreators) {
@@ -6463,7 +6484,7 @@
     }
 
     function downloadCreatorProfilesCsv() {
-      const profiles = renderCreatorProfilesList();
+      const profiles = renderCreatorProfilesList({ pageOnly: false });
       if (!profiles.length) return;
       const columns = [
         ["Creator ID", profile => profile.id], ["Creator Name", profile => profile.name],
@@ -6561,22 +6582,43 @@
       }
     }
 
-    function renderSplitCreatorWorkHistory(creator) {
+    function renderSplitCreatorWorkHistory(creator, { showAll = true, selectedWorkId = null } = {}) {
       const target = creatorHistoryDialogBody;
       target.replaceChildren();
-      const works = creator.works || [];
+      const allWorks = Array.isArray(creator._allWorks) ? creator._allWorks : (Array.isArray(creator.works) ? creator.works : []);
+      const selectedId = selectedWorkId || creator._selectedWorkId || null;
+      const works = showAll || !selectedId
+        ? [...allWorks].sort((left, right) => Number(String(right.id) === String(selectedId)) - Number(String(left.id) === String(selectedId)))
+        : allWorks.filter(work => String(work.id) === String(selectedId));
       const activeWorks = works.filter(work => !["payment_complete", "cancelled", "rejected"].includes(work.work_status)).length;
       const summary = doc.createElement("div");
       summary.className = "creator-history-summary creator-work-history-summary";
-      appendHistorySummaryCard(summary, "Work records", String(works.length));
+      appendHistorySummaryCard(summary, showAll ? "Work records" : "Selected work", String(works.length));
       appendHistorySummaryCard(summary, "Active work", String(activeWorks));
       appendHistorySummaryCard(summary, "Payment complete", String(works.filter(work => work.work_status === "payment_complete").length));
+      appendHistorySummaryCard(summary, "Rejected", String(works.filter(work => work.work_status === "rejected").length));
       appendHistorySummaryCard(summary, "Relationship", creatorRelationshipLabel(creator.relationship_status));
       target.append(summary);
       const note = doc.createElement("p");
       note.className = "creator-history-dialog-note";
-      note.textContent = "Each card is a separate campaign or work record. Open a stage from its card to review or update that work.";
+      note.textContent = showAll && selectedId
+        ? "All creator work records are shown below. The selected campaign is highlighted; each status belongs only to that work."
+        : showAll
+          ? "Each card is a separate campaign or work record. Open a stage from its card to review or update that work."
+        : "Showing the selected work only. Open creator history to compare this campaign with the creator's other records.";
       target.append(note);
+      if (!showAll && allWorks.length > 1) {
+        const historyButton = doc.createElement("button");
+        historyButton.type = "button";
+        historyButton.className = "creator-button creator-button--muted";
+        historyButton.textContent = `View all creator history (${allWorks.length} records)`;
+        historyButton.addEventListener("click", () => {
+          field("creatorHistoryDialogTitle").textContent = creatorHistoryDialogTitle(creator);
+          field("creatorHistoryDialogDescription").textContent = "Each campaign is listed separately with its current stage and founder decision.";
+          renderSplitCreatorWorkHistory({ ...creator, works: allWorks, _workDetail: false }, { showAll: true });
+        });
+        target.append(historyButton);
+      }
       const list = doc.createElement("div");
       list.className = "creator-work-history-list";
       if (!works.length) {
@@ -6590,9 +6632,17 @@
         const executionDate = data.execution_date || data.execution_saved_at || null;
         const card = doc.createElement("article");
         card.className = "creator-work-history-card";
+        const isSelected = selectedId !== null && String(work.id) === String(selectedId);
+        if (isSelected) card.classList.add("creator-work-history-card--selected");
         const header = doc.createElement("div");
         header.className = "creator-work-history-card__head";
         const titleGroup = doc.createElement("div");
+        if (isSelected) {
+          const selectedLabel = doc.createElement("span");
+          selectedLabel.className = "creator-work-history-card__selected";
+          selectedLabel.textContent = "Selected work";
+          titleGroup.append(selectedLabel);
+        }
         const title = doc.createElement("h3");
         title.textContent = creatorWorkHistoryTitle(creator, work, executionDate);
         const date = doc.createElement("span");
@@ -6747,36 +6797,11 @@
         list.append(card);
       }
       target.append(list);
-      if (creator._workDetail) return;
-      const followupActions = doc.createElement("div");
-      followupActions.className = "creator-table-actions";
-      const historyButton = doc.createElement("button");
-      historyButton.type = "button";
-      historyButton.className = "creator-table-action";
-      historyButton.textContent = "Follow-up History";
-      const followupPanel = doc.createElement("div");
-      followupPanel.className = "creator-history";
-      followupPanel.hidden = true;
-      historyButton.addEventListener("click", () => {
-        followupPanel.hidden = !followupPanel.hidden;
-        if (!followupPanel.dataset.loaded && !followupPanel.hidden) void loadSplitCreatorFollowups(creator, followupPanel);
-      });
-      followupActions.append(historyButton);
-      if (canEditCreators) {
-        const addFollowupButton = doc.createElement("button");
-        addFollowupButton.type = "button";
-        addFollowupButton.className = "creator-table-action";
-        addFollowupButton.textContent = "Add Follow-up";
-        addFollowupButton.addEventListener("click", () => {
-          selectedCreator = { creator: { ...creator, _splitProfile: true }, card: null };
-          field("followupForm").reset();
-          field("followupCreatorName").textContent = creator.name;
-          setError("followupError", "");
-          field("followupDialog").showModal();
-        });
-        followupActions.append(addFollowupButton);
-      }
-      target.append(followupActions, followupPanel);
+    }
+
+    function creatorHistoryDialogTitle(creator) {
+      const username = String(creator?.instagram_username || "").replace(/^@/, "").trim();
+      return username ? `@${username} · Work History` : `${creator?.name || "Creator"} · Work History`;
     }
 
     async function openSplitCreatorWorkHistory(creator) {
@@ -6803,7 +6828,7 @@
           return;
         }
       }
-      renderSplitCreatorWorkHistory(creator);
+      renderSplitCreatorWorkHistory(creator, { showAll: true });
     }
 
     function renderFounderDecisionQueue() {
@@ -6900,6 +6925,7 @@
         await window.PremiumUX.apiJson("/api/creator-works/" + encodeURIComponent(work.id) + "/founder-decision", {
           method: "PATCH", body: JSON.stringify({ action, price, reason })
         });
+        invalidateCreatorWorkHistoryCache();
         const message = action === "accept" && work.founder_request_reason ? "Quotation approved; Negotiation is complete and Execution is available." :
           action === "accept" && isCounter ? "Counter-offer accepted; work moved to Execution." :
           action === "accept" ? "Quotation approved and sent to the assigned employee." :
@@ -6929,6 +6955,7 @@
         await window.PremiumUX.apiJson("/api/creator-works/" + encodeURIComponent(work.id) + "/team-response", {
           method: "PATCH", body: JSON.stringify({ action, price })
         });
+        invalidateCreatorWorkHistoryCache();
         window.PremiumUX.toast(action === "accept" ? "Creator accepted the price; Execution is now available." : "Creator counter-offer sent to the Founder.", "success");
         await loadCreatorWorkDirectory(true);
         if (currentUser?.userRole === "ADMIN") void loadFounderDecisionQueue();
@@ -7179,15 +7206,7 @@
         const status = doc.createElement("td");
         const stage = doc.createElement("span");
         stage.className = "creator-dashboard-current-status";
-        const stageLabels = {
-          not_started: "Not started",
-          approach_complete: "Approach complete",
-          negotiation_complete: "Negotiation complete",
-          execution_complete: "Execution complete",
-          payment_complete: "Payment complete",
-          rejected: "Rejected"
-        };
-        stage.textContent = stageLabels[work.work_status] || creatorWorkStatusLabel(work.work_status);
+        stage.textContent = creatorWorkCurrentStatusLabel(work);
         status.append(stage);
         const progress = doc.createElement("span");
         progress.className = "creator-dashboard-substatus";
@@ -7204,6 +7223,10 @@
         else if (work.work_status === "negotiation_complete") progress.textContent = "Ready for execution";
         else if (work.work_status === "execution_complete") progress.textContent = "Ready for payment";
         else if (work.work_status === "payment_complete") progress.textContent = "Work complete";
+        else if (work.work_status === "rejected") {
+          const reason = work.rejection_reason || work.work_data?.rejection_reason;
+          progress.textContent = reason ? `Reason: ${reason}` : "Rejection reason not recorded";
+        }
         if (progress.textContent) status.append(progress);
         const action = doc.createElement("td");
         const view = doc.createElement("button");
@@ -7241,6 +7264,7 @@
         await window.PremiumUX.apiJson(`/api/creator-works/${encodeURIComponent(work.id)}/assignment`, {
           method: "PATCH", body: JSON.stringify({ assigned_team_member_id: requestedId || null })
         });
+        invalidateCreatorWorkHistoryCache();
         work.assigned_team_member_id = requestedId || null;
         work.assigned_team_member_name = requestedId
           ? creatorTeamMembers.find(employee => String(employee.id) === String(requestedId))?.employee_name || "Former team member"
@@ -7329,9 +7353,11 @@
 
     async function openCreatorWorkDetails(work) {
       const creatorName = work.creator?.name || "Creator";
+      const workDetailsTitle = work.creator?.instagram_username ? `@${String(work.creator.instagram_username).replace(/^@/, "").trim()} · Work Details` : `${creatorName} · Work Details`;
       const username = String(work.creator?.instagram_username || "").replace(/^@/, "").trim();
       field("creatorHistoryDialogTitle").textContent = username ? `@${username} · Work History` : `${creatorName} · Work History`;
-      field("creatorHistoryDialogDescription").textContent = "Each campaign is listed separately with its current stage and founder decision.";
+      field("creatorHistoryDialogTitle").textContent = workDetailsTitle;
+      field("creatorHistoryDialogDescription").textContent = "Showing the selected campaign first, followed by all creator work records. Each status belongs only to its own work.";
       if (!creatorHistoryDialog.open) creatorHistoryDialog.showModal();
       creatorHistoryDialogBody.replaceChildren();
       const loading = doc.createElement("p");
@@ -7339,26 +7365,21 @@
       loading.textContent = "Loading deal details…";
       creatorHistoryDialogBody.append(loading);
       try {
-        let detail;
-        try {
-          const result = await window.PremiumUX.apiJson(`/api/creator-works/${encodeURIComponent(work.id)}`);
-          detail = result.data;
-        } catch (detailError) {
-          if (!work.creator_profile_id) throw detailError;
-          const legacyWorks = await window.PremiumUX.apiJson(`/api/creator-profiles/${encodeURIComponent(work.creator_profile_id)}/works`);
-          detail = (legacyWorks.data || []).find(item => String(item.id) === String(work.id));
-          if (!detail) throw detailError;
-          detail.creator = work.creator || splitCreatorProfiles.find(profile => String(profile.id) === String(work.creator_profile_id)) || null;
+        const cacheKey = String(work.creator_profile_id || work.creator?.id || "");
+        let history = cacheKey ? creatorWorkHistoryCache.get(cacheKey) : null;
+        if (!history) {
+          const result = await window.PremiumUX.apiJson(`/api/creator-works/${encodeURIComponent(work.id)}/history`);
+          history = result.data;
+          if (!history?.creator || !Array.isArray(history.works)) throw new Error("Work history was not returned by the server.");
+          if (cacheKey) creatorWorkHistoryCache.set(cacheKey, history);
         }
-        if (!detail) throw new Error("Work details were not returned by the server.");
-        const profile = detail.creator || work.creator || splitCreatorProfiles.find(creator => String(creator.id) === String(detail.creator_profile_id));
-        if (!profile) throw new Error("Creator details were not returned for this work.");
-        const historyResult = await window.PremiumUX.apiJson(`/api/creator-profiles/${encodeURIComponent(detail.creator_profile_id)}/works`);
-        const history = historyResult.data || [];
-        const selectedIndex = history.findIndex(item => String(item.id) === String(detail.id));
-        if (selectedIndex >= 0) history[selectedIndex] = { ...history[selectedIndex], ...detail };
-        else history.push(detail);
-        renderSplitCreatorWorkHistory({ ...profile, works: history, _workDetail: true });
+        renderSplitCreatorWorkHistory({
+          ...history.creator,
+          works: history.works,
+          _allWorks: history.works,
+          _workDetail: true,
+          _selectedWorkId: work.id
+        }, { showAll: true, selectedWorkId: work.id });
       } catch (error) {
         creatorHistoryDialogBody.replaceChildren();
         const message = doc.createElement("p");
@@ -7369,12 +7390,27 @@
     }
 
     async function loadCreatorProfilesList() {
+      const status = field("creatorProfilesListStatus");
+      status.classList.remove("creator-status--error");
+      status.removeAttribute("title");
       field("creatorProfilesListStatus").textContent = "Loading creators…";
       try {
-        if (!splitCreatorProfilesLoaded) await fetchSplitCreatorProfiles();
+        if (!splitCreatorProfilesLoaded) await fetchSplitCreatorProfiles(false);
         renderCreatorProfilesList();
+        if (!splitCreatorProfilesAllLoaded) {
+          void fetchSplitCreatorProfiles(true).then(() => {
+            if (pageAlive()) renderCreatorProfilesList();
+          }).catch(error => {
+            if (pageAlive()) {
+              status.classList.add("creator-status--error");
+              status.textContent = `${status.textContent} · Could not load all creators. Showing the available page.`;
+              status.title = error.message || "The remaining creator pages could not be loaded.";
+            }
+          });
+        }
       } catch (error) {
-        field("creatorProfilesListStatus").textContent = error.message || "Could not load creators.";
+        status.classList.add("creator-status--error");
+        status.textContent = error.message || "Could not load creators.";
       }
     }
 
@@ -7535,7 +7571,7 @@
       const metricsPromise = window.PremiumUX.apiJson("/api/influencers/metrics/availability")
         .then(availability => { metricsReady = availability.ready === true; })
         .catch(() => { metricsReady = false; });
-      await loadCreators(false, teamDashboardTab);
+      await loadCreators(false, teamDashboardTab, CREATOR_LIST_PAGE_SIZE);
 
       const requestedCreatorId = new URLSearchParams(window.location.search).get("edit");
       if (requestedCreatorId) {
@@ -7620,10 +7656,19 @@
       splitCreatorDashboardVisible += 50;
       renderSplitCreatorDashboard();
     });
-    field("creatorProfilesSearch").addEventListener("input", renderCreatorProfilesList);
-    field("creatorProfilesTeamFilter").addEventListener("change", renderCreatorProfilesList);
-    field("creatorProfilesCategoryFilter").addEventListener("change", renderCreatorProfilesList);
-    field("creatorProfilesRateFilter").addEventListener("input", renderCreatorProfilesList);
+    const resetCreatorProfilesPage = () => { creatorProfilesPage = 0; renderCreatorProfilesList(); };
+    field("creatorProfilesSearch").addEventListener("input", resetCreatorProfilesPage);
+    field("creatorProfilesTeamFilter").addEventListener("change", resetCreatorProfilesPage);
+    field("creatorProfilesCategoryFilter").addEventListener("change", resetCreatorProfilesPage);
+    field("creatorProfilesRateFilter").addEventListener("input", resetCreatorProfilesPage);
+    field("creatorProfilesPrevious").addEventListener("click", () => {
+      creatorProfilesPage = Math.max(0, creatorProfilesPage - 1);
+      renderCreatorProfilesList();
+    });
+    field("creatorProfilesNext").addEventListener("click", () => {
+      creatorProfilesPage += 1;
+      renderCreatorProfilesList();
+    });
     field("exportCreatorProfilesCsvBtn").addEventListener("click", downloadCreatorProfilesCsv);
     field("createWorkForm").addEventListener("submit", submitCreateWork);
     field("openCreateWorkBtn").addEventListener("click", () => setCreateWorkFormOpen(true));

@@ -135,6 +135,79 @@
       .users-pagination { justify-content: space-between; margin-left: 0; }
       .users-page-summary { overflow: hidden; text-overflow: ellipsis; }
     }
+
+    /* Users-page administration layer: presentation only; existing IDs and
+       inline handlers remain the behavior contract for this screen. */
+    :root {
+      --users-ink: #1f2937;
+      --users-muted: #64748b;
+      --users-border: #dbe3ee;
+      --users-surface: #ffffff;
+      --users-bg: #f4f7fb;
+      --users-accent: #4f46e5;
+      --users-accent-dark: #3730a3;
+      --users-success: #166534;
+      --users-danger: #991b1b;
+      --users-radius: 18px;
+      --users-shadow: 0 18px 42px rgba(15, 23, 42, .08);
+    }
+    body { background: var(--users-bg); color: var(--users-ink); font-family: "Segoe UI", Inter, Arial, sans-serif; }
+    .users-page { max-width: 1600px !important; margin: 0 auto; padding: 28px var(--app-gutter) 132px !important; }
+    .users-hero { display: flex; align-items: flex-end; justify-content: space-between; gap: 24px; padding: 30px 32px; border: 1px solid #d9def7; border-radius: 24px; background: radial-gradient(circle at 92% 10%, rgba(129, 140, 248, .28), transparent 32%), linear-gradient(135deg, #20234f, #4338a8 58%, #6366f1); color: #fff; box-shadow: 0 20px 46px rgba(55, 48, 163, .18); }
+    .users-hero__eyebrow { margin: 0 0 9px; color: #c7d2fe; font-size: 11px; font-weight: 900; letter-spacing: .16em; text-transform: uppercase; }
+    .users-hero h1 { margin: 0 0 8px; color: #fff; font-size: clamp(28px, 3.2vw, 40px); letter-spacing: -.04em; }
+    .users-hero__description { max-width: 650px; margin: 0; color: #e0e7ff; line-height: 1.55; font-size: 14px; }
+    .users-hero__account { min-width: 220px; padding: 13px 15px; border: 1px solid rgba(255,255,255,.25); border-radius: 14px; background: rgba(15,23,42,.22); }
+    .users-hero__account-label { display: block; margin-bottom: 4px; color: #c7d2fe; font-size: 10px; font-weight: 900; letter-spacing: .1em; text-transform: uppercase; }
+    .users-hero__account-value { display: block; color: #fff; font-size: 13px; font-weight: 800; line-height: 1.45; }
+    .users-toolbar { display: flex; align-items: center; justify-content: space-between; gap: 16px; margin: 22px 0 16px; }
+    .users-toolbar h2 { margin: 0 0 4px; font-size: 20px; letter-spacing: -.025em; }
+    .users-toolbar p { margin: 0; color: var(--users-muted); font-size: 13px; }
+    .users-toolbar .page-actions { margin: 0 !important; }
+    .users-primary-action { min-height: 44px; padding: 11px 17px; border: 0; border-radius: 11px; background: var(--users-accent); box-shadow: 0 7px 16px rgba(79,70,229,.22); }
+    .users-primary-action:hover { background: var(--users-accent-dark); }
+    .users-summary-grid { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 12px; margin-bottom: 16px; }
+    .users-summary-card { min-width: 0; padding: 16px 18px; border: 1px solid var(--users-border); border-radius: 15px; background: var(--users-surface); box-shadow: var(--users-shadow); }
+    .users-summary-card__label { display: block; color: var(--users-muted); font-size: 11px; font-weight: 900; letter-spacing: .08em; text-transform: uppercase; }
+    .users-summary-card__value { display: block; margin-top: 6px; color: var(--users-ink); font-size: 25px; font-weight: 900; letter-spacing: -.04em; }
+    .users-summary-card__hint { display: block; margin-top: 3px; color: var(--users-muted); font-size: 11px; }
+    .users-table-card { overflow: hidden; border-radius: var(--users-radius); box-shadow: var(--users-shadow); }
+    .users-table-card__head { display: flex; align-items: center; justify-content: space-between; gap: 16px; padding: 17px 20px; border-bottom: 1px solid var(--users-border); background: var(--users-surface); }
+    .users-table-card__title { margin: 0 0 4px; font-size: 16px; }
+    .users-table-card__hint { margin: 0; color: var(--users-muted); font-size: 12px; }
+    .users-table-wrap { border: 0; border-radius: 0; box-shadow: none; background: var(--users-surface); }
+    table { min-width: 3470px; }
+    th { background: #f8faff; color: #475569; }
+    tbody tr { transition: background-color 120ms ease; }
+    .access-chip { background: #eef2ff; color: var(--users-accent-dark); }
+    .badge { background: #ecfdf3; color: var(--users-success); }
+    .badge.off { background: #fff1f2; color: var(--users-danger); }
+    .users-bottom-controls { border-color: var(--users-border); box-shadow: 0 -10px 28px rgba(15,23,42,.1); }
+    dialog { border-radius: 20px; box-shadow: 0 28px 80px rgba(15,23,42,.28); }
+    dialog form { padding: 0 26px 26px; }
+    .users-dialog-head { position: sticky; top: 0; z-index: 2; display: flex; align-items: flex-start; justify-content: space-between; gap: 16px; margin: 0 -26px 20px; padding: 22px 26px 16px; border-bottom: 1px solid var(--users-border); background: rgba(255,255,255,.97); }
+    .users-dialog-head h2 { margin: 0 0 5px; font-size: 23px; letter-spacing: -.03em; }
+    .users-dialog-head p { margin: 0; color: var(--users-muted); font-size: 12px; line-height: 1.5; }
+    .users-form-section { grid-column: 1 / -1; margin: 8px 0 0; padding: 16px; border: 1px solid #e2e8f0; border-radius: 14px; background: #fbfdff; }
+    .users-form-section legend { padding: 0 7px; color: #334155; font-size: 13px; font-weight: 900; }
+    .users-form-section__hint { margin: 0 0 12px; color: var(--users-muted); font-size: 11px; line-height: 1.5; }
+    .users-form-section .form-grid { margin-top: 4px; }
+    .users-dialog-footer { position: sticky; bottom: -26px; display: flex; justify-content: flex-end; gap: 8px; margin: 20px -26px -26px; padding: 15px 26px; border-top: 1px solid var(--users-border); background: rgba(255,255,255,.97); }
+    .users-dialog-footer button { min-height: 40px; }
+    .users-dialog-footer .secondary { border: 1px solid #cbd5e1; background: #f8fafc; }
+    .users-form-section select:disabled { color: #94a3b8; background: #f1f5f9; }
+    @media (max-width: 760px) {
+      .users-page { padding-top: 16px !important; }
+      .users-hero { align-items: stretch; flex-direction: column; padding: 24px 20px; }
+      .users-hero__account { min-width: 0; }
+      .users-toolbar { align-items: stretch; flex-direction: column; }
+      .users-toolbar .page-actions, .users-toolbar .page-actions button { width: 100%; }
+      .users-summary-grid { grid-template-columns: 1fr; }
+      .users-table-card__head { align-items: flex-start; flex-direction: column; }
+      dialog form { padding-left: 18px; padding-right: 18px; }
+      .users-dialog-head { margin-left: -18px; margin-right: -18px; padding-left: 18px; padding-right: 18px; }
+      .users-dialog-footer { margin-left: -18px; margin-right: -18px; padding-left: 18px; padding-right: 18px; }
+    }
   </style>
 </head>
 <body>
@@ -160,22 +233,41 @@
   </div>
 </header>
 
-<div class="users-page" style="padding: var(--app-gutter); max-width: 100%;">
-  <div class="panel" style="padding: 14px 16px; margin-bottom: 16px;">
-    <div style="display:flex; align-items:flex-start; justify-content:space-between; gap:12px; flex-wrap:wrap;">
-      <div>
-        <h1>User Management</h1>
-        <div class="muted" id="userLine">-</div>
-      </div>
-      <div class="muted" style="max-width: 520px; text-align:right;">
-        Manage employee access, report permissions, and account status from one place.
-      </div>
+<main class="users-page">
+  <section class="users-hero" aria-labelledby="usersPageTitle">
+    <div>
+      <p class="users-hero__eyebrow">Administration</p>
+      <h1 id="usersPageTitle">User Management</h1>
+      <p class="users-hero__description">Manage employee access, report permissions, and account status from one place.</p>
     </div>
-  </div>
-  <div class="page-actions" style="margin-bottom: 20px;">
-    <button id="createBtn">Create Employee</button>
-  </div>
-  <div class="panel loading-shell users-table-wrap" id="usersPanel">
+    <div class="users-hero__account">
+      <span class="users-hero__account-label">Signed in as</span>
+      <span class="users-hero__account-value" id="userLine">-</span>
+    </div>
+  </section>
+
+  <section class="users-toolbar" aria-labelledby="employeeDirectoryTitle">
+    <div>
+      <h2 id="employeeDirectoryTitle">Employee directory</h2>
+      <p>Review access at a glance, then edit one employee at a time.</p>
+    </div>
+    <div class="page-actions">
+      <button class="users-primary-action" id="createBtn">Create Employee</button>
+    </div>
+  </section>
+
+  <section class="users-summary-grid" aria-label="Employee summary">
+    <article class="users-summary-card"><span class="users-summary-card__label">Total employees</span><strong class="users-summary-card__value" id="usersTotalCount">0</strong><span class="users-summary-card__hint">Accounts in the directory</span></article>
+    <article class="users-summary-card"><span class="users-summary-card__label">Active</span><strong class="users-summary-card__value" id="usersActiveCount">0</strong><span class="users-summary-card__hint">Can sign in and work</span></article>
+    <article class="users-summary-card"><span class="users-summary-card__label">Inactive</span><strong class="users-summary-card__value" id="usersInactiveCount">0</strong><span class="users-summary-card__hint">Access currently disabled</span></article>
+  </section>
+
+  <section class="panel users-table-card" aria-labelledby="usersTableTitle">
+    <div class="users-table-card__head">
+      <div><h2 class="users-table-card__title" id="usersTableTitle">All employees</h2><p class="users-table-card__hint">Use the bottom controls to move through the wide access matrix.</p></div>
+      <span class="muted" id="usersTableLegend">Access badges show enabled areas.</span>
+    </div>
+    <div class="users-table-wrap loading-shell" id="usersPanel">
     <table>
       <thead>
         <tr>
@@ -184,7 +276,8 @@
       </thead>
       <tbody id="employeeRows"></tbody>
     </table>
-  </div>
+    </div>
+  </section>
   <div class="users-bottom-controls" id="usersControls">
     <div class="users-horizontal-controls" id="usersHorizontalControls" hidden>
       <button type="button" class="secondary" id="usersScrollLeft" aria-label="Scroll employee table left">←</button>
@@ -199,37 +292,48 @@
       <button type="button" id="employeeNext" disabled>Next</button>
     </div>
   </div>
-</div>
+</main>
 
   <dialog id="employeeDialog">
     <form method="dialog" id="employeeForm">
-      <h2 id="dialogTitle">Create Employee</h2>
+      <div class="users-dialog-head"><div><h2 id="dialogTitle">Create Employee</h2><p>Set identity, role, workspace access, and workflow permissions.</p></div><button type="button" class="secondary" aria-label="Close employee dialog" onclick="employeeDialog.close()">×</button></div>
       <input type="hidden" id="employeeId">
       <div class="form-grid">
+        <div class="users-form-section full"><h3>Employee details</h3><p class="users-form-section__hint">Basic identity, login, and role information.</p>
         <div><label>Employee Name</label><input id="employeeName" required></div>
         <div><label>Email</label><input id="employeeEmail" type="email" required></div>
         <div class="password-field"><label>Password</label><input id="employeePassword" type="password"></div>
         <div class="password-field"><label>Confirm Password</label><input id="confirmPassword" type="password"></div>
         <div><label>Designation</label><input id="designation"></div>
         <div><label>Role</label><select id="userRole"><option value="ADMIN">ADMIN</option><option value="NON_ADMIN">Non-Admin</option></select></div>
+        </div>
+        <div class="users-form-section full"><h3>Report tags</h3><p class="users-form-section__hint">Use comma-separated tags to route employees into the relevant reports.</p>
         <div><label>COD Report Tags (max 5)</label><input id="codReportTags" placeholder="COD_SaptarshiD, COD_ArjoD"></div>
         <div><label>ABC Report Tags (max 5)</label><input id="abcReportTags" placeholder="ABC_SwetaT, ABC_ArpanG"></div>
         <div><label>COD C2P Tags (max 5)</label><input id="codC2pTags" placeholder="COD_SaptarshiD_C2P"></div>
         <div><label>CS Tags (max 5)</label><input id="csTags" placeholder="CS_AgentName"></div>
+        </div>
+        <div class="users-form-section full"><h3>Workspace access</h3><p class="users-form-section__hint">These permissions control the operational workspaces available to the employee.</p>
         <div><label>Upload Portal Access</label><select id="uploadAccess"><option value="true">Yes</option><option value="false">No</option></select></div>
         <div><label>NDR/OFD/RTO Workspace Access</label><select id="ndrOfdRtoAccess"><option value="false">No</option><option value="true">Yes</option></select></div>
         <div><label>OPS Workspace Access</label><select id="opsWorkspaceAccess"><option value="false">No</option><option value="true">Yes</option></select></div>
         <div><label>COD Workspace Access</label><select id="codWorkspaceAccess"><option value="false">No</option><option value="true">Yes</option></select></div>
         <div><label>ABC Workspace Access</label><select id="abcWorkspaceAccess"><option value="false">No</option><option value="true">Yes</option></select></div>
         <div><label>CS Workspace Access</label><select id="csWorkspaceAccess"><option value="false">No</option><option value="true">Yes</option></select></div>
+        </div>
+        <div class="users-form-section full"><h3>Report access</h3><p class="users-form-section__hint">Control which operational and performance reports the employee can open.</p>
         <div><label>COD Report Access</label><select id="codReportAccess"><option value="false">No</option><option value="true">Yes</option></select></div>
         <div><label>ABC Report Access</label><select id="abcReportAccess"><option value="false">No</option><option value="true">Yes</option></select></div>
         <div><label>OPS Report Access</label><select id="opsReportAccess"><option value="false">No</option><option value="true">Yes</option></select></div>
         <div><label>OFD/NDR/RTO Report Access</label><select id="ofdNdrRtoReportAccess"><option value="false">No</option><option value="true">Yes</option></select></div>
+        </div>
+        <div class="users-form-section full"><h3>Administration</h3><p class="users-form-section__hint">Admin-level controls are automatically handled when the role is set to ADMIN.</p>
         <div><label>User Management Access</label><select id="userManagementAccess"><option value="false">No</option><option value="true">Yes</option></select></div>
         <div><label>Remark Delete Access</label><select id="remarkDeleteAccess"><option value="false">No</option><option value="true">Yes</option></select></div>
         <div><label>Team Performance Access</label><select id="teamPerformanceAccess"><option value="false">No</option><option value="true">Yes</option></select></div>
         <div><label>Founder Dashboard Access</label><select id="founderDashboardAccess"><option value="false">No</option><option value="true">Yes</option></select></div>
+        </div>
+        <div class="users-form-section full"><h3>Instagram Creator permissions</h3><p class="users-form-section__hint">View access is required before Edit or any workflow-stage permission can be enabled.</p>
         <div><label>Instagram Creator View Access</label><select id="instagramCreatorViewAccess"><option value="false">No</option><option value="true">Yes</option></select></div>
         <div><label>Instagram Creator Edit Access</label><select id="instagramCreatorEditAccess"><option value="false">No</option><option value="true">Yes</option></select></div>
         <div><label>Instagram Creator Decision Access</label><select id="instagramCreatorDecisionAccess"><option value="false">No</option><option value="true">Yes</option></select></div>
@@ -238,9 +342,10 @@
         <div><label>Instagram Creator Execution Access</label><select id="instagramCreatorExecutionAccess"><option value="false">No</option><option value="true">Yes</option></select></div>
         <div><label>Instagram Creator Payment Access</label><select id="instagramCreatorPaymentAccess"><option value="false">No</option><option value="true">Yes</option></select></div>
         <div><label>Active</label><select id="isActive"><option value="true">Yes</option><option value="false">No</option></select></div>
+        </div>
       </div>
       <div class="error" id="formError"></div>
-      <div class="modal-actions">
+      <div class="modal-actions users-dialog-footer">
         <button type="button" class="secondary" onclick="employeeDialog.close()">Cancel</button>
         <button type="submit">Save</button>
       </div>
@@ -249,12 +354,12 @@
 
   <dialog id="passwordDialog">
     <form method="dialog" id="passwordForm">
-      <h2>Reset Password</h2>
+      <div class="users-dialog-head"><div><h2>Reset Password</h2><p>Choose a new password for this employee account.</p></div><button type="button" class="secondary" aria-label="Close password dialog" onclick="passwordDialog.close()">×</button></div>
       <input type="hidden" id="passwordEmployeeId">
       <label>New Password</label><input id="newPassword" type="password" required>
       <label>Confirm Password</label><input id="confirmNewPassword" type="password" required>
       <div class="error" id="passwordError"></div>
-      <div class="modal-actions">
+      <div class="modal-actions users-dialog-footer">
         <button type="button" class="secondary" onclick="passwordDialog.close()">Cancel</button>
         <button type="submit">Reset Password</button>
       </div>
@@ -278,6 +383,9 @@
     const employeePageSummary = document.getElementById("employeePageSummary");
     const employeePrevious = document.getElementById("employeePrevious");
     const employeeNext = document.getElementById("employeeNext");
+    const usersTotalCount = document.getElementById("usersTotalCount");
+    const usersActiveCount = document.getElementById("usersActiveCount");
+    const usersInactiveCount = document.getElementById("usersInactiveCount");
     const EMPLOYEES_PER_PAGE = 10;
     let employeePage = 1;
 
@@ -374,6 +482,10 @@
     function renderEmployees() {
       const labels = ["Employee Name", "Email", "Designation", "Role", "COD Tags", "COD C2P Tags", "ABC Tags", "CS Tags", "Upload Portal", "Workspace Access", "Report Access", "User Management", "Delete Remarks", "Team Performance", "Founder Dashboard", "Instagram Creator View Access", "Instagram Creator Edit Access", "Instagram Creator Decision Access", "Instagram Creator Approach Access", "Instagram Creator Negotiation Access", "Instagram Creator Execution Access", "Instagram Creator Payment Access", "Status", "Last Login", "Actions"];
       const previousScrollLeft = usersPanel.scrollLeft;
+      const activeCount = employees.filter(employee => employee.is_active).length;
+      usersTotalCount.textContent = String(employees.length);
+      usersActiveCount.textContent = String(activeCount);
+      usersInactiveCount.textContent = String(Math.max(0, employees.length - activeCount));
       employeePage = Math.max(1, Math.min(employeePage, employeePageCount()));
       const pageStart = (employeePage - 1) * EMPLOYEES_PER_PAGE;
       const pageEmployees = employees.slice(pageStart, pageStart + EMPLOYEES_PER_PAGE);

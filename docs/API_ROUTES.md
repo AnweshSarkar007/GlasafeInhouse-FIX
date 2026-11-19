@@ -30,7 +30,8 @@ Global transport includes CORS, cookie parsing, JSON parsing, cache headers and 
 | PATCH | `/api/creator-works/:id/founder-decision` | requireAuth, requireAdminFounderDashboardAccess, requireCreatorWriteOrigin | [server.js:356](../backend/server.js#L356) |
 | PATCH | `/api/creator-works/:id/team-response` | requireAuth, requireInstagramCreatorNegotiationAccess, requireCreatorWriteOrigin | [server.js:363](../backend/server.js#L363) |
 | PATCH | `/api/creator-works/:id/assignment` | requireAuth, requireInstagramCreatorEditAccess, requireCreatorWriteOrigin | [server.js:370](../backend/server.js#L370) |
-| GET | `/api/creator-works/:id` | requireAuth, requireInstagramCreatorViewOrFounderAccess | [server.js:377](../backend/server.js#L377) |
+| GET | `/api/creator-works/:id/history` | requireAuth, requireInstagramCreatorViewOrFounderAccess | [server.js:377](../backend/server.js#L377) |
+| GET | `/api/creator-works/:id` | requireAuth, requireInstagramCreatorViewOrFounderAccess | [server.js:384](../backend/server.js#L384) |
 | POST | `/api/creator-profiles` | requireAuth, requireInstagramCreatorEditAccess, requireCreatorWriteOrigin | [server.js:384](../backend/server.js#L384) |
 | PATCH | `/api/creator-profiles/:id` | requireAuth, requireInstagramCreatorEditAccess, requireCreatorWriteOrigin | [server.js:391](../backend/server.js#L391) |
 | GET | `/api/creator-profiles/:id` | requireAuth, requireInstagramCreatorViewAccess | [server.js:398](../backend/server.js#L398) |
