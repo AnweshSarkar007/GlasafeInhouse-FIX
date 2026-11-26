@@ -34,11 +34,12 @@ function mapShadowfaxShipment(row, { sourceFile = "shipment.csv", syncedAt = new
   const status = clean(row.Status);
   const orderStatus = clean(row["Order Status"]);
   const subcategory = clean(row.Subcategory);
+  const noOfAttempts = toNumber(row["No of Attempts"]) ?? 0;
   const deliveryDate = parseShadowfaxDate(row["Delivery Date"]);
   const rtoDate = parseShadowfaxDate(row["RTO Date"]);
   const cancelledDate = parseShadowfaxDate(row["Cancelled Date"]);
   const category = clean(row.Catgory);
-  const statusContext = { status, orderStatus, subcategory, category, deliveryDate, rtoDate, cancelledDate };
+  const statusContext = { status, orderStatus, subcategory, category, deliveryDate, rtoDate, cancelledDate, noOfAttempts };
   return {
     awb: clean(row["AWB Number"]),
     client_order_id: orderId,
@@ -53,7 +54,7 @@ function mapShadowfaxShipment(row, { sourceFile = "shipment.csv", syncedAt = new
     cancelled_date: cancelledDate,
     delivery_date: deliveryDate,
     rto_date: rtoDate,
-    no_of_attempts: toNumber(row["No of Attempts"]) ?? 0,
+    no_of_attempts: noOfAttempts,
     category: category || null,
     subcategory: subcategory || null,
     order_status: orderStatus || null,

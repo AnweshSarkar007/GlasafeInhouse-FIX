@@ -1223,8 +1223,6 @@
     <div class="creator-dialog-actions negotiation-primary-actions"><div class="negotiation-dialog-actions"><div class="negotiation-decision-actions"><button type="button" class="creator-button creator-button--primary" id="negotiationProceedBtn" disabled>OK to Proceed</button><button type="button" class="creator-button creator-button--danger" id="negotiationHigherBtn" disabled>Our Quotation Above Limit</button></div><div id="negotiationEscalationActions" class="negotiation-escalation-actions" hidden><button type="button" class="creator-button creator-button--primary" id="sendRequestToAnshulBtn">Send for Founder Approval</button><button type="button" class="creator-button creator-button--muted" id="renegotiateBtn">Renegotiate</button></div></div></div>
     <section id="quotationRoundsPanel" class="creator-section" hidden>
       <h3>Negotiation history</h3>
-      <input id="quotationRoundsFirstQuote" type="hidden">
-      <input id="quotationRoundsHighestClosingRate" type="hidden">
       <div class="quotation-rounds-table-wrap" style="margin:0">
         <table class="quotation-rounds-table" aria-label="Negotiation quotation rounds">
           <thead><tr><th>Quotation</th><th>Quotation Price</th><th>Action</th></tr></thead>
@@ -1797,17 +1795,25 @@
         const url = splitProfile
           ? editing ? `/api/creator-profiles/${encodeURIComponent(editingCreatorId)}` : "/api/creator-profiles"
           : `/api/influencers/${encodeURIComponent(editingCreatorId)}`;
-        await window.PremiumUX.apiJson(url, {
+        const savedResult = await window.PremiumUX.apiJson(url, {
           method: editing ? "PATCH" : "POST",
           body: JSON.stringify(splitProfile ? payload.profile : editing ? { profile: payload.profile } : payload)
         });
+        if (splitProfile && savedResult?.data) {
+          upsertSplitCreatorProfile(savedResult.data);
+          renderCreatorProfilesList();
+          renderSplitCreatorDashboard();
+        }
         showCreatorMainTab("creatorList", false);
         form.reset();
         preview.hidden = true;
         setCreatorDialogMode();
         removeEditQuery();
         field("creatorStatus").textContent = editing ? "Creator updated." : "Creator saved.";
-        if (splitProfile) { splitCreatorProfilesLoaded = false; await fetchSplitCreatorProfiles(); renderCreatorProfilesList(); renderSplitCreatorDashboard(); }
+        if (splitProfile) {
+          splitCreatorProfilesLoaded = false;
+          void fetchSplitCreatorProfiles().then(() => { renderCreatorProfilesList(); renderSplitCreatorDashboard(); }).catch(() => {});
+        }
         else await loadCreators(false, teamDashboardTab);
         invalidatePartnershipDashboard();
       } catch (error) {
@@ -3051,6 +3057,8 @@
             quote: savedQuote
           }
         });
+        patchCreatorWorkDirectory(target, { work_status: "approach_complete" });
+        if (creatorWorkDirectoryLoaded) void loadCreatorWorkDirectory(true);
         refreshCreatorWorkDetail(target);
         renderCreatorListSummary();
         closeApproachDialog(true);
@@ -3089,6 +3097,14 @@
       const savedQuotation = Number(quote?.quotation ?? creator?.quotation);
       if (Number.isFinite(savedQuotation) && savedQuotation >= 0) return savedQuotation;
       return approachQuoteTotalsFor(quote).quotation;
+    }
+
+    function currentCreatorQuotationLimit(creator) {
+      const displayedLimitText = field("negotiationHighestClosingRate").value.trim();
+      const displayedLimit = Number(displayedLimitText);
+      if (displayedLimitText && Number.isFinite(displayedLimit) && displayedLimit >= 0) return displayedLimit;
+      const firstQuote = firstQuoteForNegotiation(creator);
+      return Number.isFinite(firstQuote) && firstQuote > 0 ? firstQuote * 0.3 : NaN;
     }
 
     function negotiationMoney(value) {
@@ -3265,10 +3281,7 @@
     }
 
     function updateQuotationRoundActions() {
-      const firstQuote = Number(field("quotationRoundsFirstQuote").value);
-      const highestClosingRate = Number.isFinite(firstQuote) && firstQuote > 0
-        ? firstQuote * 0.3
-        : Number(field("quotationRoundsHighestClosingRate").value);
+      const highestClosingRate = currentCreatorQuotationLimit(selectedQuotationCreator);
       field("quotationRoundsRows").querySelectorAll("[data-quotation-round-row]").forEach(row => {
         const index = Number(row.dataset.roundIndex);
         const round = quotationRoundsDraft[index];
@@ -3300,7 +3313,7 @@
           : !validPrice
             ? "Enter a quotation price first"
             : price > highestClosingRate
-              ? "Accept is available only at or below Our Quotation Limit"
+              ? `Accept is available only at or below Our Quotation Limit (${negotiationMoney(highestClosingRate)})`
               : "Accept this quotation";
         sendToAnshulButton.title = price <= highestClosingRate
           ? "Founder approval is available only above Our Quotation Limit"
@@ -3381,13 +3394,9 @@
       selectedQuotationCreator = creator;
       const workflow = creatorWorkflowFor(creator);
       const details = workflow.negotiation_details || {};
-      const firstQuote = Number(details.first_quote ?? firstQuoteForNegotiation(creator));
-      const highestClosingRate = firstQuote * 0.3;
       quotationRoundsDraft = normalizeQuotationRounds(details.quotation_rounds);
       field("quotationRoundsPanel").hidden = false;
       field("negotiationEscalationActions").hidden = true;
-      field("quotationRoundsFirstQuote").value = firstQuote > 0 ? String(firstQuote) : "";
-      field("quotationRoundsHighestClosingRate").value = highestClosingRate > 0 ? String(highestClosingRate) : "";
       setError("quotationRoundsError", "");
       renderQuotationRounds();
       field("negotiationDialog").scrollTo?.({ top: field("negotiationDialog").scrollHeight, behavior: "smooth" });
@@ -3500,10 +3509,7 @@
     async function acceptQuotationRound(index) {
       const round = quotationRoundsDraft[index];
       const input = field("quotationRoundsRows").querySelector(`[data-round-index="${index}"] [data-quotation-price]`);
-      const firstQuote = Number(field("quotationRoundsFirstQuote").value);
-      const highestClosingRate = Number.isFinite(firstQuote) && firstQuote > 0
-        ? firstQuote * 0.3
-        : Number(field("quotationRoundsHighestClosingRate").value);
+      const highestClosingRate = currentCreatorQuotationLimit(selectedQuotationCreator);
       const priceText = input?.value.trim() ?? String(round?.price ?? "").trim();
       const price = Number(priceText);
       if (!round || round.status !== "pending" || !Number.isFinite(price) || savingNegotiation || !canNegotiateCreators) return;
@@ -3555,7 +3561,7 @@
 
     async function sendQuotationToAnshul(index) {
       const round = quotationRoundsDraft[index];
-      const highestClosingRate = Number(field("quotationRoundsHighestClosingRate").value);
+      const highestClosingRate = currentCreatorQuotationLimit(selectedQuotationCreator);
       const price = Number(round?.price);
       if (!round || round.status !== "pending" || !Number.isFinite(price) || savingNegotiation || !canNegotiateCreators) return;
       if (price <= highestClosingRate) {
@@ -3888,6 +3894,8 @@
           ...creatorWorkflowFor(selectedPaymentCreator),
           execution: true
         });
+        patchCreatorWorkDirectory(selectedPaymentCreator, { work_status: "execution_complete" });
+        if (creatorWorkDirectoryLoaded) void loadCreatorWorkDirectory(true);
         refreshCreatorWorkDetail(selectedPaymentCreator);
         setWorkflowNavigation("execution", selectedPaymentCreator);
         renderCreatorListSummary();
@@ -4308,6 +4316,8 @@
           ...creatorWorkflowFor(creator),
           payment: true
         });
+        patchCreatorWorkDirectory(creator, { work_status: "payment_complete" });
+        if (creatorWorkDirectoryLoaded) void loadCreatorWorkDirectory(true);
         refreshCreatorWorkDetail(creator);
         setCreatorPaymentFormReadOnly(true);
         setWorkflowNavigation("payment", creator);
@@ -4354,6 +4364,12 @@
           completed: teamCanAccept,
           paymentAvailable: false
         }));
+        const pendingFounderDecision = creator.negotiation_decision === "awaiting_founder_confirmation" ||
+          creator.negotiation_next_action === "send_request_to_anshul";
+        patchCreatorWorkDirectory(creator, {
+          ...(pendingFounderDecision ? { founder_decision: "pending" } : {}),
+          ...(teamCanAccept ? { work_status: "negotiation_complete" } : {})
+        });
         renderCreatorListSummary();
         renderOngoingDeals();
         if (creatorWorkDirectoryLoaded) void loadCreatorWorkDirectory(true);
@@ -6396,6 +6412,51 @@
       if (typeof creator?._refreshWorkDetail === "function") creator._refreshWorkDetail();
     }
 
+    function upsertSplitCreatorProfile(profile) {
+      if (!profile?.id) return;
+      const index = splitCreatorProfiles.findIndex(item => String(item.id) === String(profile.id));
+      if (index < 0) splitCreatorProfiles.unshift(profile);
+      else splitCreatorProfiles[index] = { ...splitCreatorProfiles[index], ...profile };
+      splitCreatorProfilesLoaded = true;
+    }
+
+    function patchCreatorWorkDirectory(creator, patch = {}) {
+      if (!creator?.id || !creatorWorkDirectoryRows.length) return;
+      const legacyId = String(creator.id);
+      const updateRows = rows => rows.map(work => {
+        if (String(work.legacy_influencer_id || "") !== legacyId) return work;
+        const next = { ...work, ...patch };
+        if (patch.work_status) {
+          const order = { not_started: 0, approach_complete: 1, negotiation_complete: 2, execution_complete: 3, payment_complete: 4 };
+          if ((order[next.work_status] ?? 0) < (order[patch.work_status] ?? 0)) next.work_status = patch.work_status;
+        }
+        return next;
+      });
+      const linkedWork = creatorWorkDirectoryRows.find(work => String(work.legacy_influencer_id || "") === legacyId);
+      creatorWorkDirectoryRows = updateRows(creatorWorkDirectoryRows);
+      if (creatorWorkDirectoryFallbackRows) creatorWorkDirectoryFallbackRows = updateRows(creatorWorkDirectoryFallbackRows);
+      if (linkedWork?.creator?.id) {
+        const profile = splitCreatorProfiles.find(item => String(item.id) === String(linkedWork.creator.id));
+        if (profile) {
+          const works = (profile.works || []).map(item => String(item.id) === String(linkedWork.id) ? { ...item, ...patch } : item);
+          const isOpen = status => !["payment_complete", "rejected", "cancelled"].includes(status);
+          const orderedWorks = [...works].sort((left, right) => new Date(right.created_at || 0) - new Date(left.created_at || 0));
+          const activeWorks = orderedWorks.filter(item => isOpen(item.work_status));
+          Object.assign(profile, {
+            works: orderedWorks,
+            work_count: orderedWorks.length,
+            active_work_count: activeWorks.length,
+            latest_work: orderedWorks[0] || null,
+            latest_active_work: activeWorks[0] || null,
+            relationship_status: activeWorks.length ? "currently_working" : orderedWorks.length ? "previously_worked" : profile.relationship_status
+          });
+          renderSplitCreatorDashboard();
+          renderCreatorProfilesList();
+        }
+      }
+      renderCreatorWorkDirectory();
+    }
+
     function renderCreatorProfilesList() {
       const body = field("creatorProfilesListBody");
       body.replaceChildren();
@@ -6981,27 +7042,24 @@
       }
       const request = ++creatorWorkDirectoryRequest;
       creatorWorkDirectoryLoading = true;
+      const requestOffset = reset ? 0 : creatorWorkDirectoryOffset;
+      const hadVisibleRows = creatorWorkDirectoryRows.length > 0;
       if (reset) {
-        creatorWorkDirectoryRows = [];
-        creatorWorkDirectoryOffset = 0;
-        creatorWorkDirectoryLoaded = false;
-        creatorWorkDirectoryAllRowsLoaded = false;
         creatorWorkDirectoryAllRowsRequest = null;
-        creatorWorkDirectoryTotal = 0;
       }
-      field("creatorWorkListStatus").textContent = "Loading work list…";
-      field("creatorWorkListMore").hidden = true;
+      if (!hadVisibleRows) field("creatorWorkListStatus").textContent = "Loading work list…";
       try {
         if (creatorWorkDirectoryFallbackRows) return await renderCreatorWorkDirectoryFallback(reset, loadMore);
-        const page = await window.PremiumUX.apiJson(`/api/creator-works?offset=${creatorWorkDirectoryOffset}&limit=50`);
+        const page = await window.PremiumUX.apiJson(`/api/creator-works?offset=${requestOffset}&limit=50`);
         if (request !== creatorWorkDirectoryRequest) return;
         const rows = page.data || [];
         creatorWorkDirectoryRows = reset ? rows : [...creatorWorkDirectoryRows, ...rows];
-        creatorWorkDirectoryOffset += rows.length;
+        creatorWorkDirectoryOffset = reset ? rows.length : creatorWorkDirectoryOffset + rows.length;
         creatorWorkDirectoryLoaded = true;
         creatorWorkDirectoryHasMore = page.hasMore === true;
         creatorWorkDirectoryTotal = Number(page.total) || creatorWorkDirectoryOffset;
         creatorWorkDirectoryAllRowsLoaded = !creatorWorkDirectoryHasMore;
+        if (reset) creatorWorkDirectoryAllRowsRequest = null;
         renderCreatorWorkDirectory();
         field("creatorWorkListMore").hidden = !creatorWorkDirectoryHasMore;
         return true;
@@ -7009,9 +7067,14 @@
         if (request !== creatorWorkDirectoryRequest) return;
         const message = String(error.message || "");
         try { return await renderCreatorWorkDirectoryFallback(reset, loadMore); }
-        catch { field("creatorWorkListStatus").textContent = message.trim().startsWith("<") || message.includes("Cannot GET /api/creator-works")
-          ? "Could not load saved works. Restart the backend and refresh this page."
-          : message || "Could not load the work list."; return false; }
+        catch {
+          field("creatorWorkListStatus").textContent = creatorWorkDirectoryRows.length
+            ? "Showing saved work list; refresh could not complete."
+            : message.trim().startsWith("<") || message.includes("Cannot GET /api/creator-works")
+              ? "Could not load saved works. Restart the backend and refresh this page."
+              : message || "Could not load the work list.";
+          return false;
+        }
       } finally {
         creatorWorkDirectoryLoading = false;
         const loadWaiters = creatorWorkDirectoryLoadWaiters;
@@ -7445,34 +7508,50 @@
       const button = field("saveCreateWorkBtn"); button.disabled = true; setError("createWorkError", "");
       try {
         const result = await window.PremiumUX.apiJson(`/api/creator-profiles/${encodeURIComponent(creatorId)}/works`, { method: "POST", body: JSON.stringify({ title, brief }) });
-        const work = result.data;
+        const work = result.data || {};
+        const creator = creatorProfile || splitCreatorProfiles.find(item => String(item.id) === String(creatorId)) || null;
+        const workRow = {
+          ...work,
+          title: work.title || title,
+          brief: work.brief ?? brief,
+          created_at: work.created_at || new Date().toISOString(),
+          work_status: work.work_status || "not_started",
+          creator: creator ? { id: creator.id, name: creator.name, instagram_username: creator.instagram_username, creator_team: creator.creator_team, assigned_team_member_name: creator.assigned_team_member_name } : null
+        };
+        if (workRow.id) {
+          creatorWorkDirectoryRows = [workRow, ...creatorWorkDirectoryRows.filter(row => String(row.id) !== String(workRow.id))];
+          creatorWorkDirectoryLoaded = true;
+          creatorWorkDirectoryOffset = Math.max(creatorWorkDirectoryOffset, creatorWorkDirectoryRows.length);
+          if (creatorWorkDirectoryTotal) creatorWorkDirectoryTotal += 1;
+          renderCreatorWorkDirectory();
+        }
+        if (creator) {
+          const existingWorks = Array.isArray(creator.works) ? creator.works : [];
+          upsertSplitCreatorProfile({
+            ...creator,
+            work_count: Math.max(Number(creator.work_count) || 0, existingWorks.length) + 1,
+            active_work_count: (Number(creator.active_work_count) || 0) + 1,
+            relationship_status: "currently_working",
+            latest_work: workRow,
+            latest_active_work: workRow,
+            works: [workRow, ...existingWorks.filter(item => String(item.id) !== String(workRow.id))]
+          });
+        }
+        renderSplitCreatorDashboard();
+        renderCreatorProfilesList();
         field("createWorkForm").reset();
         setCreateWorkFormOpen(false);
         splitCreatorProfilesLoaded = false;
-        try { await fetchSplitCreatorProfiles(); } catch { /* Keep the saved work visible even if the profile refresh fails. */ }
-        renderSplitCreatorDashboard();
-        const directoryRefreshed = await loadCreatorWorkDirectory(true);
-        const workListed = work?.id && creatorWorkDirectoryRows.some(row => String(row.id) === String(work.id));
-        if (work?.id && !workListed) {
-          creatorWorkDirectoryRows.unshift({
-            ...work,
-            created_at: work.created_at || new Date().toISOString(),
-            work_status: work.work_status || "not_started",
-            creator: creatorProfile ? { id: creatorProfile.id, name: creatorProfile.name, instagram_username: creatorProfile.instagram_username, creator_team: creatorProfile.creator_team, assigned_team_member_name: creatorProfile.assigned_team_member_name } : null
-          });
-          renderCreatorWorkDirectory();
-        }
-        if (!directoryRefreshed) {
-          field("creatorWorkListStatus").textContent = "Work added and shown here. Restart the backend to load and refresh the complete work list.";
-        } else if (work?.id && !workListed) {
-          field("creatorWorkListStatus").textContent = "Work added and shown here. Refresh to confirm the saved work list.";
+        if (workRow.id) {
+          field("creatorWorkListStatus").textContent = "Work saved and added to the list.";
+          void loadCreatorWorkDirectory(true);
+          splitCreatorProfilesLoaded = false;
+          void fetchSplitCreatorProfiles().then(() => { renderSplitCreatorDashboard(); renderCreatorProfilesList(); }).catch(() => {});
         }
         if (work.legacy_influencer_id) {
-          try {
-            const legacy = await window.PremiumUX.apiJson(`/api/influencers/${encodeURIComponent(work.legacy_influencer_id)}`);
-            if (creatorDecisionAccepted(legacy.data)) openApproachDialog(legacy.data);
-            else field("creatorWorkListStatus").textContent = `Work added for ${legacy.data.name}. Open it from Work List to review the deal details.`;
-          } catch { /* The work has already been saved and added to the Work List. */ }
+          void window.PremiumUX.apiJson(`/api/influencers/${encodeURIComponent(work.legacy_influencer_id)}`)
+            .then(legacy => { if (creatorDecisionAccepted(legacy.data)) openApproachDialog(legacy.data); })
+            .catch(() => {});
         }
       } catch (error) { setError("createWorkError", error.message || "Could not create work."); }
       finally { button.disabled = false; }

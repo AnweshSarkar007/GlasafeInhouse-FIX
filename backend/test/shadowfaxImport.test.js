@@ -55,7 +55,16 @@ test("maps the supplied Shadowfax daily report columns", () => {
     "AWB Number": "SF2", "Client Order ID": "3", Status: "In Manifest",
     "Order Status": "In Transit", Subcategory: "Picked And In-transit", Catgory: "New Category"
   });
-  assert.equal(newCategory.status_is_mapped, false);
+  assert.equal(newCategory.status_is_mapped, true);
+
+  const ndr = mapShadowfaxShipment({
+    "AWB Number": "SF3", "Client Order ID": "4", Status: "Customer Not Contactable",
+    "Order Status": "Customer Not Contactable", Subcategory: "Attempted But Not Delivered",
+    Catgory: "At Destination Hub", "No of Attempts": "2"
+  });
+  assert.equal(ndr.no_of_attempts, 2);
+  assert.equal(ndr.final_status, "NDR 2");
+  assert.equal(ndr.status_is_mapped, true);
 });
 
 test("daily upserts retain separate AWBs and dedupe repeated AWBs by latest status time", () => {

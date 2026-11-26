@@ -1,5 +1,29 @@
 # Glasafe Ops Worklog
 
+## 2026-11-26 - Normalize Shadowfax delivery, NDR, and return statuses
+- What: Shadowfax resolution now prioritizes return states, emits numbered `NDR n` for delivery exceptions with positive attempt counts, resolves the observed raw statuses, and marks a combination mapped when its outcome is known. Added and ran a dry-run-first backfill to remap stored Shadowfax rows and refresh their master-order workflows.
+- Files: `backend/services/courierStatus.js`, `backend/services/shadowfaxImport.js`, `backend/scripts/remap-shadowfax-statuses.js`, `backend/test/courierStatus.test.js`, `backend/test/shadowfaxImport.test.js`, `CLAUDE.md`, `PROJECT_BRAIN.md`, `docs/WORKLOG.md`
+- Verification: Focused Shadowfax/courier tests passed (9 tests); `node --check`, `--help`, and the dry-run preview passed. Applied 124 source-row remaps; 73 master rows changed, journey logs completed, and report facts refreshed for 124 order IDs without errors. Read-only post-check found 1,545 mapped Shadowfax rows and zero rows with `status_is_mapped = false`: 22 NDR 1, 10 NDR 2, 27 RTO In Transit, and 12 RTO. A latest-row join found 17 Shadowfax order IDs without a matching `master_orders` row. App code is not deployed yet.
+- Commit(s): pending
+
+## 2026-11-06 - Keep Creator workspace saves visible without reload
+- What: Creator profile saves now update the in-memory Creator List and Dashboard immediately from the saved response. Work creation inserts the returned work into the Work List and updates the cached creator work summary before scheduling background refreshes. Approach, Negotiation, Execution, and Payment saves patch the linked work stage and refresh the Work List without clearing its current rows.
+- Files: `frontend/influencer-followup.html`, `PROJECT_BRAIN.md`, `docs/WORKLOG.md`
+- Verification: `git diff --check` passed. No tests, server, database, or external services were run.
+- Commit(s): pending
+
+## 2026-11-06 - Use the displayed Creator Quotation limit for quotation rounds
+- What: Quotation-round button enablement and acceptance now use the same limit shown in the main Negotiation form, with the Creator Quotation as fallback. The disabled Accept tooltip includes the actual limit, avoiding a stale or mismatched hidden round limit.
+- Files: `frontend/influencer-followup.html`, `docs/WORKLOG.md`
+- Verification: Frontend inline JavaScript syntax and `git diff --check` passed. No server or database changes were made.
+- Commit(s): pending
+
+## 2026-11-06 - Allow Instagram as an Approach contact channel
+- What: Production logs showed Approach saves for the dummy creator were rejected by the `influencers_approached_via_check` constraint because it allowed Whatsapp, Call, and Email but not Instagram. Added a repeatable schema update and applied it to GLASAFE Supabase to align the constraint with the existing form and API.
+- Files: `backend/sql/creator_approach_instagram_channel.sql`, `docs/WORKLOG.md`
+- Verification: Confirmed the live constraint includes Instagram and a read-only SQL predicate returns true. The failed update left the row unchanged; no app server was run.
+- Commit(s): pending
+
 ## 2026-11-06 - Attribute below-limit Negotiation acceptance to the team member
 - What: Work List substatus now identifies the employee who accepted a deal within the team limit instead of displaying the shared database `approved` flag as Founder approval. The negotiation API saves the accepting employee and timestamp to the existing work response attribution fields, with the assigned employee name as a fallback for older team-accepted records.
 - Files: `backend/server.js`, `backend/services/influencerCore.js`, `frontend/influencer-followup.html`, `docs/WORKLOG.md`

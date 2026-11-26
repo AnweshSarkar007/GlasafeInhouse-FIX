@@ -40,6 +40,7 @@ Internal order-operations dashboard for Glasafe, a D2C e-commerce brand (India; 
 | `backend/scripts/fetch-uniware-orders.js` | CLI/server entrypoint for incremental or single-order Uniware sync | `scripts/` is for runnable commands and wrappers |
 | `backend/scripts/uniware-backfill.js` | Operator-only bounded Uniware order backfill; requires a start date | `scripts/` is for runnable operational commands |
 | `backend/scripts/refresh-report-facts.js` | Month-wise live-DB backfill for `report_order_facts`, chunked to avoid timeout-prone full-table refreshes | `scripts/` is for runnable operational commands, and this one is intentionally operator-run |
+| `backend/scripts/remap-shadowfax-statuses.js` | Recomputes canonical Shadowfax statuses from saved raw fields; read-only by default, while `--apply` updates changed source rows and refreshes matching master orders | A mapping change does not rewrite already imported rows, so corrections require a deliberate operator action |
 | `backend/scripts/test-work-ui.js` | Safe jsdom harness that loads `work.html`, stubs `fetch`, and checks client-side workspace behavior without touching Supabase | It is a manual verification harness, not an application service and not part of the regular test runner |
 | `backend/scripts/test-chat-notify.js` | Safe jsdom harness that boots `chat.js` against a stubbed socket/Notification API and checks the focused-vs-unfocused notification split, cross-tab de-duplication, notification shape, in-page popup, permission affordances, the group-creation/GROUP-notification flow, and assigning a staged image as a task. Client-only - server-side room auto-join and broadcast fan-out are not covered here | It is a manual verification harness, not an application service and not part of the regular test runner |
 | `backend/scripts/test-founder-ui.js` | Safe jsdom harness that loads `founder-dashboard.html`, stubs dashboard responses, and checks cancellation-breakdown expansion, refresh preservation, and zero-safe values | It is a manual verification harness, not an application service and not part of the regular test runner |
@@ -122,6 +123,7 @@ From `backend/`:
 - `npm run sync` -> `node scripts/sync.js` (manual CSV/courier sync)
 - `node scripts/fetch-shopify.js --mode=custom --start=YYYY-MM-DD --end=YYYY-MM-DD --query-field=created_at` -> bounded historical Shopify order backfill using creation-date filters and the normal Shopify/master/report-facts path
 - `node scripts/refresh-report-facts.js [--from YYYY-MM] [--to YYYY-MM]` -> month-wise live-DB backfill for `report_order_facts` (deliberate operational script; chunks refresh RPC calls to stay under statement timeouts)
+- `node scripts/remap-shadowfax-statuses.js` -> read-only preview of stored Shadowfax status remaps; add `--apply` to update changed Shadowfax rows and refresh affected master orders, or `--apply --refresh-master` to retry master refresh after a prior partial run
 
 `.env` resolution: `backend/.env` if present, else repo-root `.env` (see `server.js` top).
 
@@ -129,6 +131,7 @@ From `backend/`:
 - `test-work-ui.js`, `test-chat-notify.js` - **safe**: jsdom-only, `fetch`/socket fully stubbed, no network/DB access.
 - `test-reports.js`, `test-workspace-save.js` - **hit the live Supabase DB** (insert synthetic rows, then clean up). Run only deliberately, never as a routine check.
 - `refresh-report-facts.js` - **hits the live Supabase DB** and can run for several minutes on a full backfill. Use only when explicitly backfilling `report_order_facts`.
+- `remap-shadowfax-statuses.js` - reads all stored Shadowfax rows by default; `--apply` writes changed `final_status` / `status_is_mapped` values and calls `update_master_orders` for affected orders. Preview first; `--refresh-master` retries after a prior partial master refresh.
 
 ## Deployment (Render)
 
