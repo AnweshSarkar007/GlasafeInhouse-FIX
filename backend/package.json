@@ -4,16 +4,25 @@
   "description": "",
   "main": "server.js",
   "type": "commonjs",
+  "engines": {
+    "node": ">=20.19.0"
+  },
   "scripts": {
     "start": "node server.js",
     "sync": "node scripts/sync.js",
-    "test": "node --test test/*.test.js"
+    "test": "node --test test/*.test.js",
+    "test:browser": "playwright test",
+    "founder:typecheck": "tsc -p founder-ui/tsconfig.json --noEmit",
+    "founder:build": "vite build --config founder-ui/vite.config.mts",
+    "founder:watch": "vite build --watch --config founder-ui/vite.config.mts",
+    "founder:test": "vitest run --config founder-ui/vitest.config.mts"
   },
   "keywords": [],
   "author": "",
   "license": "ISC",
   "dependencies": {
     "@supabase/supabase-js": "^2.107.0",
+    "@tanstack/react-query": "^5.90.5",
     "axios": "^1.20.0",
     "bcryptjs": "^3.0.3",
     "cookie": "^0.7.2",
@@ -24,10 +33,22 @@
     "express": "^5.2.1",
     "jsonwebtoken": "^9.0.3",
     "multer": "^2.4.0",
+    "react": "^19.1.1",
+    "react-dom": "^19.1.1",
     "socket.io": "^4.8.0"
   },
   "devDependencies": {
+    "@playwright/test": "^1.65.1",
+    "@testing-library/jest-dom": "^6.9.1",
+    "@testing-library/react": "^16.3.0",
+    "@types/node": "^24.7.2",
+    "@types/react": "^19.1.16",
+    "@types/react-dom": "^19.1.9",
+    "@vitejs/plugin-react": "^5.0.4",
     "jsdom": "^29.1.1",
-    "lefthook": "^2.2.2"
+    "lefthook": "^2.2.2",
+    "typescript": "^5.9.3",
+    "vite": "^7.1.10",
+    "vitest": "^3.2.4"
   }
 }

@@ -1,6 +1,6 @@
 const test = require("node:test");
 const assert = require("node:assert/strict");
-const { normalizeProfile, normalizeFollowup, normalizeApproach, normalizeApproachCommunicationFiles, normalizeCreatorWorkflowNegotiation, normalizeCreatorExecution, normalizePaymentAdRights, normalizeAcceptedDetails, createCreator, createCreatorProfile, createCreatorWork, listCreators, getCreatorHistory, updateCreatorApproach, updateCreatorWorkflowNegotiation, confirmCreatorWorkflowNegotiation, updateCreatorPayment, updateFollowupFounderPrice, deleteFollowup, decideCreatorWork, respondToCreatorWorkOffer } = require("../services/influencerCore");
+const { normalizeProfile, normalizeFollowup, normalizeApproach, normalizeApproachCommunicationFiles, normalizeCreatorWorkflowNegotiation, normalizeCreatorExecution, normalizePaymentAdRights, normalizeAcceptedDetails, createCreator, createCreatorProfile, createCreatorWork, listCreators, getCreatorHistory, listCreatorProfileFollowups, updateCreatorApproach, updateCreatorWorkflowNegotiation, confirmCreatorWorkflowNegotiation, updateCreatorPayment, updateFollowupFounderPrice, deleteFollowup, decideCreatorWork, respondToCreatorWorkOffer } = require("../services/influencerCore");
 
 test("profile inputs are normalized to the two-table schema without accepting client-owned columns", () => {
   const profile = normalizeProfile({
@@ -101,6 +101,38 @@ test("follow-up inputs preserve exact price and timezone-aware timestamps", () =
   assert.equal("influencer_id" in followup, false);
 });
 
+test("profile follow-up history merges new profile rows with linked legacy campaign rows without duplicates", async () => {
+  const profileId = "00000000-0000-4000-8000-000000000030";
+  const legacyId = "00000000-0000-4000-8000-000000000031";
+  const profileRow = { id: "00000000-0000-4000-8000-000000000032", creator_profile_id: profileId, influencer_id: legacyId, topic_discussed: "Profile call", quoted_price: "9000.00", created_at: "2026-11-12T10:00:00.000Z" };
+  const legacyRow = { id: "00000000-0000-4000-8000-000000000033", influencer_id: legacyId, topic_discussed: "Older campaign call", quoted_price: "8000.00", created_at: "2026-11-10T10:00:00.000Z" };
+  const responses = {
+    influencer_followups: { profile: [profileRow], legacy: [profileRow, legacyRow] },
+    creator_works: [{ legacy_influencer_id: legacyId }]
+  };
+  const db = {
+    from(table) {
+      const state = { table, mode: null };
+      return {
+        select() { return this; },
+        eq(column, value) { state.mode = table === "creator_works" ? "works" : column === "creator_profile_id" ? "profile" : state.mode; return this; },
+        in() { state.mode = "legacy"; return this; },
+        then(resolve, reject) {
+          const data = table === "creator_works"
+            ? responses.creator_works
+            : responses.influencer_followups[state.mode] || [];
+          return Promise.resolve({ data, error: null }).then(resolve, reject);
+        }
+      };
+    }
+  };
+  const result = await listCreatorProfileFollowups(db, profileId, { offset: 0, limit: 50 });
+  assert.equal(result.total, 2);
+  assert.deepEqual(result.data.map(row => row.id), [profileRow.id, legacyRow.id]);
+  assert.equal(result.data[0].quoted_price, "9000.00");
+  assert.equal(result.data[1].quoted_price, "8000.00");
+});
+
 test("Approach data is normalized and saved with server-calculated quote totals", async () => {
   const creatorId = "00000000-0000-4000-8000-000000000001";
   let updatePayload;
@@ -169,20 +201,20 @@ test("Approach communication file metadata requires a bounded list with safe sca
 test("creator workflow Negotiation is validated against the saved First Quote and persisted", async () => {
   const creatorId = "00000000-0000-4000-8000-000000000001";
   const accepted = normalizeCreatorWorkflowNegotiation({
-    negotiated_rate: "5000",
+    negotiated_rate: "30000",
     negotiation_decision: "awaiting_founder_confirmation",
     negotiation_next_action: "founder_confirmation",
     negotiation_rounds: [
-      { quotation_number: 2, price: "5000", status: "renegotiate" },
-      { quotation_number: 3, price: "3000", status: "accepted" }
+      { quotation_number: 2, price: "50000", status: "renegotiate" },
+      { quotation_number: 3, price: "30000", status: "accepted" }
     ],
     accepted_quotation_number: 3,
-    accepted_quotation_price: "3000",
+    accepted_quotation_price: "30000",
     negotiation_completed: false,
     payment_available: false
-  }, "10000");
-  assert.equal(accepted.negotiated_rate, "5000");
-  assert.equal(accepted.accepted_quotation_price, "3000");
+  }, "100000");
+  assert.equal(accepted.negotiated_rate, "30000");
+  assert.equal(accepted.accepted_quotation_price, "30000");
   assert.equal(accepted.negotiation_rounds[1].status, "accepted");
   assert.throws(() => normalizeCreatorWorkflowNegotiation({
     negotiated_rate: "5000",
@@ -193,7 +225,7 @@ test("creator workflow Negotiation is validated against the saved First Quote an
     accepted_quotation_price: "3000.01",
     negotiation_completed: false,
     payment_available: false
-  }, "10000"), /Highest Closing Rate/);
+  }, "10000"), /Our Quotation Limit/);
 
   let updatePayload;
   let operation = "read";
@@ -209,26 +241,26 @@ test("creator workflow Negotiation is validated against the saved First Quote an
         eq() { return this; }, is() { return this; },
         async maybeSingle() {
           return operation === "read"
-            ? { data: { id: creatorId, quotation: "10000" }, error: null }
+            ? { data: { id: creatorId, quotation: "100000" }, error: null }
             : { data: { id: creatorId, ...updatePayload }, error: null };
         }
       };
     }
   };
   const saved = await updateCreatorWorkflowNegotiation(db, creatorId, {
-    negotiated_rate: "2500",
+    negotiated_rate: "30000",
     negotiation_decision: "awaiting_founder_confirmation",
     negotiation_next_action: "founder_confirmation",
     negotiation_rounds: [],
     accepted_quotation_number: 1,
-    accepted_quotation_price: "2500",
+    accepted_quotation_price: "30000",
     negotiation_completed: false,
     payment_available: false
   });
   assert.equal(updatePayload.negotiation_decision, "awaiting_founder_confirmation");
   assert.equal(updatePayload.accepted_quotation_number, 1);
   assert.equal(updatePayload.negotiation_completed, false);
-  assert.equal(saved.negotiated_rate, "2500");
+  assert.equal(saved.negotiated_rate, "30000");
 });
 
 test("Founder confirmation unlocks Execution only for a valid pending quotation", async () => {
@@ -246,14 +278,14 @@ test("Founder confirmation unlocks Execution only for a valid pending quotation"
           if (operation === "update") return { data: { id: creatorId, ...updatePayload }, error: null };
           return { data: {
             id: creatorId,
-            quotation: "10000.00",
+            quotation: "100000.00",
             negotiation_decision: "awaiting_founder_confirmation",
             negotiation_rounds: [
-              { quotation_number: 2, price: "5000.00", status: "renegotiate" },
-              { quotation_number: 3, price: "3000.00", status: "accepted" }
+              { quotation_number: 2, price: "50000.00", status: "renegotiate" },
+              { quotation_number: 3, price: "30000.00", status: "accepted" }
             ],
             accepted_quotation_number: 3,
-            accepted_quotation_price: "3000.00"
+            accepted_quotation_price: "30000.00"
           }, error: null };
         }
       };
@@ -554,7 +586,7 @@ test("creating a saved creator then creating work uses separate profile storage 
   const work = await createCreatorWork(db, profile.id, { title: "Diwali Campaign", brief: "One short-form video" });
   assert.equal(insertedProfile.name, "Zara Creator");
   assert.equal(profile.relationship_status, "not_worked_yet");
-  assert.deepEqual(rpcCall, { name: "create_creator_work", params: { p_creator_profile_id: profileId, p_title: "Diwali Campaign", p_brief: "One short-form video" } });
+  assert.deepEqual(rpcCall, { name: "create_creator_work", params: { p_creator_profile_id: profileId, p_title: "Diwali Campaign", p_brief: "One short-form video", p_created_by: null } });
   assert.equal(work.id, workId);
 });
 

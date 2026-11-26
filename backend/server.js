@@ -79,6 +79,8 @@ const {
 const app = express();
 const PORT = process.env.PORT || 5000;
 const FRONTEND_DIR = path.join(__dirname, "..", "frontend");
+const FOUNDER_BUILD_DIR = path.join(__dirname, "dist", "founder");
+const FOUNDER_BUILD_ENTRY = path.join(FOUNDER_BUILD_DIR, "index.html");
 const DEV_FRONTEND_ORIGINS = new Set([
   "http://localhost:3000",
   "http://localhost:5500",
@@ -259,6 +261,25 @@ function sendFrontendFile(fileName) {
   };
 }
 
+function founderDashboardUiMode(req) {
+  const configured = String(process.env.FOUNDER_DASHBOARD_UI || "legacy").trim().toLowerCase();
+  const requested = String(req.query?.ui || "").trim().toLowerCase();
+  if (requested === "legacy") return "legacy";
+  if (requested === "react" && (configured === "preview" || configured === "react")) return "react";
+  return configured === "react" ? "react" : "legacy";
+}
+
+function sendFounderDashboard(req, res) {
+  if (founderDashboardUiMode(req) !== "react") return sendFrontendFile("founder-dashboard.html")(req, res);
+  if (!fs.existsSync(FOUNDER_BUILD_ENTRY)) {
+    return res.status(503).type("text").send("Founder Dashboard React build is unavailable. Set FOUNDER_DASHBOARD_UI=legacy to use the legacy dashboard.");
+  }
+  res.setHeader("Cache-Control", "no-store, no-cache, must-revalidate, proxy-revalidate");
+  res.setHeader("Pragma", "no-cache");
+  res.setHeader("Expires", "0");
+  return res.sendFile(FOUNDER_BUILD_ENTRY);
+}
+
 app.get("/api/chat/directory", requireAuth, async (req, res) => {
   try {
     const directory = await chatCore.getDirectory(req.user.id);
@@ -371,6 +392,13 @@ app.patch("/api/creator-works/:id/assignment", requireAuth, requireInstagramCrea
   try {
     const data = await influencerCore.reassignCreatorWork(supabase, req.params.id, req.body, req.user?.id);
     res.json({ success: true, data });
+  } catch (error) { creatorApiError(res, error); }
+});
+
+app.get("/api/creator-works/:id/history", requireAuth, requireInstagramCreatorViewOrFounderAccess, async (req, res) => {
+  try {
+    const history = await influencerCore.getCreatorWorkHistory(supabase, req.params.id);
+    res.json({ success: true, data: history });
   } catch (error) { creatorApiError(res, error); }
 });
 
@@ -1303,7 +1331,7 @@ app.get("/report.html", requirePageAuth, sendFrontendFile("report.html"));
 
 app.get("/influencer-followup.html", requirePageAuth, requirePagePermission("instagramCreatorPageAccess"), sendFrontendFile("influencer-followup.html"));
 
-app.get("/founder-dashboard.html", requirePageAuth, requirePageFounderDashboardAccess, sendFrontendFile("founder-dashboard.html"));
+app.get("/founder-dashboard.html", requirePageAuth, requirePageFounderDashboardAccess, sendFounderDashboard);
 
 app.get("/users.html", requirePageAuth, sendFrontendFile("users.html"));
 
@@ -1334,11 +1362,18 @@ app.use((req, res, next) => {
       if (permission && !hasPagePermission(req.user, permission)) {
         return res.redirect(firstAvailablePageFor(req.user));
       }
+      if (normalizedPagePath === "/founder-dashboard.html") return sendFounderDashboard(req, res);
       return next();
     });
   }
   return next();
 });
+app.use("/founder-ui/assets", express.static(path.join(FOUNDER_BUILD_DIR, "assets"), {
+  index: false,
+  etag: false,
+  maxAge: 0,
+  setHeaders(res) { res.setHeader("Cache-Control", "no-cache"); }
+}));
 app.use(express.static(FRONTEND_DIR, {
   index: false,
   etag: false,
@@ -6761,11 +6796,6 @@ app.post("/api/incentive-engine/settings", requireAuth, requireFounderDashboardA
     const payloads = monthKeys.map(monthKey => ({ ...basePayload, period_month: `${monthKey}-01` }));
     const { data, error } = await supabase.from("incentive_engine_settings").upsert(payloads, { onConflict: "period_month" }).select("*");
     if (error) throw error;
-
-    const changes = [];
-    if (String(masterRow.ops_remarks || "") !== remark) changes.push({ field: "ops_remarks", oldValue: masterRow.ops_remarks, newValue: remark || null });
-    if (String(masterRow.ops_notes || "") !== notes) changes.push({ field: "ops_notes", oldValue: masterRow.ops_notes, newValue: notes || null });
-    if (changes.length) await insertCodOrderLogs({ orderId, actionId: crypto.randomUUID(), agentName: req.user?.employeeName || "", agentUserId: req.user?.id || null, agentRole: req.user?.userRole || null, queueType: "OPS", statusAtAction: masterRow.current_status || masterRow.shopify_status, awbAtAction: masterRow.awb, changes, actionSection: "OPS" });
     res.status(201).json({ success: true, months: monthKeys, settings: normalizeIncentiveSettings(data?.[0]) });
   } catch (err) {
     res.status(err.statusCode || 500).json({ success: false, error: err.message });
@@ -7790,5 +7820,6 @@ if (require.main === module) {
   });
 }
 
+app.founderDashboardUiMode = founderDashboardUiMode;
 module.exports = app;
 
