@@ -181,6 +181,17 @@ test("Approach data is normalized and saved with server-calculated quote totals"
   assert.equal(saved.id, creatorId);
 });
 
+test("Approach concept and link fields may be omitted", () => {
+  const approach = normalizeApproach({
+    approach_date: "2026-10-28",
+    approached_via: "whatsapp",
+    quote: { videos: [{ video_cost: "15000" }], ad_rights: [] }
+  });
+  assert.equal(approach.approach_concept_idea, null);
+  assert.equal(approach.approach_concept_link, null);
+  assert.equal(approach.approach_script_link, null);
+});
+
 test("Approach communication file metadata requires a bounded list with safe scalar values", () => {
   assert.deepEqual(normalizeApproachCommunicationFiles([{
     id: "communication-1",

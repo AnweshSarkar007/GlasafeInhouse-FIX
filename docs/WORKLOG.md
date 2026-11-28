@@ -1,5 +1,85 @@
 # Glasafe Ops Worklog
 
+## 2026-11-28 - Show Execution Link in AD Rights approval queue
+- What: Replaced the Instagram column with an Execution link column in the Founder AD Rights queue. The API returns influencers.execution_link; the dashboard renders valid HTTP(S) URLs as safe links and shows a placeholder when missing.
+- Files: backend/services/influencerCore.js, frontend/influencer-followup.html, CLAUDE.md, docs/WORKLOG.md
+- Verification: Backend syntax, inline script syntax, and diff checks passed.
+- Commit(s): pending in working tree
+
+## 2026-11-28 - Preserve AD Rights locks when enabling Payment form
+- What: Fixed the permission-toggle helper that cleared disabled on every input after row rendering. It now preserves pending, approved, and saved-invoice locks while enabling editable fields elsewhere.
+- Files: frontend/influencer-followup.html, docs/WORKLOG.md
+- Verification: Inline script syntax and diff checks passed.
+- Commit(s): pending in working tree
+
+## 2026-11-28 - Lock AD Rights rates while Founder review is pending
+- What: Submitting an AD Rights approval request now locks rate and months while pending. The server rejects edits or removal of pending rows. Saved-invoice rows remain immutable.
+- Files: frontend/influencer-followup.html, backend/services/influencerCore.js, CLAUDE.md, docs/WORKLOG.md
+- Verification: Backend syntax, inline script syntax, and diff checks passed.
+- Commit(s): pending in working tree
+
+## 2026-11-28 - Lock AD Rights rows with existing invoices
+- What: The 5000 rate and 1 month row had invoice metadata but no approval record because the new column does not backfill existing rows. Saved-invoice rows now restore and lock rate/months, cannot be removed, and require Founder approval for replacement uploads; the backend enforces the same values.
+- Files: frontend/influencer-followup.html, backend/services/influencerCore.js, CLAUDE.md, docs/WORKLOG.md
+- Verification: Backend syntax, inline script syntax, and diff checks passed.
+- Commit(s): pending in working tree
+
+## 2026-11-28 - Diagnose Founder AD Rights queue failure
+- What: A read-only Supabase check confirmed the queue error was caused by the missing influencers.payment_ad_rights_approval column (42703). The additive migration was prepared locally; it was later applied manually by the user.
+- Files: docs/WORKLOG.md
+- Verification: Read-only Supabase REST schema query; no database writes.
+- Commit(s): pending in working tree
+
+## 2026-11-28 - Restore local portal login connectivity
+- What: The local Node server lacked outbound network access, causing Supabase login fetches to fail with EACCES. Restarted the app with network access on port 5001; an invalid-account diagnostic reached Supabase and returned 401.
+- Files: docs/WORKLOG.md
+- Verification: GET /health and read-only diagnostic POST /api/login.
+- Commit(s): pending in working tree
+
+## 2026-11-28 - Match approvals to legacy AD Rights rows
+- What: Founder approvals now associate with a saved AD Rights row by its unique rate/month pair if a legacy row ID differs from the approval ID. Server validation covers the same association.
+- Files: frontend/influencer-followup.html, backend/services/influencerCore.js, docs/WORKLOG.md
+- Verification: Backend syntax, inline script syntax, and diff checks passed.
+- Commit(s): pending in working tree
+
+## 2026-11-28 - Refine AD Rights approval row layout
+- What: Separated amount, approval, invoice, and removal areas so approval controls do not crowd the total. Added creator ID guidance and clarified retained invoice status.
+- Files: frontend/influencer-followup.html, docs/WORKLOG.md
+- Verification: Inline script syntax and diff checks passed.
+- Commit(s): pending in working tree
+
+## 2026-11-28 - Add per-row Founder approval for AD Rights invoices
+- What: Added per-row approval requests, a Founder review queue, invoice gating, server validation of approved values, and an additive manual Supabase migration.
+- Files: backend/services/influencerCore.js, backend/server.js, backend/sql/creator_ad_rights_approval.sql, frontend/influencer-followup.html, CLAUDE.md, docs/WORKLOG.md
+- Verification: Backend syntax, inline script syntax, and diff checks passed. SQL was not applied by the agent.
+- Commit(s): pending in working tree
+
+## 2026-11-28 - Sort Creator List alphabetically
+- What: Creator profiles are sorted by displayed name ascending after filtering and before pagination, with a stable ID tie-break.
+- Files: frontend/influencer-followup.html, docs/WORKLOG.md
+- Verification: Not run.
+- Commit(s): pending in working tree
+
+## 2026-11-28 - Fix Creator List pagination and name search
+- What: Creator list pagination uses deterministic ordering, and search waits for all profile pages before filtering. Added regression coverage for a name beyond the first page.
+- Files: backend/services/influencerCore.js, frontend/influencer-followup.html, backend/test/influencerFrontend.test.js, docs/WORKLOG.md
+- Verification: Earlier focused tests passed: 63 passed, 6 skipped; syntax and diff checks passed.
+- Commit(s): pending in working tree
+
+## 2026-11-28 - Diagnose intermittent Creator List visibility
+- What: Traced visibility to partial/background pagination or stale page data, with non-deterministic ordering as a secondary risk.
+- Files: frontend/influencer-followup.html, backend/services/influencerCore.js, backend/sql/creator_profiles_and_works.sql, docs/WORKLOG.md
+- Verification: Read-only source inspection; no live database query or deployment.
+- Commit(s): pending in working tree
+
+## 2026-11-28 - Make Approach concept fields optional
+- What: Made Concept of Idea, Concept Link, and Script Link optional while retaining validation for supplied values.
+- Files: frontend/influencer-followup.html, backend/services/influencerCore.js, backend/test/influencerCore.test.js, docs/WORKLOG.md
+- Verification: Earlier focused tests passed: 28 core tests and 62 frontend tests; syntax checks passed.
+- Commit(s): pending in working tree
+
+# Glasafe Ops Worklog
+
 ## 2026-11-26 - Normalize Shadowfax delivery, NDR, and return statuses
 - What: Shadowfax resolution now prioritizes return states, emits numbered `NDR n` for delivery exceptions with positive attempt counts, resolves the observed raw statuses, and marks a combination mapped when its outcome is known. Added and ran a dry-run-first backfill to remap stored Shadowfax rows and refresh their master-order workflows.
 - Files: `backend/services/courierStatus.js`, `backend/services/shadowfaxImport.js`, `backend/scripts/remap-shadowfax-statuses.js`, `backend/test/courierStatus.test.js`, `backend/test/shadowfaxImport.test.js`, `CLAUDE.md`, `PROJECT_BRAIN.md`, `docs/WORKLOG.md`

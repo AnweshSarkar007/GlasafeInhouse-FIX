@@ -278,6 +278,27 @@ test("Creator List opens by default on the direct creator workspace URL and rema
   } finally { close(); }
 });
 
+test("Creator List searches the complete profile directory by creator name", async () => {
+  const profiles = Array.from({ length: 20 }, (_, index) => ({
+    id: `profile-${index}`,
+    name: index === 19 ? "Shwetha Rao" : `Creator ${index}`,
+    instagram_username: index === 19 ? "shwetharao" : `creator_${index}`,
+    creator_team: "SOCIAL"
+  }));
+  const { window, close } = await openPage({ creatorListInitiallyOpen: true, splitProfiles: profiles });
+  try {
+    const doc = window.document;
+    const search = doc.getElementById("creatorProfilesSearch");
+    search.value = "Shwetha";
+    search.dispatchEvent(new window.Event("input", { bubbles: true }));
+    for (let attempt = 0; attempt < 30 && !doc.getElementById("creatorProfilesListBody").textContent.includes("Shwetha Rao"); attempt++) {
+      await new Promise(resolve => setImmediate(resolve));
+    }
+    assert.match(doc.getElementById("creatorProfilesListBody").textContent, /Shwetha Rao/);
+    assert.match(doc.getElementById("creatorProfilesListStatus").textContent, /1-1 of 1 creators/);
+  } finally { close(); }
+});
+
 test("work history cards use each work's execution date", async () => {
   const profile = {
     id: "profile-anubhav",

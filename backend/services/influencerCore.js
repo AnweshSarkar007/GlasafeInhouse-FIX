@@ -179,8 +179,9 @@ function httpUrl(value, name, required = true) {
   return raw;
 }
 
-function limitedWords(value, name, maxWords, maxCharacters) {
-  const clean = text(value, name, maxCharacters, true);
+function limitedWords(value, name, maxWords, maxCharacters, required = true) {
+  const clean = text(value, name, maxCharacters, required);
+  if (!clean) return null;
   if (clean.split(/\s+/).filter(Boolean).length > maxWords) {
     throw new CreatorError(`${name} must be ${maxWords} words or fewer`);
   }
@@ -298,9 +299,9 @@ function normalizeApproachQuote(value) {
 
 function normalizeApproach(value) {
   const input = objectInput(value, "Approach");
-  const conceptIdea = limitedWords(input.concept_idea, "Concept of Idea", 100, 1000);
-  const conceptLink = httpUrl(input.concept_link, "Concept Link");
-  const scriptLink = httpUrl(input.script_link, "Script Link");
+  const conceptIdea = limitedWords(input.concept_idea, "Concept of Idea", 100, 1000, false);
+  const conceptLink = httpUrl(input.concept_link, "Concept Link", false);
+  const scriptLink = httpUrl(input.script_link, "Script Link", false);
   const approach = {
     approach_concept_idea: conceptIdea,
     approach_concept_link: conceptLink,
@@ -629,13 +630,15 @@ async function updateCreatorProfile(db, id, body) {
 async function listCreatorProfiles(db, query = {}) {
   const { offset, limit } = pageOptions(query);
   const result = checkDb(await db.from("creator_profiles").select(CREATOR_PROFILE_COLUMNS, { count: "exact" })
-    .order("created_at", { ascending: false }).range(offset, offset + limit - 1), "listProfiles");
+    .order("created_at", { ascending: false })
+    .order("id", { ascending: false })
+    .range(offset, offset + limit - 1), "listProfiles");
   const profiles = result.data || [];
   const ids = profiles.map(profile => profile.id);
   if (query.summary === "1" || query.summary === "true") {
     const summaryWorks = ids.length
       ? checkDb(await db.from("creator_works").select("id, creator_profile_id, title, work_status, founder_decision, founder_decision_type, founder_offer_price, team_response_status, team_counter_price, work_data, created_at")
-        .in("creator_profile_id", ids).order("created_at", { ascending: false }), "listProfiles")
+        .in("creator_profile_id", ids).order("created_at", { ascending: false }).order("id", { ascending: false }), "listProfiles")
       : { data: [] };
     const worksByProfile = new Map();
     for (const work of summaryWorks.data || []) {
@@ -1630,10 +1633,42 @@ function prepareAdRightsInvoices(value, current, uploads = {}) {
   }
   const entries = paymentJson(value.ad_rights_entries, "AD Rights entries");
   if (!Array.isArray(entries) || entries.length > 50) throw new CreatorError("AD Rights entries must contain 50 records or fewer");
+  const lockedApprovalEntries = (current.payment_ad_rights_approval || []).filter(entry => entry.status === "approved" || entry.status === "pending");
   const existing = current.payment_ad_rights_invoices;
   if (existing != null && !Array.isArray(existing)) throw new CreatorError("Invalid saved AD Rights metadata", 409);
-  const oldRows = new Map((existing || []).map(row => [row.entry_id?.toLowerCase(), row]));
   const legacy = (current.payment_ad_rights || "").split(";").filter(Boolean);
+  for (const lockedApproval of lockedApprovalEntries) {
+    let submitted = entries.find(entry => entry.entry_id?.toLowerCase() === lockedApproval.entry_id?.toLowerCase());
+    if (!submitted) {
+      const sameApprovedValue = item => moneyCents(item.rate, "AD Rights rate") === moneyCents(lockedApproval.rate, "AD Rights rate") && String(item.months) === String(lockedApproval.months);
+      const approvalCount = lockedApprovalEntries.filter(sameApprovedValue).length;
+      if (approvalCount === 1 && Array.isArray(existing) && existing.length) {
+        const matchingSaved = existing.filter(sameApprovedValue);
+        if (matchingSaved.length === 1) submitted = entries.find(entry => entry.entry_id?.toLowerCase() === matchingSaved[0].entry_id?.toLowerCase());
+      } else if (approvalCount === 1 && (!Array.isArray(existing) || existing.length === 0)) {
+        const matchingLegacy = legacy.map((item, index) => ({ item, index, match: /^(\d+(?:\.\d{1,2})?)\*(\d+)=/.exec(item) })).filter(row => row.match &&
+          moneyCents(row.match[1], "AD Rights rate") === moneyCents(lockedApproval.rate, "AD Rights rate") && row.match[2] === String(lockedApproval.months));
+        if (matchingLegacy.length === 1) submitted = entries.find(entry => entry.legacy_index === matchingLegacy[0].index);
+      }
+    }
+    if (!submitted || moneyCents(submitted.rate, "AD Rights rate") !== moneyCents(lockedApproval.rate, "AD Rights rate") || String(submitted.months) !== String(lockedApproval.months)) {
+      throw new CreatorError(lockedApproval.status === "pending"
+        ? "AD Rights values cannot be changed while awaiting Founder approval"
+        : "Founder-approved AD Rights rows cannot be removed or changed", 409);
+    }
+  }
+  for (const savedInvoice of (existing || []).filter(entry => entry.invoice_path)) {
+    let submitted = entries.find(entry => entry.entry_id?.toLowerCase() === savedInvoice.entry_id?.toLowerCase());
+    if (!submitted) {
+      const matchingSaved = (existing || []).filter(entry => moneyCents(entry.rate, "AD Rights rate") === moneyCents(savedInvoice.rate, "AD Rights rate") && String(entry.months) === String(savedInvoice.months));
+      const matchingSubmitted = entries.filter(entry => moneyCents(entry.rate, "AD Rights rate") === moneyCents(savedInvoice.rate, "AD Rights rate") && String(entry.months) === String(savedInvoice.months));
+      if (matchingSaved.length === 1 && matchingSubmitted.length === 1) submitted = matchingSubmitted[0];
+    }
+    if (!submitted || moneyCents(submitted.rate, "AD Rights rate") !== moneyCents(savedInvoice.rate, "AD Rights rate") || String(submitted.months) !== String(savedInvoice.months)) {
+      throw new CreatorError("AD Rights rows with saved invoices cannot be removed or changed", 409);
+    }
+  }
+  const oldRows = new Map((existing || []).map(row => [row.entry_id?.toLowerCase(), row]));
   const usedIds = new Set();
   const usedIndices = new Set();
   const invoices = entries.map(row => {
@@ -1642,6 +1677,10 @@ function prepareAdRightsInvoices(value, current, uploads = {}) {
     if (usedIds.has(id)) throw new CreatorError("Duplicate AD Rights entry_id");
     usedIds.add(id);
     const retained = oldRows.get(id);
+    const approval = (current.payment_ad_rights_approval || []).find(entry => entry.entry_id?.toLowerCase() === id);
+    if (approval?.status === "approved" && (moneyCents(approval.rate, "AD Rights rate") !== moneyCents(row.rate, "AD Rights rate") || String(approval.months) !== String(row.months))) {
+      throw new CreatorError("Founder-approved AD Rights values cannot be changed", 409);
+    }
     let verifiedLegacy = false;
     if (Object.hasOwn(row, "legacy_index")) {
       const index = row.legacy_index;
@@ -1655,7 +1694,8 @@ function prepareAdRightsInvoices(value, current, uploads = {}) {
     const invoice = uploads[id] || (retained?.invoice_path ? {
       path: retained.invoice_path, file_name: retained.file_name, content_type: retained.content_type
     } : null);
-    if (!invoice && !retained && !verifiedLegacy) throw new CreatorError("An invoice is required for each new AD Rights row");
+    if ((!invoice && !retained && !verifiedLegacy) && (uploads[id] || approval?.status === "approved")) throw new CreatorError("An invoice is required for each approved AD Rights row");
+    if (uploads[id] && approval?.status !== "approved") throw new CreatorError("Founder approval is required before uploading an AD Rights invoice", 409);
     return {
       entry_id: id,
       rate: formatMoneyString(moneyCents(row.rate, "AD Rights rate")),
@@ -1729,6 +1769,57 @@ async function getCreatorAdRightsInvoice(db, id, entryId) {
   const invoice = result.data.payment_ad_rights_invoices?.find(row => row.entry_id?.toLowerCase() === entryId.toLowerCase());
   if (!invoice?.invoice_path) throw new CreatorError("AD Rights invoice not found", 404);
   return { ...invoice, path: invoice.invoice_path };
+}
+
+async function requestAdRightsApproval(db, id, value, actorId) {
+  const creatorIdValue = creatorId(id);
+  const input = objectInput(value, "AD Rights approval request");
+  if (typeof input.entry_id !== "string" || !UUID.test(input.entry_id)) throw new CreatorError("Invalid AD Rights row");
+  const rate = exactDecimal(input.rate, "AD Rights rate", 10, 9999999999.99);
+  const months = exactInteger(input.months, "Number of Months");
+  if (rate === null || months === null || BigInt(months) < 1n) throw new CreatorError("Enter a valid rate and number of months");
+  const current = checkDb(await db.from("influencers").select("id, payment_ad_rights_approval").eq("id", creatorIdValue).maybeSingle(), "payment");
+  if (!current.data) throw new CreatorError("Creator not found", 404);
+  const entries = Array.isArray(current.data.payment_ad_rights_approval) ? current.data.payment_ad_rights_approval : [];
+  const entryId = input.entry_id.toLowerCase();
+  const prior = entries.find(item => item.entry_id?.toLowerCase() === entryId);
+  if (prior?.status === "approved") throw new CreatorError("Founder-approved AD Rights values are locked", 409);
+  if (prior?.status === "pending") throw new CreatorError("This AD Rights row is already awaiting Founder approval", 409);
+  const rateCents = moneyCents(rate, "AD Rights rate");
+  const approval = { entry_id: entryId, rate: formatMoneyString(rateCents), months, total: formatMoneyString(rateCents * BigInt(months)), status: "pending", requested_at: new Date().toISOString(), requested_by: actorId || null, decided_at: null, decided_by: null };
+  const next = [...entries.filter(item => item.entry_id?.toLowerCase() !== entryId), approval];
+  let update = db.from("influencers").update({ payment_ad_rights_approval: next }).eq("id", creatorIdValue);
+  update = entries.length ? update.eq("payment_ad_rights_approval", JSON.stringify(entries)) : update.eq("payment_ad_rights_approval", "[]");
+  const saved = checkDb(await update
+    .select("id, payment_ad_rights_approval").maybeSingle(), "payment");
+  if (!saved.data) throw new CreatorError("Could not save AD Rights approval request", 500);
+  return saved.data;
+}
+
+async function listAdRightsApprovals(db) {
+  const result = checkDb(await db.from("influencers").select("id, name, execution_link, payment_ad_rights_approval")
+    .not("payment_ad_rights_approval", "is", null).order("created_at", { ascending: false }), "payment");
+  return (result.data || []).flatMap(creator => (creator.payment_ad_rights_approval || [])
+    .filter(entry => entry.status === "pending").map(entry => ({ ...entry, creator_id: creator.id, creator_name: creator.name, execution_link: creator.execution_link || null })));
+}
+
+async function decideAdRightsApproval(db, id, value, actorId) {
+  const creatorIdValue = creatorId(id);
+  const input = objectInput(value, "AD Rights decision");
+  if (!UUID.test(String(input.entry_id || "")) || !["approve", "reject"].includes(input.action)) throw new CreatorError("Invalid AD Rights decision");
+  const current = checkDb(await db.from("influencers").select("id, payment_ad_rights_approval").eq("id", creatorIdValue).maybeSingle(), "payment");
+  if (!current.data) throw new CreatorError("Creator not found", 404);
+  const entries = Array.isArray(current.data.payment_ad_rights_approval) ? current.data.payment_ad_rights_approval : [];
+  const entryId = input.entry_id.toLowerCase();
+  const prior = entries.find(entry => entry.entry_id?.toLowerCase() === entryId);
+  if (!prior || prior.status !== "pending") throw new CreatorError("This AD Rights request is no longer pending", 409);
+  const next = entries.map(entry => entry.entry_id?.toLowerCase() === entryId
+    ? { ...entry, status: input.action === "approve" ? "approved" : "rejected", decided_at: new Date().toISOString(), decided_by: actorId || null }
+    : entry);
+  const saved = checkDb(await db.from("influencers").update({ payment_ad_rights_approval: next }).eq("id", creatorIdValue).eq("payment_ad_rights_approval", JSON.stringify(entries))
+    .select("id, payment_ad_rights_approval").maybeSingle(), "payment");
+  if (!saved.data) throw new CreatorError("Could not save the AD Rights decision", 500);
+  return saved.data;
 }
 
 async function getCreatorPaymentDocumentPath(db, id, documentType) {
@@ -2037,4 +2128,4 @@ async function deleteFollowup(db, creatorIdValue, followupIdValue) {
   return result.data;
 }
 
-module.exports = { prepareAdRightsInvoices, getCreatorAdRightsInvoice, CreatorError, normalizeProfile, normalizeFollowup, normalizeApproach, normalizeApproachCommunicationFiles, normalizeCreatorWorkflowNegotiation, normalizeCreatorExecution, normalizeCreatorPayment, normalizePaymentAdRights, normalizeAcceptedDetails, createCreator, createCreatorProfile, updateCreatorProfile, listCreatorProfiles, getCreatorProfile, createCreatorWork, reassignCreatorWork, listCreatorWorks, listCreatorWorkDirectory, listCreatorFounderDecisionQueue, decideCreatorWork, respondToCreatorWorkOffer, getCreatorWork, getCreatorWorkHistory, listCreatorProfileFollowups, addCreatorProfileFollowup, deleteCreatorProfileFollowup, listCreators, listDispatchProducts, getCreator, findCreatorByInstagramUsername, getCreatorHistory, updateCreator, updateCreatorApproach, updateCreatorWorkflowNegotiation, confirmCreatorWorkflowNegotiation, rejectCreatorWorkflowNegotiation, rejectCreatorNegotiation, updateCreatorExecution, updateCreatorPayment, getCreatorPaymentDocumentPath, getCreatorExecutionContractPath, getCreatorApproachCommunicationFilePath, getFounderApprovalCount, deleteCreator, getCreatorMetrics, updateCreatorMetrics, acceptedDetailsAvailable, updateAcceptedCreatorDetails, quotationStatusAvailable, updateCreatorQuotationStatus, founderPriceAvailable, teamNegotiationAvailable, updateFollowupFounderPrice, listTeamNegotiations, respondToFounderOffer, listFollowups, addFollowup, deleteFollowup };
+module.exports = { prepareAdRightsInvoices, requestAdRightsApproval, listAdRightsApprovals, decideAdRightsApproval, getCreatorAdRightsInvoice, CreatorError, normalizeProfile, normalizeFollowup, normalizeApproach, normalizeApproachCommunicationFiles, normalizeCreatorWorkflowNegotiation, normalizeCreatorExecution, normalizeCreatorPayment, normalizePaymentAdRights, normalizeAcceptedDetails, createCreator, createCreatorProfile, updateCreatorProfile, listCreatorProfiles, getCreatorProfile, createCreatorWork, reassignCreatorWork, listCreatorWorks, listCreatorWorkDirectory, listCreatorFounderDecisionQueue, decideCreatorWork, respondToCreatorWorkOffer, getCreatorWork, getCreatorWorkHistory, listCreatorProfileFollowups, addCreatorProfileFollowup, deleteCreatorProfileFollowup, listCreators, listDispatchProducts, getCreator, findCreatorByInstagramUsername, getCreatorHistory, updateCreator, updateCreatorApproach, updateCreatorWorkflowNegotiation, confirmCreatorWorkflowNegotiation, rejectCreatorWorkflowNegotiation, rejectCreatorNegotiation, updateCreatorExecution, updateCreatorPayment, getCreatorPaymentDocumentPath, getCreatorExecutionContractPath, getCreatorApproachCommunicationFilePath, getFounderApprovalCount, deleteCreator, getCreatorMetrics, updateCreatorMetrics, acceptedDetailsAvailable, updateAcceptedCreatorDetails, quotationStatusAvailable, updateCreatorQuotationStatus, founderPriceAvailable, teamNegotiationAvailable, updateFollowupFounderPrice, listTeamNegotiations, respondToFounderOffer, listFollowups, addFollowup, deleteFollowup };

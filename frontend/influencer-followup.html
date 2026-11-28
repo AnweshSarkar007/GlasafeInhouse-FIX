@@ -110,14 +110,18 @@
     .creator-section > p { margin: 0 0 17px; color: #777486; font-size: 12px; line-height: 1.5; }
     .creator-grid { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 16px 18px; }
     .creator-ad-rights-rows { display: grid; gap: 12px; }
-    .creator-ad-rights-row { grid-template-columns: minmax(120px, 1fr) minmax(135px, 1.05fr) minmax(155px, 1.15fr) minmax(220px, 1.7fr) auto; align-items: end; gap: 12px; padding: 15px; border: 1px solid #e7e1eb; border-radius: 14px; background: linear-gradient(135deg, #fcfbfd, #f8f5fa); box-shadow: 0 3px 10px rgba(45, 33, 55, .04); }
+    .creator-ad-rights-row { grid-template-columns: repeat(3, minmax(0, 1fr)); align-items: end; gap: 12px; padding: 15px; border: 1px solid #e7e1eb; border-radius: 14px; background: linear-gradient(135deg, #fcfbfd, #f8f5fa); box-shadow: 0 3px 10px rgba(45, 33, 55, .04); }
     .creator-ad-rights-row .creator-field { min-width: 0; }
     .creator-ad-rights-row .creator-field label { min-height: 16px; margin-bottom: 6px; }
     .creator-ad-rights-row .creator-field input { min-height: 42px; }
+    .creator-ad-rights-row .creator-field input:disabled { background: #f0edf2; border-color: #d8d0dd; color: #62586a; cursor: not-allowed; opacity: 1; }
     .creator-ad-rights-row .payment-total-box input { border-color: #cbb8d5; background: #f1eafa; color: #513c5e; font-weight: 800; }
+    .creator-ad-rights-row__approval { grid-column: 1 / -1; display: flex; align-items: center; flex-wrap: wrap; gap: 10px; padding: 10px 12px; border: 1px solid #e8e1ef; border-radius: 10px; background: #fff; }
+    .creator-ad-rights-row__approval small { flex: 1 1 220px; margin: 0; line-height: 1.4; }
+    .creator-ad-rights-row .creator-ad-rights-invoice-field { grid-column: 1 / span 2; }
     .creator-ad-rights-row .creator-ad-rights-invoice-field input[type="file"] { padding: 8px; font-size: 11px; }
     .creator-ad-rights-invoice-name { display: block; min-height: 17px; margin-top: 5px; overflow: hidden; color: #777486; font-size: 11px; text-overflow: ellipsis; white-space: nowrap; }
-    .creator-ad-rights-row__action { display: flex; align-items: flex-end; min-width: 82px; }
+    .creator-ad-rights-row__action { grid-column: 3; display: flex; align-items: flex-end; min-width: 82px; }
     .creator-ad-rights-row__action > span { display: none; }
     .creator-ad-rights-row__action .creator-ad-rights-remove { width: 100%; min-height: 42px; white-space: nowrap; }
     .creator-ad-rights-add { margin-top: 12px; }
@@ -444,7 +448,7 @@
       .team-negotiation-actions { min-width: 200px; }
       .creator-grid { grid-template-columns: 1fr; }
       .creator-ad-rights-row { grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 12px; padding: 13px; }
-      .creator-ad-rights-row .creator-ad-rights-invoice-field, .creator-ad-rights-row__action { grid-column: 1 / -1; }
+      .creator-ad-rights-row .payment-total-box, .creator-ad-rights-row .creator-ad-rights-invoice-field, .creator-ad-rights-row__action { grid-column: 1 / -1; }
       .creator-dialog-head { padding: 19px 18px 15px; }
       .creator-form { padding: 6px 18px 16px; }
       .creator-dialog-actions { padding: 14px 18px; align-items: flex-start; flex-direction: column; }
@@ -571,6 +575,9 @@
     #newCreatorDashboardPanel .creator-table.creator-work-directory-table th:nth-child(4), #newCreatorDashboardPanel .creator-table.creator-work-directory-table td:nth-child(4) { width: 13% !important; }
     #newCreatorDashboardPanel .creator-table.creator-work-directory-table th:nth-child(5), #newCreatorDashboardPanel .creator-table.creator-work-directory-table td:nth-child(5) { width: 15% !important; }
     #newCreatorDashboardPanel .creator-table.creator-work-directory-table th:nth-child(6), #newCreatorDashboardPanel .creator-table.creator-work-directory-table td:nth-child(6) { width: 25% !important; }
+    #founderAdRightsApprovalTable { min-width: 1180px !important; }
+    #founderAdRightsApprovalTable th:nth-child(2), #founderAdRightsApprovalTable td:nth-child(2) { width: 28% !important; min-width: 280px; }
+    .creator-ad-rights-execution-link { display: block; max-width: 360px; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
     .creator-dashboard-name { display: block; color: var(--creator-foreground); font-size: 13px; line-height: 1.4; overflow-wrap: normal; }
     .creator-dashboard-current-status { display: block; color: var(--creator-foreground); font-size: 13px; font-weight: 750; line-height: 1.4; }
     .creator-dashboard-substatus { display: block; margin-top: 3px; color: var(--creator-muted); font-size: 11px; line-height: 1.4; text-transform: capitalize; }
@@ -957,7 +964,9 @@
   </section>
   <section id="newCreatorDashboardPanel" class="creator-list-panel" role="tabpanel" aria-label="Founder Decision Dashboard" hidden>
     <div class="creator-list-panel-head"><div><h2>Founder Decision Dashboard</h2><p>Review quotation rounds explicitly sent for approval, open the full work details, then decide whether to approve, counter, or reject.</p></div><button type="button" class="creator-button creator-button--muted" id="refreshFounderDecisionQueueBtn">Refresh</button></div>
-    <div class="creator-list-panel-body"><p id="founderDecisionQueueStatus" class="creator-status" role="status" aria-live="polite"></p><div class="creator-table-wrap"><table class="creator-table creator-work-directory-table"><thead><tr><th>Creator / Team</th><th>Work</th><th>Assigned To</th><th>Creator Quotation</th><th>Our Quotation</th><th>Decision</th></tr></thead><tbody id="founderDecisionQueueBody"></tbody></table><div class="creator-list-summary-empty" id="founderDecisionQueueEmpty" hidden>No work is waiting for a Founder decision.</div></div></div>
+    <div class="creator-list-panel-body"><p id="founderDecisionQueueStatus" class="creator-status" role="status" aria-live="polite"></p><div class="creator-table-wrap"><table class="creator-table creator-work-directory-table"><thead><tr><th>Creator / Team</th><th>Work</th><th>Assigned To</th><th>Creator Quotation</th><th>Our Quotation</th><th>Decision</th></tr></thead><tbody id="founderDecisionQueueBody"></tbody></table><div class="creator-list-summary-empty" id="founderDecisionQueueEmpty" hidden>No work is waiting for a Founder decision.</div></div>
+      <section class="creator-section"><h3>AD Rights approval requests</h3><p id="founderAdRightsApprovalStatus" class="creator-status" role="status" aria-live="polite"></p><div class="creator-table-wrap"><table id="founderAdRightsApprovalTable" class="creator-table creator-work-directory-table"><thead><tr><th>Creator</th><th>Execution link</th><th>Rate</th><th>Months</th><th>Total</th><th>Decision</th></tr></thead><tbody id="founderAdRightsApprovalBody"></tbody></table><div class="creator-list-summary-empty" id="founderAdRightsApprovalEmpty" hidden>No AD Rights rows are awaiting approval.</div></div></section>
+    </div>
     <div hidden aria-hidden="true"><div id="founderApprovalDashboardAlert"><p id="founderApprovalDashboardMessage"></p><button id="reviewFounderApprovalsBtn" type="button">Review</button></div><input id="splitCreatorSearch"><select id="splitCreatorTeamFilter"></select><select id="splitCreatorRelationshipFilter"></select><select id="splitCreatorWorkFilter"></select><button id="refreshCreatorDashboardBtn" type="button"></button><p id="newCreatorDashboardStatus"></p><table><tbody id="newCreatorDashboardBody"></tbody></table><div id="newCreatorDashboardEmpty"></div><button id="newCreatorDashboardMore" type="button"></button></div>
   </section>
   <section id="createWorkPanel" class="creator-list-panel" role="tabpanel" aria-label="Work List" hidden>
@@ -1177,9 +1186,9 @@
   <div class="creator-dialog-head creator-dialog-head--workflow"><div><h2 id="approachDialogTitle">Approach</h2><p id="approachCreatorName"></p></div><div class="creator-workflow-nav" aria-label="Creator workflow navigation"><button type="button" class="creator-workflow-arrow" id="approachPrevBtn" aria-label="Previous workflow stage" title="Previous workflow stage"><svg viewBox="0 0 64 40" aria-hidden="true"><path d="M64 13H25L36 2 27 0 0 20l27 20 9-2-11-11h39z"></path></svg></button><button type="button" class="creator-workflow-arrow" id="approachNextBtn" aria-label="Next workflow stage" title="Next workflow stage"><svg viewBox="0 0 64 40" aria-hidden="true"><path d="M0 13h39L28 2l9-2 27 20-27 20-9-2 11-11H0z"></path></svg></button></div><button type="button" class="creator-dialog-close" id="closeApproachBtn" aria-label="Close Approach form">×</button></div>
   <form id="approachForm" class="creator-form">
     <section class="creator-section"><h3>Approach details</h3><div class="creator-grid">
-      <div class="creator-field creator-field--wide"><label for="approachConceptIdea">Concept of Idea <span class="creator-required">*</span></label><textarea id="approachConceptIdea" required placeholder="Describe the campaign concept"></textarea></div>
-      <div class="creator-field"><label for="approachConceptLink">Concept Link <span class="creator-required">*</span></label><input id="approachConceptLink" type="url" required placeholder="https://example.com/concept"></div>
-      <div class="creator-field"><label for="approachScriptLink">Script Link <span class="creator-required">*</span></label><input id="approachScriptLink" type="url" required placeholder="https://example.com/script"></div>
+      <div class="creator-field creator-field--wide"><label for="approachConceptIdea">Concept of Idea</label><textarea id="approachConceptIdea" placeholder="Describe the campaign concept"></textarea></div>
+      <div class="creator-field"><label for="approachConceptLink">Concept Link</label><input id="approachConceptLink" type="url" placeholder="https://example.com/concept"></div>
+      <div class="creator-field"><label for="approachScriptLink">Script Link</label><input id="approachScriptLink" type="url" placeholder="https://example.com/script"></div>
       <div class="creator-field creator-field--wide"><label for="approachRemarks">Remarks if Any</label><textarea id="approachRemarks" placeholder="Add any additional remarks"></textarea></div>
       <div class="creator-field"><label for="approachDate">Approach date <span class="creator-required">*</span></label><input id="approachDate" type="date" required></div>
       <div class="creator-field"><label for="approachVia">Approached Via <span class="creator-required">*</span></label><select id="approachVia" required><option value="">Select a method</option><option value="whatsapp">Whatsapp</option><option value="call">Call</option><option value="email">Email</option><option value="instagram">Instagram</option></select></div>
@@ -1252,7 +1261,7 @@
       <div class="creator-field creator-field--wide payment-product-picker"><label>Products to Dispatch <span class="creator-required">*</span></label><div class="payment-product-row-labels" aria-hidden="true"><span>Product</span><span>No. of items</span><span></span></div><div id="paymentProductRows" class="payment-product-rows" aria-describedby="paymentProductsHint"></div><div class="payment-product-add"><p id="paymentProductQuantitySummary" class="payment-product-summary">Total items: 0</p><button type="button" class="creator-button creator-button--muted" id="addPaymentProductBtn">＋ Add product</button></div><small id="paymentProductsHint">Choose a product from <code>public.product_map_items.component_name</code> and enter how many items to dispatch.</small></div>
       <div class="payment-execution-logistics"><div class="creator-grid creator-grid--three">
         <div class="creator-field"><label for="paymentTrackingLink">Tracking Link</label><input id="paymentTrackingLink" type="url" placeholder="https://tracking.example.com/order"></div>
-        <div class="creator-field"><label for="paymentDispatchDate">Dispatch Date</label><input id="paymentDispatchDate" type="date" required></div>
+        <div class="creator-field"><label for="paymentDispatchDate">Dispatch Date <span class="creator-required">*</span></label><input id="paymentDispatchDate" type="date" required></div>
         <div class="creator-field"><label for="paymentProductReachedDate">Product Reached Date</label><input id="paymentProductReachedDate" type="date"></div>
       </div></div>
       <div class="payment-execution-meta"><div class="creator-grid">
@@ -1267,7 +1276,7 @@
       <div class="creator-field payment-total-box"><label for="paymentTotalCost">Total Cost to Company</label><input id="paymentTotalCost" type="number" readonly></div>
     </div></section>
     <section class="creator-section"><h3>Creator payment terms</h3><div class="creator-grid">
-      <div class="creator-field"><label for="paymentAdvanceAmount">Advance</label><input id="paymentAdvanceAmount" type="number" min="0" step="0.01" required placeholder="0"></div>
+      <div class="creator-field"><label for="paymentAdvanceAmount">Advance <span class="creator-required">*</span></label><input id="paymentAdvanceAmount" type="number" min="0" step="0.01" required placeholder="0"></div>
       <div class="creator-field"><label for="paymentRemainingAmount">Remaining</label><input id="paymentRemainingAmount" type="number" min="0" step="0.01" readonly></div>
     </div></section>
     <p id="paymentFormStatus" class="creator-status" role="status" aria-live="polite" hidden></p>
@@ -1293,6 +1302,7 @@
       <div class="creator-field"><label for="creatorAdRightsRate">Rate</label><input id="creatorAdRightsRate" data-ad-rights-rate type="number" min="0" max="9999999999.99" step="0.01" inputmode="decimal"></div>
       <div class="creator-field"><label for="creatorAdRightsMonths">Number of Months</label><input id="creatorAdRightsMonths" data-ad-rights-months type="number" min="1" max="2147483647" step="1" inputmode="numeric"></div>
       <div class="creator-field payment-total-box"><label for="creatorAdRightsTotal">Total AD Rights Amount</label><input id="creatorAdRightsTotal" data-ad-rights-total type="text" readonly></div>
+      <div class="creator-ad-rights-row__approval"><button type="button" class="creator-button creator-button--muted" data-ad-rights-approval>Send to Founder for Approval</button><small data-ad-rights-approval-status></small></div>
       <div class="creator-field creator-ad-rights-invoice-field"><label for="creatorAdRightsInvoice">Invoice</label><input id="creatorAdRightsInvoice" data-ad-rights-invoice type="file"><small class="creator-ad-rights-invoice-name" data-ad-rights-invoice-name>No invoice selected</small></div>
       <div class="creator-field creator-ad-rights-row__action"><span aria-hidden="true">&nbsp;</span><button type="button" class="creator-button creator-button--muted creator-ad-rights-remove" data-ad-rights-remove hidden>Remove</button></div>
     </div></div><button type="button" class="creator-button creator-button--muted creator-ad-rights-add" id="addCreatorAdRightsBtn">＋ Add AD Rights</button></section>
@@ -1396,6 +1406,7 @@
     let creatorProfilesPage = 0;
     const CREATOR_PROFILES_PAGE_SIZE = 15;
     let splitCreatorProfilesRequest = null;
+    let creatorProfilesSearchRequest = 0;
     let splitCreatorDashboardVisible = 50;
     let creatorWorkDirectoryRows = [];
     let creatorWorkDirectoryFallbackRows = null;
@@ -4034,7 +4045,7 @@
       const suffix = entry.entry_id || crypto.randomUUID();
       row.dataset.entryId = suffix;
       row.paymentEntry = entry;
-      row.innerHTML = `<div class="creator-field"><label for="creatorAdRightsRate-${suffix}">Rate</label><input id="creatorAdRightsRate-${suffix}" data-ad-rights-rate type="number" min="0" max="9999999999.99" step="0.01" inputmode="decimal"></div><div class="creator-field"><label for="creatorAdRightsMonths-${suffix}">Number of Months</label><input id="creatorAdRightsMonths-${suffix}" data-ad-rights-months type="number" min="1" max="2147483647" step="1" inputmode="numeric"></div><div class="creator-field payment-total-box"><label for="creatorAdRightsTotal-${suffix}">Total AD Rights Amount</label><input id="creatorAdRightsTotal-${suffix}" data-ad-rights-total type="text" readonly></div><div class="creator-field creator-ad-rights-invoice-field"><label for="creatorAdRightsInvoice-${suffix}">Invoice</label><input id="creatorAdRightsInvoice-${suffix}" data-ad-rights-invoice type="file"><small class="creator-ad-rights-invoice-name" data-ad-rights-invoice-name>No invoice selected</small></div><div class="creator-field creator-ad-rights-row__action"><span aria-hidden="true">&nbsp;</span><button type="button" class="creator-button creator-button--muted creator-ad-rights-remove" data-ad-rights-remove>Remove</button></div>`;
+      row.innerHTML = `<div class="creator-field"><label for="creatorAdRightsRate-${suffix}">Rate</label><input id="creatorAdRightsRate-${suffix}" data-ad-rights-rate type="number" min="0" max="9999999999.99" step="0.01" inputmode="decimal"></div><div class="creator-field"><label for="creatorAdRightsMonths-${suffix}">Number of Months</label><input id="creatorAdRightsMonths-${suffix}" data-ad-rights-months type="number" min="1" max="2147483647" step="1" inputmode="numeric"></div><div class="creator-field payment-total-box"><label for="creatorAdRightsTotal-${suffix}">Total AD Rights Amount</label><input id="creatorAdRightsTotal-${suffix}" data-ad-rights-total type="text" readonly></div><div class="creator-ad-rights-row__approval"><button type="button" class="creator-button creator-button--muted" data-ad-rights-approval>Send to Founder for Approval</button><small data-ad-rights-approval-status></small></div><div class="creator-field creator-ad-rights-invoice-field"><label for="creatorAdRightsInvoice-${suffix}">Invoice</label><input id="creatorAdRightsInvoice-${suffix}" data-ad-rights-invoice type="file"><small class="creator-ad-rights-invoice-name" data-ad-rights-invoice-name>No invoice selected</small></div><div class="creator-field creator-ad-rights-row__action"><span aria-hidden="true">&nbsp;</span><button type="button" class="creator-button creator-button--muted creator-ad-rights-remove" data-ad-rights-remove>Remove</button></div>`;
       row.querySelector(`[for="creatorAdRightsRate-${suffix}"]`).textContent = "Rate";
       return row;
     }
@@ -4044,7 +4055,9 @@
       const file = inputs.invoice.files?.[0];
       const hasAmount = Boolean(inputs.rate.value.trim() || inputs.months.value.trim());
       const existing = row.paymentEntry;
-      inputs.invoice.setCustomValidity(!hasAmount ? "" : file?.size > 20 * 1024 * 1024
+      const approved = row.paymentEntry.approval_status === "approved";
+      inputs.invoice.disabled = !approved;
+      inputs.invoice.setCustomValidity(!hasAmount || !approved ? "" : file?.size > 20 * 1024 * 1024
         ? "Invoice must be 20 MB or smaller."
         : !file && !existing.saved ? "Upload an invoice for this AD Rights entry." : "");
       inputs.invoiceName.textContent = file?.name || (existing.invoice_path ? "Choose a file to replace the saved invoice (optional)." : existing.saved ? "No saved invoice. Upload optional." : "No invoice selected");
@@ -4052,8 +4065,36 @@
 
     function savedPaymentAdRightsEntries(creator) {
       const metadata = creator.payment_ad_rights_invoices || [];
-      if (metadata.length) return metadata.map(entry => ({ ...entry, rate: String(entry.rate), months: String(entry.months), saved: true }));
-      return parsePaymentAdRights(creator.payment_ad_rights).map((entry, index) => ({ ...entry, entry_id: crypto.randomUUID(), legacy_index: index, saved: true }));
+      const approvals = creator.payment_ad_rights_approval || [];
+      const entries = metadata.length ? metadata.map(entry => ({ ...entry, rate: String(entry.rate), months: String(entry.months), saved: true }))
+        : parsePaymentAdRights(creator.payment_ad_rights).map((entry, index) => ({ ...entry, entry_id: crypto.randomUUID(), legacy_index: index, saved: true }));
+      const matchedApprovals = new Set();
+      for (const entry of entries) {
+        const approval = paymentAdRightsApprovalForEntry(entry, entries, approvals);
+        if (!approval) continue;
+        matchedApprovals.add(approval);
+        Object.assign(entry, { approval_status: approval.status, rate: String(approval.rate), months: String(approval.months) });
+      }
+      for (const approval of approvals) if (!matchedApprovals.has(approval)) entries.push({ ...approval, saved: false, approval_status: approval.status });
+      return entries;
+    }
+
+    function paymentAdRightsValueKey(rate, months) {
+      const rateText = String(rate ?? "").trim();
+      const monthsText = String(months ?? "").trim();
+      if (!/^(?:0|[1-9][0-9]{0,9})(?:\.[0-9]{1,2})?$/.test(rateText) || !/^[1-9][0-9]{0,9}$/.test(monthsText)) return null;
+      const [whole, fraction = ""] = rateText.split(".");
+      return `${whole}${fraction.replace(/0+$/, "") ? `.${fraction.replace(/0+$/, "")}` : ""}*${String(BigInt(monthsText))}`;
+    }
+
+    function paymentAdRightsApprovalForEntry(entry, entries, approvals) {
+      const approval = approvals.find(item => String(item.entry_id || "").toLowerCase() === String(entry.entry_id || "").toLowerCase());
+      if (approval) return approval;
+      const key = paymentAdRightsValueKey(entry.rate, entry.months);
+      if (!key) return null;
+      const matchingRows = entries.filter(item => paymentAdRightsValueKey(item.rate, item.months) === key);
+      const matchingApprovals = approvals.filter(item => paymentAdRightsValueKey(item.rate, item.months) === key);
+      return matchingRows.length === 1 && matchingApprovals.length === 1 ? matchingApprovals[0] : null;
     }
 
     function renderPaymentAdRightsRows(entries, creator = selectedCreatorPayment) {
@@ -4064,6 +4105,20 @@
         const inputs = paymentAdRightsRowFields(row);
         inputs.rate.value = entry.rate || "";
         inputs.months.value = entry.months || "";
+        const approved = entry.approval_status === "approved";
+        const pending = entry.approval_status === "pending";
+        const immutable = approved || pending || Boolean(entry.invoice_path);
+        inputs.rate.disabled = immutable;
+        inputs.months.disabled = immutable;
+        inputs.invoice.disabled = entry.approval_status !== "approved";
+        const approvalButton = row.querySelector("[data-ad-rights-approval]");
+        const approvalStatus = row.querySelector("[data-ad-rights-approval-status]");
+        const removeButton = row.querySelector("[data-ad-rights-remove]");
+        removeButton.disabled = immutable;
+        removeButton.title = immutable ? "Rows awaiting Founder review, with a saved invoice, or Founder-approved cannot be changed or removed." : "Remove this AD Rights row";
+        approvalButton.disabled = entry.approval_status === "pending" || entry.approval_status === "approved";
+        approvalButton.hidden = entry.approval_status === "approved";
+        approvalStatus.textContent = entry.approval_status === "approved" ? "Approved · values locked" : entry.approval_status === "pending" ? "Awaiting Founder approval" : entry.approval_status === "rejected" ? "Rejected · edit and resubmit" : entry.invoice_path ? "Saved invoice · rate and months locked; approval required for replacement uploads" : "Invoice upload unlocks after approval";
         showAdRightsInvoiceLink(row, creator.id);
         container.appendChild(row);
       }
@@ -4158,9 +4213,55 @@
       return valid;
     }
 
+    async function requestPaymentAdRightsApproval(row, button) {
+      if (!selectedCreatorPayment || button.disabled) return;
+      if (!/^[0-9a-f]{8}-[0-9a-f]{4}-[1-8][0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$/i.test(String(selectedCreatorPayment.id || ""))) {
+        window.PremiumUX.toast("This creator record has no valid database ID. Close Payment and reopen it from the creator's workflow.", "error");
+        return;
+      }
+      const inputs = paymentAdRightsRowFields(row);
+      const rate = inputs.rate.value.trim();
+      const months = inputs.months.value.trim();
+      if (!updatePaymentAdRightsTotal() || !rate || !months) return;
+      button.disabled = true;
+      try {
+        const result = await window.PremiumUX.apiJson(`/api/influencers/${encodeURIComponent(selectedCreatorPayment.id)}/ad-rights-approvals`, {
+          method: "POST", body: JSON.stringify({ entry_id: row.dataset.entryId, rate, months })
+        });
+        selectedCreatorPayment.payment_ad_rights_approval = result.data.payment_ad_rights_approval || [];
+        creatorPaymentDirty = false;
+        renderPaymentAdRightsRows(savedPaymentAdRightsEntries(selectedCreatorPayment), selectedCreatorPayment);
+        window.PremiumUX.toast("AD Rights row sent to the Founder for approval.", "success");
+      } catch (error) {
+        button.disabled = false;
+        window.PremiumUX.toast(error.message || "Could not request AD Rights approval.", "error");
+      }
+    }
+
     function setCreatorPaymentFormReadOnly(readOnly) {
       const form = field("creatorPaymentForm");
-      form.querySelectorAll("input, select, textarea").forEach(control => { control.disabled = Boolean(readOnly); });
+      form.querySelectorAll("input, select, textarea").forEach(control => {
+        const row = control.closest("[data-ad-rights-row]");
+        if (readOnly) {
+          control.disabled = true;
+          return;
+        }
+        if (!row) {
+          control.disabled = false;
+          return;
+        }
+        const status = row.paymentEntry?.approval_status;
+        const immutable = status === "pending" || status === "approved" || Boolean(row.paymentEntry?.invoice_path);
+        if (control.matches("[data-ad-rights-rate], [data-ad-rights-months]")) control.disabled = immutable;
+        else if (control.matches("[data-ad-rights-invoice]")) control.disabled = status !== "approved";
+        else control.disabled = false;
+      });
+      for (const row of paymentAdRightsRows()) {
+        const status = row.paymentEntry?.approval_status;
+        const immutable = status === "pending" || status === "approved" || Boolean(row.paymentEntry?.invoice_path);
+        row.querySelector("[data-ad-rights-remove]").disabled = Boolean(readOnly) || immutable;
+        row.querySelector("[data-ad-rights-approval]").disabled = Boolean(readOnly) || status === "pending" || status === "approved";
+      }
       field("creatorInvoiceUpload").hidden = Boolean(readOnly);
       field("saveCreatorPaymentBtn").hidden = Boolean(readOnly);
     }
@@ -4223,13 +4324,53 @@
           if (initialInvoiceMetadata !== null && initialInvoiceMetadata !== JSON.stringify(fresh.data.payment_ad_rights_invoices)) throw new Error("Saved invoices changed since this form opened. Close and reopen Payment before saving.");
           if ((creator.payment_ad_rights ?? null) !== (fresh.data.payment_ad_rights ?? null)) throw new Error("AD Rights changed since this form opened. Close and reopen Payment before saving.");
           const metadata = fresh.data.payment_ad_rights_invoices || [];
+          const approvals = Array.isArray(fresh.data.payment_ad_rights_approval) ? fresh.data.payment_ad_rights_approval : [];
           for (const row of paymentAdRightsRows()) {
             const index = row.paymentEntry.legacy_index;
             const saved = initialInvoiceMetadata === null && index !== undefined ? metadata[index] : metadata.find(entry => entry.entry_id === row.dataset.entryId);
             if (saved) {
               row.dataset.entryId = saved.entry_id;
               row.paymentEntry = { ...saved, saved: true };
+              if (saved.invoice_path) {
+                const inputs = paymentAdRightsRowFields(row);
+                inputs.rate.value = String(saved.rate);
+                inputs.months.value = String(saved.months);
+              }
               showAdRightsInvoiceLink(row, creator.id);
+            }
+            const approval = paymentAdRightsApprovalForEntry(row.paymentEntry, paymentAdRightsRows().map(item => item.paymentEntry), approvals);
+            if (approval) {
+              row.paymentEntry = { ...row.paymentEntry, ...approval, saved: Boolean(row.paymentEntry.saved), approval_status: approval.status };
+              if (approval.status === "approved" || approval.status === "pending" || row.paymentEntry.invoice_path) {
+                const inputs = paymentAdRightsRowFields(row);
+                if (approval.status === "approved" || approval.status === "pending") {
+                  inputs.rate.value = String(approval.rate);
+                  inputs.months.value = String(approval.months);
+                }
+                inputs.rate.disabled = true;
+                inputs.months.disabled = true;
+                row.querySelector("[data-ad-rights-remove]").disabled = true;
+                row.querySelector("[data-ad-rights-remove]").title = "Rows with a saved invoice or Founder approval cannot be changed or removed.";
+                if (approval.status === "approved") {
+                  row.querySelector("[data-ad-rights-approval]").hidden = true;
+                  row.querySelector("[data-ad-rights-approval-status]").textContent = "Approved · values locked";
+                } else {
+                  row.querySelector("[data-ad-rights-approval-status]").textContent = "Saved invoice · rate and months locked; approval required for replacement uploads";
+                }
+              }
+            }
+            if (row.paymentEntry.approval_status === "pending") {
+              row.querySelector("[data-ad-rights-approval-status]").textContent = "Awaiting Founder approval · values locked";
+            }
+            if (row.paymentEntry.invoice_path) {
+              const inputs = paymentAdRightsRowFields(row);
+              inputs.rate.disabled = true;
+              inputs.months.disabled = true;
+              row.querySelector("[data-ad-rights-remove]").disabled = true;
+              row.querySelector("[data-ad-rights-remove]").title = "Rows with a saved invoice or Founder approval cannot be changed or removed.";
+              if (row.paymentEntry.approval_status !== "approved" && row.paymentEntry.approval_status !== "pending") {
+                row.querySelector("[data-ad-rights-approval-status]").textContent = "Saved invoice · rate and months locked; approval required for replacement uploads";
+              }
             }
             updatePaymentAdRightsInvoiceState(row);
           }
@@ -6501,6 +6642,12 @@
           return work.negotiated_rate !== null && work.negotiated_rate !== "" && Number.isFinite(rate) && rate <= maxRate;
         }));
         return matchesSearch && (team === "all" || profile.creator_team === team) && matchesCategory && matchesRate;
+      }).sort((left, right) => {
+        const nameOrder = String(left.name || "Creator").localeCompare(String(right.name || "Creator"), "en", {
+          sensitivity: "base",
+          numeric: true
+        });
+        return nameOrder || String(left.id || "").localeCompare(String(right.id || ""));
       });
       const pageCount = Math.max(1, Math.ceil(profiles.length / CREATOR_PROFILES_PAGE_SIZE));
       creatorProfilesPage = Math.min(Math.max(0, creatorProfilesPage), pageCount - 1);
@@ -6955,8 +7102,69 @@
         founderDecisionQueue = result.data || [];
         renderFounderDecisionQueue();
         setFounderApprovalNotification(founderDecisionQueue.length);
+        void loadFounderAdRightsApprovals();
       } catch (error) {
         field("founderDecisionQueueStatus").textContent = error.message || "Could not load Founder decisions.";
+      }
+    }
+
+    async function loadFounderAdRightsApprovals() {
+      if (currentUser?.userRole !== "ADMIN") return;
+      const body = field("founderAdRightsApprovalBody");
+      const empty = field("founderAdRightsApprovalEmpty");
+      const status = field("founderAdRightsApprovalStatus");
+      status.textContent = "Loading AD Rights requests…";
+      try {
+        const result = await window.PremiumUX.apiJson("/api/influencers/ad-rights-approvals");
+        const requests = result.data || [];
+        body.replaceChildren();
+        empty.hidden = requests.length > 0;
+        status.textContent = `${requests.length} AD Rights row(s) awaiting approval`;
+        for (const request of requests) {
+          const row = doc.createElement("tr");
+          const creatorCell = doc.createElement("td");
+          creatorCell.textContent = request.creator_name || "Creator";
+          row.append(creatorCell);
+          const executionCell = doc.createElement("td");
+          const executionLink = String(request.execution_link || "").trim();
+          if (executionLink) {
+            try {
+              const url = new URL(executionLink);
+              if (["http:", "https:"].includes(url.protocol)) {
+                const anchor = doc.createElement("a");
+                anchor.className = "creator-ad-rights-execution-link";
+                anchor.href = url.href;
+                anchor.target = "_blank";
+                anchor.rel = "noopener noreferrer";
+                anchor.textContent = url.href;
+                anchor.title = url.href;
+                anchor.setAttribute("aria-label", `Open execution link for ${request.creator_name || "creator"}`);
+                executionCell.append(anchor);
+              } else executionCell.textContent = "No execution link";
+            } catch { executionCell.textContent = "No execution link"; }
+          } else executionCell.textContent = "No execution link";
+          row.append(executionCell);
+          for (const value of [negotiationMoney(request.rate), String(request.months), negotiationMoney(request.total)]) {
+            const cell = doc.createElement("td"); cell.textContent = value; row.append(cell);
+          }
+          const actions = doc.createElement("td");
+          for (const [label, action] of [["Approve", "approve"], ["Reject", "reject"]]) {
+            const button = doc.createElement("button"); button.type = "button"; button.className = "creator-button creator-button--muted"; button.textContent = label;
+            button.addEventListener("click", async () => {
+              button.disabled = true;
+              try {
+                await window.PremiumUX.apiJson(`/api/influencers/${encodeURIComponent(request.creator_id)}/ad-rights-approvals/${encodeURIComponent(request.entry_id)}`, { method: "PATCH", body: JSON.stringify({ action }) });
+                await loadFounderAdRightsApprovals();
+                window.PremiumUX.toast(action === "approve" ? "AD Rights row approved and locked." : "AD Rights approval rejected.", "success");
+              } catch (error) { button.disabled = false; window.PremiumUX.toast(error.message || "Could not save decision.", "error"); }
+            });
+            actions.append(button);
+          }
+          row.append(actions); body.append(row);
+        }
+      } catch (error) {
+        status.textContent = "Could not load AD Rights approval requests. Refresh the Founder Decision Dashboard or contact an administrator.";
+        console.error("[creator] AD Rights approval queue could not be loaded", error);
       }
     }
 
@@ -7477,6 +7685,32 @@
       }
     }
 
+    async function handleCreatorProfilesFilterChange() {
+      const request = ++creatorProfilesSearchRequest;
+      creatorProfilesPage = 0;
+      const query = field("creatorProfilesSearch").value.trim();
+      const category = field("creatorProfilesCategoryFilter").value;
+      const rate = field("creatorProfilesRateFilter").value.trim();
+      const team = field("creatorProfilesTeamFilter").value;
+      const needsAllProfiles = Boolean(query || category !== "all" || rate || team !== "all");
+      if (!needsAllProfiles || splitCreatorProfilesAllLoaded) {
+        renderCreatorProfilesList();
+        return;
+      }
+      const status = field("creatorProfilesListStatus");
+      status.classList.remove("creator-status--error");
+      status.removeAttribute("title");
+      status.textContent = query ? "Searching all creators…" : "Loading all creators…";
+      try {
+        await fetchSplitCreatorProfiles(true);
+        if (request === creatorProfilesSearchRequest && pageAlive()) renderCreatorProfilesList();
+      } catch (error) {
+        if (request !== creatorProfilesSearchRequest || !pageAlive()) return;
+        status.classList.add("creator-status--error");
+        status.textContent = error.message || "Could not load all creators.";
+      }
+    }
+
     async function loadSplitCreatorFollowups(creator, panel, offset = 0) {
       panel.replaceChildren();
       panel.hidden = false;
@@ -7735,11 +7969,10 @@
       splitCreatorDashboardVisible += 50;
       renderSplitCreatorDashboard();
     });
-    const resetCreatorProfilesPage = () => { creatorProfilesPage = 0; renderCreatorProfilesList(); };
-    field("creatorProfilesSearch").addEventListener("input", resetCreatorProfilesPage);
-    field("creatorProfilesTeamFilter").addEventListener("change", resetCreatorProfilesPage);
-    field("creatorProfilesCategoryFilter").addEventListener("change", resetCreatorProfilesPage);
-    field("creatorProfilesRateFilter").addEventListener("input", resetCreatorProfilesPage);
+    field("creatorProfilesSearch").addEventListener("input", () => { void handleCreatorProfilesFilterChange(); });
+    field("creatorProfilesTeamFilter").addEventListener("change", () => { void handleCreatorProfilesFilterChange(); });
+    field("creatorProfilesCategoryFilter").addEventListener("change", () => { void handleCreatorProfilesFilterChange(); });
+    field("creatorProfilesRateFilter").addEventListener("input", () => { void handleCreatorProfilesFilterChange(); });
     field("creatorProfilesPrevious").addEventListener("click", () => {
       creatorProfilesPage = Math.max(0, creatorProfilesPage - 1);
       renderCreatorProfilesList();
@@ -7938,6 +8171,8 @@
       if (event.target.closest("[data-ad-rights-invoice]")) updatePaymentAdRightsInvoiceState(event.target.closest("[data-ad-rights-row]"));
     });
     field("creatorAdRightsRows").addEventListener("click", event => {
+      const request = event.target.closest("[data-ad-rights-approval]");
+      if (request) { void requestPaymentAdRightsApproval(request.closest("[data-ad-rights-row]"), request); return; }
       const remove = event.target.closest("[data-ad-rights-remove]");
       if (!remove || savingCreatorPayment) return;
       creatorPaymentDirty = true;

@@ -534,6 +534,21 @@ app.get("/api/influencers/founder-approval-count", requireAuth, requireAdminFoun
   } catch (error) { creatorApiError(res, error); }
 });
 
+app.get("/api/influencers/ad-rights-approvals", requireAuth, requireAdminFounderDashboardAccess, async (req, res) => {
+  try { res.json({ success: true, data: await influencerCore.listAdRightsApprovals(supabase) }); }
+  catch (error) { creatorApiError(res, error); }
+});
+
+app.post("/api/influencers/:id/ad-rights-approvals", requireAuth, requireInstagramCreatorPaymentAccess, requireCreatorWriteOrigin, async (req, res) => {
+  try { res.json({ success: true, data: await influencerCore.requestAdRightsApproval(supabase, req.params.id, req.body, req.user?.id) }); }
+  catch (error) { creatorApiError(res, error); }
+});
+
+app.patch("/api/influencers/:id/ad-rights-approvals/:entryId", requireAuth, requireAdminFounderDashboardAccess, requireCreatorWriteOrigin, async (req, res) => {
+  try { res.json({ success: true, data: await influencerCore.decideAdRightsApproval(supabase, req.params.id, { ...req.body, entry_id: req.params.entryId }, req.user?.id) }); }
+  catch (error) { creatorApiError(res, error); }
+});
+
 app.patch("/api/influencers/:id/followups/:followupId/team-response", requireAuth, requireInstagramCreatorNegotiationAccess, requireCreatorWriteOrigin, async (req, res) => {
   try {
     const updated = await influencerCore.respondToFounderOffer(supabase, req.params.id, req.params.followupId, req.body);
